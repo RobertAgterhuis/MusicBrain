@@ -24,7 +24,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Artist detail: name, bio summary, key facts, links and attribution. */
+        /** Artist detail: name, key facts, genres, links and attribution. */
         get: operations["getArtist"];
         put?: never;
         post?: never;
@@ -514,6 +514,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The MusicBrainz id of the artist. */
                 mbid: string;
             };
             cookie?: never;
@@ -529,13 +530,20 @@ export interface operations {
                     "application/json": components["schemas"]["ArtistDetailDto"];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Not Found */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */
@@ -563,8 +571,10 @@ export interface operations {
             query?: {
                 /** @description 1 or 2 hops. */
                 depth?: number | string;
-                /** @description Comma-separated relation types, e.g. member_of,side_project. */
+                /** @description Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default. */
                 types?: string;
+                /** @description people (default), sound or credits. */
+                lens?: string;
                 /** @description Year (1000–2100) for the time slider, e.g. 1994. */
                 at?: number | string;
                 /** @description Node cap per expansion (1–200). */
@@ -572,6 +582,7 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description The MusicBrainz id of the centre artist. */
                 mbid: string;
             };
             cookie?: never;
@@ -586,6 +597,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NeighborhoodResponse"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -602,7 +620,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */

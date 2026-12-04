@@ -8,6 +8,7 @@ using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using Sonstellation.Api.Endpoints;
 using Sonstellation.Application.Ports;
+using Sonstellation.Infrastructure.Catalog;
 using Sonstellation.Infrastructure.Observability;
 using Sonstellation.Infrastructure.Platform;
 
@@ -58,6 +59,13 @@ builder.Services.AddRateLimiter(o =>
 
 // NFR-04: liveness = the process runs; readiness = dependencies (database checks are added with the Postgres adapter in Phase 1).
 builder.Services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"]);
+
+// ADR 0002 / ADR 0009: the catalog connection string comes from the environment (ConnectionStrings__Sonstellation).
+// The build-time OpenAPI generator (GetDocument.Insider) starts the host without an environment; it never opens a connection.
+var isOpenApiGeneration = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+builder.Services.AddSonstellationCatalogReads(builder.Configuration.GetConnectionString("Sonstellation")
+    ?? (isOpenApiGeneration ? "Host=openapi-generation-placeholder"
+        : throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).")));
 
 // Brief §7: time, randomness and ids are injected.
 builder.Services.AddSingleton(TimeProvider.System);

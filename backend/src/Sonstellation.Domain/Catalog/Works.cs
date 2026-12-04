@@ -16,7 +16,7 @@ public sealed record Recording(Mbid Id, string Title, TimeSpan? Length, string A
 
 public sealed record Label(Mbid Id, string Name, string? CountryCode, Period LifeSpan);
 
-public enum LinkKind { Spotify, YouTube, Deezer, AppleMusic, Official, Wikipedia, Discogs, Other }
+public enum LinkKind { Spotify, YouTube, Deezer, AppleMusic, Official, Wikipedia, Wikidata, Discogs, Other }
 
 /// <summary>Embeds (FR-041, D-05) come from these MusicBrainz URL relations.</summary>
 public sealed record ExternalLink(EntityRef Subject, LinkKind Kind, Uri Url, SourceId Source);

@@ -87,12 +87,13 @@
         "tags": [
           "Artists"
         ],
-        "summary": "Artist detail: name, bio summary, key facts, links and attribution.",
+        "summary": "Artist detail: name, key facts, genres, links and attribution.",
         "operationId": "getArtist",
         "parameters": [
           {
             "name": "mbid",
             "in": "path",
+            "description": "The MusicBrainz id of the artist.",
             "required": true,
             "schema": {
               "type": "string",
@@ -134,12 +135,15 @@
           "404": {
             "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       }
@@ -155,6 +159,7 @@
           {
             "name": "mbid",
             "in": "path",
+            "description": "The MusicBrainz id of the centre artist.",
             "required": true,
             "schema": {
               "type": "string",
@@ -178,7 +183,15 @@
           {
             "name": "types",
             "in": "query",
-            "description": "Comma-separated relation types, e.g. member_of,side_project.",
+            "description": "Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "description": "people (default), sound or credits.",
             "schema": {
               "type": "string"
             }
@@ -255,12 +268,15 @@
           "404": {
             "description": "Not Found",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           }
         }
       }

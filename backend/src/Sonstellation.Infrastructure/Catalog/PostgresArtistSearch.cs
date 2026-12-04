@@ -68,11 +68,20 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
 
 internal static class Rows
 {
-    /// <summary>Reads begin y/m/d, end y/m/d, ended from seven consecutive columns starting at <paramref name="first"/>.</summary>
-    public static Period Period(NpgsqlDataReader r, int first)
+    /// <summary>
+    /// Reads begin y/m/d, end y/m/d, ended from seven consecutive columns starting at <paramref name="first"/>. A date outside what
+    /// <see cref="PartialDate"/> accepts (e.g. year 0 or BCE in MusicBrainz) is read as unknown rather than failing the whole read.
+    /// </summary>
+    public static Period Period(NpgsqlDataReader r, int first) => new(Date(r, first), Date(r, first + 3), r.GetBoolean(first + 6));
+
+    private static PartialDate? Date(NpgsqlDataReader r, int i)
     {
-        PartialDate? Date(int i) => r.IsDBNull(i) ? null
-            : new PartialDate(r.GetInt16(i), r.IsDBNull(i + 1) ? null : r.GetInt16(i + 1), r.IsDBNull(i + 2) || r.IsDBNull(i + 1) ? null : r.GetInt16(i + 2));
-        return new Period(Date(first), Date(first + 3), r.GetBoolean(first + 6));
+        if (r.IsDBNull(i)) return null;
+        var year = (int)r.GetInt16(i);
+        int? month = r.IsDBNull(i + 1) ? null : r.GetInt16(i + 1);
+        int? day = month is null || r.IsDBNull(i + 2) ? null : r.GetInt16(i + 2);
+        return year is >= 1 and <= 9999 && month is null or (>= 1 and <= 12) && day is null or (>= 1 and <= 31)
+            ? new PartialDate(year, month, day)
+            : null;
     }
 }

@@ -1,14 +1,16 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Sonstellation.Integration.Tests;
 
-// Phase 0: the real HTTP pipeline (routing, validation, problem details, headers, health, OpenAPI) without a database.
-public sealed class ApiPipelineTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>The real HTTP pipeline (routing, validation, problem details, headers, health, OpenAPI, ETag) on the fixture catalog.</summary>
+[Trait("Category", "Docker")]
+public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private const string KingsX = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
+    private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46";
+    private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
     private readonly HttpClient _client = factory.CreateClient();
 
     [Theory]
@@ -24,12 +26,9 @@ public sealed class ApiPipelineTests(WebApplicationFactory<Program> factory) : I
     }
 
     [Theory]
-    [InlineData("/api/v1/search?q=King%27s%20X", "FR-001")]
-    [InlineData("/api/v1/artists/" + KingsX, "FR-003")]
-    [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?types=member_of,similar_to&at=1994", "FR-002")]
     [InlineData("/api/v1/groups/" + KingsX + "/lineup", "FR-031")]
     [InlineData("/api/v1/me/maps", "FR-091")]
-    public async Task Valid_requests_answer_501_with_the_requirement_and_phase(string path, string requirement)
+    public async Task Later_phases_answer_501_with_the_requirement_and_phase(string path, string requirement)
     {
         var response = await _client.GetAsync(new Uri(path, UriKind.Relative));
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -39,12 +38,73 @@ public sealed class ApiPipelineTests(WebApplicationFactory<Program> factory) : I
         Assert.StartsWith(requirement, problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Search_finds_kings_x_typed_with_an_ascii_apostrophe()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/v1/search?q=King%27s%20X", UriKind.Relative));
+
+        Assert.Equal(KingsX, body.GetProperty("hits")[0].GetProperty("mbid").GetString());
+        Assert.StartsWith("mb-", body.GetProperty("dataVersion").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_neighbourhood_of_kings_x_shows_its_members_with_sources()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}/neighborhood", UriKind.Relative));
+        var names = body.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("name").GetString()).ToList();
+        var edges = body.GetProperty("edges").EnumerateArray().ToList();
+
+        Assert.Equal(KingsX, body.GetProperty("center").GetString());
+        Assert.Contains("Doug Pinnick", names);
+        Assert.Contains("Ty Tabor", names);
+        Assert.Contains("Jerry Gaskill", names);
+        Assert.Contains(edges, e => e.GetProperty("type").GetString() == "member_of" && e.GetProperty("source").GetString() == "musicbrainz");
+        Assert.All(edges, e => Assert.False(string.IsNullOrEmpty(e.GetProperty("license").GetString())));
+    }
+
+    [Fact]
+    public async Task The_same_request_gives_the_same_bytes_and_a_matching_etag_answers_304()
+    {
+        var uri = new Uri($"/api/v1/artists/{KingsX}/neighborhood?depth=2", UriKind.Relative);
+        using var first = await _client.GetAsync(uri);
+        using var second = await _client.GetAsync(uri);
+        Assert.Equal(await first.Content.ReadAsByteArrayAsync(), await second.Content.ReadAsByteArrayAsync());
+        Assert.Equal(first.Headers.ETag, second.Headers.ETag);
+
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, uri);
+        conditional.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var notModified = await _client.SendAsync(conditional);
+        Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
+    }
+
+    [Fact]
+    public async Task Artist_detail_carries_attribution_and_only_http_links()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}", UriKind.Relative));
+
+        Assert.Contains(body.GetProperty("attributions").EnumerateArray(), a => a.GetProperty("license").GetString() == "CC0-1.0");
+        Assert.All(body.GetProperty("links").EnumerateArray(),
+            l => Assert.StartsWith("http", l.GetProperty("url").GetString(), StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("/api/v1/artists/" + Unknown)]
+    [InlineData("/api/v1/artists/" + Unknown + "/neighborhood")]
+    public async Task Unknown_artists_answer_404_problem_details(string path)
+    {
+        var response = await _client.GetAsync(new Uri(path, UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
     [Theory]
     [InlineData("/api/v1/search?q=", "q")]
     [InlineData("/api/v1/search?q=a&limit=21", "limit")]
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?depth=3", "depth")]
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?at=999", "at")]
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?types=member_of,best_friends", "types")]
+    [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?lens=vibes", "lens")]
     [InlineData("/api/v1/paths?from=" + KingsX + "&to=" + KingsX, "to")]
     public async Task Invalid_input_is_rejected_at_the_boundary(string path, string field)
     {

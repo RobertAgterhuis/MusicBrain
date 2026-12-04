@@ -107,7 +107,9 @@ JOIN mb_raw.link k          ON k.id = l.link
 JOIN mb_raw.link_type lt    ON lt.id = k.link_type
 JOIN mb_raw.url u           ON u.id = l.entity1
 JOIN ingest_stage.artist a  ON a.mb_id = l.entity0::int
-WHERE k.ended IS DISTINCT FROM 't';
+WHERE k.ended IS DISTINCT FROM 't'
+  -- NFR-05: URLs are community-edited and end up as links in the UI; only absolute http(s) URLs with a host are kept (no javascript:, data:, …).
+  AND u.url ~* '^https?://[^/\s?#@]+(/|\?|#|$)';
 DELETE FROM ingest_stage.external_link WHERE kind IS NULL;
 
 -- Wikidata QID per artist (R-04 shared identifier): the lowest QID when several are linked (deterministic).

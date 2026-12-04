@@ -1,0 +1,147 @@
+using Npgsql;
+using NpgsqlTypes;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Catalog;
+using Sonstellation.Domain.Common;
+using Sonstellation.Domain.Exploration;
+
+namespace Sonstellation.Infrastructure.Catalog;
+
+/// <summary>
+/// ADR 0002: the read side of the source graph on PostgreSQL. Deterministic (NFR-02): every ordering ends in a unique key, the time filter is
+/// the SQL twin of <see cref="Period.IsActiveIn"/> (parity-tested), and the node cap follows <see cref="Lenses.CapPriority"/>.
+/// </summary>
+public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraphReadModel
+{
+    internal const string ArtistColumns =
+        "a.mbid, a.kind, a.name, a.sort_name, a.disambiguation, a.country_code, a.begin_year, a.begin_month, a.begin_day, a.end_year, a.end_month, "
+        + "a.end_day, a.ended, a.primary_genre_family, a.prominence, a.prominence_version, a.wikidata_qid";
+
+    internal const string RelationColumns =
+        "r.id, r.type, r.role, r.from_kind, r.from_id, r.to_kind, r.to_id, r.begin_year, r.begin_month, r.begin_day, r.end_year, r.end_month, "
+        + "r.end_day, r.ended, r.source, r.source_record_id, r.license, r.confidence, r.import_run_id, r.evidence_rule_id, r.evidence_rule_version, "
+        + "r.evidence_relation_ids";
+
+    // SQL twin of Period.IsActiveIn: began by the year (or unknown) and not ended before it (an ended period without end date is not active).
+    internal const string ActiveIn =
+        "(@at IS NULL OR ((r.begin_year IS NULL OR r.begin_year <= @at) AND (CASE WHEN r.end_year IS NOT NULL THEN r.end_year >= @at ELSE NOT r.ended END)))";
+
+    // Shared by the three statements of one neighbourhood read; each statement is self-contained and they run in one snapshot.
+    private static readonly string NodesCte = $"""
+        WITH prio(type, p) AS (SELECT * FROM unnest(@types::text[], @prios::int[])),
+        edges AS (
+            SELECT CASE WHEN r.from_id = @center THEN r.to_id ELSE r.from_id END AS other, r.type, prio.p
+            FROM catalog.relation r JOIN prio ON prio.type = r.type
+            WHERE (r.from_id = @center OR r.to_id = @center) AND {ActiveIn}
+        ),
+        ring1 AS (
+            SELECT e.other, min(e.p) AS p, (array_agg(e.type ORDER BY e.p, e.type))[1] AS best_type
+            FROM edges e WHERE e.other <> @center GROUP BY e.other
+        ),
+        ranked AS (
+            SELECT r1.other, r1.best_type, row_number() OVER (ORDER BY r1.p, a.prominence DESC, a.mbid) AS rn
+            FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+        ),
+        kept1 AS (SELECT other FROM ranked WHERE rn <= @limit),
+        ring2 AS (
+            SELECT DISTINCT CASE WHEN r.from_id = k.other THEN r.to_id ELSE r.from_id END AS other
+            FROM kept1 k JOIN catalog.relation r ON (r.from_id = k.other OR r.to_id = k.other)
+            JOIN prio ON prio.type = r.type
+            WHERE @depth = 2 AND {ActiveIn}
+        ),
+        ranked2 AS (
+            SELECT r2.other, row_number() OVER (ORDER BY a.prominence DESC, a.mbid) AS rn
+            FROM ring2 r2 JOIN catalog.artist a ON a.mbid = r2.other
+            WHERE r2.other <> @center AND r2.other NOT IN (SELECT other FROM kept1)
+        ),
+        nodes AS (SELECT @center AS mbid UNION SELECT other FROM kept1 UNION SELECT other FROM ranked2 WHERE rn <= @limit)
+        """;
+
+    private static readonly string NeighborhoodSql = $"""
+        {NodesCte}
+        SELECT {ArtistColumns} FROM nodes n JOIN catalog.artist a ON a.mbid = n.mbid ORDER BY a.mbid;
+        {NodesCte}
+        SELECT best_type, count(*) FROM ranked WHERE rn > @limit GROUP BY best_type ORDER BY best_type;
+        {NodesCte}
+        SELECT {RelationColumns}
+        FROM catalog.relation r JOIN prio ON prio.type = r.type
+        WHERE r.from_id IN (SELECT mbid FROM nodes) AND r.to_id IN (SELECT mbid FROM nodes) AND {ActiveIn}
+        ORDER BY r.id;
+        """;
+
+    public async Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT value FROM catalog.data_version WHERE id = 1");
+        var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return new DataVersion(value as string ?? "empty");
+    }
+
+    public async Task<Artist?> FindArtistAsync(Mbid id, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var artists = await ReadArtistsAsync(connection, [id.Value], cancellationToken).ConfigureAwait(false);
+        return artists.Count == 0 ? null : artists[0];
+    }
+
+    public async Task<NeighborhoodResult> GetNeighborhoodAsync(NeighborhoodQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var types = query.Types.OrderBy(Lenses.CapPriority).ToArray();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var version = await GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(NeighborhoodSql, connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter("center", NpgsqlDbType.Uuid) { Value = query.Center.Value });
+        command.Parameters.Add(new NpgsqlParameter("types", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = types.Select(t => t.WireName()).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter("prios", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = types.Select(Lenses.CapPriority).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter("at", NpgsqlDbType.Smallint) { Value = query.At is { } at ? (short)at : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = query.Limit });
+        command.Parameters.Add(new NpgsqlParameter("depth", NpgsqlDbType.Integer) { Value = query.Depth });
+
+        var nodes = new List<Artist>();
+        var clusters = new List<NeighborhoodCluster>();
+        var edges = new List<Relation>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) nodes.Add(CatalogMapping.Artist(reader, 0));
+            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                clusters.Add(new NeighborhoodCluster(RelationTypeOf(reader.GetString(0)), (int)reader.GetInt64(1)));
+            }
+
+            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) edges.Add(CatalogMapping.Relation(reader, 0));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        var center = nodes.SingleOrDefault(n => n.Id == query.Center)
+            ?? throw new KeyNotFoundException($"Artist {query.Center} not found.");
+        return new NeighborhoodResult(center, [.. nodes.Where(n => n.Id != query.Center)], edges,
+            [.. clusters.OrderBy(c => Lenses.CapPriority(c.Type))], version);
+    }
+
+    public async Task<IReadOnlyList<Relation>> GetLineupAsync(Mbid group, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"SELECT {RelationColumns} FROM catalog.relation r WHERE r.to_id = @g AND r.type = 'member_of' ORDER BY r.begin_year NULLS FIRST, r.id");
+        command.Parameters.AddWithValue("g", group.Value);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var list = new List<Relation>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(CatalogMapping.Relation(reader, 0));
+        return list;
+    }
+
+    internal static async Task<IReadOnlyList<Artist>> ReadArtistsAsync(NpgsqlConnection connection, Guid[] ids, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand($"SELECT {ArtistColumns} FROM catalog.artist a WHERE a.mbid = ANY(@ids) ORDER BY a.mbid", connection);
+        command.Parameters.AddWithValue("ids", ids);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var list = new List<Artist>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) list.Add(CatalogMapping.Artist(reader, 0));
+        return list;
+    }
+
+    internal static RelationType RelationTypeOf(string wire) => Enum.GetValues<RelationType>().Single(t => t.WireName() == wire);
+}
