@@ -1,0 +1,7 @@
+# Line endings are LF everywhere (Linux containers, shell scripts, byte-identical generated contracts; NFR-03).
+* text=auto eol=lf
+*.sh  text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
