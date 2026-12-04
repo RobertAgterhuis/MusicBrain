@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { trustedClientIp, trustedProxyHops } from "@/lib/client-ip";
+import { trustedClientIp } from "@/lib/client-ip";
+import { assertProxyConfig, trustedProxyHops } from "@/lib/proxy-config";
 
 describe("trustedProxyHops", () => {
   it("defaults to 0 and rejects anything but a single digit", () => {
@@ -28,5 +29,14 @@ describe("trustedClientIp (NFR-05)", () => {
     expect(trustedClientIp("evil, not-an-ip", 1)).toBeNull();
     expect(trustedClientIp(null, 1)).toBeNull();
     expect(trustedClientIp(`${"1.1.1.1,".repeat(80)}2.2.2.2`, 1)).toBeNull();
+  });
+});
+
+describe("assertProxyConfig", () => {
+  it("requires an explicit, valid value in production only", () => {
+    expect(() => assertProxyConfig({ NODE_ENV: "production" })).toThrow(/SONSTELLATION_TRUSTED_PROXY_HOPS/);
+    expect(() => assertProxyConfig({ NODE_ENV: "production", SONSTELLATION_TRUSTED_PROXY_HOPS: "x" })).toThrow();
+    expect(() => assertProxyConfig({ NODE_ENV: "production", SONSTELLATION_TRUSTED_PROXY_HOPS: "0" })).not.toThrow();
+    expect(() => assertProxyConfig({ NODE_ENV: "development" })).not.toThrow();
   });
 });

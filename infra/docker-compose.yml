@@ -102,6 +102,8 @@ services:
       <<: *otel-env
       OTEL_SERVICE_NAME: sonstellation-web
       SONSTELLATION_API_URL: http://api:8080
+      # Local stack: the browser talks to Next.js directly, one user (NFR-05; set to the real hop count behind an edge proxy).
+      SONSTELLATION_TRUSTED_PROXY_HOPS: "0"
       AUTH_URL: http://localhost:3000
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       AUTH_KEYCLOAK_ID: sonstellation-web

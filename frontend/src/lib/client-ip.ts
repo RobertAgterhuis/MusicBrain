@@ -3,16 +3,12 @@
 // which the caller can fill with anything to pick a fresh rate-limit partition per request.
 //
 // SONSTELLATION_TRUSTED_PROXY_HOPS = the number of reverse proxies in front of Next.js that each append the peer they saw (default 0).
-// 0 → no trusted proxy: nothing is forwarded and the API counts the web tier as one client (safe default; set it behind a real edge).
+// 0 → no trusted proxy: nothing is forwarded and the API counts the web tier as ONE client — fine for a single local user, but in a
+//     shared deployment one visitor could exhaust everyone's budget. Production therefore refuses to start unless the value is set
+//     explicitly (assertProxyConfig, called at server start), so "0" is always a conscious choice.
 // n → the n-th entry from the right is the address the outermost trusted proxy saw; everything left of it is caller-supplied and ignored.
 import { isIP } from "node:net";
-
-const MAX_HOPS = 5;
-
-export function trustedProxyHops(raw: string | undefined = process.env.SONSTELLATION_TRUSTED_PROXY_HOPS): number {
-  if (!raw || !/^\d$/.test(raw)) return 0;
-  return Math.min(Number(raw), MAX_HOPS);
-}
+import { trustedProxyHops } from "@/lib/proxy-config";
 
 /** The client address determined by the trusted proxy chain, or null when there is none or it is not a plain IP. */
 export function trustedClientIp(xff: string | null, hops: number = trustedProxyHops()): string | null {
