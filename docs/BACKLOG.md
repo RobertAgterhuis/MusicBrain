@@ -32,3 +32,14 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Fixture compression per ADR 0014 §10 | Slice 1.2 | Fixtures are plain COPY files + MANIFEST today (≈ 4 MB) |
 | Wikidata membership dates (P463 + P580/P582) to fill RK-17 gaps | RK-17 | Own source/licence row per relation, never overwriting MusicBrainz |
 | Wikipedia bios beyond the top-N most prominent artists (on-demand fetch with cache) | Slice 1.3 | Phase 1 fetches the top N by prominence into a snapshot |
+
+## Frontend (found during Phase 1)
+
+| Item | Origin | Note |
+|---|---|---|
+| Nonce-based CSP (`script-src 'nonce-…' 'strict-dynamic'`) via `proxy.ts`, dropping `'unsafe-inline'` | NFR-05, `next.config.ts` comment | Artist pages are already dynamic; the landing would become dynamic too |
+| Favicon and app icons | Slice 1.6 | `frontend/public/` is empty; every page logs a `/favicon.ico` 404 |
+| Keyboard access to edges (focus an edge, open its hover card) | FR-014, slice 1.6 | Today edges are mouse-only in the sky; the list view carries the same facts |
+| Keyboard order by graph adjacency instead of clockwise angle | Slice 1.6 | Clockwise is deterministic and simple; adjacency may suit dense skies better |
+| Introduce TanStack Query / Zustand (ADR 0005) when client-side server state appears | Slice 1.6 | Not needed yet: SSR passes the neighbourhood; the typeahead uses a plain abortable fetch |
+| Run the e2e job in CI against a fixture-backed API | ADR 0013 | Playwright journeys need the API with data; CI has no dump (D-11) |

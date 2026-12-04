@@ -8,25 +8,34 @@
     "start": "next start",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@opentelemetry/api": "1.9.0",
     "@sonstellation/api-client": "0.1.0",
     "@sonstellation/design-tokens": "0.1.0",
     "@vercel/otel": "2.3.0",
-    "@opentelemetry/api": "1.9.0",
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
     "next": "16.5.0",
     "next-intl": "4.16.3",
+    "nuqs": "2.10.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
     "eslint": "10.16.0",
     "eslint-config-next": "16.5.0",
+    "graphology-types": "0.24.8",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "vitest": "5.1.2"

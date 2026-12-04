@@ -1,0 +1,53 @@
+// FR-011 / FR-010 / FR-013 / FR-003: graph model and relation grouping.
+import { describe, expect, it } from "vitest";
+import { connectedCount, groupRelations, hiddenCounts } from "@/lib/relations";
+import { CLUSTER_PREFIX, toSkyGraph, TRAIL_EDGE_ID } from "@/sky/graph-model";
+import { centre, DOUG, DREAM_THEATER, KINGS_X, neighborhood, TY } from "./fixtures/neighborhood";
+
+describe("toSkyGraph", () => {
+  it("styles edges by type and hides credits outside the credits lens", () => {
+    const people = toSkyGraph({ centre, neighborhood, lens: "people", previous: null });
+    expect(people.edges.find((e) => e.id === "e1")?.style).toBe("solid");
+    expect(people.edges.find((e) => e.id === "e4")?.style).toBe("branching");
+    expect(people.edges.some((e) => e.type === "credit")).toBe(false);
+    const credits = toSkyGraph({ centre, neighborhood, lens: "credits", previous: null });
+    expect(credits.edges.find((e) => e.type === "credit")?.style).toBe("thin");
+  });
+
+  it("adds a +N more cluster node per hidden relation type", () => {
+    const g = toSkyGraph({ centre, neighborhood, lens: "people", previous: null });
+    const cluster = g.nodes.find((n) => n.id === `${CLUSTER_PREFIX}collaboration`);
+    expect(cluster?.cluster).toEqual({ relationType: "collaboration", hiddenCount: 23 });
+  });
+
+  it("marks the previous centre and draws the golden trail to it", () => {
+    const g = toSkyGraph({ centre, neighborhood, lens: "people", previous: { mbid: TY, name: "Ty Tabor" } });
+    expect(g.nodes.find((n) => n.id === TY)?.role).toBe("previous");
+    expect(g.edges.find((e) => e.id === TRAIL_EDGE_ID)).toMatchObject({ from: TY, to: KINGS_X, style: "trail" });
+  });
+
+  it("adds the previous centre as a ghost star when it is not in the neighbourhood", () => {
+    const g = toSkyGraph({ centre, neighborhood, lens: "people", previous: { mbid: DREAM_THEATER, name: "Dream Theater" } });
+    expect(g.nodes.find((n) => n.id === DREAM_THEATER)).toMatchObject({ role: "previous", label: "Dream Theater" });
+  });
+});
+
+describe("groupRelations", () => {
+  it("groups edges touching the centre by type and direction, members first", () => {
+    const groups = groupRelations(neighborhood, KINGS_X);
+    expect(groups.map((g) => g.key)).toEqual(["member_of_in", "side_project_in", "credit_in"]);
+    const members = groups[0]!.rows.map((r) => r.other.name);
+    expect(members).toEqual(["Doug Pinnick", "Ty Tabor", "Jerry Gaskill"]);
+    expect(connectedCount(groups)).toBe(5);
+  });
+
+  it("uses the outgoing direction from a person's point of view", () => {
+    const groups = groupRelations(neighborhood, DOUG);
+    expect(groups.map((g) => g.key)).toEqual(["member_of_out"]);
+    expect(groups[0]!.rows.map((r) => r.other.name)).toEqual(["King’s X", "KXM"]);
+  });
+
+  it("reports hidden counts", () => {
+    expect(hiddenCounts(neighborhood)).toEqual([{ type: "collaboration", count: 23 }]);
+  });
+});

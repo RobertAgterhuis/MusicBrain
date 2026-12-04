@@ -1,0 +1,256 @@
+"use client";
+
+// Hydrates the server-rendered artist page into the sky (ADR 0016). The layout runs in a worker (seeded, NFR-02); three.js is a
+// dynamically imported chunk loaded after the page is idle, so the LCP stays the SSR content. Keyboard navigation, the live region
+// and the edge hover card (FR-014) are React; drawing, picking and labels are behind the SkyRenderer port.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { Dots } from "@/components/Dots";
+import { useRouter } from "@/i18n/navigation";
+import { confidenceDisplay, formatPeriodDetail, licence, sourceName } from "@/lib/format";
+import { knownType } from "@/lib/relations";
+import { primaryTypeOf } from "@/sky/graph-model";
+import { runLayout } from "@/sky/layout-client";
+import { keyboardOrder, webglAvailable, type SkyGraph, type SkyLayout, type SkyRenderer, type SkyTier } from "@/sky/port";
+import { artistHref, trailAfterTravel, type Lens } from "@/state/url-state";
+
+type Phase = "layout" | "loading" | "ready" | "unavailable";
+
+export interface SkyHostProps {
+  graph: SkyGraph;
+  seed: number;
+  lens: Lens;
+  trail: string[];
+  centreName: string;
+}
+
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) {
+  const t = useTranslations("sky");
+  const tr = useTranslations("relations");
+  const te = useTranslations("edge");
+  const tp = useTranslations("period");
+  const locale = useLocale();
+  const router = useRouter();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<SkyRenderer | null>(null);
+  const [phase, setPhase] = useState<Phase>("layout");
+  const [layout, setLayout] = useState<SkyLayout | null>(null);
+  const [tier, setTier] = useState<SkyTier | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null);
+
+  const order = useMemo(() => (layout ? keyboardOrder(graph, layout) : []), [graph, layout]);
+  const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+  const edgeById = useMemo(() => new Map(graph.edges.map((e) => [e.id, e])), [graph]);
+
+  const doTravel = (id: string) => {
+    const node = nodeById.get(id);
+    if (!node || node.role === "cluster" || id === graph.centre) return;
+    const go = () => router.push(artistHref(id, { lens, trail: trailAfterTravel(trail, graph.centre, id) }));
+    const r = rendererRef.current;
+    if (r) void r.travelTo(id).then(go);
+    else go();
+  };
+
+  const clusterLabel = (relationType: string, count: number) => {
+    const type = knownType(relationType);
+    return tr(`cluster.${type}`, { count });
+  };
+  // Latest callbacks for listeners registered once inside the renderer effect.
+  const travel = useRef(doTravel);
+  const labelRef = useRef(clusterLabel);
+  useLayoutEffect(() => {
+    travel.current = doTravel;
+    labelRef.current = clusterLabel;
+  });
+  const cameFrom = t("cameFrom");
+
+  // 1. Layout in the worker (independent of WebGL, so the determinism hook works everywhere).
+  useEffect(() => {
+    let cancelled = false;
+    runLayout(graph, seed).then((l) => {
+      if (!cancelled) setLayout(l);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [graph, seed]);
+
+  // 2. Renderer: lazily imported once the layout is known and the page is idle.
+  useEffect(() => {
+    if (!layout || !hostRef.current) return;
+    const host = hostRef.current;
+    let disposed = false;
+    const mq = window.matchMedia(reducedMotionQuery);
+    const tierNow = (): SkyTier => (mq.matches ? "static" : "full");
+    const start = async () => {
+      if (!webglAvailable()) {
+        setPhase("unavailable");
+        return;
+      }
+      setPhase("loading");
+      await new Promise<void>((resolve) => {
+        const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+        if (ric) ric(() => resolve(), { timeout: 800 });
+        else setTimeout(resolve, 0);
+      });
+      if (disposed) return;
+      try {
+        const { createThreeSkyRenderer } = await import("@/sky/three/three-sky-renderer");
+        if (disposed) return;
+        const renderer = createThreeSkyRenderer(host, {
+          tier: tierNow(),
+          labels: { cameFrom, more: (type, count) => labelRef.current(type, count) },
+        });
+        rendererRef.current = renderer;
+        renderer.on("select", ({ nodeId }) => travel.current(nodeId));
+        renderer.on("hover", ({ target }) => setHoverEdge(target?.kind === "edge" ? { id: target.id, x: target.x, y: target.y } : null));
+        renderer.on("focusChange", ({ nodeId }) => setFocused(nodeId));
+        renderer.setGraph(graph, layout);
+        setTier(tierNow());
+        setPhase("ready");
+      } catch {
+        setPhase("unavailable");
+      }
+    };
+    void start();
+    const onMotion = () => {
+      rendererRef.current?.setTier(tierNow());
+      setTier(tierNow());
+    };
+    mq.addEventListener("change", onMotion);
+    return () => {
+      disposed = true;
+      mq.removeEventListener("change", onMotion);
+      rendererRef.current?.dispose();
+      rendererRef.current = null;
+    };
+  }, [graph, layout, cameFrom]);
+
+  function move(next: string | null) {
+    rendererRef.current?.focus(next);
+    if (!rendererRef.current) setFocused(next);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (order.length === 0) return;
+    const i = focused ? order.indexOf(focused) : -1;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        move(order[(i + 1) % order.length] ?? null);
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        move(order[(i - 1 + order.length) % order.length] ?? null);
+        break;
+      case "Home":
+        move(order[0] ?? null);
+        break;
+      case "End":
+        move(order[order.length - 1] ?? null);
+        break;
+      case "Enter":
+        if (focused) doTravel(focused);
+        break;
+      case "Escape":
+        move(null);
+        hostRef.current?.blur();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  const focusedNode = focused ? nodeById.get(focused) : undefined;
+  const announce = !focusedNode
+    ? ""
+    : focusedNode.id === graph.centre
+      ? t("focusCentre", { name: focusedNode.label })
+      : focusedNode.cluster
+        ? t("focusCluster", { label: clusterLabel(focusedNode.cluster.relationType, focusedNode.cluster.hiddenCount) })
+        : t("focusNode", {
+            name: focusedNode.label,
+            relation:
+              focusedNode.role === "previous"
+                ? cameFrom.toLowerCase()
+                : tr(`type.${knownType(primaryTypeOf(graph, focusedNode.id) ?? "other")}`),
+          });
+
+  const edge = hoverEdge ? edgeById.get(hoverEdge.id) : undefined;
+  const words = { present: tp("present"), unknown: tp("unknown") };
+
+  return (
+    <div className="absolute inset-0">
+      <div
+        ref={hostRef}
+        className="sky-host"
+        tabIndex={0}
+        role="application"
+        aria-roledescription="constellation"
+        aria-label={t("label", { name: centreName })}
+        aria-describedby="sky-live"
+        onKeyDown={onKeyDown}
+        onFocus={() => {
+          if (!focused && order[0]) move(order[0]);
+        }}
+        data-testid="sky"
+        data-layout-hash={layout?.hash ?? ""}
+        data-sky-phase={phase}
+        data-sky-tier={tier ?? ""}
+        data-focused={focused ?? ""}
+      />
+      <div id="sky-live" role="status" aria-live="polite" className="sr-only">
+        {announce}
+      </div>
+      {phase === "unavailable" ? (
+        <p className="absolute bottom-24 left-1/2 max-w-md -translate-x-1/2 rounded-card glass px-4 py-3 text-center text-small text-text-secondary">
+          {t("unavailable")}
+        </p>
+      ) : phase !== "ready" ? (
+        <p className="pointer-events-none absolute bottom-24 left-1/2 -translate-x-1/2 text-caption text-text-muted" aria-hidden="true">
+          {t("loading")}
+        </p>
+      ) : null}
+      {edge && hoverEdge ? (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 w-64 rounded-card glass bg-sky-900/80 p-3 text-small shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
+          style={{ left: Math.max(8, hoverEdge.x + 14), top: Math.max(8, hoverEdge.y + 14) }}
+          data-testid="edge-card"
+        >
+          <p className="font-semibold text-text-primary">
+            {tr(`type.${knownType(edge.type)}`)}
+            {edge.derived ? (
+              <span className="ml-2 rounded-chip border border-glass-border px-1.5 text-caption text-text-secondary">{tr("derived")}</span>
+            ) : null}
+          </p>
+          <p className="mt-0.5 text-caption text-text-secondary">
+            {nodeById.get(edge.from)?.label} → {nodeById.get(edge.to)?.label}
+          </p>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption">
+            {edge.role ? (
+              <>
+                <dt className="text-text-muted">{te("role")}</dt>
+                <dd className="text-text-secondary">{edge.role}</dd>
+              </>
+            ) : null}
+            <dt className="text-text-muted">{te("period")}</dt>
+            <dd className="tabular text-text-secondary">{formatPeriodDetail(locale, edge.period, words) || te("allYears")}</dd>
+            <dt className="text-text-muted">{te("source")}</dt>
+            <dd className="text-text-secondary">
+              {sourceName(edge.source) ?? tr("derivedFrom")} · {licence(edge.license)?.label ?? tr("termsOfUse")}
+            </dd>
+            <dt className="text-text-muted">{te("confidence")}</dt>
+            <dd className="text-text-secondary">
+              <Dots value={edge.confidence} /> {tr(`confidence.${confidenceDisplay(edge.confidence).level}`)}
+            </dd>
+          </dl>
+        </div>
+      ) : null}
+    </div>
+  );
+}

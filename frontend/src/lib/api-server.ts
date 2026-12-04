@@ -1,0 +1,52 @@
+// Server-side access to the Sonstellation API (ADR 0010): only through the generated client, base URL from the environment.
+// Imported by server components and route handlers only; the browser reaches the API through the BFF routes under /api.
+import { cache } from "react";
+import { createSonstellationClient, type components } from "@sonstellation/api-client";
+import type { Lens } from "@/state/url-state";
+
+export type ArtistDetail = components["schemas"]["ArtistDetailDto"];
+export type Neighborhood = components["schemas"]["NeighborhoodResponse"];
+export type ArtistSummary = components["schemas"]["ArtistSummaryDto"];
+export type Relation = components["schemas"]["RelationDto"];
+export type SearchResponse = components["schemas"]["SearchResponse"];
+
+/** SONSTELLATION_API_URL, e.g. http://localhost:8080 (see .env.example). Fails loudly when missing: no silent default. */
+export function apiBaseUrl(): string {
+  const url = process.env.SONSTELLATION_API_URL;
+  if (!url) throw new Error("SONSTELLATION_API_URL is not set (see .env.example).");
+  return url;
+}
+
+export function apiClient() {
+  return createSonstellationClient({ baseUrl: apiBaseUrl(), cache: "no-store" });
+}
+
+export class UpstreamError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "UpstreamError";
+  }
+}
+
+/** The artist detail, or null when the API says 404. Deduplicated per request (page + generateMetadata + breadcrumbs). */
+export const getArtist = cache(async (mbid: string, lang: string): Promise<ArtistDetail | null> => {
+  const { data, response } = await apiClient().GET("/api/v1/artists/{mbid}", {
+    params: { path: { mbid }, query: { lang } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET artist ${mbid} failed with ${response.status}`);
+  return data;
+});
+
+/** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), or null when the API says 404. */
+export const getNeighborhood = cache(async (mbid: string, lens: Lens): Promise<Neighborhood | null> => {
+  const { data, response } = await apiClient().GET("/api/v1/artists/{mbid}/neighborhood", {
+    params: { path: { mbid }, query: { depth: 1, lens } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
+  return data;
+});

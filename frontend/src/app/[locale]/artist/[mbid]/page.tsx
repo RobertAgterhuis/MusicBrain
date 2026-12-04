@@ -1,0 +1,266 @@
+// Artist page (FR-003, FR-010–FR-015, FR-042, FR-070, FR-100): server-rendered and indexable (name, bio with attribution,
+// key relations, sources), then hydrated into the sky. The centre is in the path; lens and trail in the query.
+import type { Metadata } from "next";
+import { hasLocale } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { RelationsTable } from "@/components/artist/RelationsTable";
+import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
+import { SearchBox } from "@/components/SearchBox";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SkyHost } from "@/components/sky/SkyHost";
+import { routing } from "@/i18n/routing";
+import { getArtist, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
+import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format";
+import { genreColour, genreFamily } from "@/lib/genre";
+import { connectedCount, groupRelations, hiddenCounts } from "@/lib/relations";
+import { toSkyGraph } from "@/sky/graph-model";
+import { artistHref, layoutSeed, loadArtistView, normaliseMbid } from "@/state/url-state";
+
+type Params = Promise<{ locale: string; mbid: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export const dynamic = "force-dynamic";
+
+async function resolve(params: Params) {
+  const { locale, mbid: raw } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  const mbid = normaliseMbid(raw);
+  if (!mbid) notFound();
+  return { locale, mbid };
+}
+
+export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: SearchParams }): Promise<Metadata> {
+  const { locale, mbid } = await resolve(params);
+  const { lens } = await loadArtistView(searchParams);
+  const detail = await getArtist(mbid, locale);
+  if (!detail) return {};
+  const t = await getTranslations({ locale, namespace: "artist" });
+  const tk = await getTranslations({ locale, namespace: "kind" });
+  const a = detail.artist;
+  const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
+  const path = (l: string) => `/${l}${artistHref(mbid, { lens })}`;
+  return {
+    title: t("metaTitle", { name: a.name }),
+    description:
+      detail.bio?.text.slice(0, 200) ?? t("metaDescription", { name: a.name, kind: kind.toLowerCase(), origin: detail.origin ?? "none" }),
+    alternates: {
+      canonical: path(locale),
+      languages: Object.fromEntries(routing.locales.map((l) => [localeTag(l), path(l)])),
+    },
+    openGraph: { title: a.name, type: "profile" },
+  };
+}
+
+/** Names for the breadcrumbs: from the neighbourhood when present, otherwise from the API (cached per request). */
+async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
+  const known = new Map(hood.nodes.map((n) => [n.mbid.toLowerCase(), n.name]));
+  const names = await Promise.all(
+    trail.map(async (id) => known.get(id) ?? (await getArtist(id, locale).catch(() => null))?.artist.name ?? null),
+  );
+  return trail.flatMap((mbid, i) => (names[i] ? [{ mbid, name: names[i] }] : []));
+}
+
+export default async function ArtistPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const { locale, mbid } = await resolve(params);
+  setRequestLocale(locale);
+  const { lens, trail: rawTrail } = await loadArtistView(searchParams);
+  const trail = rawTrail.filter((id) => id !== mbid);
+  const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens)]);
+  if (!detail || !hood) notFound();
+  const crumbs = await crumbsFor(trail, hood, locale);
+  const previous = crumbs.at(-1) ?? null;
+
+  const t = await getTranslations("artist");
+  const tk = await getTranslations("kind");
+  const tg = await getTranslations("genre");
+  const tp = await getTranslations("period");
+  const ts = await getTranslations("nav");
+  const a = detail.artist;
+  const groups = groupRelations(hood, mbid);
+  const hidden = hiddenCounts(hood);
+  const graph = toSkyGraph({ centre: a, neighborhood: hood, lens, previous });
+  const seed = layoutSeed(mbid, lens, hood.dataVersion);
+  const family = genreFamily(a.genreFamily);
+  const colour = genreColour(a.genreFamily);
+  const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
+  const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
+  const currentHref = artistHref(mbid, { lens, trail });
+
+  return (
+    <div className="min-h-screen bg-sky-950">
+      <SiteHeader href={currentHref} locale={locale}>
+        <SearchBox variant="bar" />
+        <LensSwitch mbid={mbid} lens={lens} trail={trail} />
+      </SiteHeader>
+      <main id="main">
+        <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
+          <SkyHost graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} />
+          <div className="pointer-events-none absolute left-6 top-6 max-w-[560px] lg:left-8">
+            <p className="eyebrow text-text-secondary tabular">
+              {kind}
+              {years ? ` · ${years}` : ""}
+            </p>
+            <h1
+              id="artist-name"
+              className="mt-2 font-display text-[clamp(44px,6vw,72px)] leading-[1.02] text-text-primary"
+              style={{ textShadow: `0 0 36px ${colour}55` }}
+            >
+              {a.name}
+            </h1>
+            {a.disambiguation ? <p className="mt-1 text-small text-text-secondary">{a.disambiguation}</p> : null}
+            <p className="mt-3 text-body text-text-secondary">
+              {detail.origin ? <span>{detail.origin} · </span> : null}
+              <span style={{ color: colour }}>{tg(family)}</span>
+            </p>
+            <p className="mt-1 text-small text-text-muted tabular">{t("connectionsCount", { count: connectedCount(groups) })}</p>
+            <a
+              href="#connections"
+              className="pointer-events-auto mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
+            >
+              {ts("skipToConnections")}
+            </a>
+          </div>
+          <div className="pointer-events-none absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4 lg:left-8 lg:right-8">
+            <Breadcrumbs crumbs={crumbs} current={a.name} lens={lens} />
+            <div className="ml-auto">
+              <EdgeLegend />
+            </div>
+          </div>
+        </section>
+
+        <div className="mx-auto grid max-w-[1400px] gap-6 px-6 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
+          <div className="flex flex-col gap-6">
+            <About detail={detail} />
+            <Sources detail={detail} />
+          </div>
+          <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+async function About({ detail }: { detail: ArtistDetail }) {
+  const t = await getTranslations("artist");
+  const bio = detail.bio;
+  const lic = bio ? licence(bio.attribution.license) : null;
+  return (
+    <section aria-labelledby="about-title" className="rounded-panel glass p-6 lg:p-8">
+      <h2 id="about-title" className="eyebrow text-text-muted">
+        {t("about")}
+      </h2>
+      {bio ? (
+        <>
+          <p
+            className="mt-3 text-[17px] leading-relaxed text-text-primary"
+            lang={bio.language === "nl" ? "nl-NL" : bio.language === "en" ? "en" : bio.language}
+          >
+            {bio.text}
+          </p>
+          <p className="mt-3 text-caption text-text-muted">
+            {t("bioAttribution", {
+              source: sourceName(bio.attribution.source) ?? bio.attribution.source,
+              licence: lic?.label ?? bio.attribution.license,
+              revision: bio.revisionId,
+            })}
+            {bio.attribution.url ? (
+              <>
+                {" · "}
+                <a href={bio.attribution.url} rel="noopener" className="underline hover:text-text-secondary">
+                  {t("revisionLink")}
+                </a>
+              </>
+            ) : null}
+            {lic ? (
+              <>
+                {" · "}
+                <a href={lic.url} rel="license noopener" className="underline hover:text-text-secondary">
+                  {t("licenceLink")}
+                </a>
+              </>
+            ) : null}
+          </p>
+        </>
+      ) : (
+        <p className="mt-3 text-body text-text-secondary">{t("noBio")}</p>
+      )}
+      {detail.genres.length > 0 ? (
+        <>
+          <h3 className="eyebrow mt-6 text-text-muted">{t("genres")}</h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {detail.genres.map((g) => (
+              <li key={g} className="rounded-chip border border-glass-border px-2 py-0.5 text-caption text-text-secondary">
+                {g}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/** Attribution per fact category (FR-042, NFR-07), exactly as the API's licence policy returns it. */
+async function Sources({ detail }: { detail: ArtistDetail }) {
+  const t = await getTranslations("artist");
+  return (
+    <section aria-labelledby="sources-title" className="rounded-panel glass p-6 lg:p-8">
+      <h2 id="sources-title" className="eyebrow text-text-muted">
+        {t("sources")}
+      </h2>
+      <p className="mt-2 text-small text-text-secondary">{t("sourcesIntro")}</p>
+      <ul className="mt-3 flex flex-col gap-2 text-small">
+        {detail.attributions.map((attr) => {
+          const lic = licence(attr.license);
+          return (
+            <li key={`${attr.source}-${attr.license}-${attr.url ?? ""}`} className="text-text-secondary">
+              {attr.url ? (
+                <a href={attr.url} rel="noopener" className="underline hover:text-text-primary">
+                  {attr.text}
+                </a>
+              ) : (
+                attr.text
+              )}
+              {lic ? (
+                <>
+                  {" "}
+                  <a href={lic.url} rel="license noopener" className="text-caption text-text-muted underline">
+                    {lic.label}
+                  </a>
+                </>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {detail.links.length > 0 ? (
+        <>
+          <h3 className="eyebrow mt-6 text-text-muted">{t("links")}</h3>
+          <ul className="mt-2 flex flex-wrap gap-2 text-caption">
+            {detail.links.map((l) => (
+              <li key={l.url}>
+                <a
+                  href={l.url}
+                  rel="noopener nofollow"
+                  className="rounded-chip border border-glass-border px-2 py-0.5 text-text-secondary hover:text-text-primary"
+                >
+                  {hostOf(l.url)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <p className="mt-4 text-caption text-text-muted">{t("dataVersion", { version: detail.dataVersion })}</p>
+    </section>
+  );
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}

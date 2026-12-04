@@ -1,0 +1,34 @@
+// Playwright + axe journeys (brief §7, ADR 0013). Needs the API with the full local dump (D-11):
+// SONSTELLATION_API_URL (default http://127.0.0.1:8080). Locally the Microsoft Edge channel is used (no bundled Chromium download);
+// set PW_CHANNEL= (empty) to use Playwright's Chromium, e.g. in CI.
+import { defineConfig, devices } from "@playwright/test";
+
+const port = Number(process.env.E2E_PORT ?? 3100);
+const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
+const channel = process.env.PW_CHANNEL ?? "msedge";
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"]],
+  outputDir: "./test-results",
+  use: {
+    baseURL,
+    ...devices["Desktop Edge"],
+    viewport: { width: 1440, height: 900 },
+    trace: "retain-on-failure",
+    ...(channel ? { channel } : {}),
+    launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] },
+  },
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: `npx next start -p ${port}`,
+        url: `${baseURL}/api/health`,
+        reuseExistingServer: true,
+        timeout: 120_000,
+        env: { SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL ?? "http://127.0.0.1:8080" },
+      },
+});

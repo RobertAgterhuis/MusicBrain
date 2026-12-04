@@ -1,11 +1,168 @@
 {
   "app": {
     "name": "Sonstellation",
-    "tagline": "Elke artiest is een ster. Elke verbinding is een verhaal."
+    "tagline": "Elke artiest een ster. Elke verbinding een verhaal."
   },
-  "skeleton": {
-    "title": "Sonstellation — skelet fase 0",
-    "body": "De interface wordt gebouwd na de ontwerpgate. Deze pagina bewijst alleen de build, de talen en de design tokens.",
-    "language": "Taal"
+  "nav": {
+    "home": "Sonstellation-startpagina",
+    "language": "Taal",
+    "skipToContent": "Naar de inhoud",
+    "skipToConnections": "Naar de lijst met verbindingen"
+  },
+  "landing": {
+    "eyebrow": "Elke artiest een ster · elke verbinding een verhaal",
+    "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
+    "factsFrom": "Feiten van",
+    "aiNote": "AI legt uit, verzint nooit."
+  },
+  "search": {
+    "label": "Zoek een artiest of band",
+    "placeholder": "Zoek een artiest of band…",
+    "hint": "↑↓ kiezen · Enter reizen · Esc sluiten",
+    "loading": "Zoeken…",
+    "results": "{count, plural, =0 {Geen artiesten gevonden} one {# artiest gevonden} other {# artiesten gevonden}}",
+    "error": "Zoeken lukt nu niet. Probeer het later opnieuw.",
+    "facts": "Feiten: MusicBrainz (CC0)"
+  },
+  "kind": {
+    "person": "Persoon",
+    "group": "Groep",
+    "orchestra": "Orkest",
+    "choir": "Koor",
+    "character": "Personage",
+    "other": "Artiest"
+  },
+  "genre": {
+    "rock": "Rock",
+    "metal": "Metal",
+    "punk": "Punk",
+    "pop": "Pop",
+    "electronic": "Elektronisch",
+    "hiphop": "Hiphop",
+    "jazz": "Jazz",
+    "blues": "Blues",
+    "soulrnb": "Soul / R&B",
+    "folk": "Folk",
+    "country": "Country",
+    "classical": "Klassiek",
+    "reggae": "Reggae",
+    "latin": "Latin",
+    "world": "Wereld",
+    "other": "Overig"
+  },
+  "period": {
+    "present": "heden",
+    "unknown": "?"
+  },
+  "lens": {
+    "label": "Lens",
+    "people": "Mensen",
+    "sound": "Klank",
+    "credits": "Credits"
+  },
+  "artist": {
+    "metaTitle": "{name} — verbindingen op Sonstellation",
+    "metaDescription": "{name}: {kind}{origin, select, none {} other { uit {origin}}}. Leden, zijprojecten en verwante artiesten, met bronnen.",
+    "origin": "Herkomst",
+    "genres": "Genres",
+    "about": "Over",
+    "noBio": "Voor deze artiest is nog geen biografie beschikbaar.",
+    "bioAttribution": "Tekst: {source} ({licence}), revisie {revision}",
+    "revisionLink": "bronrevisie",
+    "licenceLink": "licentie",
+    "connectionsCount": "{count, plural, =0 {geen verbindingen} one {# verbinding} other {# verbindingen}}",
+    "sources": "Bronnen",
+    "sourcesIntro": "Elk feit op deze pagina heeft een bron en een licentie.",
+    "openSource": "Openen op {source}",
+    "links": "Links",
+    "dataVersion": "Dataversie {version}"
+  },
+  "relations": {
+    "title": "Verbindingen",
+    "subtitle": "{count, plural, =0 {Geen verbindingen} one {# verbinding} other {# verbindingen}} · per soort",
+    "empty": "Voor deze lens zijn nog geen verbindingen bekend.",
+    "columnArtist": "Artiest",
+    "columnRole": "Rol",
+    "columnPeriod": "Periode",
+    "columnSource": "Bron",
+    "columnConfidence": "Betrouwbaarheid",
+    "keyboardHint": "↑↓ verplaatsen · Home/End · Enter reist naar die ster",
+    "moreHidden": "{count, plural, one {+# meer} other {+# meer}} niet getoond",
+    "group": {
+      "member_of_in": "Leden",
+      "member_of_out": "Lid van",
+      "side_project_in": "Zijprojecten",
+      "side_project_out": "Zijproject van",
+      "solo_project_in": "Soloproject van",
+      "solo_project_out": "Soloprojecten",
+      "collaboration_in": "Samenwerkingen",
+      "collaboration_out": "Samenwerkingen",
+      "featured_on_in": "Te gast bij",
+      "featured_on_out": "Gastartiesten",
+      "credit_in": "Credits",
+      "credit_out": "Credits",
+      "similar_to_in": "Klinkt als",
+      "similar_to_out": "Klinkt als",
+      "influenced_by_in": "Beïnvloedde",
+      "influenced_by_out": "Beïnvloed door",
+      "other_in": "Overige verbindingen",
+      "other_out": "Overige verbindingen"
+    },
+    "type": {
+      "member_of": "Lid van",
+      "side_project": "Zijproject",
+      "solo_project": "Soloproject",
+      "collaboration": "Samenwerking",
+      "featured_on": "Te gast op",
+      "credit": "Credit",
+      "similar_to": "Klinkt als",
+      "influenced_by": "Beïnvloed door",
+      "other": "Verbinding"
+    },
+    "cluster": {
+      "member_of": "{count, plural, one {+# lid meer} other {+# leden meer}}",
+      "side_project": "{count, plural, one {+# zijproject meer} other {+# zijprojecten meer}}",
+      "solo_project": "{count, plural, one {+# soloproject meer} other {+# soloprojecten meer}}",
+      "collaboration": "{count, plural, one {+# samenwerking meer} other {+# samenwerkingen meer}}",
+      "featured_on": "{count, plural, one {+# gastoptreden meer} other {+# gastoptredens meer}}",
+      "credit": "{count, plural, one {+# credit meer} other {+# credits meer}}",
+      "similar_to": "{count, plural, one {+# verwante klank meer} other {+# verwante klanken meer}}",
+      "influenced_by": "{count, plural, one {+# invloed meer} other {+# invloeden meer}}",
+      "other": "{count, plural, one {+# meer} other {+# meer}}"
+    },
+    "derived": "Afgeleid",
+    "derivedFrom": "afgeleid uit MusicBrainz-lidmaatschappen",
+    "confidence": {
+      "high": "hoog",
+      "medium": "gemiddeld",
+      "low": "laag",
+      "label": "Betrouwbaarheid: {level}"
+    },
+    "termsOfUse": "gebruiksvoorwaarden"
+  },
+  "sky": {
+    "label": "Sterrenbeeld van {name}. Gebruik de pijltjestoetsen om tussen artiesten te bewegen, Enter om te reizen, Escape om te verlaten.",
+    "loading": "De hemel licht op…",
+    "unavailable": "De hemel heeft WebGL nodig en deze browser biedt dat niet. De lijst met verbindingen hieronder toont dezelfde informatie.",
+    "cameFrom": "HIER KWAM JE VANDAAN",
+    "focusCentre": "{name}, het middelpunt",
+    "focusNode": "{name}, {relation}",
+    "focusCluster": "{label}",
+    "listView": "Lijstweergave",
+    "breadcrumbs": "Jouw spoor",
+    "current": "huidige artiest"
+  },
+  "edge": {
+    "title": "{type}",
+    "period": "Periode",
+    "source": "Bron",
+    "confidence": "Betrouwbaarheid",
+    "role": "Rol",
+    "allYears": "alle jaren"
+  },
+  "notFound": {
+    "title": "Deze ster staat niet aan onze hemel",
+    "body": "We konden die artiest niet vinden. Misschien is hij in MusicBrainz samengevoegd of verwijderd.",
+    "back": "Terug naar zoeken"
   }
 }

@@ -98,3 +98,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
    of member_of dated. **NFR-01 measured** with k6 (`perf/k6`): search p95 60 ms, neighbourhood p95 21 ms, after search-ranking-v2
    (ADR 0003 amendment: notable partial indexes; EF had silently merged unnamed indexes → migration `SearchIndexesNamed`).
    Open: real Wikimedia fetch needs a User-Agent contact URL from the user; slice 1.6 frontend (agent) in review.
+9. 2026-12-04 — Slice 1.6 (frontend, built by a sub-agent, reviewed): BFF routes, landing typeahead, SSR artist page `/[locale]/artist/[mbid]`
+   with the three.js sky behind the `SkyRenderer` port (lazy chunk, seeded layout in a worker, layout hash for NFR-02), list view (FR-100),
+   breadcrumbs (FR-015), lens toggle, URL state via nuqs (FR-070), reduced motion → static tier (FR-102). Verified: lint/typecheck,
+   Vitest 38 + 36, Playwright + axe 9/9 against the full-dump API, LCP local 224–636 ms. `API_BASE_URL` renamed `SONSTELLATION_API_URL`.
+   TanStack Query / Zustand deferred to when client-side server state appears (Claude, BACKLOG). Not verified: e2e in CI, 50 fps with
+   2,000 nodes, LCP under throttling.
+

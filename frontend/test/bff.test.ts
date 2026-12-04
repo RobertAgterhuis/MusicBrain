@@ -1,0 +1,56 @@
+// BFF boundary validation (search / neighbourhood routes).
+import { describe, expect, it } from "vitest";
+import { forwardHeaders, intParam, mapUpstreamStatus, searchText } from "@/lib/bff";
+import { confidenceDisplay, formatPartialDate, formatPeriodYears, licence } from "@/lib/format";
+
+describe("bff validation", () => {
+  it("accepts and trims search text, rejects empty and over-long input", () => {
+    expect(searchText("  King’s X ")).toBe("King’s X");
+    expect(searchText("a\u0000b")).toBe("a b");
+    expect(searchText("   ")).toBeNull();
+    expect(searchText(null)).toBeNull();
+    expect(searchText("x".repeat(101))).toBeNull();
+  });
+
+  it("parses bounded integers", () => {
+    expect(intParam(null, 1, 20, 8)).toBe(8);
+    expect(intParam("20", 1, 20, 8)).toBe(20);
+    expect(intParam("21", 1, 20, 8)).toBeNull();
+    expect(intParam("1.5", 1, 20, 8)).toBeNull();
+    expect(intParam("-1", 1, 20, 8)).toBeNull();
+  });
+
+  it("never leaks upstream server errors", () => {
+    expect(mapUpstreamStatus(404)).toBe(404);
+    expect(mapUpstreamStatus(304)).toBe(304);
+    expect(mapUpstreamStatus(500)).toBe(502);
+    expect(mapUpstreamStatus(501)).toBe(502);
+  });
+
+  it("forwards conditional and forwarding headers only", () => {
+    const req = new Request("https://x.test", { headers: { "If-None-Match": '"abc"', Cookie: "secret=1", "X-Forwarded-For": "1.2.3.4" } });
+    expect(forwardHeaders(req)).toEqual({ "If-None-Match": '"abc"', "X-Forwarded-For": "1.2.3.4" });
+  });
+});
+
+describe("locale formatting (D-06)", () => {
+  it("formats partial dates per locale", () => {
+    expect(formatPartialDate("en", "1979")).toBe("1979");
+    expect(formatPartialDate("en", "1950-09-03")).toBe("3 Sept 1950");
+    expect(formatPartialDate("nl", "1950-09-03")).toBe("3 sep 1950");
+  });
+
+  it("formats periods as years", () => {
+    const words = { present: "present", unknown: "?" };
+    expect(formatPeriodYears({ begin: "1985", end: null, ended: false }, words)).toBe("1985 – present");
+    expect(formatPeriodYears({ begin: "1997-01", end: "2000", ended: true }, words)).toBe("1997 – 2000");
+    expect(formatPeriodYears({ begin: null, end: null, ended: false }, words)).toBe("");
+  });
+
+  it("maps confidence and licences for display", () => {
+    expect(confidenceDisplay(1)).toEqual({ dots: 5, level: "high" });
+    expect(confidenceDisplay("0.5")).toEqual({ dots: 3, level: "low" });
+    expect(licence("CC0-1.0")?.label).toBe("CC0");
+    expect(licence("proprietary-terms")).toBeNull();
+  });
+});

@@ -3,7 +3,7 @@
 import createClient, { type Client, type ClientOptions } from "openapi-fetch";
 import type { paths } from "./schema";
 
-export type { paths } from "./schema";
+export type { components, paths } from "./schema";
 
 export interface SonstellationClientOptions extends Omit<ClientOptions, "baseUrl"> {
   /** Base URL of the API, e.g. http://localhost:8080 (the client appends /api/v1/... from the contract paths). */

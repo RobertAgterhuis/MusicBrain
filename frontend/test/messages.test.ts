@@ -9,7 +9,8 @@ const flatten = (t: Tree, prefix = ""): Record<string, string> =>
     const key = prefix ? `${prefix}.${k}` : k;
     return typeof v === "string" ? { ...acc, [key]: v } : { ...acc, ...flatten(v, key) };
   }, {});
-const placeholders = (s: string) => [...s.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort();
+// An ICU argument is `{name}` or `{name, type, ...}`; plural/select branch texts (`{No artists found}`) are not arguments.
+const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\s*[,}]/g)].map((m) => m[1]).sort();
 
 describe("message catalogues", () => {
   const e = flatten(en as Tree);
