@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 1 — Core exploration** (starting). Carried over from the Phase 0 gate: OQ-16 renderer spike (possible brief deviation),
+1. **Phase 1 — Core exploration** (in progress). Carried over from the Phase 0 gate:
    OQ-09/OQ-13 SLOs, OQ-10 genre licence, OQ-11 Spotify policy, OQ-12 terms, OQ-15 BPM source.
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -51,6 +51,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-15 | Stack | PostgreSQL (schema per module, RLS on `personal`) + Testcontainers; Next.js (App Router, TS strict) + ASP.NET Core API on .NET 10 (modular monolith); Playwright + axe | Deviates from kit rules 01/02/13 |
 | D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
 | D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
+| D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
 
 ## Requirements added after the brief
 
@@ -85,4 +86,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 5. 2026-12-04 — ⛔ Phase 0 gate report given to the user. Nothing committed (user commits on request; branch first, `main` has no commits).
 6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user ("fase 0 akkoord"). ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
    (CODEOWNERS). Committed on branch `phase-0-foundations`.
-
+7. 2026-12-04 — Phase 1, branch `phase-1-explore`. Slice 1.2 (MusicBrainz ingest) and 1.4 (search) committed: pipeline on the real fixture,
+   idempotent, search tests on real data. Found RK-17 (membership dates often missing in MB). Slice 1.1 spike done: user chose three.js
+   (D-18, ADR 0016 Accepted). Slice 1.5 in progress: search, artist and neighbourhood endpoints on Postgres (cap + clusters, ETag/304,
+   problem+json 404), URL safety gate (NFR-05), API tests on Testcontainers with the fixture.

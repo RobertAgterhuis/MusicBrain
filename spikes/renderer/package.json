@@ -1,0 +1,25 @@
+{
+  "name": "@sonstellation/spike-renderer",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Phase 1 slice 1.1 / OQ-16: Sigma v3 vs three.js under the v3 effects. Throwaway spike, not a workspace.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "measure": "node scripts/measure.mjs"
+  },
+  "dependencies": {
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "sigma": "3.0.3",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.65.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  }
+}

@@ -44,5 +44,5 @@ Questions that need an answer later; the phase in which they block is given. Ans
 | OQ-13 | SLO targets beyond the brief (ADR 0015): search p95 < 150 ms, narration first segment p95 < 3 s, availability 99.5 % | Phase 1 gate | Accept as proposed |
 | OQ-14 | SonarQube and Sigrid projects + tokens for the CI gates (ADR 0013) | Phase 1 | Jobs present but skipped until tokens exist |
 | OQ-15 | Source of tempo (BPM) for the beat-reactive star (D-17): AcousticBrainz dumps (CC0, frozen 2022), ListenBrainz, or none (then a gentle default pulse) | Phase 1 (embeds) | AcousticBrainz dump for recordings that have it; default pulse otherwise; ADR 0008 addendum |
-| OQ-16 | Renderer for v3: Sigma v3 with custom shaders vs three.js (react-three-fiber) — the latter deviates from the brief's Sigma.js | Phase 1 spike | Decide by benchmark; confirm the possible brief deviation at the Phase 0 gate |
+| OQ-16 | Renderer for v3: Sigma v3 with custom shaders vs three.js (react-three-fiber) — the latter deviates from the brief's Sigma.js | Phase 1 spike | **Closed 2026-12-04**: three.js chosen by the user (D-18, ADR 0016) |
 | OQ-08 | Shared maps: public link only, or also named users? (brief §9 excludes social features) | Phase 3 | Unguessable link only, revocable |

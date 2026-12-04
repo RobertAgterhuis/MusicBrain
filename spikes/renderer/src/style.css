@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 40% 40%, #1a1030 0%, #05070d 70%); overflow: hidden; }
+#stage { position: absolute; inset: 0; outline: none; }
+#stage:focus-visible { box-shadow: inset 0 0 0 2px #f5c66b; }
+#stage canvas { position: absolute; inset: 0; }
+.overlay { pointer-events: none; width: 100%; height: 100%; z-index: 5; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -1,0 +1,350 @@
+[
+  {
+    "id": "A-sigma-gpu",
+    "gpu": "dGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1231,
+    "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 8110,
+      "fps": 810.6,
+      "p50": 1.1,
+      "p95": 1.7,
+      "jsP50": 1,
+      "jsP95": 1.5
+    },
+    "x4": {
+      "frames": 5085,
+      "fps": 508.2,
+      "p50": 1.8,
+      "p95": 2.8,
+      "jsP50": 1.2,
+      "jsP95": 1.8
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "id": "A-sigma-cpu",
+    "gpu": "dGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1311,
+    "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 4515,
+      "fps": 451.2,
+      "p50": 2.1,
+      "p95": 2.9,
+      "jsP50": 2,
+      "jsP95": 2.6
+    },
+    "x4": {
+      "frames": 1029,
+      "fps": 103,
+      "p50": 9.3,
+      "p95": 12.7,
+      "jsP50": 8.5,
+      "jsP95": 11.4
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  },
+  {
+    "id": "B-three",
+    "gpu": "dGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1231,
+    "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 16298,
+      "fps": 1628.9,
+      "p50": 0.6,
+      "p95": 0.9,
+      "jsP50": 0.5,
+      "jsP95": 0.7
+    },
+    "x4": {
+      "frames": 6128,
+      "fps": 612,
+      "p50": 1.5,
+      "p95": 2.4,
+      "jsP50": 1,
+      "jsP95": 1.6
+    },
+    "hover": {
+      "target": 309,
+      "hovered": 309
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  },
+  {
+    "id": "A-sigma-gpu",
+    "gpu": "iGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1230,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 2408,
+      "fps": 240.7,
+      "p50": 4.1,
+      "p95": 5.4,
+      "jsP50": 3.9,
+      "jsP95": 5
+    },
+    "x4": {
+      "frames": 1665,
+      "fps": 166.4,
+      "p50": 5.8,
+      "p95": 8.1,
+      "jsP50": 4.5,
+      "jsP95": 6.2
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "id": "A-sigma-cpu",
+    "gpu": "iGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1346,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 1929,
+      "fps": 192.6,
+      "p50": 5.2,
+      "p95": 6.6,
+      "jsP50": 4.9,
+      "jsP95": 6.2
+    },
+    "x4": {
+      "frames": 664,
+      "fps": 66.5,
+      "p50": 14.3,
+      "p95": 32.5,
+      "jsP50": 13.1,
+      "jsP95": 17.6
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  },
+  {
+    "id": "B-three",
+    "gpu": "iGPU",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1276,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 3178,
+      "fps": 317.6,
+      "p50": 3,
+      "p95": 4.2,
+      "jsP50": 2.8,
+      "jsP95": 4
+    },
+    "x4": {
+      "frames": 2316,
+      "fps": 231.5,
+      "p50": 4.1,
+      "p95": 5.5,
+      "jsP50": 3.4,
+      "jsP95": 4.4
+    },
+    "hover": {
+      "target": 309,
+      "hovered": 309
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  },
+  {
+    "id": "A-sigma-gpu",
+    "gpu": "iGPU-dpr2",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1238,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 1166,
+      "fps": 116.5,
+      "p50": 7.6,
+      "p95": 13.2,
+      "jsP50": 7.4,
+      "jsP95": 12.8
+    },
+    "x4": {
+      "frames": 1120,
+      "fps": 112,
+      "p50": 8.7,
+      "p95": 10.5,
+      "jsP50": 7.4,
+      "jsP95": 8.9
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  },
+  {
+    "id": "A-sigma-cpu",
+    "gpu": "iGPU-dpr2",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1233,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 1474,
+      "fps": 147.4,
+      "p50": 6.7,
+      "p95": 7.9,
+      "jsP50": 6.5,
+      "jsP95": 7.6
+    },
+    "x4": {
+      "frames": 625,
+      "fps": 62.6,
+      "p50": 15.4,
+      "p95": 33,
+      "jsP50": 14.2,
+      "jsP95": 18.3
+    },
+    "hover": {
+      "target": 677,
+      "hovered": 677
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  },
+  {
+    "id": "B-three",
+    "gpu": "iGPU-dpr2",
+    "layoutHashes": [
+      "1eacc79d",
+      "1eacc79d"
+    ],
+    "layoutDeterministic": true,
+    "layoutMs": 1236,
+    "glRenderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "x1": {
+      "frames": 1262,
+      "fps": 126.1,
+      "p50": 7.7,
+      "p95": 9.3,
+      "jsP50": 7.5,
+      "jsP95": 9
+    },
+    "x4": {
+      "frames": 1075,
+      "fps": 107.5,
+      "p50": 9.1,
+      "p95": 10.7,
+      "jsP50": 8.2,
+      "jsP95": 9.4
+    },
+    "hover": {
+      "target": 309,
+      "hovered": 309
+    },
+    "hoverWorks": true,
+    "keyboardFocus": {
+      "focused": 501,
+      "active": "stage",
+      "live": "Artist DX"
+    },
+    "errors": []
+  }
+]

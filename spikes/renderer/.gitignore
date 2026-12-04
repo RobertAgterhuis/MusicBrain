@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Only the iGPU screenshots referenced by ADR 0016 are kept in git; the other runs are reproducible with scripts/shots.mjs.
+results/*-dGPU.png
+results/*-dpr2.png
+results/A-sigma-cpu-*.png

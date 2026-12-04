@@ -22,6 +22,7 @@ One file per significant decision: `docs/adr/NNNN-kebab-title.md`. An ADR is nev
 | [0013](0013-repository-and-ci.md) | Repository layout, tooling and CI quality gates | Accepted | D-10, NFR-03, §7 |
 | [0014](0014-ingest-pipelines.md) | Ingest: declarative, idempotent pipelines as a state machine | Accepted | R-03, kit rules 17/18 |
 | [0015](0015-observability.md) | Observability baseline: OpenTelemetry end-to-end | Accepted | NFR-04 |
+| [0016](0016-graph-renderer.md) | Graph renderer for v3: three.js (deviates from brief §6.2; supersedes ADR 0005 renderer part) | Accepted | D-17, OQ-16, NFR-01 |
 
 ## Template
 

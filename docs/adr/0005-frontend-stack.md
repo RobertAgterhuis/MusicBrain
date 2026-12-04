@@ -1,6 +1,6 @@
 # 0005 — Frontend stack: Next.js App Router, Sigma.js, TanStack Query, Zustand
 
-- **Status:** Accepted (Phase 0 gate, 2026-12-04)
+- **Status:** Accepted (Phase 0 gate, 2026-12-04); **renderer part superseded by [ADR 0016](0016-graph-renderer.md)** (three.js, D-18)
 - **Date:** 2026-12-04
 - **Decision makers:** the user (product owner), Claude (proposal)
 - **Related:** D-06, D-12, D-14, D-15; FR-001…FR-015, FR-040…FR-042, FR-070, FR-100…FR-102; NFR-01, NFR-02; brief §6.2; ADR 0006, 0010, 0012; kit rules 01, 07, 13, 21 (adapted, see `docs/fabricsuite-kit-summary.md`)
