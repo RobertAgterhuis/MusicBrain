@@ -1,0 +1,33 @@
+{
+  "measuredAt": "2026-12-04T22:46:04.920Z",
+  "rows": [
+    {
+      "profile": "desktop",
+      "page": "landing",
+      "medianMs": 100,
+      "worstMs": 536,
+      "pass": true
+    },
+    {
+      "profile": "desktop",
+      "page": "artist",
+      "medianMs": 140,
+      "worstMs": 2272,
+      "pass": true
+    },
+    {
+      "profile": "mobile-slow4g-cpu4x",
+      "page": "landing",
+      "medianMs": 784,
+      "worstMs": 784,
+      "pass": true
+    },
+    {
+      "profile": "mobile-slow4g-cpu4x",
+      "page": "artist",
+      "medianMs": 852,
+      "worstMs": 872,
+      "pass": true
+    }
+  ]
+}
