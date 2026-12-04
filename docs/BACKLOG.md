@@ -43,4 +43,5 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Keyboard access to edges (focus an edge, open its hover card) | FR-014, slice 1.6 | Today edges are mouse-only in the sky; the list view carries the same facts |
 | Keyboard order by graph adjacency instead of clockwise angle | Slice 1.6 | Clockwise is deterministic and simple; adjacency may suit dense skies better |
 | Introduce TanStack Query / Zustand (ADR 0005) when client-side server state appears | Slice 1.6 | Not needed yet: SSR passes the neighbourhood; the typeahead uses a plain abortable fetch |
+| Run Schemathesis (`contracts/tests/schemathesis.sh`) in CI against a fixture-backed API, and widen it to each operation as its phase lands | ADR 0013, slice 1.7 | Runs locally against the full-dump API today (256 cases, 0 failures) |
 | Run the e2e job in CI against a fixture-backed API | ADR 0013 | Playwright journeys need the API with data; CI has no dump (D-11) |

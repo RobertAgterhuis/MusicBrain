@@ -463,7 +463,7 @@ export interface operations {
                 /** @description The text typed so far, e.g. "King's X". */
                 q: string;
                 /** @description Maximum number of hits (1–20). */
-                limit?: number | string;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -582,15 +582,15 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 1 or 2 hops. */
-                depth?: number | string;
+                depth?: number;
                 /** @description Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default. */
                 types?: string;
                 /** @description people (default), sound or credits. */
                 lens?: string;
                 /** @description Year (1000–2100) for the time slider, e.g. 1994. */
-                at?: number | string;
+                at?: number;
                 /** @description Node cap per expansion (1–200). */
-                limit?: number | string;
+                limit?: number;
             };
             header?: never;
             path: {
@@ -811,7 +811,7 @@ export interface operations {
                 /** @description MBID of the current centre. */
                 from: string;
                 /** @description Seed from the URL, e.g. 1979. */
-                seed: number | string;
+                seed: number;
             };
             header?: never;
             path?: never;

@@ -127,6 +127,8 @@ internal static class FixturePath
 
     public static string Wikimedia { get; } = Path.Combine(RepoRoot(), "ingest", "fixtures", "wikimedia", "synthetic-v1");
 
+    public static string OpenApi { get; } = Path.Combine(RepoRoot(), "contracts", "openapi.json");
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

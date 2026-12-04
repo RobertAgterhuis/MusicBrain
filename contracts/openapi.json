@@ -20,6 +20,9 @@
             "description": "The text typed so far, e.g. \"King's X\".",
             "required": true,
             "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "\\S",
               "type": "string"
             }
           },
@@ -28,11 +31,9 @@
             "in": "query",
             "description": "Maximum number of hits (1–20).",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer",
               "format": "int32",
               "default": 10
             }
@@ -105,6 +106,7 @@
             "in": "query",
             "description": "Bio language: en (default) or nl; falls back to English.",
             "schema": {
+              "pattern": "^(en|nl)$",
               "type": "string"
             }
           }
@@ -189,11 +191,9 @@
             "in": "query",
             "description": "1 or 2 hops.",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "maximum": 2,
+              "minimum": 1,
+              "type": "integer",
               "format": "int32",
               "default": 1
             }
@@ -203,6 +203,7 @@
             "in": "query",
             "description": "Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default.",
             "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
               "type": "string"
             }
           },
@@ -211,6 +212,7 @@
             "in": "query",
             "description": "people (default), sound or credits.",
             "schema": {
+              "pattern": "^(people|sound|credits)$",
               "type": "string"
             }
           },
@@ -219,11 +221,9 @@
             "in": "query",
             "description": "Year (1000–2100) for the time slider, e.g. 1994.",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "maximum": 2100,
+              "minimum": 1000,
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -232,11 +232,9 @@
             "in": "query",
             "description": "Node cap per expansion (1–200).",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer",
               "format": "int32",
               "default": 40
             }
@@ -520,11 +518,7 @@
             "description": "Seed from the URL, e.g. 1979.",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int64"
             }
           }

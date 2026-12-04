@@ -33,6 +33,23 @@ builder.Services.AddOpenApi("v1", o =>
         };
         return Task.CompletedTask;
     });
+    // Query/path integers: the generator describes them as integer-or-numeric-string, and JSON Schema's minimum/maximum do not apply to
+    // the string branch, so "limit=0" looked valid (Schemathesis ST202). On the wire a query value is text either way; state it as an
+    // integer so the bounds hold for every client generator.
+    o.AddOperationTransformer((operation, _, _) =>
+    {
+        foreach (var parameter in operation.Parameters ?? [])
+        {
+            if (parameter.Schema is OpenApiSchema { Type: { } type } schema
+                && type.HasFlag(JsonSchemaType.Integer) && type.HasFlag(JsonSchemaType.String))
+            {
+                schema.Type = type & ~JsonSchemaType.String;
+                schema.Pattern = null;
+            }
+        }
+
+        return Task.CompletedTask;
+    });
 });
 
 // NFR-05: the client IP for rate limiting. X-Forwarded-For is only trusted from the configured proxy networks (e.g. the BFF's container

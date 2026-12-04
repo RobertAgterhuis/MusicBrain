@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,14 @@ internal static class CatalogEndpoints
     private static readonly Dictionary<string, RelationType> TypesByWireName =
         Enum.GetValues<RelationType>().ToDictionary(t => t.WireName(), StringComparer.Ordinal);
 
+    // Contract constraints (ADR 0010, Schemathesis ST202): the schema states exactly what the handlers below accept, so a schema-valid
+    // request is never rejected. Minimal APIs do not enforce these attributes; the handlers keep their own checks.
+    internal const string LangPattern = "^(en|nl)$";
+    internal const string LensPattern = "^(people|sound|credits)$";
+    internal const string TypesPattern =
+        @"^\s*$|^\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*(,\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*)*,?\s*$";
+    internal const string NonBlankPattern = @"\S";
+
     public static RouteGroupBuilder MapCatalog(this RouteGroupBuilder api)
     {
         api.MapGet("/search", Search).WithName("searchArtists").WithTags("Search")
@@ -36,8 +45,8 @@ internal static class CatalogEndpoints
     /// <summary>FR-001. Ordered by score, then prominence, then MBID (deterministic).</summary>
     private static async Task<Results<Ok<SearchResponse>, ValidationProblem>> Search(
         IArtistSearch search, IGraphReadModel graph, HttpContext context,
-        [Description("The text typed so far, e.g. \"King's X\".")] string q,
-        [Description("Maximum number of hits (1–20).")] int limit = 10,
+        [Description("The text typed so far, e.g. \"King's X\".")][MinLength(1)][MaxLength(100)][RegularExpression(NonBlankPattern)] string q,
+        [Description("Maximum number of hits (1–20).")][Range(1, 20)] int limit = 10,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(q) || q.Length > 100) return PhaseZero.Invalid("q", "Between 1 and 100 characters.");
@@ -52,7 +61,7 @@ internal static class CatalogEndpoints
     private static async Task<Results<Ok<ArtistDetailDto>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetArtist(
         [Description("The MusicBrainz id of the artist.")] Guid mbid, IArtistDetails details, IGraphReadModel graph, LicensingSettings licensing,
         HttpContext context,
-        [Description("Bio language: en (default) or nl; falls back to English.")] string? lang = null,
+        [Description("Bio language: en (default) or nl; falls back to English.")][RegularExpression(LangPattern)] string? lang = null,
         CancellationToken cancellationToken = default)
     {
         if (lang is not (null or "en" or "nl")) return PhaseZero.Invalid("lang", "en or nl.");
@@ -75,11 +84,11 @@ internal static class CatalogEndpoints
     /// <summary>FR-002 / FR-010 / FR-011 / FR-013 / FR-030. NFR-01: p95 &lt; 200 ms warm, &lt; 800 ms cold.</summary>
     private static async Task<Results<Ok<NeighborhoodResponse>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetNeighborhood(
         [Description("The MusicBrainz id of the centre artist.")] Guid mbid, IGraphReadModel graph, HttpContext context,
-        [Description("1 or 2 hops.")] int depth = 1,
-        [Description("Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default.")] string? types = null,
-        [Description("people (default), sound or credits.")] string? lens = null,
-        [Description("Year (1000–2100) for the time slider, e.g. 1994.")] int? at = null,
-        [Description("Node cap per expansion (1–200).")] int limit = NeighborhoodQuery.DefaultLimit,
+        [Description("1 or 2 hops.")][Range(1, 2)] int depth = 1,
+        [Description("Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default.")][RegularExpression(TypesPattern)] string? types = null,
+        [Description("people (default), sound or credits.")][RegularExpression(LensPattern)] string? lens = null,
+        [Description("Year (1000–2100) for the time slider, e.g. 1994.")][Range(1000, 2100)] int? at = null,
+        [Description("Node cap per expansion (1–200).")][Range(1, NeighborhoodQuery.MaxLimit)] int limit = NeighborhoodQuery.DefaultLimit,
         CancellationToken cancellationToken = default)
     {
         if (depth is < 1 or > 2) return PhaseZero.Invalid("depth", "1 or 2.");
@@ -122,8 +131,9 @@ internal static class CatalogEndpoints
 
     private static bool TryParseLens(string? text, out Lens lens)
     {
-        lens = Lens.People;
-        return text is null || Enum.TryParse(text, ignoreCase: true, out lens) && Enum.IsDefined(lens);
+        // Exactly the names in LensPattern: no numeric values ("1") and no case variants, so schema and handler agree.
+        lens = text switch { "sound" => Lens.Sound, "credits" => Lens.Credits, _ => Lens.People };
+        return text is null or "people" or "sound" or "credits";
     }
 
     private static ProblemHttpResult NotFound(Guid mbid) => TypedResults.Problem(
