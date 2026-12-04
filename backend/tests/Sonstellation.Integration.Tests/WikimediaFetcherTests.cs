@@ -51,13 +51,26 @@ public sealed class WikimediaFetcherTests : IDisposable
         Assert.All(_handler.Requests, r => Assert.Contains("https://example.org/contact", r.UserAgent, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public async Task A_429_is_retried_once_after_retry_after()
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    public async Task A_429_or_transient_gateway_error_is_retried_once(HttpStatusCode status)
     {
-        _handler.RespondOnce("query.wikidata.org", HttpStatusCode.TooManyRequests);
+        _handler.RespondOnce("query.wikidata.org", status);
         _handler.Respond("query.wikidata.org", """{"results":{"bindings":[]}}""");
 
         Assert.Empty(await _fetcher.FetchInfluencesAsync(CancellationToken.None));
+        Assert.Equal(2, _handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task A_second_gateway_error_fails_the_fetch()
+    {
+        _handler.RespondOnce("query.wikidata.org", HttpStatusCode.BadGateway);
+        _handler.Respond("query.wikidata.org", HttpStatusCode.BadGateway);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => _fetcher.FetchInfluencesAsync(CancellationToken.None));
         Assert.Equal(2, _handler.Requests.Count);
     }
 
@@ -122,7 +135,7 @@ public sealed class WikimediaFetcherTests : IDisposable
             var answer = _answers[i];
             if (answer.Once) _answers.RemoveAt(i);
             var response = new HttpResponseMessage(answer.Status) { Content = new StringContent(answer.Body, Encoding.UTF8, "application/json") };
-            if (answer.Status == HttpStatusCode.TooManyRequests) response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+            if ((int)answer.Status is 429 or 502 or 503 or 504) response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
             return Task.FromResult(response);
         }
     }

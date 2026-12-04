@@ -164,5 +164,14 @@
     "title": "This star is not in our sky",
     "body": "We could not find that artist. It may have been merged or removed in MusicBrainz.",
     "back": "Back to the search"
+  },
+  "listen": {
+    "title": "Listen",
+    "none": "No official player is linked for this artist yet.",
+    "providers": "Player",
+    "consent": "The {provider} player is loaded only when you ask for it. Loading it connects your browser to {provider}, which may set cookies.",
+    "load": "Load {provider} player",
+    "frameTitle": "{provider} player: {artist}",
+    "openOn": "Open on {provider}"
   }
 }

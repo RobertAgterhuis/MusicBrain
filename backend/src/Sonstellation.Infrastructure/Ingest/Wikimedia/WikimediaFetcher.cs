@@ -21,7 +21,7 @@ public sealed record WikimediaFetchOptions(string UserAgent, IReadOnlyList<strin
 
 /// <summary>
 /// ADR 0014: the network half of the Wikimedia source. Writes a <see cref="WikimediaSnapshot"/>; it never touches the catalog. Read-only
-/// requests only, one at a time with a pause between them; a 429 is retried once after its Retry-After (the requests are idempotent).
+/// requests only, one at a time with a pause between them; a 429 or a transient 502/503/504 is retried once after its Retry-After or 30 s (the requests are idempotent).
 /// </summary>
 public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOptions options, TimeProvider time, ILogger<WikimediaFetcher> logger)
 {
@@ -120,7 +120,9 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
             request.Headers.Accept.ParseAdd(accept);
             using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
             await Task.Delay(pause, time, cancellationToken).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt == 1)
+            // Read-only, idempotent requests: one retry is safe for 429 and for transient gateway errors (WDQS answers 502 at times).
+            if (attempt == 1 && response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.BadGateway
+                    or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout)
             {
                 await Task.Delay(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(30), time, cancellationToken).ConfigureAwait(false);
                 continue;

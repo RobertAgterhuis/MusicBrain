@@ -164,5 +164,14 @@
     "title": "Deze ster staat niet aan onze hemel",
     "body": "We konden die artiest niet vinden. Misschien is hij in MusicBrainz samengevoegd of verwijderd.",
     "back": "Terug naar zoeken"
+  },
+  "listen": {
+    "title": "Luisteren",
+    "none": "Voor deze artiest is nog geen officiële speler gekoppeld.",
+    "providers": "Speler",
+    "consent": "De {provider}-speler laadt pas als je daarom vraagt. Laden verbindt je browser met {provider}, dat cookies kan plaatsen.",
+    "load": "{provider}-speler laden",
+    "frameTitle": "{provider}-speler: {artist}",
+    "openOn": "Openen op {provider}"
   }
 }

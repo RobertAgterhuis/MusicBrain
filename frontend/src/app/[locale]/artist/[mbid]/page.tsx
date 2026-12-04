@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { ListenPanel } from "@/components/artist/ListenPanel";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
 import { SearchBox } from "@/components/SearchBox";
@@ -11,6 +12,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SkyHost } from "@/components/sky/SkyHost";
 import { routing } from "@/i18n/routing";
 import { getArtist, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
+import { embedsFor } from "@/lib/embeds";
 import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format";
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, groupRelations, hiddenCounts } from "@/lib/relations";
@@ -139,6 +141,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         <div className="mx-auto grid max-w-[1400px] gap-6 px-6 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
           <div className="flex flex-col gap-6">
             <About detail={detail} />
+            <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />
             <Sources detail={detail} />
           </div>
           <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} />
