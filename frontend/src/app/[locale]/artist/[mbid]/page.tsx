@@ -18,7 +18,7 @@ import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format"
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
 import { toSkyGraph } from "@/sky/graph-model";
-import { artistHref, layoutSeed, loadArtistView, normaliseMbid, trailAfterTravel } from "@/state/url-state";
+import { artistHref, layoutSeed, loadArtistView, MAX_TRAIL, normaliseMbid, trailAfterTravel } from "@/state/url-state";
 
 type Params = Promise<{ locale: string; mbid: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -56,11 +56,13 @@ export async function generateMetadata({ params, searchParams }: { params: Param
 }
 
 /** Names for the breadcrumbs: from the neighbourhood when present, otherwise from the API (cached per request). */
-const MAX_CRUMB_LOOKUPS = 2;
+// Every crumb needs its name, so the cap is the trail length itself (MAX_TRAIL): at most 8 artist reads per page view on top of the page's
+// own two, all charged to the visitor's rate-limit partition (client-ip.ts). A batch endpoint would make it one call (BACKLOG).
+const MAX_CRUMB_LOOKUPS = MAX_TRAIL;
 
 async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
-  // Names come from the neighbourhood already loaded; at most MAX_CRUMB_LOOKUPS extra artist reads per page view (newest crumbs first),
-  // so a crafted trail cannot multiply API work (NFR-05). A crumb whose name is not resolved is left out rather than shown as an id.
+  // Names come from the neighbourhood already loaded, the rest from at most MAX_CRUMB_LOOKUPS artist reads (NFR-05: bounded work per
+  // request). A crumb whose artist is unknown (404) is left out rather than shown as an id.
   const known = new Map(hood.nodes.map((n) => [n.mbid.toLowerCase(), n.name]));
   const toLookUp = new Set(trail.filter((id) => !known.has(id)).slice(-MAX_CRUMB_LOOKUPS));
   const names = await Promise.all(
