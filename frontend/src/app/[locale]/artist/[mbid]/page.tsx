@@ -53,10 +53,17 @@ export async function generateMetadata({ params, searchParams }: { params: Param
 }
 
 /** Names for the breadcrumbs: from the neighbourhood when present, otherwise from the API (cached per request). */
+const MAX_CRUMB_LOOKUPS = 2;
+
 async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
+  // Names come from the neighbourhood already loaded; at most MAX_CRUMB_LOOKUPS extra artist reads per page view (newest crumbs first),
+  // so a crafted trail cannot multiply API work (NFR-05). A crumb whose name is not resolved is left out rather than shown as an id.
   const known = new Map(hood.nodes.map((n) => [n.mbid.toLowerCase(), n.name]));
+  const toLookUp = new Set(trail.filter((id) => !known.has(id)).slice(-MAX_CRUMB_LOOKUPS));
   const names = await Promise.all(
-    trail.map(async (id) => known.get(id) ?? (await getArtist(id, locale).catch(() => null))?.artist.name ?? null),
+    trail.map(
+      async (id) => known.get(id) ?? (toLookUp.has(id) ? ((await getArtist(id, locale).catch(() => null))?.artist.name ?? null) : null),
+    ),
   );
   return trail.flatMap((mbid, i) => (names[i] ? [{ mbid, name: names[i] }] : []));
 }

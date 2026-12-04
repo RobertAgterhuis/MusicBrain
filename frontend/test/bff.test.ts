@@ -29,7 +29,8 @@ describe("bff validation", () => {
 
   it("forwards conditional and forwarding headers only", () => {
     const req = new Request("https://x.test", { headers: { "If-None-Match": '"abc"', Cookie: "secret=1", "X-Forwarded-For": "1.2.3.4" } });
-    expect(forwardHeaders(req)).toEqual({ "If-None-Match": '"abc"', "X-Forwarded-For": "1.2.3.4" });
+    // Without a trusted proxy (default) the caller's X-Forwarded-For is never passed on; cookies never are.
+    expect(forwardHeaders(req)).toEqual({ "If-None-Match": '"abc"' });
   });
 });
 

@@ -1,5 +1,6 @@
 // Backend-for-frontend helpers (CSP connect-src 'self'): validation at the boundary and a narrow mapping of upstream answers.
 // No business logic: the API ranks, filters and decides; this layer only checks shapes and passes answers through.
+import { clientIpHeader } from "@/lib/client-ip";
 
 /** Parses an optional integer query parameter within [min, max]; returns `fallback` when absent and null when invalid. */
 export function intParam(raw: string | null, min: number, max: number, fallback: number): number | null {
@@ -32,12 +33,13 @@ export function mapUpstreamStatus(status: number): number {
   return PASS_THROUGH.has(status) ? status : 502;
 }
 
-/** Headers forwarded to the API: conditional requests (ETag) and the client's forwarding chain for rate limiting (NFR-05). */
+/**
+ * Headers forwarded to the API: conditional requests (ETag) and, for rate limiting (NFR-05), only the client address the trusted proxy
+ * chain vouches for (see client-ip.ts) — never the caller's X-Forwarded-For as sent.
+ */
 export function forwardHeaders(request: Request): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = { ...clientIpHeader(request.headers.get("x-forwarded-for")) };
   const inm = request.headers.get("if-none-match");
   if (inm && inm.length <= 256) out["If-None-Match"] = inm;
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff && xff.length <= 512) out["X-Forwarded-For"] = xff;
   return out;
 }

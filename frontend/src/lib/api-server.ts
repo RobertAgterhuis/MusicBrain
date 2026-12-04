@@ -1,6 +1,8 @@
 // Server-side access to the Sonstellation API (ADR 0010): only through the generated client, base URL from the environment.
 // Imported by server components and route handlers only; the browser reaches the API through the BFF routes under /api.
+import { headers } from "next/headers";
 import { cache } from "react";
+import { clientIpHeader } from "@/lib/client-ip";
 import { createSonstellationClient, type components } from "@sonstellation/api-client";
 import type { Lens } from "@/state/url-state";
 
@@ -17,8 +19,13 @@ export function apiBaseUrl(): string {
   return url;
 }
 
-export function apiClient() {
-  return createSonstellationClient({ baseUrl: apiBaseUrl(), cache: "no-store" });
+export function apiClient(extraHeaders: Record<string, string> = {}) {
+  return createSonstellationClient({ baseUrl: apiBaseUrl(), cache: "no-store", headers: extraHeaders });
+}
+
+/** SSR calls are charged to the visitor's rate-limit partition, like BFF calls (NFR-05): a page view cannot fan out on someone else's budget. */
+async function ssrClient() {
+  return apiClient(clientIpHeader((await headers()).get("x-forwarded-for")));
 }
 
 export class UpstreamError extends Error {
@@ -33,7 +40,9 @@ export class UpstreamError extends Error {
 
 /** The artist detail, or null when the API says 404. Deduplicated per request (page + generateMetadata + breadcrumbs). */
 export const getArtist = cache(async (mbid: string, lang: string): Promise<ArtistDetail | null> => {
-  const { data, response } = await apiClient().GET("/api/v1/artists/{mbid}", {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/artists/{mbid}", {
     params: { path: { mbid }, query: { lang } },
   });
   if (response.status === 404) return null;
@@ -43,7 +52,9 @@ export const getArtist = cache(async (mbid: string, lang: string): Promise<Artis
 
 /** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), or null when the API says 404. */
 export const getNeighborhood = cache(async (mbid: string, lens: Lens): Promise<Neighborhood | null> => {
-  const { data, response } = await apiClient().GET("/api/v1/artists/{mbid}/neighborhood", {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/artists/{mbid}/neighborhood", {
     params: { path: { mbid }, query: { depth: 1, lens } },
   });
   if (response.status === 404) return null;
