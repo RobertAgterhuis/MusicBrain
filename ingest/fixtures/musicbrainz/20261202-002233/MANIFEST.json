@@ -104,9 +104,13 @@
       "rows": 6505,
       "sha256": "dd253a441e8096e7b708e78383a5c47b7ee3329c791401ebd9ef37cea1bc6c3d"
     },
+    "release_group_tag": {
+      "rows": 20707,
+      "sha256": "21e9bad424a5a8c6624102a96d73d01e7ee433a0557ac47a6e2c1af06d2570b2"
+    },
     "tag": {
-      "rows": 418,
-      "sha256": "16198a1990ee5cb27644c09f70093bd21be8e0a93865dfb998d4487690c4fd3a"
+      "rows": 990,
+      "sha256": "2882b30dca020c63d3a3118cda62f9b28f9cea585b1897c3b2fe00e45ed1963f"
     },
     "url": {
       "rows": 5205,
@@ -114,7 +118,7 @@
     }
   },
   "hops": 2,
-  "script": "mb-fixture-v1",
+  "script": "mb-fixture-v2",
   "seeds": {
     "28503ab7-8bf2-4666-a7bd-2644bfc7cb1d": "Dream Theater",
     "5b11f4ce-a62d-471e-81fc-a69a8278c7da": "Nirvana (US, 1987)",

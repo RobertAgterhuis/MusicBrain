@@ -21,3 +21,14 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
 | Trademark check (EUIPO / BOIP) and domain registration for *Sonstellation* | D-04 | Before any public launch |
 | Full text that behaves like fuzzy search without holding everything in memory | Kit rule 19 (open topic) | Relevant if trigram search misses NFR-01 |
+
+## Data (found during Phase 1)
+
+| Item | Origin | Note |
+|---|---|---|
+| Country of origin through the area hierarchy (city → country) | Slice 1.2 | MusicBrainz often sets a city as the artist's area; only countries resolve today |
+| Scheduled imports (Quartz.NET) with replication packets | ADR 0014 | Phase 1 runs imports by hand |
+| More MusicBrainz link types: subgroup, "is person", tribute bands | Slice 1.2 | Not in mb-relation-map-v1 |
+| Fixture compression per ADR 0014 §10 | Slice 1.2 | Fixtures are plain COPY files + MANIFEST today (≈ 4 MB) |
+| Wikidata membership dates (P463 + P580/P582) to fill RK-17 gaps | RK-17 | Own source/licence row per relation, never overwriting MusicBrainz |
+| Wikipedia bios beyond the top-N most prominent artists (on-demand fetch with cache) | Slice 1.3 | Phase 1 fetches the top N by prominence into a snapshot |

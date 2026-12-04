@@ -198,6 +198,60 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
                     b.ToTable("artist_search_term", "catalog");
                 });
 
+            modelBuilder.Entity("Sonstellation.Infrastructure.Persistence.ArtistTextRow", b =>
+                {
+                    b.Property<Guid>("ArtistMbid")
+                        .HasColumnType("uuid")
+                        .HasColumnName("artist_mbid");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text")
+                        .HasColumnName("language");
+
+                    b.Property<Guid>("ImportRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("import_run_id");
+
+                    b.Property<string>("License")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("license");
+
+                    b.Property<DateTimeOffset>("RetrievedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retrieved_at");
+
+                    b.Property<string>("RevisionId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("revision_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("url");
+
+                    b.HasKey("ArtistMbid", "Language")
+                        .HasName("pk_artist_text");
+
+                    b.ToTable("artist_text", "catalog");
+                });
+
             modelBuilder.Entity("Sonstellation.Infrastructure.Persistence.DataVersionRow", b =>
                 {
                     b.Property<int>("Id")
@@ -500,6 +554,27 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
                         .HasName("pk_release_group");
 
                     b.ToTable("release_group", "catalog");
+                });
+
+            modelBuilder.Entity("Sonstellation.Infrastructure.Persistence.SourceVersionRow", b =>
+                {
+                    b.Property<string>("Source")
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version");
+
+                    b.HasKey("Source")
+                        .HasName("pk_source_version");
+
+                    b.ToTable("source_version", "catalog");
                 });
 #pragma warning restore 612, 618
         }

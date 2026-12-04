@@ -67,6 +67,8 @@ builder.Services.AddSonstellationCatalogReads(builder.Configuration.GetConnectio
     ?? (isOpenApiGeneration ? "Host=openapi-generation-placeholder"
         : throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).")));
 
+builder.Services.AddSingleton(new LicensingSettings(builder.Configuration.GetValue("Licensing:CommercialMode", false)));
+
 // Brief §7: time, randomness and ids are injected.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();

@@ -9,7 +9,7 @@ import sys
 TABLES = ("artist artist_alias artist_type area area_type iso_3166_1 gender l_artist_artist link link_type link_attribute "
           "link_attribute_type link_attribute_text_value link_attribute_credit release_group release_group_primary_type "
           "release_group_secondary_type release_group_secondary_type_join artist_credit artist_credit_name url l_artist_url "
-          "genre genre_alias artist_tag tag artist_meta release_group_meta").split()
+          "genre genre_alias artist_tag tag artist_meta release_group_meta release_group_tag").split()
 
 def columns(body):
     cols, depth = [], 0

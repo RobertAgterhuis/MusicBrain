@@ -2,6 +2,7 @@ using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
+using Sonstellation.Domain.Licensing;
 
 namespace Sonstellation.Api.Endpoints;
 
@@ -32,19 +33,34 @@ internal static class CatalogMappers
         _ => "proprietary-terms",
     };
 
-    /// <summary>FR-042: one attribution per fact category shown. Texts follow the sources' own attribution wording.</summary>
-    public static IReadOnlyList<AttributionDto> Attributions(ArtistDetail d)
+    /// <summary>FR-042 / ADR 0008 §4: one attribution per fact category shown, computed by the licence policy.</summary>
+    public static IReadOnlyList<AttributionDto> Attributions(ArtistDetail d, bool includeGenres, bool commercialMode)
     {
-        var list = new List<AttributionDto>
-        {
-            new("musicbrainz", "CC0-1.0", "Artist facts, relations and releases: MusicBrainz (CC0).", new Uri("https://musicbrainz.org/artist/" + d.Artist.Id)),
-        };
-        if (d.Genres.Count > 0)
-        {
-            list.Add(new("musicbrainz", "CC-BY-NC-SA-3.0", "Genres: MusicBrainz community tags (CC BY-NC-SA 3.0).",
-                new Uri("https://creativecommons.org/licenses/by-nc-sa/3.0/")));
-        }
-
+        ArgumentNullException.ThrowIfNull(d);
+        var list = new List<AttributionDto> { Attribution(SourceId.MusicBrainz, LicenseId.Cc0, commercialMode, new Uri("https://musicbrainz.org/artist/" + d.Artist.Id))! };
+        if (includeGenres) list.Add(Attribution(SourceId.MusicBrainz, LicenseId.CcByNcSa30, commercialMode, new Uri("https://musicbrainz.org/genres"))!);
         return list;
     }
+
+    /// <summary>The policy's attribution for content of this source and licence in an API response; null when the policy refuses it.</summary>
+    public static AttributionDto? Attribution(SourceId source, LicenseId license, bool commercialMode, Uri? subjectUrl)
+    {
+        var decision = LicensePolicy.Decide(source, license, Channel.ApiResponse, commercialMode);
+        return decision.Allowed ? new AttributionDto(source.ToString().ToLowerInvariant(), License(license), decision.AttributionText!, subjectUrl) : null;
+    }
+
+    /// <summary>FR-040 / ADR 0008: the bio with its attribution (title, revision link, licence); dropped if the policy refuses it.</summary>
+    public static TextDto? Bio(TextSnippet? bio, bool commercialMode)
+    {
+        if (bio is null) return null;
+        var decision = LicensePolicy.Decide(bio.Source, LicenseId.CcBySa40, Channel.ApiResponse, commercialMode);
+        if (!decision.Allowed) return null;
+        var attribution = new AttributionDto("wikipedia", License(LicenseId.CcBySa40),
+            $"{decision.AttributionText} From the article “{bio.Title}”.", bio.RevisionUrl);
+        return new TextDto(bio.Text, bio.Language, bio.RevisionId, attribution);
+    }
+
+    /// <summary>Whether content of this licence may go into an API response at all (R-05).</summary>
+    public static bool Allowed(SourceId source, LicenseId license, bool commercialMode) =>
+        LicensePolicy.Decide(source, license, Channel.ApiResponse, commercialMode).Allowed;
 }

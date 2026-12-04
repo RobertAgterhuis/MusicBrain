@@ -22,4 +22,8 @@ public enum LinkKind { Spotify, YouTube, Deezer, AppleMusic, Official, Wikipedia
 public sealed record ExternalLink(EntityRef Subject, LinkKind Kind, Uri Url, SourceId Source);
 
 /// <summary>Sourced text (Wikipedia, CC BY-SA): bio and AI grounding material, always shown with attribution and revision.</summary>
-public sealed record TextSnippet(EntityRef Subject, SourceId Source, string Language, string RevisionId, string Text, Uri Url, DateTimeOffset RetrievedAt);
+public sealed record TextSnippet(EntityRef Subject, SourceId Source, string Language, string Title, string RevisionId, string Text, Uri Url, DateTimeOffset RetrievedAt)
+{
+    /// <summary>ADR 0008: the attribution links the exact revision the text was taken from.</summary>
+    public Uri RevisionUrl => new($"https://{Language}.wikipedia.org/w/index.php?title={Uri.EscapeDataString(Title.Replace(' ', '_'))}&oldid={Uri.EscapeDataString(RevisionId)}");
+}

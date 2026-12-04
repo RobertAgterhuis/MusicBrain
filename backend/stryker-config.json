@@ -1,0 +1,9 @@
+{
+  "stryker-config": {
+    "project": "Sonstellation.Domain.csproj",
+    "test-projects": [ "../../tests/Sonstellation.Domain.Tests/Sonstellation.Domain.Tests.csproj" ],
+    "mutate": [ "**/Licensing/**/*.cs" ],
+    "reporters": [ "progress", "cleartext", "html", "json" ],
+    "thresholds": { "high": 100, "low": 95, "break": 95 }
+  }
+}

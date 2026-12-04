@@ -59,3 +59,5 @@ DROP TABLE IF EXISTS mb_raw.artist_meta;
 CREATE UNLOGGED TABLE mb_raw.artist_meta (id text, rating text, rating_count text);
 DROP TABLE IF EXISTS mb_raw.release_group_meta;
 CREATE UNLOGGED TABLE mb_raw.release_group_meta (id text, release_count text, first_release_date_year text, first_release_date_month text, first_release_date_day text, rating text, rating_count text);
+DROP TABLE IF EXISTS mb_raw.release_group_tag;
+CREATE UNLOGGED TABLE mb_raw.release_group_tag (release_group text, tag text, count text, last_updated text);

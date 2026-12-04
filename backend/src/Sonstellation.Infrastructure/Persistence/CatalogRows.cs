@@ -126,3 +126,29 @@ public sealed class ArtistSearchTermRow
     public required string Normalised { get; set; }
     public required string Origin { get; set; }
 }
+
+/// <summary>
+/// NFR-02: the version of each source currently applied (e.g. MusicBrainz "mb-…", Wikimedia "wm-…"). The catalog's data version is the
+/// sources' versions joined in source order, so it changes when any source changes and is identical for identical inputs.
+/// </summary>
+public sealed class SourceVersionRow
+{
+    public required string Source { get; set; }
+    public required string Version { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Sourced text about an artist (FR-040 bio, AI-02 grounding). Wikipedia: CC BY-SA 4.0, always with revision and URL (ADR 0008).</summary>
+public sealed class ArtistTextRow
+{
+    public Guid ArtistMbid { get; set; }
+    public required string Language { get; set; }
+    public required string Source { get; set; }
+    public required string Title { get; set; }
+    public required string RevisionId { get; set; }
+    public required string Text { get; set; }
+    public required string Url { get; set; }
+    public DateTimeOffset RetrievedAt { get; set; }
+    public required string License { get; set; }
+    public Guid ImportRunId { get; set; }
+}

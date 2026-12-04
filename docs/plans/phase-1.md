@@ -34,6 +34,14 @@ Out of this phase (Phase 2+): lenses Sound/Credits beyond the visual toggle, fil
 - **CI uses fixtures**: a versioned extract (King's X neighbourhood, both Nirvanas, Dream Theater, a few edge cases) under
   `backend/tests/fixtures/musicbrainz/`, generated from the dump by a script, so CI never needs the 8 GB dump.
 
+- **Genre fallback v1** (FR-012, found in slice 1.2): most MusicBrainz artists carry genres on their release groups, not on themselves
+  (King's X: none). An artist without own genre tags gets its release groups' genre tags, summed; own tags always win.
+- **Wikimedia as a snapshot source** (slice 1.3, ADR 0014 pattern): `wikimedia-fetch` (network: SPARQL for P737 between artists with an
+  MBID, `wbgetentities` sitelinks and the Wikipedia REST summary for the top N artists by prominence, en + nl) writes a versioned snapshot
+  outside the repo; `wikimedia` imports it deterministically. QIDs resolve only through MusicBrainz's own Wikidata link, and only when exactly
+  one artist carries the QID (R-04). The User-Agent with a contact URL is configuration (`Wikimedia__UserAgent`), never defaulted.
+- **Data version = all source versions** (`mb-…+wm-….…`), so a new snapshot of any source changes ETags (NFR-02).
+
 ## Assumptions (to verify in the slice that needs them)
 
 - The MusicBrainz dump of 2026-12-02 has the schema version our mapping targets (checked from `SCHEMA_SEQUENCE` in 1.2).

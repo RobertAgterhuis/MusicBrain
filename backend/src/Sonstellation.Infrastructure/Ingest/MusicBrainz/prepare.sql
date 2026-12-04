@@ -1,7 +1,7 @@
 -- Stage "prepare" of the MusicBrainz pipeline (ADR 0014): a fresh ingest_stage schema and the versioned mapping tables.
 -- Pure function of mb_raw + ingest_stage.genre_family (classified in code) + the parameters below. No clock, no randomness (NFR-02).
 -- Parameters (set by the pipeline with set_config): sonstellation.import_run_id, sonstellation.relation_namespace.
--- Licences per input file (ADR 0008 §1): core tables CC0-1.0; artist_tag/tag/release_group_meta come from mbdump-derived: CC-BY-NC-SA-3.0.
+-- Licences per input file (ADR 0008 §1): core tables CC0-1.0; artist_tag/release_group_tag/tag/release_group_meta come from mbdump-derived: CC-BY-NC-SA-3.0.
 
 DROP SCHEMA IF EXISTS ingest_stage CASCADE;
 CREATE SCHEMA ingest_stage;

@@ -17,6 +17,7 @@ public static class IngestServiceCollectionExtensions
         services.AddScoped<ImportRunLog>();
         services.AddSingleton<ImportRunLogFactory>();
         services.AddSingleton<MusicBrainzPipeline>();
+        services.AddSingleton<Wikimedia.WikimediaPipeline>();
         return services;
     }
 }

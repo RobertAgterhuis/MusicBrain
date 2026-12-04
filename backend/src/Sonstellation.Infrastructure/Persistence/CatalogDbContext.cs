@@ -17,6 +17,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<ExternalLinkRow> ExternalLinks => Set<ExternalLinkRow>();
     public DbSet<ArtistSearchTermRow> ArtistSearchTerms => Set<ArtistSearchTermRow>();
     public DbSet<DataVersionRow> DataVersions => Set<DataVersionRow>();
+    public DbSet<SourceVersionRow> SourceVersions => Set<SourceVersionRow>();
+    public DbSet<ArtistTextRow> ArtistTexts => Set<ArtistTextRow>();
     public DbSet<ImportRunRow> ImportRuns => Set<ImportRunRow>();
     public DbSet<ImportRunTransitionRow> ImportRunTransitions => Set<ImportRunTransitionRow>();
 
@@ -87,6 +89,18 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.ToTable("data_version", "catalog");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        modelBuilder.Entity<SourceVersionRow>(e =>
+        {
+            e.ToTable("source_version", "catalog");
+            e.HasKey(x => x.Source);
+        });
+
+        modelBuilder.Entity<ArtistTextRow>(e =>
+        {
+            e.ToTable("artist_text", "catalog");
+            e.HasKey(x => new { x.ArtistMbid, x.Language });
         });
 
         modelBuilder.Entity<ImportRunRow>(e =>

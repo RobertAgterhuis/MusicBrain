@@ -133,7 +133,15 @@ jobs:
     name: mutation (Critical)
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "::notice::Stryker.NET on Critical code starts when the first Critical code exists (Phase 1)."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet tool restore
+        working-directory: backend
+      # Critical tier (quality/tiers.json): break below 95 % mutation score. Scope grows with each Critical module.
+      - run: dotnet stryker --config-file ../../stryker-config.json
+        working-directory: backend/src/Sonstellation.Domain
 
   containers:
     name: containers (Trivy)

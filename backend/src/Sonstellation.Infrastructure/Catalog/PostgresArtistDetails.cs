@@ -10,7 +10,7 @@ public sealed class PostgresArtistDetails(NpgsqlDataSource dataSource, IGraphRea
 {
     public const int MaxGenres = 8;
 
-    public async Task<ArtistDetail?> GetAsync(Mbid id, CancellationToken cancellationToken)
+    public async Task<ArtistDetail?> GetAsync(Mbid id, string language, CancellationToken cancellationToken)
     {
         var artist = await graph.FindArtistAsync(id, cancellationToken).ConfigureAwait(false);
         if (artist is null) return null;
@@ -45,6 +45,21 @@ public sealed class PostgresArtistDetails(NpgsqlDataSource dataSource, IGraphRea
             }
         }
 
-        return new ArtistDetail(artist with { Genres = [.. genres.Select(g => new GenreRef(g.Name, g.Family))] }, genres, links, version);
+        TextSnippet? bio = null;
+        await using (var command = dataSource.CreateCommand(
+            "SELECT language, title, revision_id, text, url, retrieved_at FROM catalog.artist_text WHERE artist_mbid = @id AND language IN (@lang, 'en') "
+            + "ORDER BY (language = @lang) DESC LIMIT 1"))
+        {
+            command.Parameters.AddWithValue("id", id.Value);
+            command.Parameters.AddWithValue("lang", language);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && SafeUrl.TryCreate(reader.GetString(4), out var url))
+            {
+                bio = new TextSnippet(new EntityRef(EntityKind.Artist, id.Value), SourceId.Wikipedia, reader.GetString(0), reader.GetString(1),
+                    reader.GetString(2), reader.GetString(3), url!, reader.GetFieldValue<DateTimeOffset>(5));
+            }
+        }
+
+        return new ArtistDetail(artist with { Genres = [.. genres.Select(g => new GenreRef(g.Name, g.Family))] }, genres, links, bio, version);
     }
 }

@@ -99,6 +99,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Bio language: en (default) or nl; falls back to English.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -128,6 +136,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ArtistDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }

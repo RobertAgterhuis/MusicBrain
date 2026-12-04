@@ -13,7 +13,7 @@ import os
 import shutil
 import sys
 
-SCRIPT_VERSION = "mb-fixture-v1"
+SCRIPT_VERSION = "mb-fixture-v2"  # v2: release_group_tag (genre fallback)
 SEED_GIDS = {  # MBID → name, checked against the 2026-12-02 dump
     "c8f5272e-8a94-4807-9099-70181e92fc46": "King’s X",
     "5b11f4ce-a62d-471e-81fc-a69a8278c7da": "Nirvana (US, 1987)",          # duplicate-name case for search (FR-001) …
@@ -93,7 +93,9 @@ def main(src, out_dir, hops):
         out_dir, "release_group_secondary_type_join", [l for l, c in rows(os.path.join(mb, "release_group_secondary_type_join")) if c[0] in rg_ids])
 
     tags_lines = [l for l, c in rows(os.path.join(mb, "artist_tag")) if c[0] in keep]
-    tag_ids = {l.split("\t")[1] for l in tags_lines}
+    rg_tag_lines = [l for l, c in rows(os.path.join(mb, "release_group_tag")) if c[0] in rg_ids]
+    tag_ids = {l.split("\t")[1] for l in tags_lines + rg_tag_lines}
+    counts["release_group_tag"] = write(out_dir, "release_group_tag", rg_tag_lines)
     counts["artist_tag"] = write(out_dir, "artist_tag", tags_lines)
     counts["tag"] = write(out_dir, "tag", [l for l, c in rows(os.path.join(mb, "tag")) if c[0] in tag_ids])
     counts["artist_meta"] = write(out_dir, "artist_meta", [l for l, c in rows(os.path.join(mb, "artist_meta")) if c[0] in keep])

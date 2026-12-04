@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Sonstellation.Integration.Tests;
 
@@ -87,6 +88,46 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
             l => Assert.StartsWith("http", l.GetProperty("url").GetString(), StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Non_commercial_genres_come_with_their_licence_and_disappear_in_commercial_mode()
+    {
+        var uri = new Uri($"/api/v1/artists/{KingsX}", UriKind.Relative);
+        var normal = await _client.GetFromJsonAsync<JsonElement>(uri);
+        Assert.NotEmpty(normal.GetProperty("genres").EnumerateArray());
+        Assert.Contains(normal.GetProperty("attributions").EnumerateArray(), a => a.GetProperty("license").GetString() == "CC-BY-NC-SA-3.0");
+
+        using var commercial = factory.WithWebHostBuilder(b => b.UseSetting("Licensing:CommercialMode", "true")).CreateClient();
+        var body = await commercial.GetFromJsonAsync<JsonElement>(uri);
+        Assert.Empty(body.GetProperty("genres").EnumerateArray());
+        Assert.DoesNotContain(body.GetProperty("attributions").EnumerateArray(), a => a.GetProperty("license").GetString() == "CC-BY-NC-SA-3.0");
+    }
+
+    [Theory]
+    [InlineData("", "en", "SYNTHETIC TEST TEXT")]
+    [InlineData("?lang=nl", "nl", "SYNTHETISCHE TESTTEKST")]
+    public async Task The_bio_comes_in_the_asked_language_with_a_revision_link_and_cc_by_sa(string query, string language, string textStart)
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}{query}", UriKind.Relative));
+        var bio = body.GetProperty("bio");
+
+        Assert.Equal(language, bio.GetProperty("language").GetString());
+        Assert.StartsWith(textStart, bio.GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal("CC-BY-SA-4.0", bio.GetProperty("attribution").GetProperty("license").GetString());
+        Assert.Contains("oldid=", bio.GetProperty("attribution").GetProperty("url").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Influences_from_wikidata_appear_in_the_sound_lens()
+    {
+        const string dreamTheater = "28503ab7-8bf2-4666-a7bd-2644bfc7cb1d";
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{dreamTheater}/neighborhood?lens=sound", UriKind.Relative));
+
+        var edge = Assert.Single(body.GetProperty("edges").EnumerateArray());
+        Assert.Equal("influenced_by", edge.GetProperty("type").GetString());
+        Assert.Equal("wikidata", edge.GetProperty("source").GetString());
+        Assert.Equal(KingsX, edge.GetProperty("to").GetString());
+    }
+
     [Theory]
     [InlineData("/api/v1/artists/" + Unknown)]
     [InlineData("/api/v1/artists/" + Unknown + "/neighborhood")]
@@ -105,6 +146,7 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?at=999", "at")]
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?types=member_of,best_friends", "types")]
     [InlineData("/api/v1/artists/" + KingsX + "/neighborhood?lens=vibes", "lens")]
+    [InlineData("/api/v1/artists/" + KingsX + "?lang=de", "lang")]
     [InlineData("/api/v1/paths?from=" + KingsX + "&to=" + KingsX, "to")]
     public async Task Invalid_input_is_rejected_at_the_boundary(string path, string field)
     {

@@ -94,6 +94,8 @@ internal static class FixturePath
 {
     public static string MusicBrainz { get; } = Path.Combine(RepoRoot(), "ingest", "fixtures", "musicbrainz", "20261202-002233");
 
+    public static string Wikimedia { get; } = Path.Combine(RepoRoot(), "ingest", "fixtures", "wikimedia", "synthetic-v1");
+
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

@@ -20,7 +20,7 @@ public sealed record ApplyCount(string Target, string? Scope, long Inserted, lon
 public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<MusicBrainzPipeline> logger)
 {
     /// <summary>Versions that change the output; part of the data version (NFR-02).</summary>
-    public const string PipelineVersion = "mb-pipeline-v1+mb-relation-map-v1+confidence-rules.v1+prominence-v1+side-project-v1+solo-project-v1";
+    public const string PipelineVersion = "mb-pipeline-v1+mb-relation-map-v1+confidence-rules.v1+prominence-v1+side-project-v1+solo-project-v1+genre-fallback-v1";
 
     public const string SourceName = "MusicBrainz";
 
@@ -35,7 +35,7 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         var dataVersion = DataVersionFor(dump);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        if (!await TryLockAsync(connection, cancellationToken).ConfigureAwait(false))
+        if (!await IngestSql.TryLockAsync(connection, LockKey, cancellationToken).ConfigureAwait(false))
         {
             throw new InvalidOperationException("Another MusicBrainz import is running (advisory lock held).");
         }
@@ -53,22 +53,21 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
             await WriteGenreFamiliesAsync(connection, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "project", cancellationToken).ConfigureAwait(false);
-            await ExecuteAsync(connection,
-                $"SELECT set_config('sonstellation.import_run_id', '{runId}', false), set_config('sonstellation.relation_namespace', '{RelationNamespace}', false);",
-                cancellationToken).ConfigureAwait(false);
+            await IngestSql.SetParametersAsync(connection, runId, RelationNamespace, cancellationToken).ConfigureAwait(false);
             await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/project.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "derive", cancellationToken).ConfigureAwait(false);
             await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/derive.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
-            var counts = await ApplyAsync(connection, cancellationToken).ConfigureAwait(false);
+            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/apply.sql"), "ingest_stage.apply_count", cancellationToken)
+                .ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
-            await SetDataVersionAsync(connection, dataVersion, cancellationToken).ConfigureAwait(false);
+            var catalogVersion = await CatalogVersions.SetAsync(connection, SourceName, dataVersion, cancellationToken).ConfigureAwait(false);
 
             await log.Run.MoveAsync(runId, ImportRunState.Completed, "finalise", null, counts, cancellationToken).ConfigureAwait(false);
-            return new ImportResult(runId, ImportRunState.Completed, dataVersion, counts);
+            return new ImportResult(runId, ImportRunState.Completed, catalogVersion, counts);
         }
 #pragma warning disable CA1031 // A failed run must always be recorded as Failed (kit rule 17), whatever the exception; it is rethrown.
         catch (Exception ex)
@@ -81,7 +80,7 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         }
         finally
         {
-            await UnlockAsync(connection).ConfigureAwait(false);
+            await IngestSql.UnlockAsync(connection, LockKey).ConfigureAwait(false);
         }
     }
 
@@ -152,52 +151,8 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         await importer.CompleteAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<IReadOnlyList<ApplyCount>> ApplyAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
-    {
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/apply.sql"), cancellationToken, transaction).ConfigureAwait(false);
-        var counts = new List<ApplyCount>();
-        await using (var command = new NpgsqlCommand("SELECT target, scope, inserted, updated, deleted FROM ingest_stage.apply_count", connection, transaction))
-        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                counts.Add(new ApplyCount(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)));
-            }
-        }
-
-        await ExecuteAsync(connection, "TRUNCATE ingest_stage.apply_count;", cancellationToken, transaction).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return counts;
-    }
-
-    private static Task SetDataVersionAsync(NpgsqlConnection connection, string dataVersion, CancellationToken cancellationToken) =>
-        ExecuteAsync(connection,
-            "INSERT INTO catalog.data_version (id, value, updated_at) VALUES (1, @v, now()) "
-            + "ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at WHERE catalog.data_version.value <> EXCLUDED.value;",
-            cancellationToken, parameter: dataVersion);
-
-    private static async Task<bool> TryLockAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
-    {
-        await using var command = new NpgsqlCommand($"SELECT pg_try_advisory_lock({LockKey})", connection);
-        return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
-    }
-
-    private static async Task UnlockAsync(NpgsqlConnection connection)
-    {
-        await using var command = new NpgsqlCommand($"SELECT pg_advisory_unlock({LockKey})", connection);
-        await command.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false);
-    }
-
-    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken,
-        NpgsqlTransaction? transaction = null, string? parameter = null)
-    {
-#pragma warning disable CA2100 // SQL comes from embedded scripts or constants; the only value is passed as a parameter.
-        await using var command = new NpgsqlCommand(sql, connection, transaction) { CommandTimeout = 0 };
-#pragma warning restore CA2100
-        if (parameter is not null) command.Parameters.AddWithValue("v", parameter);
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
+    private static Task ExecuteAsync(NpgsqlConnection connection, string sql, CancellationToken cancellationToken) =>
+        IngestSql.ExecuteAsync(connection, sql, cancellationToken);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Import run {RunId} failed")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid runId);

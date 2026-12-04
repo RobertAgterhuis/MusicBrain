@@ -511,7 +511,10 @@ export interface operations {
     };
     getArtist: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Bio language: en (default) or nl; falls back to English. */
+                lang?: string;
+            };
             header?: never;
             path: {
                 /** @description The MusicBrainz id of the artist. */
@@ -536,6 +539,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Not Found */
             404: {

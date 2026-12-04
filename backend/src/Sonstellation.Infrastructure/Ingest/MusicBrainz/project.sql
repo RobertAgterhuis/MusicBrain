@@ -1,7 +1,7 @@
 -- Stage "project" of the MusicBrainz pipeline (ADR 0014): mb_raw → desired state in ingest_stage.
 -- A pure function of mb_raw, ingest_stage.genre_family / link_type_map and two parameters (set with set_config by the pipeline):
 --   sonstellation.import_run_id, sonstellation.relation_namespace. No clock, no randomness (NFR-02).
--- Licences per input file (ADR 0008 §1): core tables CC0-1.0; artist_tag, tag and release_group_meta come from mbdump-derived (CC-BY-NC-SA-3.0).
+-- Licences per input file (ADR 0008 §1): core tables CC0-1.0; artist_tag, release_group_tag, tag and release_group_meta come from mbdump-derived (CC-BY-NC-SA-3.0).
 
 -- Countries: only artists whose area is itself a country get a code (v1; walking the area hierarchy is on the backlog).
 CREATE UNLOGGED TABLE ingest_stage.artist AS
@@ -67,7 +67,8 @@ SELECT rg.gid::uuid                 AS mbid,
        m.first_release_date_month::smallint AS first_month,
        m.first_release_date_day::smallint   AS first_day,
        ac.name                      AS artist_credit,
-       rg.artist_credit::int        AS mb_artist_credit
+       rg.artist_credit::int        AS mb_artist_credit,
+       rg.id::int                   AS mb_id
 FROM mb_raw.release_group rg
 JOIN mb_raw.artist_credit ac                    ON ac.id = rg.artist_credit
 LEFT JOIN mb_raw.release_group_primary_type pt  ON pt.id = rg.type
@@ -79,14 +80,31 @@ FROM ingest_stage.release_group rg
 JOIN mb_raw.artist_credit_name acn ON acn.artist_credit::int = rg.mb_artist_credit
 JOIN ingest_stage.artist a         ON a.mb_id = acn.artist::int;
 
--- Genres: artist tags that are MusicBrainz genres, with their family (CC-BY-NC-SA-3.0, mbdump-derived).
+-- Genres (CC-BY-NC-SA-3.0, mbdump-derived): artist tags that are MusicBrainz genres, with their family. Most artists carry their genres on
+-- their release groups, not on the artist (King's X: none on the artist), so an artist without any genre tag of its own gets the genre tags
+-- of the release groups it is credited on, summed (genre-fallback-v1). Own tags always win; the two are never mixed for one artist.
 CREATE UNLOGGED TABLE ingest_stage.artist_genre AS
-SELECT a.mbid AS artist_mbid, tg.name AS genre, gf.family, at.count::int AS votes, 'CC-BY-NC-SA-3.0' AS license
-FROM mb_raw.artist_tag at
-JOIN mb_raw.tag tg                    ON tg.id = at.tag
-JOIN ingest_stage.genre_family gf     ON gf.genre = tg.name
-JOIN ingest_stage.artist a            ON a.mb_id = at.artist::int
-WHERE at.count::int > 0;
+WITH own AS (
+    SELECT a.mbid AS artist_mbid, tg.name AS genre, gf.family, at.count::int AS votes
+    FROM mb_raw.artist_tag at
+    JOIN mb_raw.tag tg                    ON tg.id = at.tag
+    JOIN ingest_stage.genre_family gf     ON gf.genre = tg.name
+    JOIN ingest_stage.artist a            ON a.mb_id = at.artist::int
+    WHERE at.count::int > 0
+),
+from_release_groups AS (
+    SELECT arg.artist_mbid, tg.name AS genre, gf.family, sum(rgt.count::int)::int AS votes
+    FROM ingest_stage.artist_release_group arg
+    JOIN ingest_stage.release_group rg    ON rg.mbid = arg.release_group_mbid
+    JOIN mb_raw.release_group_tag rgt     ON rgt.release_group::int = rg.mb_id
+    JOIN mb_raw.tag tg                    ON tg.id = rgt.tag
+    JOIN ingest_stage.genre_family gf     ON gf.genre = tg.name
+    WHERE rgt.count::int > 0 AND NOT EXISTS (SELECT 1 FROM own o WHERE o.artist_mbid = arg.artist_mbid)
+    GROUP BY arg.artist_mbid, tg.name, gf.family
+)
+SELECT artist_mbid, genre, family, votes, 'CC-BY-NC-SA-3.0' AS license FROM own
+UNION ALL
+SELECT artist_mbid, genre, family, votes, 'CC-BY-NC-SA-3.0' FROM from_release_groups;
 
 -- External links (FR-040/041): streaming embeds and reference sites, by URL host; ended links are skipped.
 CREATE UNLOGGED TABLE ingest_stage.external_link AS

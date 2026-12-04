@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Sonstellation.Application.Ports;
 using Sonstellation.Infrastructure.Ingest;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
+using Sonstellation.Infrastructure.Ingest.Wikimedia;
+using Npgsql;
 using Sonstellation.Infrastructure.Observability;
 using Sonstellation.Infrastructure.Persistence;
 using Sonstellation.Infrastructure.Platform;
@@ -9,6 +11,8 @@ using Sonstellation.Infrastructure.Platform;
 // Ingest host (ADR 0014). Phase 1: one-shot runs from the command line.
 //   dotnet run --project src/Sonstellation.Ingest -- migrate
 //   dotnet run --project src/Sonstellation.Ingest -- musicbrainz <extracted-dump-dir>
+//   dotnet run --project src/Sonstellation.Ingest -- wikimedia-fetch <snapshot-dir> [--top N]   (network; needs Wikimedia__UserAgent)
+//   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
 // Scheduled runs (Quartz.NET) follow when replication packets are added; until then a dump import is an explicit act.
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
@@ -34,15 +38,40 @@ switch (command)
         Console.WriteLine("Catalog schema is up to date.");
         return 0;
     case "musicbrainz" when args.Length >= 2:
-        var result = await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], CancellationToken.None);
-        Console.WriteLine($"Run {result.RunId}: {result.State}, data version {result.DataVersion}");
-        foreach (var c in result.Counts)
+        Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], CancellationToken.None));
+        return 0;
+    case "wikimedia" when args.Length >= 2:
+        Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], CancellationToken.None));
+        return 0;
+    case "wikimedia-fetch" when args.Length >= 2:
+    {
+        var top = args.SkipWhile(a => a != "--top").Skip(1).Select(int.Parse).FirstOrDefault(2000);
+        var options = WikimediaFetchOptions.Create(builder.Configuration["Wikimedia:UserAgent"]);
+        var qids = new List<string>();
+        await using (var query = host.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(
+            "SELECT wikidata_qid FROM catalog.artist WHERE wikidata_qid IS NOT NULL ORDER BY prominence DESC, mbid LIMIT @top"))
         {
-            Console.WriteLine($"  {c.Target}{(c.Scope is null ? "" : $" [{c.Scope}]")}: +{c.Inserted} ~{c.Updated} -{c.Deleted}");
+            query.Parameters.AddWithValue("top", top);
+            await using var reader = await query.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) qids.Add(reader.GetString(0));
         }
 
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        var fetcher = new WikimediaFetcher(http, options, TimeProvider.System, host.Services.GetRequiredService<ILogger<WikimediaFetcher>>());
+        Console.WriteLine($"Snapshot {await fetcher.FetchAsync(qids, args[1], CancellationToken.None)} written to {args[1]} ({qids.Count} artists).");
         return 0;
+    }
+
     default:
-        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir>");
+        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir>");
         return 2;
+}
+
+static void Print(ImportResult result)
+{
+    Console.WriteLine($"Run {result.RunId}: {result.State}, data version {result.DataVersion}");
+    foreach (var c in result.Counts)
+    {
+        Console.WriteLine($"  {c.Target}{(c.Scope is null ? "" : $" [{c.Scope}]")}: +{c.Inserted} ~{c.Updated} -{c.Deleted}");
+    }
 }

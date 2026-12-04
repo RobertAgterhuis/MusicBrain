@@ -2,6 +2,9 @@
 -- Source "Derived"; evidence = the member_of relation ids it rests on (sorted, at most 8 — the narration schema's limit);
 -- confidence = minimum of the evidence (Confidence.MinOf); period unknown in v1.
 
+-- Fresh statistics for the planner: the staging tables were just created (autovacuum may not have analysed them yet).
+ANALYZE ingest_stage.relation; ANALYZE ingest_stage.artist_final; ANALYZE ingest_stage.release_group; ANALYZE ingest_stage.artist_release_group;
+
 -- side-project-v1: two groups that share a member. One edge per pair; From = the less prominent group (ties: MBID), To = the more prominent.
 CREATE UNLOGGED TABLE ingest_stage.derived_relation AS
 WITH m AS (
@@ -27,12 +30,18 @@ side AS (
     GROUP BY side, main
 ),
 -- solo-project-v1: a member of a group who also releases under their own name (a release group credited to them alone).
+-- Set-based (people with a solo release group, then a hash join): a per-member EXISTS ran as a nested scan on the full dump.
+solo_people AS (
+    SELECT DISTINCT arg.artist_mbid AS person
+    FROM ingest_stage.artist_release_group arg
+    JOIN ingest_stage.release_group rg ON rg.mbid = arg.release_group_mbid
+    JOIN mb_raw.artist_credit ac       ON ac.id::int = rg.mb_artist_credit
+    WHERE ac.artist_count = '1'
+),
 solo AS (
     SELECT DISTINCT ON (m.person, m.grp) m.person, m.grp, m.id AS ev, m.confidence AS conf
     FROM m
-    WHERE EXISTS (SELECT 1 FROM ingest_stage.release_group rg
-                  JOIN mb_raw.artist_credit ac ON ac.id::int = rg.mb_artist_credit AND ac.artist_count = '1'
-                  JOIN ingest_stage.artist_release_group arg ON arg.release_group_mbid = rg.mbid AND arg.artist_mbid = m.person)
+    JOIN solo_people sp ON sp.person = m.person
     ORDER BY m.person, m.grp, m.id
 )
 SELECT uuid_generate_v5(current_setting('sonstellation.relation_namespace')::uuid,

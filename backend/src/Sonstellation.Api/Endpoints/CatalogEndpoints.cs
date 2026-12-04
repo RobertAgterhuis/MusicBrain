@@ -10,6 +10,9 @@ using Sonstellation.Domain.Exploration;
 namespace Sonstellation.Api.Endpoints;
 
 /// <summary>Search, artists, neighbourhoods and line-ups (Phase 1).</summary>
+/// <summary>ADR 0008 §5: commercial mode (default off). An admin setting from FR-110 on; configuration until then.</summary>
+public sealed record LicensingSettings(bool CommercialMode);
+
 internal static class CatalogEndpoints
 {
     private static readonly Dictionary<string, RelationType> TypesByWireName =
@@ -46,20 +49,26 @@ internal static class CatalogEndpoints
     }
 
     /// <summary>FR-003 / FR-040 / FR-042.</summary>
-    private static async Task<Results<Ok<ArtistDetailDto>, ProblemHttpResult, StatusCodeHttpResult>> GetArtist(
-        [Description("The MusicBrainz id of the artist.")] Guid mbid, IArtistDetails details, IGraphReadModel graph, HttpContext context, CancellationToken cancellationToken = default)
+    private static async Task<Results<Ok<ArtistDetailDto>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetArtist(
+        [Description("The MusicBrainz id of the artist.")] Guid mbid, IArtistDetails details, IGraphReadModel graph, LicensingSettings licensing,
+        HttpContext context,
+        [Description("Bio language: en (default) or nl; falls back to English.")] string? lang = null,
+        CancellationToken cancellationToken = default)
     {
+        if (lang is not (null or "en" or "nl")) return PhaseZero.Invalid("lang", "en or nl.");
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        var d = await details.GetAsync(new Mbid(mbid), cancellationToken);
+        var d = await details.GetAsync(new Mbid(mbid), lang ?? "en", cancellationToken);
         if (d is null) return NotFound(mbid);
+        // R-05: genres are CC BY-NC-SA; the policy drops them (and their attribution) in commercial mode.
+        var genres = d.Genres.Where(g => CatalogMappers.Allowed(SourceId.MusicBrainz, g.License, licensing.CommercialMode)).Select(g => g.Name).ToList();
         return TypedResults.Ok(new ArtistDetailDto(
             CatalogMappers.Summary(d.Artist),
-            [.. d.Genres.Select(g => g.Name)],
+            genres,
             d.Artist.CountryCode,
-            null,
+            CatalogMappers.Bio(d.Bio, licensing.CommercialMode),
             [.. d.Links.Select(l => new ExternalLinkDto(l.Kind.ToString().ToLowerInvariant(), l.Url))],
-            CatalogMappers.Attributions(d),
+            CatalogMappers.Attributions(d, genres.Count > 0, licensing.CommercialMode),
             d.DataVersion.Value));
     }
 

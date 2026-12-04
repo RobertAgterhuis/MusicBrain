@@ -35,12 +35,13 @@ public interface IArtistSearch
 
 public sealed record ArtistSearchHit(Mbid Id, string Name, ArtistKind Kind, string? Disambiguation, string? CountryCode, Period LifeSpan, GenreFamily? GenreFamily, double Score);
 
-/// <summary>FR-003 / FR-040: the extra facts of the artist page and side panel. Bio text arrives with the Wikipedia source (slice 1.3).</summary>
+/// <summary>FR-003 / FR-040: the extra facts of the artist page and side panel, with the Wikipedia bio (ADR 0008: CC BY-SA 4.0).</summary>
 public interface IArtistDetails
 {
-    Task<ArtistDetail?> GetAsync(Mbid id, CancellationToken cancellationToken);
+    /// <summary>The artist with genres, links and the bio in <c>language</c> ("en" or "nl", D-06), falling back to English.</summary>
+    Task<ArtistDetail?> GetAsync(Mbid id, string language, CancellationToken cancellationToken);
 }
 
-public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres, IReadOnlyList<ExternalLink> Links, DataVersion DataVersion);
+public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres, IReadOnlyList<ExternalLink> Links, TextSnippet? Bio, DataVersion DataVersion);
 
 public sealed record GenreVote(string Name, GenreFamily Family, int Votes, LicenseId License);
