@@ -90,3 +90,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
    idempotent, search tests on real data. Found RK-17 (membership dates often missing in MB). Slice 1.1 spike done: user chose three.js
    (D-18, ADR 0016 Accepted). Slice 1.5 in progress: search, artist and neighbourhood endpoints on Postgres (cap + clusters, ETag/304,
    problem+json 404), URL safety gate (NFR-05), API tests on Testcontainers with the fixture.
+8. 2026-12-04 — Slice 1.3 committed (licence policy, Wikimedia snapshot source, genre fallback; LicensePolicy mutation score 100 %).
+   **Full MusicBrainz dump imported** (2026-12-02 dump, ≈ 4.5 min, data version `mb-…`, 15 GB DB): 3.06 M artists, 688 k MB relations,
+   557 k derived, 4.68 M release groups, 5.08 M search terms. Second run: empty diff, same data version (R-03 proven on the full dump).
+   Fixes found by the full dump: 1,024-character artist names (migration `ArtistNamesUnbounded`), derive solo-project rule set-based
+   (20+ min → 5 s). Coverage: genre family 18.9 % of all artists but 97.1 % of the top 10 k; QID 86.7 % of the top 10 k. RK-17: 23.8 %
+   of member_of dated. **NFR-01 measured** with k6 (`perf/k6`): search p95 60 ms, neighbourhood p95 21 ms, after search-ranking-v2
+   (ADR 0003 amendment: notable partial indexes; EF had silently merged unnamed indexes → migration `SearchIndexesNamed`).
+   Open: real Wikimedia fetch needs a User-Agent contact URL from the user; slice 1.6 frontend (agent) in review.

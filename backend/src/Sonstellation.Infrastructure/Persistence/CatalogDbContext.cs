@@ -33,8 +33,6 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         {
             e.ToTable("artist", "catalog");
             e.HasKey(x => x.Mbid);
-            e.Property(x => x.Name).HasMaxLength(1000);
-            e.Property(x => x.SortName).HasMaxLength(1000);
             e.Property(x => x.CountryCode).HasMaxLength(2);
             e.Property(x => x.WikidataQid).HasMaxLength(20);
             e.HasIndex(x => x.WikidataQid);
@@ -79,9 +77,13 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         {
             e.ToTable("artist_search_term", "catalog");
             e.HasKey(x => new { x.ArtistMbid, x.Normalised });
+            // Named indexes: EF treats unnamed HasIndex calls on the same column as ONE index (only the last configuration survived before).
             // ADR 0003: prefix lookups for short input (text_pattern_ops), trigram similarity for typos and longer input.
-            e.HasIndex(x => x.Normalised).HasDatabaseName("ix_artist_search_term_prefix").HasOperators("text_pattern_ops");
-            e.HasIndex(x => x.Normalised).HasDatabaseName("ix_artist_search_term_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+            e.HasIndex(x => x.Normalised, "ix_artist_search_term_prefix").HasDatabaseName("ix_artist_search_term_prefix").HasOperators("text_pattern_ops");
+            e.HasIndex(x => x.Normalised, "ix_artist_search_term_trgm").HasDatabaseName("ix_artist_search_term_trgm").HasMethod("gin").HasOperators("gin_trgm_ops");
+            // search-ranking-v2: the same two indexes over notable terms only, so common short input stays bounded (NFR-01).
+            e.HasIndex(x => x.Normalised, "ix_artist_search_term_notable_prefix").HasDatabaseName("ix_artist_search_term_notable_prefix").HasOperators("text_pattern_ops").HasFilter("notable");
+            e.HasIndex(x => x.Normalised, "ix_artist_search_term_notable_trgm").HasDatabaseName("ix_artist_search_term_notable_trgm").HasMethod("gin").HasOperators("gin_trgm_ops").HasFilter("notable");
         });
 
         modelBuilder.Entity<DataVersionRow>(e =>

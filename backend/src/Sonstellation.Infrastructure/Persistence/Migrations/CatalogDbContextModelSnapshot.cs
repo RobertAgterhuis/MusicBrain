@@ -129,8 +129,7 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
+                        .HasColumnType("text")
                         .HasColumnName("name");
 
                     b.Property<string>("PrimaryGenreFamily")
@@ -148,8 +147,7 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("SortName")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
+                        .HasColumnType("text")
                         .HasColumnName("sort_name");
 
                     b.Property<string>("WikidataQid")
@@ -176,6 +174,10 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("normalised");
 
+                    b.Property<bool>("Notable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("notable");
+
                     b.Property<string>("Origin")
                         .IsRequired()
                         .HasColumnType("text")
@@ -189,11 +191,29 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
                     b.HasKey("ArtistMbid", "Normalised")
                         .HasName("pk_artist_search_term");
 
-                    b.HasIndex("Normalised")
+                    b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_notable_prefix")
+                        .HasDatabaseName("ix_artist_search_term_notable_prefix")
+                        .HasFilter("notable");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_notable_prefix"), new[] { "text_pattern_ops" });
+
+                    b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_notable_trgm")
+                        .HasDatabaseName("ix_artist_search_term_notable_trgm")
+                        .HasFilter("notable");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_notable_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_notable_trgm"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_prefix")
+                        .HasDatabaseName("ix_artist_search_term_prefix");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_prefix"), new[] { "text_pattern_ops" });
+
+                    b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_trgm")
                         .HasDatabaseName("ix_artist_search_term_trgm");
 
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Normalised"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Normalised"), new[] { "gin_trgm_ops" });
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Normalised" }, "ix_artist_search_term_trgm"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("artist_search_term", "catalog");
                 });

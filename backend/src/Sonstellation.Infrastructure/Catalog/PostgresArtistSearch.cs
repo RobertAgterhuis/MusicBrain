@@ -7,7 +7,7 @@ namespace Sonstellation.Infrastructure.Catalog;
 
 /// <summary>
 /// FR-001 / ADR 0003: typeahead over catalog.artist_search_term. The query is normalised by the same SQL expression as at ingest.
-/// Ranking is deterministic: exact match (3) &gt; prefix (2 + similarity) &gt; trigram similarity, then prominence, then MBID.
+/// Ranking is deterministic: exact match (3) &gt; prefix (2 + similarity) &gt; trigram similarity, then prominence, then MBID (search-ranking-v2).
 /// </summary>
 public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistSearch
 {
@@ -15,15 +15,24 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
     internal const string NormaliseSql =
         "btrim(regexp_replace(regexp_replace(lower(unaccent({0})), '[''’`]', '', 'g'), '[^[:alnum:]]+', ' ', 'g'))";
 
-    private static readonly string Sql = $"""
-        WITH q AS (SELECT {NormaliseSql.Replace("{0}", "@q", StringComparison.Ordinal)} AS n),
-        cand AS (
-            SELECT t.artist_mbid,
-                   CASE WHEN t.normalised = q.n THEN 3.0
-                        WHEN t.normalised LIKE q.n || '%' THEN 2.0 + similarity(t.normalised, q.n)
-                        ELSE similarity(t.normalised, q.n) END AS score
-            FROM catalog.artist_search_term t, q
-            WHERE q.n <> '' AND (t.normalised LIKE q.n || '%' OR (length(q.n) >= 3 AND t.normalised % q.n))
+    /// <summary>
+    /// search-ranking-v2 (ADR 0003 amendment). Exact matches come from all terms (equality is cheap); prefix and trigram candidates come from
+    /// <paramref name="candidateFilter"/> (notable terms first, then all terms when that gives fewer hits than asked). Within the result the
+    /// order is the same deterministic rule as v1: score, prominence, MBID.
+    /// </summary>
+    private static string Sql(string candidateFilter) => $"""
+        WITH cand AS (
+            SELECT t.artist_mbid, 3.0 AS score
+            FROM catalog.artist_search_term t
+            WHERE t.normalised = @n
+            UNION ALL
+            SELECT t.artist_mbid, 2.0 + similarity(t.normalised, @n)
+            FROM catalog.artist_search_term t
+            WHERE {candidateFilter} t.normalised LIKE @prefix AND t.normalised <> @n
+            UNION ALL
+            SELECT t.artist_mbid, similarity(t.normalised, @n)
+            FROM catalog.artist_search_term t
+            WHERE {candidateFilter} length(@n) >= 3 AND t.normalised % @n
         ),
         best AS (SELECT artist_mbid, max(score) AS score FROM cand GROUP BY artist_mbid)
         SELECT a.mbid, a.name, a.kind, a.disambiguation, a.country_code, a.begin_year, a.begin_month, a.begin_day,
@@ -32,6 +41,13 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
         ORDER BY b.score DESC, a.prominence DESC, a.mbid
         LIMIT @limit
         """;
+
+    // The normalised input is computed first and then bound as a value, so the planner sees a constant pattern and uses the prefix,
+    // equality and trigram indexes (a value computed inside the query planned as a sequential scan on the full dump).
+    private static readonly string NormaliseQuery = "SELECT " + NormaliseSql.Replace("{0}", "@q", StringComparison.Ordinal);
+
+    private static readonly string NotableSql = Sql("t.notable AND");
+    private static readonly string AllSql = Sql("");
 
     public async Task<IReadOnlyList<ArtistSearchHit>> SearchAsync(string query, int limit, CancellationToken cancellationToken)
     {
@@ -44,8 +60,33 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
             await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using var command = new NpgsqlCommand(Sql, connection, transaction);
-        command.Parameters.AddWithValue("q", query);
+        string normalised;
+        await using (var normalise = new NpgsqlCommand(NormaliseQuery, connection, transaction))
+        {
+            normalise.Parameters.AddWithValue("q", query);
+            normalised = (string)(await normalise.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        if (normalised.Length == 0) return [];
+        var hits = await QueryAsync(connection, transaction, NotableSql, normalised, limit, cancellationToken).ConfigureAwait(false);
+        if (hits.Count < limit)
+        {
+            hits = await QueryAsync(connection, transaction, AllSql, normalised, limit, cancellationToken).ConfigureAwait(false);
+        }
+
+        return hits;
+    }
+
+    private static async Task<List<ArtistSearchHit>> QueryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, string normalised,
+        int limit, CancellationToken cancellationToken)
+    {
+#pragma warning disable CA2100 // SQL is one of two constants built from constant fragments.
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+#pragma warning restore CA2100
+        command.Parameters.AddWithValue("n", normalised);
+        // Normalised text holds only letters, digits and single spaces, so it has no LIKE wildcards; escaped anyway.
+        command.Parameters.AddWithValue("prefix", normalised.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%");
         command.Parameters.AddWithValue("limit", limit);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var hits = new List<ArtistSearchHit>();

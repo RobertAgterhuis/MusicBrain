@@ -1,0 +1,35 @@
+// NFR-01 load profile for the Phase 1 gate: search and neighbourhood p95 against the local full-dump catalog.
+// Run (from repo root): docker run --rm -v "$PWD/perf/k6:/k6" -w /k6 -e API=http://host.docker.internal:8080 grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run explore.js  (k6 v2.4.0)
+// Warm = the same requests repeat (OS/DB caches hot); cold = first touch of artists not requested before in this run.
+import http from "k6/http";
+import { check } from "k6";
+import { SharedArray } from "k6/data";
+
+const API = __ENV.API || "http://localhost:8080";
+const seeds = new SharedArray("seeds", () => JSON.parse(open("./seeds.json")));
+
+export const options = {
+  scenarios: {
+    search: { executor: "constant-vus", vus: 4, duration: "60s", exec: "search" },
+    neighborhood: { executor: "constant-vus", vus: 4, duration: "60s", exec: "neighborhood" },
+  },
+  thresholds: {
+    "http_req_duration{scenario:search}": ["p(95)<200"],
+    "http_req_duration{scenario:neighborhood}": ["p(95)<200"],
+    http_req_failed: ["rate<0.01"],
+  },
+};
+
+const queries = ["King's X", "kings x", "nirvana", "dream thea", "queens of the stone age", "kyuss", "bo diddley", "radiohead", "the beatles", "metallica"];
+
+export function search() {
+  const q = queries[Math.floor(Math.random() * queries.length)];
+  const r = http.get(`${API}/api/v1/search?q=${encodeURIComponent(q)}&limit=10`, { tags: { name: "search" } });
+  check(r, { "search 200": (x) => x.status === 200 });
+}
+
+export function neighborhood() {
+  const mbid = seeds[Math.floor(Math.random() * seeds.length)];
+  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood`, { tags: { name: "neighborhood" } });
+  check(r, { "neighborhood 200": (x) => x.status === 200 });
+}

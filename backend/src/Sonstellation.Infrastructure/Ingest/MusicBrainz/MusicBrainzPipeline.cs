@@ -20,7 +20,7 @@ public sealed record ApplyCount(string Target, string? Scope, long Inserted, lon
 public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<MusicBrainzPipeline> logger)
 {
     /// <summary>Versions that change the output; part of the data version (NFR-02).</summary>
-    public const string PipelineVersion = "mb-pipeline-v1+mb-relation-map-v1+confidence-rules.v1+prominence-v1+side-project-v1+solo-project-v1+genre-fallback-v1";
+    public const string PipelineVersion = "mb-pipeline-v1+mb-relation-map-v1+confidence-rules.v1+prominence-v1+side-project-v1+solo-project-v1+genre-fallback-v1+search-ranking-v2";
 
     public const string SourceName = "MusicBrainz";
 

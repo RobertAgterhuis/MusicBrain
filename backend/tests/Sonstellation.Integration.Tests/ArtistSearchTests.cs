@@ -79,6 +79,37 @@ public sealed class ArtistSearchTests(CatalogDatabase db) : IClassFixture<Catalo
     [InlineData("'")]
     public async Task Input_that_normalises_to_nothing_returns_no_hits(string query) =>
         Assert.Empty(await Search.SearchAsync(query, 5, CancellationToken.None));
+
+    [Fact]
+    public async Task Notable_flags_mark_the_top_five_percent_by_prominence()
+    {
+        // search-ranking-v2: notable is derived at ingest from the versioned prominence, so it is part of the data version.
+        await using var cmd = db.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand("""
+            SELECT count(*) FROM catalog.artist_search_term t JOIN catalog.artist a ON a.mbid = t.artist_mbid
+            WHERE t.notable IS DISTINCT FROM (a.prominence >= 0.95)
+            """);
+        Assert.Equal(0L, (long)(await cmd.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    public async Task An_exact_match_is_never_hidden_by_notable_prefix_matches()
+    {
+        // search-ranking-v2 takes exact matches from all terms: a non-notable artist typed by its full, unique name comes first even at limit 1.
+        await using var cmd = db.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand("""
+            SELECT t.term, t.artist_mbid FROM catalog.artist_search_term t
+            WHERE NOT t.notable AND t.origin = 'name'
+              AND NOT EXISTS (SELECT 1 FROM catalog.artist_search_term o WHERE o.normalised = t.normalised AND o.artist_mbid <> t.artist_mbid)
+            ORDER BY t.artist_mbid LIMIT 1
+            """);
+        await using var reader = await cmd.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        var (term, mbid) = (reader.GetString(0), reader.GetGuid(1));
+
+        var hits = await Search.SearchAsync(term, 1, CancellationToken.None);
+
+        Assert.Equal(mbid, hits[0].Id.Value);
+        Assert.Equal(3.0, hits[0].Score);
+    }
 }
 
 internal static class List

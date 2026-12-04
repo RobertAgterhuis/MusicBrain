@@ -98,3 +98,25 @@ everything in memory. From the fuzzy-search reference we reuse the *name prepara
 
 - Search covers artists only (FR-001). Releases and labels are a later extension of the same pattern.
 - No language-specific stemming. That is intentional for names; it would matter only for bio text search, which is out of scope.
+
+## Amendment 2026-12-04 — search-ranking-v2 (measured on the full dump)
+
+- **Context.** On the full MusicBrainz dump (3.06 M artists, 5.08 M search terms) v1 met the target for specific input but not for short,
+  common input: `King's X` ≈ 220 ms, `nirv` ≈ 170 ms, `the` ≈ 1.4 s warm (local Docker, Release API). The cause is unbounded candidate sets:
+  `the` matches 434 k terms by prefix or trigram, and every one is scored and sorted (`EXPLAIN ANALYZE`, 2026-12-04). Two implementation
+  faults made it worse: (1) EF Core folded the unnamed `HasIndex(x => x.Normalised)` calls into **one** index, so the prefix
+  (`text_pattern_ops`) index never existed; (2) the query normalised its input inside the SQL, so the planner could not treat the pattern as
+  a constant and fell back to sequential scans. Fixed: named indexes (migration `SearchIndexesNamed`), and the input is normalised first by
+  the same SQL expression and then bound as a value.
+- **Decision (Claude, recorded; changeable).** Terms carry `notable` = the artist is in the top 5 % by prominence-v1 (≈ 153 k artists).
+  Two partial indexes (prefix `text_pattern_ops`, trigram GIN) cover notable terms only. A query takes **exact matches from all terms**
+  (equality is cheap, so a less prominent exact namesake is never hidden), and **prefix/trigram candidates from notable terms**; only when that
+  gives fewer hits than asked does it repeat over all terms. The order within a result is the v1 rule (score, prominence, MBID).
+- **Determinism.** Still a pure function of the data version and the request: `notable` is computed at ingest from the versioned prominence.
+- **Trade-off.** For common input a less prominent *prefix/typo* match ranks below the limit when enough notable matches exist — which is
+  what the v1 order would have done anyway (prominence breaks ties), except for prefix scores that differ by similarity. Accepted for
+  typeahead; the full result over all terms is one refinement keystroke away.
+- **Measured after the change** (k6 v2.4.0, pinned digest, `perf/k6/explore.js`, 4 + 4 VUs, 60 s, local Docker, Release API, 2026-12-04):
+  search p95 **60 ms**, neighbourhood p95 **21 ms** (500 random prominent seeds), 25,989 requests, 0 failures, max 728 ms (first touches).
+  Single requests: specific names ≈ 15 ms, `the` / `a` / `nirv` ≈ 80–120 ms. NFR-01 (< 200 ms warm) met; the ADR's own assumed < 100 ms
+  typeahead target is met at p95 but not for every one-letter query.

@@ -39,7 +39,7 @@ INSERT INTO ingest_stage.apply_count SELECT 'catalog.artist_genre', NULL,
        (SELECT count(*) FILTER (WHERE inserted) FROM up), (SELECT count(*) FILTER (WHERE NOT inserted) FROM up), (SELECT count(*) FROM del);
 
 -- catalog.artist_search_term
-WITH up AS (INSERT INTO catalog.artist_search_term AS t (artist_mbid, normalised, term, origin) SELECT DISTINCT ON (artist_mbid, normalised) artist_mbid, normalised, term, origin FROM ingest_stage.artist_search_term ORDER BY artist_mbid, normalised ON CONFLICT (artist_mbid, normalised) DO UPDATE SET term = EXCLUDED.term, origin = EXCLUDED.origin WHERE (t.term, t.origin) IS DISTINCT FROM (EXCLUDED.term, EXCLUDED.origin) RETURNING (xmax = 0) AS inserted),
+WITH up AS (INSERT INTO catalog.artist_search_term AS t (artist_mbid, normalised, term, origin, notable) SELECT DISTINCT ON (artist_mbid, normalised) artist_mbid, normalised, term, origin, notable FROM ingest_stage.artist_search_term ORDER BY artist_mbid, normalised ON CONFLICT (artist_mbid, normalised) DO UPDATE SET term = EXCLUDED.term, origin = EXCLUDED.origin, notable = EXCLUDED.notable WHERE (t.term, t.origin, t.notable) IS DISTINCT FROM (EXCLUDED.term, EXCLUDED.origin, EXCLUDED.notable) RETURNING (xmax = 0) AS inserted),
      del AS (DELETE FROM catalog.artist_search_term t WHERE NOT EXISTS (SELECT 1 FROM ingest_stage.artist_search_term s WHERE s.artist_mbid = t.artist_mbid AND s.normalised = t.normalised) RETURNING 1)
 INSERT INTO ingest_stage.apply_count SELECT 'catalog.artist_search_term', NULL,
        (SELECT count(*) FILTER (WHERE inserted) FROM up), (SELECT count(*) FILTER (WHERE NOT inserted) FROM up), (SELECT count(*) FROM del);

@@ -125,6 +125,9 @@ public sealed class ArtistSearchTermRow
     public required string Term { get; set; }
     public required string Normalised { get; set; }
     public required string Origin { get; set; }
+
+    /// <summary>Artist in the top 5 % by prominence (search-ranking-v2).</summary>
+    public bool Notable { get; set; }
 }
 
 /// <summary>

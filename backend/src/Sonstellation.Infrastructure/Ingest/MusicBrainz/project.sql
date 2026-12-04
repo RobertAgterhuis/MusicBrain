@@ -169,6 +169,9 @@ normalised AS (
            btrim(regexp_replace(regexp_replace(lower(unaccent(term)), '[''’`]', '', 'g'), '[^[:alnum:]]+', ' ', 'g')) AS normalised
     FROM terms
 )
-SELECT DISTINCT ON (mbid, normalised) mbid AS artist_mbid, term, normalised, origin
-FROM normalised WHERE normalised <> ''
-ORDER BY mbid, normalised, CASE origin WHEN 'name' THEN 0 WHEN 'alias' THEN 1 ELSE 2 END, term COLLATE "C";
+-- notable (search-ranking-v2, ADR 0003 amendment): the artist is in the top 5 % by prominence. Partial indexes over notable terms keep
+-- typeahead for short, common input ("the") bounded; the search falls back to all terms when notable ones give too few hits.
+SELECT DISTINCT ON (n.mbid, n.normalised) n.mbid AS artist_mbid, n.term, n.normalised, n.origin, (f.prominence >= 0.95) AS notable
+FROM normalised n JOIN ingest_stage.artist_final f ON f.mbid = n.mbid
+WHERE n.normalised <> ''
+ORDER BY n.mbid, n.normalised, CASE n.origin WHEN 'name' THEN 0 WHEN 'alias' THEN 1 ELSE 2 END, n.term COLLATE "C";
