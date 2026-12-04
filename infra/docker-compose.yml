@@ -85,6 +85,8 @@ services:
       ConnectionStrings__Sonstellation: Host=postgres;Database=${POSTGRES_DB:-sonstellation};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Authentication__Authority: http://keycloak:8080/realms/sonstellation
       Authentication__Audience: sonstellation-api
+      # NFR-05: trust X-Forwarded-For only from the BFF's network (the fixed subnet below), so rate limits are per end user.
+      ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -109,6 +111,12 @@ services:
       - "127.0.0.1:3000:3000"
     depends_on:
       - api
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   pgdata:

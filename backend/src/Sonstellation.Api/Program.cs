@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -32,6 +34,18 @@ builder.Services.AddOpenApi("v1", o =>
     });
 });
 
+// NFR-05: the client IP for rate limiting. X-Forwarded-For is only trusted from the configured proxy networks (e.g. the BFF's container
+// network); from anyone else it is ignored, so a caller cannot pick its own partition, and the BFF does not put every user in one partition.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    foreach (var cidr in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+    }
+});
+
 // NFR-05: rate limiting on public endpoints, per client IP.
 var permitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinutePerIp", 300);
 builder.Services.AddRateLimiter(o =>
@@ -52,6 +66,19 @@ builder.Services.AddSingleton<IRandomSource, SplitMixRandomSource>();
 
 var app = builder.Build();
 
+app.Use((ctx, next) =>
+{
+    // ForwardedHeadersMiddleware applies X-Forwarded-For when the peer address is unknown (Unix sockets, in-memory hosts); an unknown peer
+    // is never a trusted proxy, so its forwarding headers are dropped.
+    if (ctx.Connection.RemoteIpAddress is null)
+    {
+        ctx.Request.Headers.Remove("X-Forwarded-For");
+        ctx.Request.Headers.Remove("X-Forwarded-Proto");
+    }
+
+    return next(ctx);
+});
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (ctx, next) =>
