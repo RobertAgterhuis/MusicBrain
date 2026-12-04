@@ -60,6 +60,12 @@ public sealed class ArchitectureRules
     public void Rule7_new_ids_come_from_the_id_generator() =>
         CoreLayers().Should().FollowCustomCondition(NotCalling("a GUID factory", "System.Guid::NewGuid", "System.Guid::CreateVersion7")).Check(Model);
 
+    [Fact]
+    public void Rule8_only_the_ingest_host_writes_the_catalog() =>
+        Types().That().Are(ApiLayer).Should()
+            .NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^Sonstellation\.Infrastructure\.Ingest(\..*)?$"))
+            .Check(Model);
+
     // Clock, randomness and id creation are only allowed in Infrastructure adapters behind ports (brief §7).
     private static GivenTypesConjunction CoreLayers() => Types().That().Are(DomainLayer).Or().Are(ApplicationLayer).Or().Are(ApiLayer);
 

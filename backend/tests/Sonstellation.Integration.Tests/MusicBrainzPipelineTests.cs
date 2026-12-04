@@ -1,0 +1,174 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Catalog;
+using Sonstellation.Infrastructure.Ingest;
+using Sonstellation.Infrastructure.Ingest.MusicBrainz;
+using Sonstellation.Infrastructure.Persistence;
+using Sonstellation.Infrastructure.Platform;
+using Testcontainers.PostgreSql;
+
+namespace Sonstellation.Integration.Tests;
+
+/// <summary>One throwaway PostgreSQL 18 per test class, migrated with the real migrations, plus the ingest services.</summary>
+public sealed class CatalogDatabase : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+
+    public ServiceProvider Services { get; private set; } = null!;
+
+    public string ConnectionString => _postgres.GetConnectionString();
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();
+        services.AddSonstellationIngest(_postgres.GetConnectionString());
+        Services = services.BuildServiceProvider();
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await Services.DisposeAsync();
+        await _postgres.DisposeAsync();
+    }
+
+    public async Task<T> ScalarAsync<T>(string sql)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
+}
+
+/// <summary>ADR 0014 §11: idempotency, determinism, state machine and the mapping, on the real MusicBrainz fixture (D-11).</summary>
+[Trait("Category", "Docker")]
+public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture<CatalogDatabase>
+{
+    private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46"; // MusicBrainz: King’s X
+    private static readonly string Fixture = Path.Combine(RepoRoot(), "ingest", "fixtures", "musicbrainz", "20261202-002233");
+
+    private MusicBrainzPipeline Pipeline => db.Services.GetRequiredService<MusicBrainzPipeline>();
+
+    // Catalog content hash, excluding the import run id (which differs per run by design).
+    private const string CatalogHash = """
+        SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (
+          SELECT 'a' || row(mbid, kind, name, sort_name, disambiguation, country_code, begin_year, end_year, ended, primary_genre_family,
+                            prominence, wikidata_qid)::text AS x FROM catalog.artist
+          UNION ALL SELECT 'r' || row(id, type, role, from_id, to_id, begin_year, end_year, ended, source, confidence, evidence_relation_ids)::text FROM catalog.relation
+          UNION ALL SELECT 'g' || row(mbid, title, kind, first_year)::text FROM catalog.release_group
+          UNION ALL SELECT 'l' || row(subject_id, kind, url)::text FROM catalog.external_link
+          UNION ALL SELECT 'n' || row(artist_mbid, genre, family, votes)::text FROM catalog.artist_genre) s
+        """;
+
+    [Fact]
+    public async Task Second_run_of_the_same_dump_changes_nothing_and_keeps_the_data_version()
+    {
+        var first = await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        var hashAfterFirst = await db.ScalarAsync<string>(CatalogHash);
+        var second = await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        Assert.Equal(ImportRunState.Completed, first.State);
+        // Other tests in this class share the database, so the first run may already find the catalog filled; content is checked instead.
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM catalog.artist") > 400);
+        Assert.All(second.Counts, c => Assert.Equal((0L, 0L, 0L), (c.Inserted, c.Updated, c.Deleted)));
+        Assert.Equal(first.DataVersion, second.DataVersion);
+        Assert.Equal(hashAfterFirst, await db.ScalarAsync<string>(CatalogHash));
+    }
+
+    [Fact]
+    public async Task Kings_x_has_its_three_members_from_musicbrainz()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        var members = await db.ScalarAsync<string>($"""
+            SELECT string_agg(a.name, ', ' ORDER BY a.name) FROM catalog.relation r JOIN catalog.artist a ON a.mbid = r.from_id
+            WHERE r.to_id = '{KingsX}' AND r.type = 'member_of' AND r.source = 'MusicBrainz'
+            """);
+
+        Assert.Contains("Doug Pinnick", members, StringComparison.Ordinal);
+        Assert.Contains("Ty Tabor", members, StringComparison.Ordinal);
+        Assert.Contains("Jerry Gaskill", members, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sql_relation_ids_equal_the_domain_RelationId()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT id, source_record_id, type FROM catalog.relation WHERE source = 'MusicBrainz' ORDER BY id LIMIT 50", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var checkedCount = 0;
+        while (await reader.ReadAsync())
+        {
+            var type = Enum.GetValues<RelationType>().Single(t => t.WireName() == reader.GetString(2));
+            Assert.Equal(RelationId.For(SourceId.MusicBrainz, reader.GetString(1), type).Value, reader.GetGuid(0));
+            checkedCount++;
+        }
+
+        Assert.True(checkedCount > 0);
+    }
+
+    [Fact]
+    public async Task Derived_relations_carry_rule_version_and_evidence_that_exists()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        var orphanEvidence = await db.ScalarAsync<long>("""
+            SELECT count(*) FROM catalog.relation d, unnest(d.evidence_relation_ids) e
+            WHERE d.source = 'Derived' AND NOT EXISTS (SELECT 1 FROM catalog.relation r WHERE r.id = e AND r.type = 'member_of')
+            """);
+        var withoutRule = await db.ScalarAsync<long>(
+            "SELECT count(*) FROM catalog.relation WHERE source = 'Derived' AND (evidence_rule_version IS NULL OR cardinality(evidence_relation_ids) = 0)");
+        var derived = await db.ScalarAsync<long>("SELECT count(*) FROM catalog.relation WHERE source = 'Derived'");
+
+        Assert.True(derived > 0);
+        Assert.Equal(0, orphanEvidence);
+        Assert.Equal(0, withoutRule);
+    }
+
+    [Fact]
+    public async Task A_broken_dump_fails_the_run_records_it_and_releases_the_lock()
+    {
+        var broken = Path.Combine(Path.GetTempPath(), "sonst-broken-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, broken);
+        await File.WriteAllTextAsync(Path.Combine(broken, "mbdump", "artist_type"), "1\tPerson\n");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => Pipeline.RunAsync(broken, CancellationToken.None));
+        var lastState = await db.ScalarAsync<string>("SELECT state FROM ingest.import_run ORDER BY requested_at DESC LIMIT 1");
+        var transitions = await db.ScalarAsync<string>("""
+            SELECT string_agg(from_state || '>' || to_state, ',' ORDER BY id) FROM ingest.import_run_transition
+            WHERE import_run_id = (SELECT id FROM ingest.import_run ORDER BY requested_at DESC LIMIT 1)
+            """);
+        var next = await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        Assert.Equal("Failed", lastState);
+        Assert.Equal("Requested>Processing,Processing>Failed", transitions);
+        Assert.Equal(ImportRunState.Completed, next.State);
+        Directory.Delete(broken, recursive: true);
+    }
+
+    private static void CopyDirectory(string from, string to)
+    {
+        foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(dir.Replace(from, to, StringComparison.Ordinal));
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories)) File.Copy(file, file.Replace(from, to, StringComparison.Ordinal));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "global.json"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root (global.json) not found.");
+    }
+}

@@ -74,7 +74,9 @@ Build a fresh `catalog_next` schema from all sources and swap it in.
    - `derive`: the derived relations (point 5);
    - `finalise`: update `catalog.data_version`, prominence and the search name table.
 3. **Deterministic identities**:
-   - `RelationId` = UUIDv5 with a fixed project namespace over `source | source_record_id | type | role`;
+   - `RelationId` = UUIDv5 with a fixed project namespace over `source | source_record_id | type` (as `docs/domain-model.md`). **Correction
+     (2026-12-04, Phase 1):** the role is *not* part of the id — an edited instrument attribute on the same MusicBrainz record must keep the id
+     stable; the role is an updatable column;
    - entity ids are the source's MBIDs;
    - cross-source links use shared identifiers only (MBID ↔ Wikidata QID ↔ Discogs ID, R-04);
    - AI match proposals go into `ingest.match_proposal` with status `Proposed` and never into `catalog`.

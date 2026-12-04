@@ -1,0 +1,127 @@
+{
+  "files": {
+    "area": {
+      "rows": 163,
+      "sha256": "0c8e0f692c8f0a33dc1b9690273ebd7b43c5b9b9e1aca5614cfc8f41768e60ea"
+    },
+    "area_type": {
+      "rows": 9,
+      "sha256": "478482290bdb388f3e42ccaf3f3288881824c1eeeb1cfdd667020e5f7c34dcc7"
+    },
+    "artist": {
+      "rows": 459,
+      "sha256": "076080a5f8517433515065dccdbd352a6d236c2ed039cbdbe81ee52d5a99f443"
+    },
+    "artist_alias": {
+      "rows": 385,
+      "sha256": "404c3613528b9095fafc45899d3b46a5968cb9f84a455b846028d860275bcea1"
+    },
+    "artist_credit": {
+      "rows": 4598,
+      "sha256": "0cebbefd94260e1c015e4fa04d3a728ac3702f7efa5d8bda1f01da8279a2ed98"
+    },
+    "artist_credit_name": {
+      "rows": 4891,
+      "sha256": "2a19c722dcc7c08ec24fd29d801dc64c8864195200b8035a007b4ad504b56c70"
+    },
+    "artist_meta": {
+      "rows": 459,
+      "sha256": "b822600df5ad1d474f63ae6da20e392666c7aa06c2fb6bb530df5dcbe44a5a9c"
+    },
+    "artist_tag": {
+      "rows": 1362,
+      "sha256": "5bc696d566b816ba6f01bb7e9f9c77af3ec599b040b85aa70cbace16077307a2"
+    },
+    "artist_type": {
+      "rows": 6,
+      "sha256": "69328bfb7fa9ea13e9a44edac4cdd32f5dd4cca074c34329173223deb0d5028d"
+    },
+    "gender": {
+      "rows": 5,
+      "sha256": "18b78163ebbfeb2d0d3d43d50912f7b1add5c38da72224e90ed020d914886e1d"
+    },
+    "genre": {
+      "rows": 2228,
+      "sha256": "47396562ab88924858ada16f9fa4c7d6c923091e04eff73fa7e6d63faa9d4958"
+    },
+    "genre_alias": {
+      "rows": 975,
+      "sha256": "39ae216c53df3123b69a3646533a232ffab5b481f06db68b73d8331803d0d9b8"
+    },
+    "iso_3166_1": {
+      "rows": 13,
+      "sha256": "13b656ccbb28972c31e69fffa308d85970c64f5c1d4bebff93db256e16453867"
+    },
+    "l_artist_artist": {
+      "rows": 661,
+      "sha256": "9b22318c38749efae9782157a11cc8fa21fe124934d5d4cccb9ba6100a0a783a"
+    },
+    "l_artist_url": {
+      "rows": 5370,
+      "sha256": "51d190b4b81c9fcdccdfc41e2c171fd510c5277423abe24ddd07f7600ccebaad"
+    },
+    "link": {
+      "rows": 438,
+      "sha256": "351ba7dfcfba00f9323e703a523c73ff0c10c1435009768630c11c5ddd52c86d"
+    },
+    "link_attribute": {
+      "rows": 425,
+      "sha256": "067e157e36bf954fa5d280d14dedd2b5ae76649de5106207764117d16d49cf79"
+    },
+    "link_attribute_credit": {
+      "rows": 1,
+      "sha256": "62dec48e31b876641307a53a53e27def7d4fbce1192034cd722681e8867a6f85"
+    },
+    "link_attribute_text_value": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "link_attribute_type": {
+      "rows": 1175,
+      "sha256": "2148c2195f14d1a6f7165e127bde5c30ba8dc4eae21459b16eb36f241b1dc984"
+    },
+    "link_type": {
+      "rows": 700,
+      "sha256": "e582cd1a6fd4a802eb541030b69c742a4983ffc60855102818159132b818410e"
+    },
+    "release_group": {
+      "rows": 10233,
+      "sha256": "8ccc1c86dd604ca05af5f62bb709ab17eb042bfc4fc2abf3ccd4547c3bba7dfa"
+    },
+    "release_group_meta": {
+      "rows": 10233,
+      "sha256": "32b0d3afd00a425571ac8cc411dabc62a4e370afa55aafc18a1469fb7d8afba3"
+    },
+    "release_group_primary_type": {
+      "rows": 5,
+      "sha256": "98980081132a4453003af187d81d7f92fb793e4c4056b875cf0ec6e247766fff"
+    },
+    "release_group_secondary_type": {
+      "rows": 12,
+      "sha256": "a5307bda996dcb04344760d12bffa9fea66787405899b96d987403c4145282f5"
+    },
+    "release_group_secondary_type_join": {
+      "rows": 6505,
+      "sha256": "dd253a441e8096e7b708e78383a5c47b7ee3329c791401ebd9ef37cea1bc6c3d"
+    },
+    "tag": {
+      "rows": 418,
+      "sha256": "16198a1990ee5cb27644c09f70093bd21be8e0a93865dfb998d4487690c4fd3a"
+    },
+    "url": {
+      "rows": 5205,
+      "sha256": "f3235c61a933d9e0b8e0554a26723948ad0ae73c953ff2818121357bc728d2df"
+    }
+  },
+  "hops": 2,
+  "script": "mb-fixture-v1",
+  "seeds": {
+    "28503ab7-8bf2-4666-a7bd-2644bfc7cb1d": "Dream Theater",
+    "5b11f4ce-a62d-471e-81fc-a69a8278c7da": "Nirvana (US, 1987)",
+    "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8": "Queens of the Stone Age",
+    "9282c8b4-ca0b-4c6b-b7e3-4f7762dfc4d6": "Nirvana (UK, 1967)",
+    "bf659d74-0b61-488c-8a7d-594f43bed9e0": "Bo Diddley",
+    "c8f5272e-8a94-4807-9099-70181e92fc46": "King\u2019s X",
+    "ea0f2a37-7007-4217-a812-396227f5013a": "Kyuss"
+  }
+}

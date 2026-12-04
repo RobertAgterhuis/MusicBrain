@@ -22,6 +22,7 @@ Phase 0 deliverable (brief §8). Reviewed at every gate. Likelihood (L) and impa
 | RK-14 | **Code-first OpenAPI drifts** from what the frontend expects (D-16) | 1 | 2 | 2 | Spec generated at build and committed; CI fails on any diff; TS client generated from the committed spec; contract tests | Claude | Open |
 | RK-15 | **Scope** (three phases, many FRs) outgrows a hobby budget of time | 2 | 2 | 4 | Phase gates; backlog discipline; Phase 1 demo as the first usable product | User | Open |
 | RK-16 | **Kit drift**: the FabricSuite kit snapshot (`e0405e6`) differs from the kit's current `main` | 1 | 1 | 1 | Kit is a reference only (D-10); the summary names the hash; re-read at each gate if the user wants | Claude | Open |
+| RK-17 | **Membership dates are often missing in MusicBrainz** (found 2026-12-04: King’s X’s three members share one bare "member of band" link without dates or instruments; in the fixture only 275 of 548 artist–artist relations have a begin year). The time slider (FR-030) and line-up swimlanes (FR-031) would show such members as "always" | 3 | 2 | 6 | Show undated relations with an explicit "dates unknown" style instead of inventing them; fill from Wikidata (P463 member of, with qualifiers P580/P582) in slice 1.3 where available, with its own source/licence; measure the dated share on the full dump |
 
 ## Open questions
 

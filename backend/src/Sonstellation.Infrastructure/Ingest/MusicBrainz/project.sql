@@ -1,0 +1,154 @@
+-- Stage "project" of the MusicBrainz pipeline (ADR 0014): mb_raw → desired state in ingest_stage.
+-- A pure function of mb_raw, ingest_stage.genre_family / link_type_map and two parameters (set with set_config by the pipeline):
+--   sonstellation.import_run_id, sonstellation.relation_namespace. No clock, no randomness (NFR-02).
+-- Licences per input file (ADR 0008 §1): core tables CC0-1.0; artist_tag, tag and release_group_meta come from mbdump-derived (CC-BY-NC-SA-3.0).
+
+-- Countries: only artists whose area is itself a country get a code (v1; walking the area hierarchy is on the backlog).
+CREATE UNLOGGED TABLE ingest_stage.artist AS
+SELECT a.gid::uuid                                     AS mbid,
+       CASE lower(t.name) WHEN 'person' THEN 'Person' WHEN 'group' THEN 'Group' WHEN 'orchestra' THEN 'Orchestra'
+                          WHEN 'choir' THEN 'Choir' WHEN 'character' THEN 'Character' ELSE 'Other' END AS kind,
+       a.name,
+       a.sort_name,
+       NULLIF(a.comment, '')                           AS disambiguation,
+       c.code                                          AS country_code,
+       a.begin_date_year::smallint  AS begin_year, a.begin_date_month::smallint AS begin_month, a.begin_date_day::smallint AS begin_day,
+       a.end_date_year::smallint    AS end_year,   a.end_date_month::smallint   AS end_month,   a.end_date_day::smallint   AS end_day,
+       (a.ended = 't')                                 AS ended,
+       a.id::int                                       AS mb_id
+FROM mb_raw.artist a
+LEFT JOIN mb_raw.artist_type t ON t.id = a.type
+LEFT JOIN mb_raw.iso_3166_1 c  ON c.area = a.area;
+CREATE UNIQUE INDEX ON ingest_stage.artist (mb_id);
+
+-- Relations: artist–artist links of the mapped types. Role = mapped prefix and/or the link's attributes (instruments, vocals), sorted.
+CREATE UNLOGGED TABLE ingest_stage.relation AS
+WITH attrs AS (
+    SELECT la.link, string_agg(lat.name, ', ' ORDER BY lat.name COLLATE "C") AS names
+    FROM mb_raw.link_attribute la
+    JOIN mb_raw.link_attribute_type lat ON lat.id = la.attribute_type
+    GROUP BY la.link
+)
+SELECT uuid_generate_v5(current_setting('sonstellation.relation_namespace')::uuid,
+                        'MusicBrainz|l_artist_artist:' || l.id || '|' || m.relation_type) AS id,
+       m.relation_type                                   AS type,
+       NULLIF(concat_ws(': ', m.role_prefix, at.names), '') AS role,
+       'Artist'                                          AS from_kind,
+       a0.mbid                                           AS from_id,
+       'Artist'                                          AS to_kind,
+       a1.mbid                                           AS to_id,
+       k.begin_date_year::smallint  AS begin_year, k.begin_date_month::smallint AS begin_month, k.begin_date_day::smallint AS begin_day,
+       k.end_date_year::smallint    AS end_year,   k.end_date_month::smallint   AS end_month,   k.end_date_day::smallint   AS end_day,
+       (k.ended = 't')                                   AS ended,
+       'MusicBrainz'                                     AS source,
+       'l_artist_artist:' || l.id                        AS source_record_id,
+       'CC0-1.0'                                         AS license,
+       -- confidence-rules.v1 (ADR 0008 §3): 1.0; 0.9 when the link is ended without any dates (period uncertain).
+       CASE WHEN k.ended = 't' AND k.begin_date_year IS NULL AND k.end_date_year IS NULL THEN 0.9 ELSE 1.0 END AS confidence,
+       current_setting('sonstellation.import_run_id')::uuid AS import_run_id,
+       NULL::text AS evidence_rule_id, NULL::text AS evidence_rule_version, NULL::uuid[] AS evidence_relation_ids
+FROM mb_raw.l_artist_artist l
+JOIN mb_raw.link k                     ON k.id = l.link
+JOIN mb_raw.link_type lt               ON lt.id = k.link_type
+JOIN ingest_stage.link_type_map m      ON m.link_type_name = lt.name
+JOIN ingest_stage.artist a0            ON a0.mb_id = l.entity0::int
+JOIN ingest_stage.artist a1            ON a1.mb_id = l.entity1::int
+LEFT JOIN attrs at                     ON at.link = l.link
+WHERE lt.entity_type0 = 'artist' AND lt.entity_type1 = 'artist';
+CREATE UNIQUE INDEX ON ingest_stage.relation (id);
+
+-- Release groups and who is credited on them (FR-040 discography, prominence input).
+CREATE UNLOGGED TABLE ingest_stage.release_group AS
+SELECT rg.gid::uuid                 AS mbid,
+       rg.name                      AS title,
+       CASE lower(pt.name) WHEN 'album' THEN 'Album' WHEN 'single' THEN 'SingleRelease' WHEN 'ep' THEN 'Ep'
+                           WHEN 'broadcast' THEN 'Broadcast' ELSE 'Other' END AS kind,
+       m.first_release_date_year::smallint  AS first_year,
+       m.first_release_date_month::smallint AS first_month,
+       m.first_release_date_day::smallint   AS first_day,
+       ac.name                      AS artist_credit,
+       rg.artist_credit::int        AS mb_artist_credit
+FROM mb_raw.release_group rg
+JOIN mb_raw.artist_credit ac                    ON ac.id = rg.artist_credit
+LEFT JOIN mb_raw.release_group_primary_type pt  ON pt.id = rg.type
+LEFT JOIN mb_raw.release_group_meta m           ON m.id = rg.id;
+
+CREATE UNLOGGED TABLE ingest_stage.artist_release_group AS
+SELECT DISTINCT a.mbid AS artist_mbid, rg.mbid AS release_group_mbid
+FROM ingest_stage.release_group rg
+JOIN mb_raw.artist_credit_name acn ON acn.artist_credit::int = rg.mb_artist_credit
+JOIN ingest_stage.artist a         ON a.mb_id = acn.artist::int;
+
+-- Genres: artist tags that are MusicBrainz genres, with their family (CC-BY-NC-SA-3.0, mbdump-derived).
+CREATE UNLOGGED TABLE ingest_stage.artist_genre AS
+SELECT a.mbid AS artist_mbid, tg.name AS genre, gf.family, at.count::int AS votes, 'CC-BY-NC-SA-3.0' AS license
+FROM mb_raw.artist_tag at
+JOIN mb_raw.tag tg                    ON tg.id = at.tag
+JOIN ingest_stage.genre_family gf     ON gf.genre = tg.name
+JOIN ingest_stage.artist a            ON a.mb_id = at.artist::int
+WHERE at.count::int > 0;
+
+-- External links (FR-040/041): streaming embeds and reference sites, by URL host; ended links are skipped.
+CREATE UNLOGGED TABLE ingest_stage.external_link AS
+SELECT DISTINCT a.mbid AS subject_id,
+       CASE WHEN u.url ~* '^https?://([a-z]+\.)?spotify\.com/'            THEN 'Spotify'
+            WHEN u.url ~* '^https?://((www|m|music)\.)?youtube\.com/|^https?://youtu\.be/' THEN 'YouTube'
+            WHEN u.url ~* '^https?://(www\.)?deezer\.com/'                THEN 'Deezer'
+            WHEN u.url ~* '^https?://music\.apple\.com/'                  THEN 'AppleMusic'
+            WHEN u.url ~* '^https?://(www\.)?wikidata\.org/wiki/Q[0-9]+$' THEN 'Wikidata'
+            WHEN u.url ~* '^https?://[a-z-]+\.wikipedia\.org/'            THEN 'Wikipedia'
+            WHEN u.url ~* '^https?://(www\.)?discogs\.com/'               THEN 'Discogs'
+            WHEN lt.name = 'official homepage'                            THEN 'Official'
+       END AS kind,
+       u.url,
+       'MusicBrainz' AS source
+FROM mb_raw.l_artist_url l
+JOIN mb_raw.link k          ON k.id = l.link
+JOIN mb_raw.link_type lt    ON lt.id = k.link_type
+JOIN mb_raw.url u           ON u.id = l.entity1
+JOIN ingest_stage.artist a  ON a.mb_id = l.entity0::int
+WHERE k.ended IS DISTINCT FROM 't';
+DELETE FROM ingest_stage.external_link WHERE kind IS NULL;
+
+-- Wikidata QID per artist (R-04 shared identifier): the lowest QID when several are linked (deterministic).
+CREATE UNLOGGED TABLE ingest_stage.artist_qid AS
+SELECT subject_id AS mbid, 'Q' || min(substring(url FROM 'Q([0-9]+)$')::bigint) AS qid
+FROM ingest_stage.external_link WHERE kind = 'Wikidata' GROUP BY subject_id;
+
+-- Prominence v1 (FR-012, docs/plans/phase-1.md): percentile of ln(1 + release groups) + 0.5·ln(1 + relations), ties broken by MBID.
+CREATE UNLOGGED TABLE ingest_stage.artist_final AS
+WITH rg AS (SELECT artist_mbid, count(*) AS n FROM ingest_stage.artist_release_group GROUP BY artist_mbid),
+     rel AS (SELECT id AS mbid, count(*) AS n FROM (SELECT from_id AS id FROM ingest_stage.relation UNION ALL
+                                                   SELECT to_id FROM ingest_stage.relation) x GROUP BY id),
+     g AS (SELECT DISTINCT ON (artist_mbid) artist_mbid, family FROM ingest_stage.artist_genre
+           ORDER BY artist_mbid, votes DESC, genre COLLATE "C")
+SELECT a.mbid, a.kind, a.name, a.sort_name, a.disambiguation, a.country_code,
+       a.begin_year, a.begin_month, a.begin_day, a.end_year, a.end_month, a.end_day, a.ended,
+       g.family AS primary_genre_family,
+       percent_rank() OVER (ORDER BY ln(1 + coalesce(rg.n, 0)) + 0.5 * ln(1 + coalesce(rel.n, 0)), a.mbid) AS prominence,
+       'prominence-v1' AS prominence_version,
+       q.qid AS wikidata_qid,
+       current_setting('sonstellation.import_run_id')::uuid AS import_run_id
+FROM ingest_stage.artist a
+LEFT JOIN rg  ON rg.artist_mbid = a.mbid
+LEFT JOIN rel ON rel.mbid = a.mbid
+LEFT JOIN g   ON g.artist_mbid = a.mbid
+LEFT JOIN ingest_stage.artist_qid q ON q.mbid = a.mbid;
+CREATE UNIQUE INDEX ON ingest_stage.artist_final (mbid);
+
+-- Search terms (FR-001, ADR 0003): name, sort name and aliases, normalised once here (unaccent is not immutable, so not in an index).
+-- Normalisation: unaccent, lower case, apostrophes removed, other punctuation to spaces, spaces collapsed ("King's X" → "kings x").
+CREATE UNLOGGED TABLE ingest_stage.artist_search_term AS
+WITH terms AS (
+    SELECT mbid, name AS term, 'name' AS origin FROM ingest_stage.artist
+    UNION ALL SELECT mbid, sort_name, 'sort_name' FROM ingest_stage.artist
+    UNION ALL SELECT a.mbid, al.name, 'alias' FROM mb_raw.artist_alias al JOIN ingest_stage.artist a ON a.mb_id = al.artist::int
+),
+normalised AS (
+    SELECT mbid, term, origin,
+           btrim(regexp_replace(regexp_replace(lower(unaccent(term)), '[''’`]', '', 'g'), '[^[:alnum:]]+', ' ', 'g')) AS normalised
+    FROM terms
+)
+SELECT DISTINCT ON (mbid, normalised) mbid AS artist_mbid, term, normalised, origin
+FROM normalised WHERE normalised <> ''
+ORDER BY mbid, normalised, CASE origin WHEN 'name' THEN 0 WHEN 'alias' THEN 1 ELSE 2 END, term COLLATE "C";
