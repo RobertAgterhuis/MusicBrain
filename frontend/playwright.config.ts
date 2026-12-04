@@ -29,6 +29,10 @@ export default defineConfig({
         url: `${baseURL}/api/health`,
         reuseExistingServer: true,
         timeout: 120_000,
-        env: { SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL ?? "http://127.0.0.1:8080", SONSTELLATION_TRUSTED_PROXY_HOPS: "0" },
+        env: {
+          SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL ?? "http://127.0.0.1:8080",
+          SONSTELLATION_TRUSTED_PROXY_HOPS: "0",
+          ...(process.env.BENCH ? { SONSTELLATION_BENCH: "1" } : {}),
+        },
       },
 });

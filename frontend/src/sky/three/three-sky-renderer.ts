@@ -10,7 +10,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { tokens } from "@sonstellation/design-tokens";
 import { genreColour } from "@/lib/genre";
 import { prng } from "../prng";
-import { SkyRendererBase, type SkyEdge, type SkyHoverTarget, type SkyRenderer, type SkyTier } from "../port";
+import { SkyRendererBase, type SkyEdge, type SkyGraph, type SkyHoverTarget, type SkyRenderer, type SkyTier } from "../port";
 
 export interface ThreeSkyOptions {
   tier: SkyTier;
@@ -55,6 +55,15 @@ class ThreeSkyRenderer extends SkyRendererBase {
   private readonly backdrop = new THREE.Group();
   private content = new THREE.Group();
   private composer: EffectComposer | null = null;
+  // NFR-01 (≥ 50 fps at 2,000 nodes): CSS size cached on resize (no DOM reads per node per frame), label order and text widths cached
+  // per graph, and an adaptive pixel ratio that steps down (never up) while frames are slow. Pixels only: layout and hash are unaffected.
+  private cssW = 1;
+  private cssH = 1;
+  private labelOrder: SkyGraph["nodes"] = [];
+  private readonly textWidths = new Map<string, number>();
+  private pixelRatio = 1;
+  private lastFrameAt = 0;
+  private readonly frameTimes: number[] = [];
   private readonly overlay: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly nebulaMat: THREE.ShaderMaterial;
@@ -80,7 +89,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.host = host;
     this.labels = options.labels;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    host.dataset.skyPixelRatio = this.pixelRatio.toFixed(2);
     this.renderer.setClearColor(new THREE.Color(SKY_950), 1);
     const canvas = this.renderer.domElement;
     canvas.setAttribute("aria-hidden", "true");
@@ -121,6 +132,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.world.add(this.content);
     this.buildStars();
     this.buildEdges();
+    this.labelOrder = [...(this.graph?.nodes ?? [])].sort(
+      (a, b) => rank(b.role) - rank(a.role) || b.prominence - a.prominence || (a.id < b.id ? -1 : 1),
+    );
     const tint = new THREE.Color(genreColour(this.graph?.centreGenreFamily));
     this.nebulaMat.uniforms.u_tint!.value = tint;
     this.world.position.set(0, 0, 0);
@@ -587,6 +601,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
 
   private frame(now: number): void {
     this.raf = 0;
+    this.adaptPixelRatio(now);
     const animated = this.tier !== "static";
     const moving = this.tier === "full" || this.tier === "reduced";
     const t = performance.now();
@@ -640,9 +655,34 @@ class ThreeSkyRenderer extends SkyRendererBase {
     if (animated && (moving || travelling || progress < 1)) this.raf = requestAnimationFrame((x) => this.frame(x));
   }
 
+  /**
+   * Adaptive resolution (NFR-01): over each window of 20 consecutive animated frames, when the 90th-percentile frame interval exceeds
+   * 20 ms, lower the pixel ratio in proportion to the overshoot (fill cost scales with ratio², so × √(20 / p90)), by at least 0.25 and
+   * not below 1. One-way, so it never oscillates; only sharpness changes, never positions. The current ratio is on the host as
+   * data-sky-pixel-ratio (bench and diagnostics).
+   */
+  private adaptPixelRatio(now: number): void {
+    const gap = this.lastFrameAt ? now - this.lastFrameAt : 0;
+    this.lastFrameAt = now;
+    if (gap <= 0 || gap > 250 || this.pixelRatio <= 1) return; // first frame, or the loop was idle
+    this.frameTimes.push(gap);
+    if (this.frameTimes.length < 20) return;
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    this.frameTimes.length = 0;
+    const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
+    if (p90 <= 20) return;
+    this.pixelRatio = Math.max(1, Math.min(this.pixelRatio - 0.25, this.pixelRatio * Math.sqrt(20 / p90)));
+    this.host.dataset.skyPixelRatio = this.pixelRatio.toFixed(2);
+    this.renderer.setPixelRatio(this.pixelRatio);
+    this.composer?.setPixelRatio(this.pixelRatio);
+    this.resize();
+  }
+
   private resize(): void {
     const w = this.host.clientWidth || 1;
     const h = this.host.clientHeight || 1;
+    this.cssW = w;
+    this.cssH = h;
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
@@ -650,7 +690,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
     this.nebulaMat.uniforms.u_aspect!.value = w / h;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = this.pixelRatio;
     this.overlay.width = Math.round(w * dpr);
     this.overlay.height = Math.round(h * dpr);
     this.requestRender();
@@ -665,11 +705,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.v.set(p[0], p[1], p[2]).applyMatrix4(this.world.matrixWorld);
     const dist = this.v.distanceTo(this.camera.position);
     this.v.project(this.camera);
-    return [
-      (this.v.x * 0.5 + 0.5) * this.host.clientWidth,
-      (-this.v.y * 0.5 + 0.5) * this.host.clientHeight,
-      Math.min(1, Math.max(0, (4 - dist) / 1.2)),
-    ];
+    return [(this.v.x * 0.5 + 0.5) * this.cssW, (-this.v.y * 0.5 + 0.5) * this.cssH, Math.min(1, Math.max(0, (4 - dist) / 1.2))];
   }
 
   private pick(x: number, y: number): SkyHoverTarget {
@@ -739,9 +775,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
   private drawOverlay(progress: number): void {
     const graph = this.graph;
     const ctx = this.ctx;
-    const dpr = this.overlay.width / (this.host.clientWidth || 1);
+    const dpr = this.overlay.width / this.cssW;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, this.host.clientWidth, this.host.clientHeight);
+    ctx.clearRect(0, 0, this.cssW, this.cssH);
     if (!graph) return;
 
     // Hovered edge: drawn brighter in starlight on top (FR-014 pairs it with the hover card).
@@ -760,20 +796,51 @@ class ThreeSkyRenderer extends SkyRendererBase {
       }
     }
 
-    const placed: [number, number, number, number][] = [];
+    // Placed label boxes in a coarse grid: a collision test looks only at the cells a box touches (was a scan over every placed box).
+    const CELL = 96;
+    const grid = new Map<number, [number, number, number, number][]>();
+    const cells = (x: number, y: number, w: number, h: number, visit: (key: number) => boolean | void) => {
+      for (let cx = Math.floor(x / CELL); cx <= Math.floor((x + w) / CELL); cx++) {
+        for (let cy = Math.floor(y / CELL); cy <= Math.floor((y + h) / CELL); cy++) if (visit(cx * 4096 + cy) === false) return false;
+      }
+      return true;
+    };
     const free = (x: number, y: number, w: number, h: number) =>
-      !placed.some(([px, py, pw, ph]) => x < px + pw && x + w > px && y < py + ph && y + h > py);
-    const nodes = [...graph.nodes].sort((a, b) => rank(b.role) - rank(a.role) || b.prominence - a.prominence || (a.id < b.id ? -1 : 1));
+      cells(x, y, w, h, (k) => !(grid.get(k) ?? []).some(([px, py, pw, ph]) => x < px + pw && x + w > px && y < py + ph && y + h > py));
+    let count = 0;
+    const placed = {
+      push: (box: [number, number, number, number]) => {
+        count++;
+        cells(box[0], box[1], box[2], box[3], (k) => {
+          const list = grid.get(k);
+          if (list) list.push(box);
+          else grid.set(k, [box]);
+        });
+      },
+    };
+    const width = (font: string, text: string) => {
+      const key = `${font}|${text}`;
+      let w = this.textWidths.get(key);
+      if (w === undefined) {
+        ctx.font = font;
+        w = ctx.measureText(text).width;
+        this.textWidths.set(key, w);
+      }
+      return w;
+    };
     ctx.textBaseline = "middle";
-    for (const node of nodes) {
+    for (const node of this.labelOrder) {
       if (node.role === "centre") continue;
+      // Label budget: beyond MAX_LABELS the sky is unreadable anyway; focused and hovered stars always get theirs.
+      if (count >= MAX_LABELS && node.id !== this.focused && node.id !== this.hover?.id) continue;
       const s = this.project(node.id);
       if (!s) continue;
       const [x, y, depth] = s;
       if (node.role === "cluster" && node.cluster) {
         const text = this.labels.more(node.cluster.relationType, node.cluster.hiddenCount);
-        ctx.font = "500 12px Inter, system-ui, sans-serif";
-        const w = ctx.measureText(text).width + 22;
+        const font = "500 12px Inter, system-ui, sans-serif";
+        const w = width(font, text) + 22;
+        ctx.font = font;
         const h = 24;
         const bx = x - w / 2;
         const by = y + 10;
@@ -791,8 +858,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
         continue;
       }
       const size = 12 + Math.round(node.prominence * 2);
-      ctx.font = `500 ${size}px Inter, system-ui, sans-serif`;
-      const w = ctx.measureText(node.label).width;
+      const font = `500 ${size}px Inter, system-ui, sans-serif`;
+      const w = width(font, node.label);
+      ctx.font = font;
       const lx = x + 12;
       const ly = y;
       const isPrev = node.role === "previous";
@@ -839,6 +907,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
     }
   }
 }
+
+/** At most this many labels per frame (NFR-01); the list view always carries every name (FR-100). */
+const MAX_LABELS = 150;
 
 const rank = (role: string) => (role === "previous" ? 3 : role === "neighbour" ? 2 : role === "cluster" ? 1 : 0);
 

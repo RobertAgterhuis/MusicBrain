@@ -110,3 +110,22 @@ Rules that follow:
   single-object effects in either option).
 
 Screenshots (iGPU): `spikes/renderer/results/A-sigma-gpu-iGPU.png`, `A-sigma-cpu-iGPU.png`, `B-three-iGPU.png` (and `-dGPU`, `-iGPU-dpr2`).
+
+## Amendment 2026-12-04 — measured on the production renderer (slice 1.7)
+
+Same method as the spike (`perf/render/sky-bench.mjs`: Edge, 1440×900, vsync and frame-rate limit off, synthetic seeded graph of 2,000
+nodes and 3,025 edges in every style, production layout and `three-sky-renderer`, 6 s after a 5 s warm-up; results
+`perf/render/results-2026-12-04.json`).
+
+- **First run failed** under 4× CPU throttling (p95 ≈ 31 ms on both GPUs) and on the iGPU at DPR 2 (≈ 40 ms). Cause on the CPU side: the
+  label overlay sorted all nodes, measured every label and tested collisions against every placed label, every frame, and read the host
+  size from the DOM per node. **Fixed (Claude):** label order and text widths cached per graph, a grid for collisions, at most 150 labels
+  per frame (the list view always has every name), size cached on resize; and an **adaptive pixel ratio** that steps down (never up) while
+  the p90 frame interval exceeds 20 ms. Pixels only: positions and the layout hash are unaffected (NFR-02).
+- **After the fix** (p95 frame time, pass ≤ 20 ms): dGPU 1.7–6.3 ms; **iGPU at DPR 1 (≈ mid-range laptop) 8.1–13.0 ms, also at 4× CPU
+  throttling — NFR-01 met**. iGPU at DPR 2: mean 63–78 fps but p95 20.7–60 ms — **not met**. Even an idle page (static tier, no rendering)
+  has p95 ≈ 18 ms there in this headless set-up, and the flat tier (no bloom) costs the same as full, so bloom is not the cause; the
+  compositing of two full-screen canvases at DPR 2 is the leading suspect. The pixel ratio converges to 1 within ≈ 3 s.
+- **Known limitation** (gate report): high-DPI screens with an integrated GPU at 2,000 nodes. Real neighbourhoods are capped at 40 nodes per
+  expansion (FR-013), where the sky is far below this load. Follow-up on the BACKLOG: labels as WebGL sprites (one canvas), and a tier
+  step-down when the pixel ratio is already 1.
