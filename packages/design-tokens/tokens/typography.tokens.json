@@ -1,0 +1,25 @@
+{
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "ui": { "$value": ["Inter", "system-ui", "sans-serif"] },
+      "display": { "$value": ["Instrument Serif", "Georgia", "serif"] }
+    },
+    "size": {
+      "$type": "dimension",
+      "display-xl": { "$value": { "value": 64, "unit": "px" }, "$description": "Cinematic centre-artist name" },
+      "display": { "$value": { "value": 40, "unit": "px" } },
+      "display-mobile": { "$value": { "value": 32, "unit": "px" } },
+      "body": { "$value": { "value": 15, "unit": "px" } },
+      "small": { "$value": { "value": 13, "unit": "px" } },
+      "caption": { "$value": { "value": 12, "unit": "px" } },
+      "label": { "$value": { "value": 11, "unit": "px" } }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "medium": { "$value": 500 },
+      "semibold": { "$value": 600 }
+    }
+  }
+}

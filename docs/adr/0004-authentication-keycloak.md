@@ -1,0 +1,90 @@
+# 0004 — End-user authentication: Keycloak behind an OIDC port
+
+- **Status:** Accepted (Phase 0 gate, 2026-12-04)
+- **Date:** 2026-12-04
+- **Decision makers:** the user (product owner), Claude (proposal)
+- **Related:** D-03, D-07/FR-110 (admin role), FR-090, FR-111, NFR-05, NFR-06, ADR 0001, ADR 0009, ADR 0005, kit rules 03 and 16
+
+## Context
+
+- Exploring the graph (Phases 1–2) is **anonymous**. Sign-in is needed for the personal layer (Phase 3: maps, trails, notes, personal links, tags,
+  playlist export) and for the **admin UI** (FR-110, Phase 2).
+- The user chose **Keycloak, self-hosted** (D-03) over Entra External ID, Auth0/Clerk or deferring. The brief requires the provider to sit
+  "behind an abstraction" (FR-090).
+- The FabricSuite kit (rule 03) uses one shared Entra app with a rights matrix and invitations; that model is for business users and does not apply
+  (`docs/fabricsuite-kit-summary.md`). Kept from rule 03: access is enforced **three times** (UI, endpoint policy, domain check).
+- Facts: Keycloak is open source under the Apache License 2.0; the current stream at the time of writing is 26.8.x (26.8.2, November 2026, a
+  security release) ([release notes](https://www.keycloak.org/2026/11/keycloak-2682-released)). Auth.js has a first-party Keycloak provider
+  configured with `AUTH_KEYCLOAK_ID`, `AUTH_KEYCLOAK_SECRET`, `AUTH_KEYCLOAK_ISSUER` ([authjs.dev](https://authjs.dev/getting-started/providers/keycloak)).
+- **Assumption:** Auth.js v5 (`next-auth@5`) may still carry a beta tag when we pin it; this is checked when the version is pinned (ADR 0013).
+- The frontend is Next.js App Router with server components (ADR 0005); the API is ASP.NET Core on .NET 10 (ADR 0001). The brief forbids
+  **business logic** in the Next.js server layer; session handling is transport, not business logic.
+
+## Options
+
+### A — Next.js as a thin BFF with Auth.js; the API validates JWT access tokens
+Next.js runs the OIDC authorisation-code flow with PKCE (confidential client) through Auth.js. Tokens live **server-side** in an encrypted,
+`HttpOnly`, `SameSite=Lax` session cookie; the browser never sees an access token. Server components and route handlers attach the access token
+when they call the API. The API is a pure **resource server**: `AddAuthentication().AddJwtBearer()` validating issuer, audience, signature (JWKS),
+lifetime.
+
+### B — Browser SPA public client (PKCE) with tokens in the browser
+`oidc-client-ts` in client components; the browser holds the access token and calls the API directly.
+
+### C — The ASP.NET Core API as BFF (cookie + OIDC handler), Next.js proxies
+The API runs the OIDC flow and issues its own cookie; Next.js forwards the cookie to the API for server-side rendering.
+
+## Evaluation
+
+| Criterion | A — Next.js BFF + JWT API | B — SPA tokens in browser | C — API as BFF |
+|---|---|---|---|
+| Determinism | + realm exported as code; token validation is pure | + same | + same |
+| Technology independence | ++ API only knows OIDC/JWT; any OIDC provider (Entra External ID, Auth0) swaps by configuration | + standard OIDC, but library-specific browser code | + standard OIDC in .NET |
+| Modularity | + auth in one frontend module (`lib/auth`) and one API module (`Identity`) | 0 token handling spread over client components | 0 API mixes resource server and session concerns |
+| Coupling | + frontend ↔ API through a bearer token only | − every client component depends on token state | − Next.js SSR depends on API cookies (same-site constraints) |
+| Idempotency | 0 n/a | 0 n/a | 0 n/a |
+| Security | ++ no tokens in the browser (XSS cannot steal them); CSRF limited to Next.js routes with SameSite + Auth.js CSRF token | −− access tokens reachable by XSS; refresh tokens in the browser discouraged | + no tokens in the browser, but cross-origin cookie forwarding is easy to get wrong |
+| Scalability | + stateless API; session in an encrypted cookie | + stateless | 0 API carries sessions |
+| Observability | + one place to log sign-in events; trace context passes through | 0 | + |
+| Testability | + API tests mint tokens with a test signing key; frontend mocks `getAccessToken()` | 0 browser token flows are harder to test | 0 |
+| Maintainability | + Auth.js is widely used; one adapter file | 0 | 0 two session systems to understand |
+| Operational complexity | 0 Keycloak container + its database | 0 same | 0 same |
+| TCO | + no licence cost; Keycloak hosting only | + same | + same |
+
+## Decision
+
+1. **Option A.** Next.js is a thin BFF for authentication only (Auth.js, Keycloak provider, authorisation code + PKCE, confidential client).
+   Tokens are kept server-side in the encrypted session cookie; **no access or refresh token is ever exposed to browser JavaScript**.
+2. The API is an **OIDC resource server only**: JWT bearer validation of `iss`, `aud` (`sonstellation-api`), signature via JWKS, `exp`/`nbf`
+   with ≤ 60 s clock skew. The API has **no Keycloak-specific code**; the provider is configuration (`Authentication:Authority`, `Audience`).
+3. **Port:** in the backend, the application layer depends on `ICurrentUser` (`UserId? Id`, `bool IsAdmin`, `string? Locale`) — never on
+   `ClaimsPrincipal`. An adapter maps OIDC claims (`iss` + `sub` → `User`, first sign-in creates the `User` row, ADR 0011/NFR-06 data minimisation:
+   no e-mail stored by default). In the frontend, all token access goes through one module `lib/auth/session.ts`.
+4. **Admin role (FR-110):** a Keycloak realm role `sonstellation-admin`, mapped into the access token as `roles`; API policy `AdminOnly` requires it.
+   Admin endpoints live under `/api/v1/admin/*`.
+5. **Access enforced three times** (kit rule 03): UI hides admin and personal features; endpoint policies (`AdminOnly`, `SignedIn`); domain checks
+   (owner scoping, ADR 0002/RLS) as the first statement of every mutating use case.
+6. **Realm as code:** the realm (clients, roles, mappers, social IdPs, password policy, token lifetimes) is a versioned JSON export in
+   `infra/keycloak/realm-sonstellation.json`, imported at start-up in Docker Compose (`--import-realm`). Client secrets are **not** in the file
+   (ADR 0009: injected from the environment).
+7. **Local:** Keycloak 26.8.x (exact patch pinned by image digest, ADR 0013) runs in Docker Compose with its own PostgreSQL database
+   (`keycloak` database, separate from the product database).
+8. Token lifetimes: access token 5 minutes, refresh handled by Auth.js server-side; sign-out ends the Keycloak session (RP-initiated logout).
+
+## Consequences
+
+- Positive: switching to Entra External ID or Auth0 later is a configuration change plus a realm-equivalent setup; the API and domain are unaffected.
+- Positive: anonymous exploration needs no auth at all; Phase 1 can ship without Keycloak running.
+- Negative: we operate Keycloak (patching — security releases are frequent, backups, its database). Mitigation: pinned image, Dependabot for the
+  image tag, runbook `docs/runbooks/keycloak.md` (Phase 2).
+- Negative: Next.js server components that call authenticated endpoints must go through `lib/auth/session.ts`; a lint rule (no direct `fetch` to
+  `/api/v1/me` or `/api/v1/admin` outside the API client) enforces it.
+- Follow-up: Critical-tier tests (brief §7) for the `AdminOnly` policy and owner scoping (MC/DC: valid token × role present × owner match);
+  integration tests mint JWTs with a test key; one Playwright journey signs in against the real Keycloak container.
+
+## Known limitations
+
+- Social login (Google, Apple, Microsoft) needs app registrations at those providers; not set up in Phase 0.
+- Keycloak's own UI (login pages) must be themed and translated (EN/NL) separately; a basic theme is Phase 3 work.
+- **Assumption** to verify when pinning: Auth.js v5 stability and its refresh-token handling with Keycloak (community reports one Docker networking
+  issue: issuer URL must be reachable both from the browser and from the Next.js container — use the same host name in both).

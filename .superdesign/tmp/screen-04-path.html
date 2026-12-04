@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonstellation — Path</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{--sky-950:#05070D;--glass:rgba(255,255,255,.045);--glass-border:rgba(255,255,255,.09);--text-2:#A9B3C9;--text-3:#7682A0;--starlight:#F5C66B;--starlight-soft:rgba(245,198,107,.16);--aurora:#FF7AC6}
+  html,body{height:100%;margin:0;background:var(--sky-950);color:#EEF1F8;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+  .serif{font-family:'Instrument Serif',serif}
+  .glass{background:var(--glass);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid var(--glass-border)}
+  .focusable:focus-visible{outline:none;box-shadow:0 0 0 2px var(--starlight),0 0 18px var(--starlight-soft)}
+  .tnum{font-variant-numeric:tabular-nums}
+  .label-caps{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--text-3)}
+  .caret::after{content:'';display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--starlight);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .seg{transition:opacity .5s ease,transform .5s cubic-bezier(.22,1,.36,1)}
+  .seg.pending{opacity:0;transform:translateY(6px)}
+  .chip-ev{transition:background .2s,border-color .2s}
+  .scroll-thin::-webkit-scrollbar{width:6px}.scroll-thin::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px}
+  .tip-wrap .tip{opacity:0;transform:translateY(4px);transition:all .15s;pointer-events:none}
+  .tip-wrap:hover .tip,.tip-wrap:focus-within .tip{opacity:1;transform:none}
+  @media (prefers-reduced-motion: reduce){.caret::after{animation:none}.seg{transition:none}}
+</style>
+</head>
+<body>
+<div id="app" class="relative w-screen h-screen overflow-hidden select-none">
+  <canvas id="sky" class="absolute inset-0 w-full h-full focusable" tabindex="0" aria-label="Route between Bo Diddley and Queens of the Stone Age. Left and right arrow keys step through the route, Space plays or pauses."></canvas>
+
+  <!-- Top bar: route pickers -->
+  <header class="absolute top-0 inset-x-0 h-16 px-6 flex items-center gap-5 z-20" style="background:linear-gradient(180deg,rgba(5,7,13,.9),rgba(5,7,13,0))">
+    <a id="home-link" href="#explore" class="flex items-center gap-2 shrink-0 focusable rounded-full px-1">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 L13.6 10.4 L23 12 L13.6 13.6 L12 23 L10.4 13.6 L1 12 L10.4 10.4 Z" fill="#F5C66B"/></svg>
+      <span class="serif text-[26px] leading-none tracking-tight">Sonstellation</span>
+    </a>
+    <div class="flex-1 flex items-center justify-center gap-2">
+      <span class="text-[13px] text-[#7682A0]">From</span>
+      <button class="picker glass focusable rounded-full h-11 pl-3 pr-4 flex items-center gap-2.5 text-[14px] font-medium" aria-label="Start artist: Bo Diddley. Change">
+        <span class="w-2.5 h-2.5 rounded-full" style="background:#4A90E2;box-shadow:0 0 10px #4A90E2"></span>Bo Diddley<iconify-icon icon="ph:caret-down" width="14" style="color:#7682A0"></iconify-icon>
+      </button>
+      <button id="swap" class="focusable w-9 h-9 rounded-full grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Swap start and destination"><iconify-icon icon="ph:arrows-left-right" width="18"></iconify-icon></button>
+      <span class="text-[13px] text-[#7682A0]">to</span>
+      <button class="picker glass focusable rounded-full h-11 pl-3 pr-4 flex items-center gap-2.5 text-[14px] font-medium" aria-label="Destination: Queens of the Stone Age. Change">
+        <span class="w-2.5 h-2.5 rounded-full" style="background:#FF8A5B;box-shadow:0 0 10px #FF8A5B"></span>Queens of the Stone Age<iconify-icon icon="ph:caret-down" width="14" style="color:#7682A0"></iconify-icon>
+      </button>
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+      <a id="back-explore-link" href="#explore" class="glass focusable rounded-full h-10 px-3.5 flex items-center gap-2 text-[13px] text-[#A9B3C9] hover:text-white"><iconify-icon icon="ph:compass" width="18"></iconify-icon>Explore</a>
+      <button class="focusable rounded-full w-10 h-10 grid place-items-center text-[13px] font-semibold" style="background:linear-gradient(135deg,#FF7AC6,#7B61FF)" title="Your maps">RA</button>
+    </div>
+  </header>
+
+  <!-- Relation filter -->
+  <div class="absolute top-[70px] left-0 right-[436px] z-20 flex justify-center">
+    <div class="glass rounded-full p-1 pl-4 flex items-center gap-1 text-[12px]" role="group" aria-label="Connection types used for the route">
+      <span class="label-caps !text-[10px] mr-2">Travel via</span>
+      <button data-t="member" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="true">Member of</button>
+      <button data-t="side" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="true">Side project</button>
+      <button data-t="collab" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="true">Collaboration</button>
+      <button data-t="credit" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="true">Credit</button>
+      <button data-t="influence" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="true">Influence</button>
+      <span class="tip-wrap relative">
+        <button data-t="similar" class="flt focusable rounded-full px-3 py-1.5" aria-pressed="false" aria-describedby="simtip">Sounds like</button>
+        <span id="simtip" role="tooltip" class="tip absolute left-1/2 -translate-x-1/2 top-10 w-[230px] glass rounded-lg px-3 py-2 text-[11px] text-[#A9B3C9]">Off by default: "sounds like" is an opinion, not a fact.</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Route title -->
+  <div class="absolute left-8 top-[124px] z-10 pointer-events-none max-w-[520px]">
+    <div class="label-caps">Six degrees · shortest route</div>
+    <h1 class="serif text-[52px] leading-[0.98] mt-2">Bo Diddley <span class="italic" style="color:#F5C66B">to</span><br>Queens of the Stone Age</h1>
+    <div id="routeMeta" class="mt-3 text-[14px] text-[#A9B3C9]">5 steps · 6 artists · 1967 → today · 1 of 3 equal routes</div>
+  </div>
+
+  <!-- Empty state (filter excludes every route) -->
+  <div id="empty" class="hidden absolute inset-0 z-10 grid place-items-center pointer-events-none">
+    <div class="glass rounded-2xl px-6 py-5 text-center max-w-[380px] pointer-events-auto" style="margin-right:420px">
+      <iconify-icon icon="ph:path" width="28" style="color:#F5C66B"></iconify-icon>
+      <div class="mt-2 font-semibold">No route within 6 steps</div>
+      <p class="text-[13px] text-[#A9B3C9] mt-1">Every route between these artists needs a <strong class="text-white">Credit</strong> connection. Turn it back on to see them.</p>
+      <button id="restoreCredit" class="focusable mt-3 rounded-full px-4 py-2 text-[13px] font-semibold" style="background:#F5C66B;color:#05070D">Use credits again</button>
+    </div>
+  </div>
+
+  <!-- Alternatives -->
+  <section class="absolute left-6 bottom-[112px] z-20 w-[360px] glass rounded-2xl p-4" aria-label="Other routes">
+    <div class="flex items-center justify-between"><div class="label-caps">2 other routes of equal length</div><span class="text-[11px] text-[#7682A0]">5 steps each</span></div>
+    <div id="alts" class="mt-2.5 space-y-1.5"></div>
+  </section>
+
+  <!-- Route strip -->
+  <div class="absolute left-6 right-[436px] bottom-5 z-20 glass rounded-2xl h-[76px] px-4 flex items-center gap-4">
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="prev" class="focusable w-9 h-9 rounded-full grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Previous step (←)"><iconify-icon icon="ph:skip-back-fill" width="16"></iconify-icon></button>
+      <button id="play" class="focusable w-11 h-11 rounded-full grid place-items-center" style="background:#F5C66B;box-shadow:0 0 24px rgba(245,198,107,.45)" title="Play / pause (Space)"><iconify-icon id="playIcon" icon="ph:pause-fill" width="18" style="color:#05070D"></iconify-icon></button>
+      <button id="next" class="focusable w-9 h-9 rounded-full grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Next step (→)"><iconify-icon icon="ph:skip-forward-fill" width="16"></iconify-icon></button>
+    </div>
+    <ol id="strip" class="flex-1 flex items-center gap-1 overflow-hidden" aria-label="Steps of the route"></ol>
+  </div>
+
+  <!-- Narration panel -->
+  <aside class="absolute top-20 right-6 bottom-5 w-[400px] z-20 glass rounded-[20px] flex flex-col overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,.55)]" aria-label="The story of this route">
+    <div class="px-6 pt-5 pb-4 border-b border-white/5 relative">
+      <div class="absolute -top-24 -right-16 w-72 h-72 rounded-full blur-3xl opacity-25" style="background:#F5C66B"></div>
+      <div class="relative flex items-center justify-between">
+        <div class="label-caps flex items-center gap-2"><iconify-icon icon="ph:sparkle" width="14" style="color:#F5C66B"></iconify-icon>The story of this route</div>
+        <span id="status" class="text-[11px] text-[#A9B3C9] flex items-center gap-1.5" aria-live="polite"><span class="w-1.5 h-1.5 rounded-full bg-[#5BE3A8] animate-pulse"></span>Streaming</span>
+      </div>
+      <p class="relative text-[12px] leading-[18px] text-[#A9B3C9] mt-3 flex gap-2"><iconify-icon icon="ph:shield-check" width="16" style="color:#5BE3A8;flex:none"></iconify-icon><span>Written by AI <strong class="text-white font-medium">only from the sources shown under each paragraph</strong>. A paragraph without evidence is never shown.</span></p>
+    </div>
+    <div id="story" class="flex-1 overflow-y-auto scroll-thin px-6 py-5 space-y-5" aria-live="polite"></div>
+    <div class="px-6 py-4 border-t border-white/5 flex items-center justify-between gap-3">
+      <div class="text-[11px] leading-[16px] text-[#7682A0]">claude-sonnet-5-5 · prompt narration-v1.0<br>data version 2026-11-28.a · <span id="cover">evidence 0/5 steps</span></div>
+      <span class="tip-wrap relative">
+        <button disabled aria-disabled="true" aria-describedby="regenTip" class="focusable rounded-full px-3.5 py-2 text-[12px] text-[#7682A0] border border-white/10 cursor-not-allowed flex items-center gap-1.5" tabindex="0"><iconify-icon icon="ph:arrows-clockwise" width="14"></iconify-icon>Regenerate</button>
+        <span id="regenTip" role="tooltip" class="tip absolute right-0 bottom-11 w-[230px] glass rounded-lg px-3 py-2 text-[11px] text-[#A9B3C9]">Cached — same path, same data version. Regenerating would give the same story.</span>
+      </span>
+    </div>
+  </aside>
+
+  <div id="tip" class="hidden absolute z-30 glass rounded-xl px-3.5 py-3 text-[13px] pointer-events-none shadow-[0_16px_48px_rgba(0,0,0,.5)] min-w-[220px]"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GENRE = {Rock:'#FF8A5B',Metal:'#B0BEC5',Blues:'#4A90E2',Soul:'#F78FB3',Punk:'#FF5C8A',Other:'#9AA5BF'};
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};}
+
+// ---- Data (illustrative mock-up; real data comes from GET /api/v1/paths) ----
+const A = {
+  bo:{n:'Bo Diddley',k:'person',g:'Blues',p:.8},
+  stones:{n:'The Rolling Stones',k:'group',g:'Rock',p:.98},
+  jpj:{n:'John Paul Jones',k:'person',g:'Rock',p:.7},
+  tcv:{n:'Them Crooked Vultures',k:'group',g:'Rock',p:.55},
+  homme:{n:'Josh Homme',k:'person',g:'Rock',p:.72},
+  qotsa:{n:'Queens of the Stone Age',k:'group',g:'Rock',p:.85},
+  grohl:{n:'Dave Grohl',k:'person',g:'Rock',p:.86},
+  johannes:{n:'Alain Johannes',k:'person',g:'Rock',p:.4},
+  // context stars (off-route, dimmed)
+  berry:{n:'Chuck Berry',k:'person',g:'Blues',p:.82},muddy:{n:'Muddy Waters',k:'person',g:'Blues',p:.8},
+  jagger:{n:'Mick Jagger',k:'person',g:'Rock',p:.85},richards:{n:'Keith Richards',k:'person',g:'Rock',p:.83},
+  zep:{n:'Led Zeppelin',k:'group',g:'Rock',p:.97},page:{n:'Jimmy Page',k:'person',g:'Rock',p:.85},plant:{n:'Robert Plant',k:'person',g:'Rock',p:.84},
+  nirvana:{n:'Nirvana',k:'group',g:'Punk',p:.95},foo:{n:'Foo Fighters',k:'group',g:'Rock',p:.88},
+  kyuss:{n:'Kyuss',k:'group',g:'Metal',p:.6},eodm:{n:'Eagles of Death Metal',k:'group',g:'Rock',p:.55},lanegan:{n:'Mark Lanegan',k:'person',g:'Rock',p:.6},
+  iggy:{n:'Iggy Pop',k:'person',g:'Punk',p:.86},
+};
+// world positions (x, y, z) — a winding route across the sky
+const POS = {bo:[-640,60,120],stones:[-380,-120,-40],jpj:[-110,40,140],tcv:[150,-110,-60],homme:[400,60,80],qotsa:[640,-80,-20],
+  grohl:[380,-230,180],johannes:[420,230,200],
+  berry:[-700,-200,260],muddy:[-560,250,300],jagger:[-480,-300,180],richards:[-250,-290,240],zep:[-60,260,260],page:[-240,310,330],plant:[110,330,300],
+  nirvana:[220,-330,320],foo:[560,-300,280],kyuss:[620,200,260],eodm:[260,280,320],lanegan:[760,120,220],iggy:[700,-240,330]};
+const TYPE={member:'Member of',side:'Side project',collab:'Collaboration',credit:'Credit',influence:'Influenced by',similar:'Sounds like'};
+// edges of the three equal routes (from, to, type, detail, period, source, licence, confidence 1–5)
+const E = {
+  e1:['bo','stones','influence','Bo Diddley is listed as an influence','—','Wikidata','CC0',4],
+  e2:['stones','jpj','credit',"string arrangement, 'She's a Rainbow'",'1967','MusicBrainz','CC0',5],
+  e3:['jpj','tcv','member','bass, keyboards','2009 – present','MusicBrainz','CC0',5],
+  e4:['tcv','homme','member','guitar, vocals','2009 – present','MusicBrainz','CC0',5],
+  e5:['homme','qotsa','member','guitar, vocals','1996 – present','MusicBrainz','CC0',5],
+  e4b:['tcv','grohl','member','drums','2009 – present','MusicBrainz','CC0',5],
+  e5b:['grohl','qotsa','member','drums','2002','MusicBrainz','CC0',5],
+  e4c:['tcv','johannes','member','touring guitar','2009 – 2010','MusicBrainz','CC0',4],
+  e5c:['johannes','qotsa','member','guitar','2005 – 2007','MusicBrainz','CC0',4],
+};
+const CONTEXT=[['jagger','stones'],['richards','stones'],['berry','stones'],['muddy','stones'],['page','zep'],['plant','zep'],['jpj','zep'],['grohl','nirvana'],['grohl','foo'],['grohl','tcv'],['homme','kyuss'],['homme','eodm'],['lanegan','qotsa'],['iggy','homme'],['johannes','tcv']];
+const ROUTES = {
+  A:{via:'Josh Homme',edges:['e1','e2','e3','e4','e5'],
+     story:[
+      'Wikidata lists Bo Diddley among the influences of The Rolling Stones — the first step leaves the 1950s.',
+      "In 1967 John Paul Jones is credited with the string arrangement on the Rolling Stones' “She's a Rainbow”.",
+      'More than forty years later, in 2009, Jones became a member of Them Crooked Vultures.',
+      'Josh Homme was a member of the same band from that same year.',
+      'Homme has been a member of Queens of the Stone Age since 1996 — the destination.'],
+     close:'So the line runs from an influence, through a 1967 studio session and a 2009 band, into the desert.'},
+  B:{via:'Dave Grohl',edges:['e1','e2','e3','e4b','e5b']},
+  C:{via:'Alain Johannes',edges:['e1','e2','e3','e4c','e5c']},
+};
+let route='A', enabled={member:true,side:true,collab:true,credit:true,influence:true,similar:false};
+
+// ---- Sky engine (shared visual language with Explore v3) ----
+const cv=document.getElementById('sky'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+const cam={x:0,y:-70,tx:0,ty:-70,z:.62,tz:.62,yaw:0,pitch:0,yawT:0,pitchT:0};let mouse={x:.5,y:.5};
+const OFFX=()=>-240;
+const rnd=rng(1955);
+const stars=[0,1,2].map(l=>Array.from({length:[520,260,90][l]},()=>({x:rnd()*4000-2000,y:rnd()*3000-1500,r:[.5,.9,1.5][l]*(.6+rnd()*.8),a:.25+rnd()*.6,tw:rnd()*6.28,sp:.5+rnd()*1.5,hue:rnd()})));
+const spriteCache={};function sprite(col){if(spriteCache[col])return spriteCache[col];const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,col);gr.addColorStop(.18,col+'cc');gr.addColorStop(.45,col+'33');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.fillRect(0,0,128,128);return spriteCache[col]=s;}
+let nebula;function buildNebula(){nebula=document.createElement('canvas');nebula.width=W;nebula.height=H;const g=nebula.getContext('2d');g.fillStyle='#05070D';g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter';
+  for(const [x,y,r,c,a] of [[.15,.6,.5,'#4A90E2',.18],[.45,.35,.5,'#F5C66B',.08],[.7,.55,.55,'#FF8A5B',.18],[.55,.85,.5,'#7B61FF',.12]]){const gr=g.createRadialGradient(x*W,y*H,0,x*W,y*H,r*Math.max(W,H));gr.addColorStop(0,hexA(c,a));gr.addColorStop(.5,hexA(c,a*.35));gr.addColorStop(1,hexA(c,0));g.fillStyle=gr;g.fillRect(0,0,W,H);}
+  g.globalCompositeOperation='source-over';const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=v;g.fillRect(0,0,W,H);}
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;buildNebula();}
+function W2S(x,y,z){const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const X=x+cam.x,Y=y+cam.y;const x1=X*cy-z*sy,z1=X*sy+z*cy;const y1=Y*cp-z1*sp,z2=Y*sp+z1*cp;const ps=900/Math.max(200,900+z2)*cam.z;return[x1*ps+W/2+OFFX(),y1*ps+H/2+40,ps,z2];}
+const depthFade=dz=>Math.max(.3,Math.min(1.15,1-dz/650));
+const ease=t=>1-Math.pow(1-t,3);
+
+// ---- Route timeline ----
+const HOP=3600, START=1200; let routeT=0, playing=!REDUCED, last=performance.now(), hoverEdge=null, warp=null;
+const routeEdges=()=>ROUTES[route].edges;
+const onRoute=id=>routeEdges().some(k=>E[k][0]===id||E[k][1]===id);
+function hopAt(t){return Math.max(-1,Math.min(5,Math.floor((t-START)/HOP)));}
+function lit(i){if(REDUCED)return 1;return Math.max(0,Math.min(1,(routeT-START-i*HOP)/900));}
+const totalT=()=>START+5*HOP+2400;
+function routeValid(){return routeEdges().every(k=>enabled[E[k][2]]);}
+
+function drawStars(now){for(let l=0;l<3;l++){const par=[.04,.09,.18][l];for(const s of stars[l]){const x=((s.x+cam.x*par*40)%4000+4000)%4000-2000+W/2,y=((s.y+cam.y*par*40)%3000+3000)%3000-1500+H/2;if(x<-4||x>W+4||y<-4||y>H+4)continue;const tw=REDUCED?1:.65+.35*Math.sin(now*.001*s.sp+s.tw);ctx.globalAlpha=s.a*tw;ctx.fillStyle=s.hue>.92?'#FFD9A8':s.hue>.85?'#BFD4FF':'#fff';ctx.beginPath();ctx.arc(x,y,s.r,0,6.283);ctx.fill();}}ctx.globalAlpha=1;}
+function drawWarp(now){if(!warp)return;const p=(now-warp)/700;if(p>1){warp=null;return;}const k=Math.sin(p*Math.PI)*.35;const cx=W/2+OFFX(),cy=H/2;ctx.save();ctx.globalCompositeOperation='lighter';for(const s of stars[2]){const x=s.x*.6+cx,y=s.y*.6+cy;ctx.strokeStyle=hexA('#BFD4FF',.5*k*s.a);ctx.lineWidth=s.r;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(x-cx)*k,y+(y-cy)*k);ctx.stroke();}ctx.restore();}
+
+function drawContextEdges(){ctx.save();ctx.lineWidth=1;for(const [a,b] of CONTEXT){const [x1,y1]=W2S(...POS[a]),[x2,y2,,dz]=W2S(...POS[b]);ctx.strokeStyle=hexA('#ffffff',.07*depthFade(dz));ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}ctx.restore();}
+
+function drawRouteEdge(k,i,now){
+  const [a,b,type]=E[k];const [x1,y1]=W2S(...POS[a]),[x2,y2,,dz]=W2S(...POS[b]);const L=lit(i);const valid=routeValid();
+  const hot=hoverEdge===k;const ca=GENRE[A[a].g],cb=GENRE[A[b].g];
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  // ghost of the whole route (so the user sees where the journey goes)
+  ctx.setLineDash([2,8]);ctx.strokeStyle=hexA('#F5C66B',valid?.22:.08);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([]);
+  if(L>0&&valid){const ex=x1+(x2-x1)*ease(L),ey=y1+(y2-y1)*ease(L);
+    const gr=ctx.createLinearGradient(x1,y1,ex,ey);gr.addColorStop(0,hexA(ca,.9));gr.addColorStop(1,hexA('#F5C66B',.95));
+    ctx.strokeStyle=gr;ctx.globalAlpha=.25;ctx.lineWidth=hot?18:12;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(ex,ey);ctx.stroke();
+    ctx.globalAlpha=1;ctx.lineWidth=hot?3.4:2.4;if(type==='influence'){ctx.setLineDash([10,6]);ctx.lineDashOffset=-now*.03;}
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
+    if(type==='influence'&&L>=1){const ang=Math.atan2(y2-y1,x2-x1),mx=(x1+x2)/2,my=(y1+y2)/2;ctx.fillStyle='#F5C66B';ctx.beginPath();ctx.moveTo(mx+Math.cos(ang)*8,my+Math.sin(ang)*8);ctx.lineTo(mx+Math.cos(ang+2.5)*7,my+Math.sin(ang+2.5)*7);ctx.lineTo(mx+Math.cos(ang-2.5)*7,my+Math.sin(ang-2.5)*7);ctx.fill();}
+    if(!REDUCED&&L>=1){for(let p=0;p<3;p++){const t=((now*.00025+p/3+i*.17)%1);const px=x1+(x2-x1)*t,py=y1+(y2-y1)*t;const s=sprite('#F5C66B');const sz=22*(1-Math.abs(t-.5));ctx.drawImage(s,px-sz/2,py-sz/2,sz,sz);}}
+    // step badge
+    if(L>=1){const mx=(x1+x2)/2,my=(y1+y2)/2;ctx.globalCompositeOperation='source-over';ctx.fillStyle=hot?'#F5C66B':'rgba(5,7,13,.85)';ctx.strokeStyle='#F5C66B';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(mx,my-16,10,0,6.283);ctx.fill();ctx.stroke();ctx.fillStyle=hot?'#05070D':'#F5C66B';ctx.font='700 11px Inter';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),mx,my-15.5);}
+  }
+  ctx.restore();
+}
+
+function drawStar(id,now){
+  const a=A[id];const [x,y,ps,dz]=W2S(...POS[id]);const col=GENRE[a.g]||'#fff';const on=onRoute(id)&&routeValid();
+  const ends=id==='bo'||id==='qotsa';const reached=on&&(ends&&id==='bo'||routeEdges().some((k,i)=>E[k][1]===id&&lit(i)>=1));
+  const df=depthFade(dz)*(on?1:.2);const isH=hoverEdge&&(E[hoverEdge][0]===id||E[hoverEdge][1]===id);
+  const breath=REDUCED?1:1+.05*Math.sin(now*.0018+POS[id][0]);
+  let r=(3+a.p*9)*ps*(on?1.35:1)*(ends?1.5:1)*(isH?1.3:1)*(reached?breath:1);
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=df*(on&&!reached?.55:1);
+  const s=sprite(col);const hs=r*(on?(ends?14:10):6);ctx.drawImage(s,x-hs/2,y-hs/2,hs,hs);
+  if(on&&reached){const L=r*(ends?9:6);const rot=REDUCED?0:now*.00005;for(const ang of[rot,rot+Math.PI/2]){const dx=Math.cos(ang)*L,dy=Math.sin(ang)*L;const gr=ctx.createLinearGradient(x-dx,y-dy,x+dx,y+dy);gr.addColorStop(0,hexA(col,0));gr.addColorStop(.5,'rgba(255,255,255,.85)');gr.addColorStop(1,hexA(col,0));ctx.strokeStyle=gr;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(x-dx,y-dy);ctx.lineTo(x+dx,y+dy);ctx.stroke();}}
+  ctx.globalCompositeOperation='source-over';const cg=ctx.createRadialGradient(x,y,0,x,y,r);cg.addColorStop(0,'#fff');cg.addColorStop(.45,col);cg.addColorStop(1,hexA(col,.85));ctx.fillStyle=cg;ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fill();
+  if(a.k==='group'){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r+3,0,6.283);ctx.stroke();}
+  if(ends){ctx.strokeStyle=hexA('#F5C66B',.7);ctx.setLineDash([2,5]);ctx.beginPath();ctx.arc(x,y,r+14,0,6.283);ctx.stroke();ctx.setLineDash([]);}
+  const fs=on?(ends?15:13):11;ctx.font=`${on?600:500} ${fs}px Inter`;ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=4;ctx.strokeStyle='rgba(5,7,13,.85)';
+  const ly=y+r+(ends?20:9);ctx.strokeText(a.n,x,ly);ctx.fillStyle=on?'#fff':'rgba(238,241,248,.9)';ctx.fillText(a.n,x,ly);
+  if(ends){ctx.font='600 10px Inter';ctx.fillStyle='#F5C66B';ctx.fillText(id==='bo'?'START':'DESTINATION',x,ly+18);}
+  ctx.restore();
+}
+
+function frame(now){
+  const dt=now-last;last=now;if(playing&&routeValid())routeT=Math.min(totalT(),routeT+dt);
+  if(routeT>=totalT()&&playing){playing=false;setPlayIcon();}
+  // camera: fly hop by hop, then pull back to show the whole route
+  const h=hopAt(routeT);
+  if(REDUCED||h<0||h>=5||!routeValid()){cam.tx=0;cam.ty=-70;cam.tz=.62;}
+  else{const k=routeEdges()[h];const b=POS[E[k][1]],a=POS[E[k][0]];const f=Math.min(1,(routeT-START-h*HOP)/1200);cam.tx=-(a[0]+(b[0]-a[0])*ease(f))*.85;cam.ty=-(a[1]+(b[1]-a[1])*ease(f))*.85;cam.tz=1.12;}
+  const k2=REDUCED?1:.035;cam.x+=(cam.tx-cam.x)*k2;cam.y+=(cam.ty-cam.y)*k2;cam.z+=(cam.tz-cam.z)*k2;
+  if(!REDUCED){cam.yawT=(mouse.x-.5)*.4+Math.sin(now*.00008)*.12;cam.pitchT=(mouse.y-.5)*.25;}cam.yaw+=(cam.yawT-cam.yaw)*.04;cam.pitch+=(cam.pitchT-cam.pitch)*.04;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(nebula,0,0,W,H);drawStars(now);drawWarp(now);
+  drawContextEdges();routeEdges().forEach((k,i)=>drawRouteEdge(k,i,now));
+  const ids=Object.keys(A).filter(id=>POS[id]).sort((a,b)=>W2S(...POS[b])[3]-W2S(...POS[a])[3]);for(const id of ids)drawStar(id,now);
+  updateStory();
+  requestAnimationFrame(frame);
+}
+
+// ---- Narration (streams per segment, synchronised with the camera) ----
+const story=document.getElementById('story');
+function segText(i){const R=ROUTES[route];if(R.story)return R.story[i];const k=R.edges[i];const [a,b,type,detail,per]=E[k];
+  if(i<3)return ROUTES.A.story[i];return type==='member'?(i===3?`${A[b].n} is recorded as a ${detail} member of Them Crooked Vultures (${per}).`:`${A[a].n} is recorded as a member of ${A[b].n} (${per}) — the destination.`):`${A[a].n} — ${TYPE[type]} — ${A[b].n}.`;}
+function closeText(){return ROUTES[route].close||`Five steps, each backed by a sourced connection, lead to Queens of the Stone Age via ${ROUTES[route].via}.`;}
+function chip(k){const [a,b,type,detail,per,src,lic,conf]=E[k];return `<button data-edge="${k}" class="chip-ev focusable inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] border border-white/10 bg-white/[.03] hover:border-[#F5C66B]/60 hover:bg-[#F5C66B]/10 text-[#A9B3C9]"><iconify-icon icon="${type==='influence'?'ph:arrow-bend-up-right':type==='credit'?'ph:music-notes':'ph:users-three'}" width="12" style="color:#F5C66B"></iconify-icon><span class="text-[#EEF1F8]">${TYPE[type]}</span>· ${src} · ${lic}${per!=='—'?' · <span class="tnum">'+per+'</span>':''}<span style="color:#F5C66B;letter-spacing:1px">${'●'.repeat(conf)}</span></button>`;}
+let rendered=-1;
+function buildStory(){story.innerHTML='';const R=ROUTES[route];
+  R.edges.forEach((k,i)=>{const d=document.createElement('div');d.className='seg pending';d.dataset.i=i;
+    const [a,b]=E[k];d.innerHTML=`<div class="flex items-center gap-2 mb-1.5"><span class="w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold tnum" style="background:rgba(245,198,107,.14);color:#F5C66B">${i+1}</span><span class="text-[12px] text-[#7682A0]">${A[a].n} → ${A[b].n}</span></div><p class="txt text-[15px] leading-[23px] text-[#E6EAF3]"></p><div class="ev mt-2 flex flex-wrap gap-1.5 opacity-0 transition-opacity duration-500">${chip(k)}</div>`;story.appendChild(d);});
+  const c=document.createElement('div');c.className='seg pending';c.dataset.i=5;c.innerHTML=`<p class="txt serif italic text-[22px] leading-[28px] text-white"></p><div class="ev mt-2 flex flex-wrap gap-1.5 opacity-0 transition-opacity duration-500">${R.edges.map(chip).join('')}</div>`;story.appendChild(c);
+  story.querySelectorAll('[data-edge]').forEach(b=>{b.addEventListener('mouseenter',()=>hoverEdge=b.dataset.edge);b.addEventListener('mouseleave',()=>hoverEdge=null);b.addEventListener('focus',()=>hoverEdge=b.dataset.edge);b.addEventListener('blur',()=>hoverEdge=null);
+    b.addEventListener('click',()=>{const i=ROUTES[route].edges.indexOf(b.dataset.edge);if(i>=0)seek(i);});});}
+function updateStory(){
+  const valid=routeValid();story.style.opacity=valid?'1':'.25';
+  story.querySelectorAll('.seg').forEach(d=>{const i=+d.dataset.i;const t0=START+i*HOP+600;const txt=i<5?segText(i):closeText();
+    const p=REDUCED||!valid&&false?1:Math.max(0,Math.min(1,(routeT-t0)/(txt.length*28)));const el=d.querySelector('.txt');
+    if(routeT<t0&&!REDUCED){d.classList.add('pending');el.textContent='';el.classList.remove('caret');return;}
+    d.classList.remove('pending');const n=Math.round(txt.length*p);if(el.textContent.length!==n)el.textContent=txt.slice(0,n);el.classList.toggle('caret',p<1);d.querySelector('.ev').style.opacity=p>=1?'1':'0';});
+  const done=Math.max(0,Math.min(5,hopAt(routeT)+(routeT>=totalT()-1?1:0)));const cov=REDUCED||routeT>=totalT()?5:Math.max(0,Math.min(5,hopAt(routeT)));
+  document.getElementById('cover').textContent=`evidence ${cov}/5 steps`;
+  const st=document.getElementById('status');const complete=REDUCED||routeT>=totalT();
+  const html=complete?'<span class="w-1.5 h-1.5 rounded-full bg-[#5BE3A8]"></span>Complete · 0 dropped':'<span class="w-1.5 h-1.5 rounded-full bg-[#5BE3A8] animate-pulse"></span>Streaming';if(st.dataset.h!==html){st.innerHTML=html;st.dataset.h=html;}
+  // strip
+  document.querySelectorAll('#strip [data-i]').forEach(li=>{const i=+li.dataset.i;const on=lit(i)>=1&&valid;li.style.opacity=on?'1':'.45';li.querySelector('.dot').style.background=on?'#F5C66B':'transparent';});
+}
+
+// ---- Strip, alternatives, controls ----
+function buildStrip(){const R=ROUTES[route];document.getElementById('strip').innerHTML=R.edges.map((k,i)=>{const [a,b,type]=E[k];return `${i?'<li aria-hidden="true" class="w-3 h-px bg-white/15 shrink-0"></li>':''}<li data-i="${i}" class="shrink min-w-0"><button class="focusable w-full rounded-xl px-2.5 py-1.5 text-left hover:bg-white/5"><div class="flex items-center gap-1.5"><span class="dot w-2 h-2 rounded-full border border-[#F5C66B] shrink-0"></span><span class="text-[10px] label-caps !tracking-[.08em] truncate">${i+1} · ${TYPE[type]}</span></div><div class="text-[12px] truncate mt-0.5">${A[b].n}</div></button></li>`;}).join('');
+  document.querySelectorAll('#strip [data-i] button').forEach(b=>b.addEventListener('click',()=>seek(+b.parentElement.dataset.i)));}
+function buildAlts(){const el=document.getElementById('alts');el.innerHTML=Object.entries(ROUTES).map(([key,R])=>{const on=key===route;return `<button data-r="${key}" class="focusable w-full text-left rounded-xl px-3 py-2 border ${on?'border-[#F5C66B]/50 bg-[#F5C66B]/[.07]':'border-white/5 hover:bg-white/[.04]'}"><div class="flex items-center justify-between"><span class="text-[13px] font-medium">Via ${R.via}</span><span class="text-[11px] ${on?'text-[#F5C66B]':'text-[#7682A0]'}">${on?'Showing':'Show'}</span></div><div class="text-[11px] text-[#7682A0] mt-1 truncate">… → ${R.edges.slice(3).map(k=>A[E[k][1]].n).join(' → ')}</div></button>`;}).join('');
+  el.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{route=b.dataset.r;warp=performance.now();routeT=0;playing=!REDUCED;setPlayIcon();buildAlts();buildStrip();buildStory();}));}
+function seek(i){routeT=START+i*HOP+(REDUCED?0:1);warp=performance.now();playing=!REDUCED;setPlayIcon();}
+function setPlayIcon(){document.getElementById('playIcon').setAttribute('icon',playing?'ph:pause-fill':(routeT>=totalT()?'ph:arrow-counter-clockwise-bold':'ph:play-fill'));}
+document.getElementById('play').addEventListener('click',()=>{if(routeT>=totalT()){routeT=0;playing=true;}else playing=!playing;setPlayIcon();});
+document.getElementById('next').addEventListener('click',()=>seek(Math.min(4,Math.max(0,hopAt(routeT)+1))));
+document.getElementById('prev').addEventListener('click',()=>seek(Math.max(0,hopAt(routeT)-1)));
+addEventListener('keydown',ev=>{if(ev.target.tagName==='INPUT')return;if(ev.key==='ArrowRight'){seek(Math.min(4,Math.max(0,hopAt(routeT)+1)));ev.preventDefault();}if(ev.key==='ArrowLeft'){seek(Math.max(0,hopAt(routeT)-1));ev.preventDefault();}if(ev.key===' '&&document.activeElement===cv){ev.preventDefault();document.getElementById('play').click();}});
+addEventListener('mousemove',ev=>{mouse.x=ev.clientX/W;mouse.y=ev.clientY/H;});
+// filter chips
+function renderFilters(){document.querySelectorAll('.flt').forEach(b=>{const on=enabled[b.dataset.t];b.setAttribute('aria-pressed',on);b.style.background=on?'rgba(245,198,107,.16)':'transparent';b.style.color=on?'#F5C66B':'#7682A0';b.style.textDecoration=on?'none':'line-through';});
+  const ok=routeValid();document.getElementById('empty').classList.toggle('hidden',ok);document.getElementById('routeMeta').textContent=ok?`5 steps · 6 artists · 1967 → today · route ${Object.keys(ROUTES).indexOf(route)+1} of 3`:'No route with these connection types';}
+document.querySelectorAll('.flt').forEach(b=>b.addEventListener('click',()=>{enabled[b.dataset.t]=!enabled[b.dataset.t];renderFilters();}));
+document.getElementById('restoreCredit').addEventListener('click',()=>{enabled.credit=true;renderFilters();});
+// hover tooltip on route stars
+const tip=document.getElementById('tip');
+cv.addEventListener('mousemove',ev=>{let best=null,bd=28;for(const id in POS){const [x,y]=W2S(...POS[id]);const d=Math.hypot(x-ev.clientX,y-ev.clientY);if(d<bd){bd=d;best=id;}}
+  if(!best){tip.classList.add('hidden');return;}const a=A[best];const on=onRoute(best);tip.innerHTML=`<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${GENRE[a.g]}"></span><span class="font-semibold">${a.n}</span></div><div class="text-[12px] text-[#A9B3C9] mt-1">${on?'On this route':'Not on this route'} · ${a.k==='group'?'Group':'Person'}</div><div class="text-[11px] text-[#7682A0] mt-2 pt-2 border-t border-white/10">Open in Explore</div>`;tip.classList.remove('hidden');tip.style.left=Math.min(ev.clientX+16,W-250)+'px';tip.style.top=Math.min(ev.clientY+16,H-120)+'px';});
+cv.addEventListener('mouseleave',()=>tip.classList.add('hidden'));
+
+addEventListener('resize',resize);resize();buildAlts();buildStrip();buildStory();renderFilters();setPlayIcon();
+if(REDUCED)routeT=totalT();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

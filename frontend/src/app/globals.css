@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@sonstellation/design-tokens/tailwind-theme.css";
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-sky-950);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-ui);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: var(--motion-duration-reduced-crossfade) !important;
+  }
+}

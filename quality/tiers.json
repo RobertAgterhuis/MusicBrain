@@ -1,0 +1,26 @@
+{
+  "$comment": "Criticality tiers (brief §7, ADR 0013 §9). The coverage gate (check-coverage.mjs) reads this file; each project README explains its tier. Classes match the most specific rule: 'critical' patterns win over the project default.",
+  "thresholds": {
+    "Critical": { "branch": 100, "line": 100, "mutation": 80 },
+    "Standard": { "branch": 80, "line": 80 },
+    "Low": { "reportOnly": true }
+  },
+  "projects": {
+    "Sonstellation.Domain": "Standard",
+    "Sonstellation.Application": "Standard",
+    "Sonstellation.Infrastructure": "Standard",
+    "Sonstellation.Api": "Standard",
+    "Sonstellation.Ingest": "Standard",
+    "@sonstellation/frontend": "Low",
+    "@sonstellation/design-tokens": "Low",
+    "@sonstellation/api-client": "Low"
+  },
+  "critical": [
+    { "pattern": "Sonstellation.Domain.Licensing.*", "why": "Licence policy LicensePolicy.Decide (R-05, ADR 0008 §4)" },
+    { "pattern": "Sonstellation.Domain.Narration.Evidence*", "why": "Evidence check of AI narration (AI-02, ADR 0007)" },
+    { "pattern": "Sonstellation.Domain.Personal.*", "why": "Owner scoping of personal data (ADR 0001, ADR 0004 follow-up)" },
+    { "pattern": "Sonstellation.Application.Ai.PersonalDataConsent*", "why": "MayIncludePersonalData predicate (ADR 0011 §9)" },
+    { "pattern": "Sonstellation.Domain.Common.Secret", "why": "Secret never rendered (ADR 0009 §3)" },
+    { "pattern": "Sonstellation.Api.Authorization.*", "why": "AdminOnly / SignedIn policies (ADR 0004 §5)" }
+  ]
+}

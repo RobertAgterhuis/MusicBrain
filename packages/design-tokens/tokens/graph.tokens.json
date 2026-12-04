@@ -1,0 +1,82 @@
+{
+  "edge": {
+    "$description": "Relation type styles (FR-011). Every RelationType of the domain model has an entry; tested.",
+    "member-of": {
+      "style": { "$type": "strokeStyle", "$value": "solid" },
+      "width": { "$type": "number", "$value": 1.7 },
+      "opacity": { "$type": "number", "$value": 0.62 }
+    },
+    "side-project": {
+      "style": { "$type": "strokeStyle", "$value": "solid" },
+      "width": { "$type": "number", "$value": 1.4 },
+      "opacity": { "$type": "number", "$value": 0.5 },
+      "shape": { "$type": "other", "$value": "branching" }
+    },
+    "solo-project": {
+      "style": { "$type": "strokeStyle", "$value": "solid" },
+      "width": { "$type": "number", "$value": 1.3 },
+      "opacity": { "$type": "number", "$value": 0.5 },
+      "shape": { "$type": "other", "$value": "branching" }
+    },
+    "collaboration": {
+      "style": {
+        "$type": "strokeStyle",
+        "$value": {
+          "dashArray": [
+            { "value": 7, "unit": "px" },
+            { "value": 5, "unit": "px" }
+          ],
+          "lineCap": "round"
+        }
+      },
+      "width": { "$type": "number", "$value": 1.3 },
+      "opacity": { "$type": "number", "$value": 0.5 }
+    },
+    "featured-on": {
+      "style": {
+        "$type": "strokeStyle",
+        "$value": {
+          "dashArray": [
+            { "value": 7, "unit": "px" },
+            { "value": 5, "unit": "px" }
+          ],
+          "lineCap": "round"
+        }
+      },
+      "width": { "$type": "number", "$value": 1.3 },
+      "opacity": { "$type": "number", "$value": 0.5 }
+    },
+    "credit": {
+      "style": { "$type": "strokeStyle", "$value": "solid" },
+      "width": { "$type": "number", "$value": 0.8 },
+      "opacity": { "$type": "number", "$value": 0.38 },
+      "lens": { "$type": "other", "$value": "credits" }
+    },
+    "similar-to": {
+      "style": { "$type": "other", "$value": "glow-ribbon" },
+      "width": { "$type": "number", "$value": 12 },
+      "opacity": { "$type": "number", "$value": 0.22 }
+    },
+    "influenced-by": {
+      "style": { "$type": "strokeStyle", "$value": "solid" },
+      "width": { "$type": "number", "$value": 0.9 },
+      "opacity": { "$type": "number", "$value": 0.45 },
+      "shape": { "$type": "other", "$value": "arrow" }
+    },
+    "personal": {
+      "style": {
+        "$type": "strokeStyle",
+        "$value": {
+          "dashArray": [
+            { "value": 1.5, "unit": "px" },
+            { "value": 6, "unit": "px" }
+          ],
+          "lineCap": "round"
+        }
+      },
+      "width": { "$type": "number", "$value": 2.2 },
+      "opacity": { "$type": "number", "$value": 0.95 },
+      "color": { "$type": "color", "$value": "{color.personal.aurora}" }
+    }
+  }
+}

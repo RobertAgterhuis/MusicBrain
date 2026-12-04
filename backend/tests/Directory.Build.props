@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <!-- Test names read as sentences (Given_when_then style); CA1707 does not apply to test projects.
+         CA1515: test classes must be public for xUnit. CA2007: no ConfigureAwait in tests (xUnit has a sync context by design). -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA2007</NoWarn>
+  </PropertyGroup>
+</Project>

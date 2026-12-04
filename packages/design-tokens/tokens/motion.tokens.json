@@ -1,0 +1,24 @@
+{
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "bloom": { "$value": { "value": 420, "unit": "ms" }, "$description": "Neighbour bloom per node (FR-002)" },
+      "bloom-stagger": { "$value": { "value": 20, "unit": "ms" } },
+      "recentre": { "$value": { "value": 600, "unit": "ms" }, "$description": "Camera glide on travel (FR-010)" },
+      "warp": { "$value": { "value": 800, "unit": "ms" } },
+      "shock": { "$value": { "value": 1100, "unit": "ms" } },
+      "path-hop": { "$value": { "value": 150, "unit": "ms" } },
+      "breath": { "$value": { "value": 4000, "unit": "ms" } },
+      "intro": { "$value": { "value": 3400, "unit": "ms" } },
+      "reduced-crossfade": {
+        "$value": { "value": 120, "unit": "ms" },
+        "$description": "The only transition with prefers-reduced-motion (FR-102)"
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "out-expo": { "$value": [0.22, 1, 0.36, 1] },
+      "standard": { "$value": [0.4, 0, 0.2, 1] }
+    }
+  }
+}

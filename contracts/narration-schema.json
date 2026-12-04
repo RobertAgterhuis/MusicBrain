@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonstellation.app/contracts/narration-schema.json",
+  "title": "Narration",
+  "description": "Structured output of the narration model (AI-02). Every segment must cite at least one relation of the grounding bundle; segments without valid evidence are dropped by deterministic code before display (AI-02, AI-07). Field names: American English (D-14).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "segments"],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": { "$ref": "#/$defs/segment" }
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hopIndex", "text", "evidenceRelationIds"],
+      "properties": {
+        "hopIndex": {
+          "description": "Zero-based index of the path hop this segment narrates; null for an introduction or conclusion that still cites evidence.",
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 20
+        },
+        "text": {
+          "description": "Plain text (no Markdown, no HTML, no URLs). Rendered as text, never as markup.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "evidenceRelationIds": {
+          "description": "Ids of relations in the grounding bundle that support every claim in the text. Validated against the bundle: unknown ids invalidate the segment.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": { "type": "string", "format": "uuid" }
+        },
+        "evidenceSnippetIds": {
+          "description": "Optional ids of sourced text snippets (e.g. a Wikipedia revision excerpt) in the grounding bundle that the text also relies on.",
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      }
+    },
+    "streamEvent": {
+      "description": "One SSE event of GET /api/v1/narration/path/{pathId} (AI-07). The server only emits validated segments.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "narrationId", "model", "promptVersion", "dataVersion", "cached"],
+          "properties": {
+            "type": { "const": "start" },
+            "narrationId": { "type": "string", "format": "uuid" },
+            "model": { "type": "string" },
+            "promptVersion": { "type": "string" },
+            "dataVersion": { "type": "string" },
+            "cached": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "index", "segment"],
+          "properties": {
+            "type": { "const": "segment" },
+            "index": { "type": "integer", "minimum": 0 },
+            "segment": { "$ref": "#/$defs/segment" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "segmentsEmitted", "segmentsDropped"],
+          "properties": {
+            "type": { "const": "end" },
+            "segmentsEmitted": { "type": "integer", "minimum": 0 },
+            "segmentsDropped": { "type": "integer", "minimum": 0 },
+            "evidenceCoverage": {
+              "description": "Share of path hops covered by at least one emitted segment (deterministic quality metric, AI-06).",
+              "type": "number", "minimum": 0, "maximum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "code"],
+          "properties": {
+            "type": { "const": "error" },
+            "code": { "enum": ["quota_exceeded", "global_cap_reached", "provider_unavailable", "validation_failed", "path_not_found"] },
+            "detail": { "type": "string", "maxLength": 300 }
+          }
+        }
+      ]
+    }
+  }
+}

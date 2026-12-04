@@ -1,0 +1,50 @@
+{
+  "color": {
+    "$type": "color",
+    "sky": {
+      "950": { "$value": "#05070D", "$description": "Canvas base" },
+      "900": { "$value": "#0A0F1C", "$description": "Canvas gradient centre, app background" },
+      "800": { "$value": "#121A2E", "$description": "Raised surfaces without blur, inputs" },
+      "700": { "$value": "#1C2742", "$description": "Hover surfaces, separators" }
+    },
+    "glass": {
+      "fill": { "$value": "rgba(255,255,255,0.045)", "$description": "Panels, popovers" },
+      "border": { "$value": "rgba(255,255,255,0.09)", "$description": "Panel borders" }
+    },
+    "text": {
+      "primary": { "$value": "#EEF1F8" },
+      "secondary": { "$value": "#A9B3C9" },
+      "muted": { "$value": "#7682A0" }
+    },
+    "accent": {
+      "starlight": { "$value": "#F5C66B", "$description": "The only UI accent: primary action, focus, selection" },
+      "starlight-soft": { "$value": "rgba(245,198,107,0.16)" }
+    },
+    "personal": {
+      "aurora": { "$value": "#FF7AC6", "$description": "Only for user-made content (personal links, own notes, own tags)" }
+    },
+    "state": {
+      "danger": { "$value": "#FF6B6B" },
+      "success": { "$value": "#5BE3A8" }
+    },
+    "genre": {
+      "$description": "Node hue per genre family (FR-012); always paired with shape/label redundancy",
+      "rock": { "$value": "#FF8A5B" },
+      "metal": { "$value": "#B0BEC5" },
+      "punk": { "$value": "#FF5C8A" },
+      "pop": { "$value": "#FFD166" },
+      "electronic": { "$value": "#4DD8FF" },
+      "hip-hop": { "$value": "#B388FF" },
+      "jazz": { "$value": "#5B8CFF" },
+      "blues": { "$value": "#4A90E2" },
+      "folk": { "$value": "#C8B88A" },
+      "country": { "$value": "#E0A458" },
+      "classical": { "$value": "#E8E3FF" },
+      "reggae": { "$value": "#7BD389" },
+      "latin": { "$value": "#FF9F43" },
+      "world": { "$value": "#3DDC97" },
+      "soul-rnb": { "$value": "#F78FB3" },
+      "other": { "$value": "#9AA5BF" }
+    }
+  }
+}

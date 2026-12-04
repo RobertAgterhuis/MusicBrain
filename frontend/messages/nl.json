@@ -1,0 +1,11 @@
+{
+  "app": {
+    "name": "Sonstellation",
+    "tagline": "Elke artiest is een ster. Elke verbinding is een verhaal."
+  },
+  "skeleton": {
+    "title": "Sonstellation — skelet fase 0",
+    "body": "De interface wordt gebouwd na de ontwerpgate. Deze pagina bewijst alleen de build, de talen en de design tokens.",
+    "language": "Taal"
+  }
+}

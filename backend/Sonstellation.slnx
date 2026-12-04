@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sonstellation.Api/Sonstellation.Api.csproj" />
+    <Project Path="src/Sonstellation.Application/Sonstellation.Application.csproj" />
+    <Project Path="src/Sonstellation.Domain/Sonstellation.Domain.csproj" />
+    <Project Path="src/Sonstellation.Infrastructure/Sonstellation.Infrastructure.csproj" />
+    <Project Path="src/Sonstellation.Ingest/Sonstellation.Ingest.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sonstellation.Application.Tests/Sonstellation.Application.Tests.csproj" />
+    <Project Path="tests/Sonstellation.Architecture.Tests/Sonstellation.Architecture.Tests.csproj" />
+    <Project Path="tests/Sonstellation.Domain.Tests/Sonstellation.Domain.Tests.csproj" />
+    <Project Path="tests/Sonstellation.Integration.Tests/Sonstellation.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

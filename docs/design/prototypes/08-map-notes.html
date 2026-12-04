@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonstellation — My map: Desert rock roots</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{--sky-950:#05070D;--glass:rgba(255,255,255,.045);--glass-border:rgba(255,255,255,.09);--starlight:#F5C66B;--note:#FF7AC6}
+  html,body{height:100%;margin:0;background:var(--sky-950);color:#EEF1F8;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+  .serif{font-family:'Instrument Serif',serif}.mono{font-family:'JetBrains Mono',monospace}
+  .glass{background:var(--glass);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid var(--glass-border)}
+  .focusable:focus-visible{outline:none;box-shadow:0 0 0 2px var(--starlight),0 0 18px rgba(245,198,107,.2)}
+  .label-caps{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:#7682A0}
+  .tnum{font-variant-numeric:tabular-nums}
+  .scroll-thin::-webkit-scrollbar{width:6px;height:6px}.scroll-thin::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px}
+  .note-card{background:linear-gradient(135deg,rgba(255,122,198,.10),rgba(255,122,198,.03));border:1px dashed rgba(255,122,198,.45)}
+  .fact-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08)}
+  .md .k{color:#7682A0}.md .h{color:#F5C66B}.md .l{color:#9FC4FF}.md .n{color:#FF9AD5}.md .c{color:#5BE3A8}
+  dialog::backdrop{background:rgba(3,4,8,.72);backdrop-filter:blur(4px)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app" class="relative w-screen h-screen overflow-hidden select-none">
+  <canvas id="sky" class="absolute inset-0 w-full h-full focusable" tabindex="0" aria-label="Your map Desert rock roots: 9 artists, 9 sourced connections and 2 personal links. Arrow keys move between stars, Enter selects."></canvas>
+
+  <!-- Top bar -->
+  <header class="absolute top-0 inset-x-0 h-16 px-6 flex items-center gap-5 z-20" style="background:linear-gradient(180deg,rgba(5,7,13,.92),rgba(5,7,13,0))">
+    <a id="home-link" href="#explore" class="flex items-center gap-2 shrink-0 focusable rounded-full px-1">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 L13.6 10.4 L23 12 L13.6 13.6 L12 23 L10.4 13.6 L1 12 L10.4 10.4 Z" fill="#F5C66B"/></svg>
+      <span class="serif text-[26px] leading-none tracking-tight">Sonstellation</span>
+    </a>
+    <nav class="flex items-center gap-1 text-[13px] text-[#A9B3C9]" aria-label="Breadcrumb">
+      <iconify-icon icon="ph:caret-right" width="12" style="color:#4A5675"></iconify-icon>
+      <a id="crumb-maps-link" href="#maps" class="focusable rounded px-1.5 py-1 hover:text-white">Your maps</a>
+      <iconify-icon icon="ph:caret-right" width="12" style="color:#4A5675"></iconify-icon>
+      <span class="text-white px-1.5" aria-current="page">Desert rock roots</span>
+    </nav>
+    <div class="flex-1"></div>
+    <span class="text-[12px] text-[#7682A0] flex items-center gap-1.5"><iconify-icon icon="ph:lock-simple" width="14"></iconify-icon>Private · only you</span>
+    <button id="exportBtn" class="focusable rounded-full h-10 pl-3.5 pr-4 flex items-center gap-2 text-[13px] font-semibold" style="background:#F5C66B;color:#05070D;box-shadow:0 0 24px rgba(245,198,107,.35)"><iconify-icon icon="simple-icons:obsidian" width="16"></iconify-icon>Export to Obsidian</button>
+    <button class="focusable rounded-full w-10 h-10 grid place-items-center text-[13px] font-semibold" style="background:linear-gradient(135deg,#FF7AC6,#7B61FF)" title="Account">RA</button>
+  </header>
+
+  <!-- Maps list -->
+  <nav class="absolute left-6 top-20 w-[248px] z-20 glass rounded-2xl p-3" aria-label="Your maps">
+    <div class="flex items-center justify-between px-2 pt-1 pb-2"><span class="label-caps">Your maps</span><button class="focusable w-7 h-7 rounded-full grid place-items-center text-[#A9B3C9] hover:bg-white/5" title="New map"><iconify-icon icon="ph:plus" width="15"></iconify-icon></button></div>
+    <ul class="space-y-1 text-[13px]">
+      <li><a id="map-desert-link" href="#" aria-current="page" class="focusable flex items-center gap-2.5 rounded-xl px-2.5 py-2 bg-[#F5C66B]/10 border border-[#F5C66B]/30"><span class="w-2.5 h-2.5 rounded-full" style="background:#FF8A5B;box-shadow:0 0 8px #FF8A5B"></span><span class="flex-1">Desert rock roots</span><span class="text-[11px] text-[#7682A0] tnum">9</span></a></li>
+      <li><a id="map-london-link" href="#" class="focusable flex items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-white/[.04]"><span class="w-2.5 h-2.5 rounded-full" style="background:#4A90E2"></span><span class="flex-1 text-[#A9B3C9]">London 1967 sessions</span><span class="text-[11px] text-[#7682A0] tnum">14</span></a></li>
+      <li><a id="map-seattle-link" href="#" class="focusable flex items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-white/[.04]"><span class="w-2.5 h-2.5 rounded-full" style="background:#FF5C8A"></span><span class="flex-1 text-[#A9B3C9]">Seattle family tree</span><span class="text-[11px] text-[#7682A0] tnum">22</span></a></li>
+    </ul>
+    <div class="mt-3 pt-3 border-t border-white/5 px-2 space-y-2 text-[12px]" aria-label="Legend">
+      <div class="label-caps !text-[10px]">On this map</div>
+      <div class="flex items-center gap-2 text-[#A9B3C9]"><svg width="28" height="6"><line x1="0" y1="3" x2="28" y2="3" stroke="#F5C66B" stroke-width="2"/></svg>Sourced connection <span class="ml-auto tnum text-[#7682A0]">9</span></div>
+      <div class="flex items-center gap-2 text-[#A9B3C9]"><svg width="28" height="6"><line x1="0" y1="3" x2="28" y2="3" stroke="#FF7AC6" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/></svg>Your link <span class="ml-auto tnum text-[#7682A0]">2</span></div>
+      <div class="flex items-center gap-2 text-[#A9B3C9]"><span class="w-[28px] grid place-items-center"><iconify-icon icon="ph:note-pencil-fill" width="13" style="color:#FF7AC6"></iconify-icon></span>Has your note <span class="ml-auto tnum text-[#7682A0]">4</span></div>
+    </div>
+  </nav>
+
+  <!-- Map title -->
+  <div class="absolute left-[300px] top-[84px] z-10 pointer-events-none">
+    <div class="label-caps">My map · started 28 Nov 2026</div>
+    <h1 class="serif text-[48px] leading-none mt-2">Desert rock <span class="italic" style="color:#F5C66B">roots</span></h1>
+    <p class="mt-2 text-[14px] text-[#A9B3C9] max-w-[420px]">Where the Palm Desert generator parties went next.</p>
+  </div>
+
+  <!-- Detail panel -->
+  <aside id="panel" class="absolute top-20 right-6 bottom-[132px] w-[392px] z-20 glass rounded-[20px] flex flex-col overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,.55)]" aria-label="Selected star">
+    <div class="px-6 pt-5 pb-4 border-b border-white/5 relative">
+      <div id="pGlow" class="absolute -top-24 -right-16 w-72 h-72 rounded-full blur-3xl opacity-25" style="background:#B0BEC5"></div>
+      <div class="relative flex items-start justify-between gap-3">
+        <div><div id="pKind" class="label-caps">Group · Stoner rock</div><h2 id="pName" class="serif text-[36px] leading-none mt-1.5">Kyuss</h2><div id="pMeta" class="text-[12px] text-[#A9B3C9] mt-2">Palm Desert, US · 1987 – 1995</div></div>
+        <button class="focusable rounded-full h-9 px-3 text-[12px] text-[#A9B3C9] border border-white/10 hover:text-white flex items-center gap-1.5 shrink-0" title="Open in Explore"><iconify-icon icon="ph:compass" width="15"></iconify-icon>Explore</button>
+      </div>
+    </div>
+    <div id="pBody" class="flex-1 overflow-y-auto scroll-thin px-6 py-5 space-y-5"></div>
+  </aside>
+
+  <!-- Trail timeline -->
+  <section class="absolute left-6 right-6 bottom-5 h-[96px] z-20 glass rounded-2xl px-5 py-3 flex flex-col" aria-label="Your trail: the order in which you visited these stars">
+    <div class="flex items-center gap-3"><span class="label-caps flex items-center gap-1.5"><iconify-icon icon="ph:footprints" width="14" style="color:#F5C66B"></iconify-icon>Your trail</span><span class="text-[11px] text-[#7682A0]">3 sessions · 11 visits · replay shows the route on the sky</span><div class="flex-1"></div>
+      <button id="replay" class="focusable rounded-full h-7 px-3 text-[12px] flex items-center gap-1.5 text-[#F5C66B] border border-[#F5C66B]/40 hover:bg-[#F5C66B]/10"><iconify-icon icon="ph:play-fill" width="12"></iconify-icon>Replay trail</button></div>
+    <ol id="trail" class="flex-1 mt-2 flex items-center gap-0 overflow-x-auto scroll-thin" style="mask-image:linear-gradient(90deg,#000 92%,transparent)"></ol>
+  </section>
+
+  <div id="tip" class="hidden absolute z-30 glass rounded-xl px-3.5 py-3 text-[13px] pointer-events-none shadow-[0_16px_48px_rgba(0,0,0,.5)] max-w-[280px]"></div>
+
+  <!-- Obsidian export preview -->
+  <dialog id="exportDlg" class="glass rounded-[22px] p-0 w-[860px] max-w-[94vw] text-[#EEF1F8] shadow-[0_40px_120px_rgba(0,0,0,.7)]" style="background:rgba(12,15,26,.92)" aria-labelledby="exTitle">
+    <div class="px-7 pt-6 pb-4 border-b border-white/5 flex items-start gap-4">
+      <div class="w-11 h-11 rounded-xl grid place-items-center" style="background:rgba(123,97,255,.18)"><iconify-icon icon="simple-icons:obsidian" width="22" style="color:#A88BFF"></iconify-icon></div>
+      <div class="flex-1"><h2 id="exTitle" class="text-[18px] font-semibold">Export “Desert rock roots” to Obsidian</h2><p class="text-[13px] text-[#A9B3C9] mt-1">A zip with one Markdown note per artist plus a map note. Links become <span class="mono text-[12px] text-[#9FC4FF]">[[wikilinks]]</span>, so Obsidian's graph view shows the same constellation.</p></div>
+      <button id="exClose" class="focusable w-9 h-9 rounded-full grid place-items-center text-[#A9B3C9] hover:bg-white/5" title="Close (Esc)"><iconify-icon icon="ph:x" width="18"></iconify-icon></button>
+    </div>
+    <div class="grid grid-cols-[230px_1fr] h-[430px]">
+      <div class="border-r border-white/5 p-4 overflow-y-auto scroll-thin">
+        <div class="label-caps !text-[10px] mb-2">Sonstellation – Desert rock roots/</div>
+        <ul id="exFiles" class="space-y-0.5 text-[12.5px] mono"></ul>
+      </div>
+      <pre id="exPreview" class="md mono text-[12px] leading-[19px] p-5 overflow-auto scroll-thin m-0 whitespace-pre-wrap"></pre>
+    </div>
+    <div class="px-7 py-4 border-t border-white/5 flex items-center gap-5 text-[13px]">
+      <label class="flex items-center gap-2 cursor-pointer whitespace-nowrap"><input type="checkbox" checked class="accent-[#F5C66B] w-4 h-4">Include my notes</label>
+      <label class="flex items-center gap-2 cursor-pointer whitespace-nowrap"><input type="checkbox" checked class="accent-[#F5C66B] w-4 h-4">Sources as footnotes</label>
+      <label class="flex items-center gap-2 cursor-pointer whitespace-nowrap"><input type="checkbox" class="accent-[#F5C66B] w-4 h-4">Trail as daily notes</label>
+      <div class="flex-1"></div>
+      <span class="text-[11px] text-[#7682A0] whitespace-nowrap">11 files · 9 KB</span>
+      <button class="focusable rounded-full h-10 px-5 font-semibold flex items-center gap-2 whitespace-nowrap" style="background:#F5C66B;color:#05070D"><iconify-icon icon="ph:download-simple-bold" width="16"></iconify-icon>Download .zip</button>
+    </div>
+  </dialog>
+</div>
+
+<script>
+(() => {
+'use strict';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GENRE={Rock:'#FF8A5B',Stoner:'#B0BEC5',Grunge:'#FF5C8A',Desert:'#E8B56B'};
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};}
+
+// ---- Illustrative data. Facts: MusicBrainz-style member relations; notes and personal links are the user's own. ----
+const A={
+  kyuss:{n:'Kyuss',k:'Group',g:'Stoner',genre:'Stoner rock',meta:'Palm Desert, US · 1987 – 1995',p:.75},
+  homme:{n:'Josh Homme',k:'Person',g:'Rock',genre:'Rock',meta:'Born 1973 · Joshua Tree, US',p:.8},
+  garcia:{n:'John Garcia',k:'Person',g:'Stoner',genre:'Stoner rock',meta:'Born 1970 · Palm Desert, US',p:.5},
+  bjork:{n:'Brant Bjork',k:'Person',g:'Stoner',genre:'Stoner rock',meta:'Born 1973 · Palm Desert, US',p:.5},
+  oliveri:{n:'Nick Oliveri',k:'Person',g:'Rock',genre:'Rock',meta:'Born 1971 · Los Angeles, US',p:.5},
+  qotsa:{n:'Queens of the Stone Age',k:'Group',g:'Rock',genre:'Rock',meta:'Palm Desert, US · 1996 – present',p:.9},
+  fuman:{n:'Fu Manchu',k:'Group',g:'Stoner',genre:'Stoner rock',meta:'Orange County, US · 1985 – present',p:.55},
+  lanegan:{n:'Mark Lanegan',k:'Person',g:'Grunge',genre:'Alternative rock',meta:'1964 – 2022 · Ellensburg, US',p:.65},
+  sessions:{n:'The Desert Sessions',k:'Group',g:'Desert',genre:'Collective',meta:'Joshua Tree, US · 1997 – present',p:.5},
+};
+const POS={kyuss:[-160,40,40],homme:[60,-120,120],garcia:[-290,-160,160],bjork:[-330,190,120],oliveri:[-60,230,200],qotsa:[300,30,0],fuman:[-560,40,240],lanegan:[480,-210,180],sessions:[270,250,220]};
+// [from,to,type,detail,period,source]
+const FACTS=[
+  ['homme','kyuss','member','guitar','1987 – 1995','MusicBrainz'],
+  ['garcia','kyuss','member','vocals','1987 – 1995','MusicBrainz'],
+  ['bjork','kyuss','member','drums','1987 – 1993','MusicBrainz'],
+  ['oliveri','kyuss','member','bass','1987 – 1992','MusicBrainz'],
+  ['homme','qotsa','member','guitar, vocals','1996 – present','MusicBrainz'],
+  ['oliveri','qotsa','member','bass','1998 – 2004','MusicBrainz'],
+  ['lanegan','qotsa','member','vocals','2001 – 2005','MusicBrainz'],
+  ['bjork','fuman','member','drums','1996 – 2001','MusicBrainz'],
+  ['homme','sessions','member','founder','1997 – present','MusicBrainz'],
+];
+const LINKS=[
+  {a:'kyuss',b:'fuman',text:'Same fuzz-pedal sound — I hear Kyuss in “King of the Road”.',date:'29 Nov 2026'},
+  {a:'sessions',b:'lanegan',text:'Look up which volume Lanegan sings on — check the credits.',date:'1 Dec 2026'},
+];
+const NOTES={
+  kyuss:[{t:'Start here. “Blues for the Red Sun” (1992) — the generator-party sound.',d:'28 Nov 2026'},{t:'Bass amps through guitar cabinets? Want to verify that story before I repeat it.',d:'28 Nov 2026'}],
+  qotsa:[{t:'Compare “Songs for the Deaf” drums with Kyuss era.',d:'29 Nov 2026'}],
+  bjork:[{t:'Solo records = the laid-back side of this sound.',d:'3 Dec 2026'}],
+  lanegan:[{t:'Bridge to my Seattle family tree map.',d:'1 Dec 2026'}],
+};
+const TRAIL=[
+  {s:'Fri 28 Nov',items:[['kyuss','21:04'],['homme','21:09'],['qotsa','21:15'],['oliveri','21:22']]},
+  {s:'Mon 1 Dec',items:[['lanegan','20:40'],['qotsa','20:47'],['sessions','20:55']]},
+  {s:'Wed 3 Dec',items:[['kyuss','22:10'],['garcia','22:13'],['bjork','22:16'],['fuman','22:24']]},
+];
+const TYPE={member:'Member of'};
+
+// ---- Sky engine (shared visual language with Explore v3) ----
+const cv=document.getElementById('sky'),ctx=cv.getContext('2d');let W=0,H=0,DPR=1;
+const cam={x:0,y:0,z:.86,yaw:0,pitch:0,yawT:0,pitchT:0};let mouse={x:.5,y:.5};
+const OFFX=()=>-150,OFFY=()=>0;
+const rnd=rng(1992);
+const stars=[0,1,2].map(l=>Array.from({length:[520,260,90][l]},()=>({x:rnd()*4000-2000,y:rnd()*3000-1500,r:[.5,.9,1.5][l]*(.6+rnd()*.8),a:.25+rnd()*.6,tw:rnd()*6.28,sp:.5+rnd()*1.5,hue:rnd()})));
+const spriteCache={};function sprite(col){if(spriteCache[col])return spriteCache[col];const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,col);gr.addColorStop(.18,col+'cc');gr.addColorStop(.45,col+'33');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.fillRect(0,0,128,128);return spriteCache[col]=s;}
+let nebula;function buildNebula(){nebula=document.createElement('canvas');nebula.width=W;nebula.height=H;const g=nebula.getContext('2d');g.fillStyle='#05070D';g.fillRect(0,0,W,H);g.globalCompositeOperation='lighter';
+  for(const [x,y,r,c,a] of [[.35,.5,.5,'#E8B56B',.16],[.6,.35,.45,'#FF8A5B',.14],[.2,.75,.45,'#FF7AC6',.08],[.75,.75,.5,'#7B61FF',.1]]){const gr=g.createRadialGradient(x*W,y*H,0,x*W,y*H,r*Math.max(W,H));gr.addColorStop(0,hexA(c,a));gr.addColorStop(.5,hexA(c,a*.35));gr.addColorStop(1,hexA(c,0));g.fillStyle=gr;g.fillRect(0,0,W,H);}
+  g.globalCompositeOperation='source-over';const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=v;g.fillRect(0,0,W,H);}
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;buildNebula();}
+function W2S(x,y,z){const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);const X=x+cam.x,Y=y+cam.y;const x1=X*cy-z*sy,z1=X*sy+z*cy;const y1=Y*cp-z1*sp,z2=Y*sp+z1*cp;const ps=900/Math.max(200,900+z2)*cam.z;return[x1*ps+W/2+OFFX(),y1*ps+H/2+OFFY(),ps,z2];}
+const depthFade=dz=>Math.max(.35,Math.min(1.15,1-dz/650));
+
+let sel='kyuss',hover=null,hoverLink=null,replay=null;
+const flatTrail=TRAIL.flatMap(s=>s.items.map(i=>i[0]));
+
+function drawStars(now){for(let l=0;l<3;l++){const par=[.04,.09,.18][l];for(const s of stars[l]){const x=((s.x+cam.yaw*par*900)%4000+4000)%4000-2000+W/2,y=((s.y+cam.pitch*par*900)%3000+3000)%3000-1500+H/2;if(x<-4||x>W+4||y<-4||y>H+4)continue;const tw=REDUCED?1:.65+.35*Math.sin(now*.001*s.sp+s.tw);ctx.globalAlpha=s.a*tw;ctx.fillStyle=s.hue>.92?'#FFD9A8':s.hue>.85?'#BFD4FF':'#fff';ctx.beginPath();ctx.arc(x,y,s.r,0,6.283);ctx.fill();}}ctx.globalAlpha=1;}
+function drawFact(f,i,now){const [a,b]=f;const [x1,y1]=W2S(...POS[a]),[x2,y2,,dz]=W2S(...POS[b]);const hot=sel===a||sel===b;const ca=GENRE[A[a].g],cb=GENRE[A[b].g];
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';const gr=ctx.createLinearGradient(x1,y1,x2,y2);gr.addColorStop(0,hexA(ca,hot?.9:.45));gr.addColorStop(1,hexA(cb,hot?.9:.45));
+  ctx.strokeStyle=gr;ctx.globalAlpha=depthFade(dz)*.22;ctx.lineWidth=hot?10:6;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.globalAlpha=depthFade(dz);ctx.lineWidth=hot?2:1.2;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  if(!REDUCED&&hot){for(let p=0;p<2;p++){const t=(now*.00022+p/2+i*.13)%1;const s=sprite('#F5C66B');const sz=16*(1-Math.abs(t-.5));ctx.drawImage(s,x1+(x2-x1)*t-sz/2,y1+(y2-y1)*t-sz/2,sz,sz);}}ctx.restore();}
+function drawLink(L,i,now){const [x1,y1]=W2S(...POS[L.a]),[x2,y2]=W2S(...POS[L.b]);const mx=(x1+x2)/2,my=(y1+y2)/2-60;const hot=hoverLink===i||sel===L.a||sel===L.b;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.strokeStyle=hexA('#FF7AC6',hot?.95:.6);ctx.lineWidth=hot?2.4:1.8;ctx.setLineDash([2,7]);ctx.lineDashOffset=REDUCED?0:-now*.02;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(mx,my,x2,y2);ctx.stroke();ctx.setLineDash([]);
+  // pin with note icon at the curve's apex
+  const px=.25*x1+.5*mx+.25*x2,py=.25*y1+.5*my+.25*y2;L._p=[px,py];ctx.globalCompositeOperation='source-over';ctx.fillStyle=hot?'#FF7AC6':'rgba(5,7,13,.9)';ctx.strokeStyle='#FF7AC6';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(px,py,11,0,6.283);ctx.fill();ctx.stroke();
+  ctx.fillStyle=hot?'#05070D':'#FF7AC6';ctx.font='700 12px Inter';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✎',px,py+1);ctx.restore();}
+function drawStar(id,now){const a=A[id];const [x,y,ps,dz]=W2S(...POS[id]);const col=GENRE[a.g];const isSel=sel===id,isH=hover===id;const visited=replay?flatTrail.slice(0,replayIdx(now)+1).includes(id):true;
+  const breath=REDUCED?1:1+.05*Math.sin(now*.0018+POS[id][0]);const r=(4+a.p*9)*ps*(isSel?1.45:1)*(isH?1.18:1)*breath;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=depthFade(dz)*(visited?1:.25);const s=sprite(col);const hs=r*(isSel?13:9);ctx.drawImage(s,x-hs/2,y-hs/2,hs,hs);
+  if(isSel){const Ln=r*7;const rot=REDUCED?0:now*.00005;for(const ang of[rot,rot+Math.PI/2]){const dx=Math.cos(ang)*Ln,dy=Math.sin(ang)*Ln;const g=ctx.createLinearGradient(x-dx,y-dy,x+dx,y+dy);g.addColorStop(0,hexA(col,0));g.addColorStop(.5,'rgba(255,255,255,.85)');g.addColorStop(1,hexA(col,0));ctx.strokeStyle=g;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(x-dx,y-dy);ctx.lineTo(x+dx,y+dy);ctx.stroke();}}
+  ctx.globalCompositeOperation='source-over';const cg=ctx.createRadialGradient(x,y,0,x,y,r);cg.addColorStop(0,'#fff');cg.addColorStop(.45,col);cg.addColorStop(1,hexA(col,.85));ctx.fillStyle=cg;ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fill();
+  if(a.k==='Group'){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r+3,0,6.283);ctx.stroke();}
+  if(isSel){ctx.strokeStyle=hexA('#F5C66B',.75);ctx.setLineDash([2,5]);ctx.beginPath();ctx.arc(x,y,r+12,0,6.283);ctx.stroke();ctx.setLineDash([]);}
+  if(NOTES[id]){ctx.fillStyle='#FF7AC6';ctx.beginPath();ctx.arc(x+r*.8+4,y-r*.8-4,6,0,6.283);ctx.fill();ctx.fillStyle='#05070D';ctx.font='700 8px Inter';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(NOTES[id].length,x+r*.8+4,y-r*.8-3.5);}
+  ctx.font=`${isSel?600:500} ${isSel?14:12.5}px Inter`;ctx.textAlign='center';ctx.textBaseline='top';ctx.lineWidth=4;ctx.strokeStyle='rgba(5,7,13,.85)';const ly=y+r+(isSel?16:8);ctx.strokeText(a.n,x,ly);ctx.fillStyle='#fff';ctx.fillText(a.n,x,ly);ctx.restore();}
+// replay: golden trail drawn hop by hop
+const RSTEP=650;function replayIdx(now){return Math.min(flatTrail.length-1,Math.floor((now-replay)/RSTEP));}
+function drawReplay(now){if(!replay)return;const n=replayIdx(now);ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  for(let i=1;i<=n;i++){const [x1,y1]=W2S(...POS[flatTrail[i-1]]),[x2,y2]=W2S(...POS[flatTrail[i]]);const f=i===n?Math.min(1,((now-replay)%RSTEP)/RSTEP*1.6):1;ctx.strokeStyle=hexA('#F5C66B',.85);ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1+(x2-x1)*f,y1+(y2-y1)*f);ctx.stroke();}
+  ctx.restore();document.querySelectorAll('#trail [data-t]').forEach(li=>li.classList.toggle('ring-1',+li.dataset.t===n));
+  if(now-replay>flatTrail.length*RSTEP+1800){replay=null;document.querySelectorAll('#trail [data-t]').forEach(li=>li.classList.remove('ring-1'));}}
+function frame(now){if(!REDUCED){cam.yawT=(mouse.x-.5)*.2+Math.sin(now*.00008)*.1;cam.pitchT=(mouse.y-.5)*.22;}cam.yaw+=(cam.yawT-cam.yaw)*.04;cam.pitch+=(cam.pitchT-cam.pitch)*.04;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(nebula,0,0,W,H);drawStars(now);FACTS.forEach((f,i)=>drawFact(f,i,now));LINKS.forEach((L,i)=>drawLink(L,i,now));drawReplay(now);
+  Object.keys(POS).sort((a,b)=>W2S(...POS[b])[3]-W2S(...POS[a])[3]).forEach(id=>drawStar(id,now));requestAnimationFrame(frame);}
+
+// ---- Panel: sourced facts vs your notes, kept visually apart ----
+function factRows(id){return FACTS.filter(f=>f[0]===id||f[1]===id).map(f=>{const other=f[0]===id?f[1]:f[0];const txt=f[0]===id?`Member of <b class="font-medium text-white">${A[other].n}</b>`:`<b class="font-medium text-white">${A[other].n}</b> was a member`;
+  return `<li class="fact-card rounded-xl px-3.5 py-2.5"><div class="text-[13px] text-[#E6EAF3]">${txt} · ${f[3]}</div><div class="text-[11px] text-[#7682A0] mt-1 flex items-center gap-1.5"><iconify-icon icon="ph:seal-check" width="13" style="color:#5BE3A8"></iconify-icon>${f[5]} · CC0 · <span class="tnum">${f[4]}</span></div></li>`;}).join('');}
+function renderPanel(){const a=A[sel];document.getElementById('pName').textContent=a.n;document.getElementById('pKind').textContent=`${a.k} · ${a.genre}`;document.getElementById('pMeta').textContent=a.meta;document.getElementById('pGlow').style.background=GENRE[a.g];
+  const notes=NOTES[sel]||[];const links=LINKS.filter(L=>L.a===sel||L.b===sel);
+  document.getElementById('pBody').innerHTML=`
+  <section aria-labelledby="hNotes"><div class="flex items-center justify-between"><h3 id="hNotes" class="label-caps flex items-center gap-1.5" style="color:#FF9AD5"><iconify-icon icon="ph:note-pencil-fill" width="14"></iconify-icon>Your notes</h3><button class="focusable text-[12px] text-[#FF9AD5] hover:underline rounded px-1">+ Add note</button></div>
+    <p class="text-[11px] text-[#7682A0] mt-1">Your own words — not checked, never shown as fact.</p>
+    <ul class="mt-2.5 space-y-2">${notes.length?notes.map(n=>`<li class="note-card rounded-xl px-3.5 py-2.5"><p class="text-[13.5px] leading-[20px] text-[#FBE7F3]">${n.t}</p><div class="text-[11px] text-[#B07A9B] mt-1.5">${n.d}</div></li>`).join(''):`<li class="note-card rounded-xl px-3.5 py-3 text-[13px] text-[#B07A9B]">No note yet. What made you stop here?</li>`}
+    ${links.map(L=>{const o=L.a===sel?L.b:L.a;return `<li class="note-card rounded-xl px-3.5 py-2.5"><div class="text-[11px] text-[#FF9AD5] flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#FF7AC6" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/></svg>Your link to ${A[o].n}</div><p class="text-[13.5px] leading-[20px] text-[#FBE7F3] mt-1">${L.text}</p><div class="text-[11px] text-[#B07A9B] mt-1.5">${L.date}</div></li>`;}).join('')}</ul></section>
+  <section aria-labelledby="hFacts"><h3 id="hFacts" class="label-caps flex items-center gap-1.5"><iconify-icon icon="ph:seal-check" width="14" style="color:#5BE3A8"></iconify-icon>Sourced facts on this map</h3>
+    <ul class="mt-2.5 space-y-2">${factRows(sel)||'<li class="text-[13px] text-[#7682A0]">No sourced connection on this map yet.</li>'}</ul></section>
+  <section class="rounded-xl px-3.5 py-3 border border-white/5 text-[12px] text-[#A9B3C9] flex gap-2.5"><iconify-icon icon="ph:sparkle" width="16" style="color:#F5C66B;flex:none"></iconify-icon><span>AI may use your notes only if you allow it. <a id="ai-consent-link" href="#settings" class="text-[#F5C66B] hover:underline">AI consent: off</a></span></section>`;}
+
+// ---- Trail ----
+function buildTrail(){let k=0;document.getElementById('trail').innerHTML=TRAIL.map((s,si)=>`${si?'<li aria-hidden="true" class="w-px h-10 bg-white/10 mx-3 shrink-0"></li>':''}<li class="shrink-0 text-[10px] label-caps !tracking-[.08em] mr-2">${s.s}</li>`+s.items.map(([id,t],i)=>{const idx=k++;return `${i?'<li aria-hidden="true" class="w-2.5 h-px shrink-0" style="background:linear-gradient(90deg,rgba(245,198,107,.6),rgba(245,198,107,.2))"></li>':''}<li data-t="${idx}" class="shrink-0 rounded-full ring-[#F5C66B]"><button data-id="${id}" title="Visited ${s.s}, ${t}" aria-label="${A[id].n}, visited ${s.s} at ${t}" class="focusable flex items-center gap-1.5 rounded-full pl-1.5 pr-2 py-1 hover:bg-white/5"><span class="w-2 h-2 rounded-full" style="background:${GENRE[A[id].g]}"></span><span class="text-[11.5px]">${A[id].n}</span></button></li>`;}).join('')).join('');
+  document.querySelectorAll('#trail [data-id]').forEach(b=>b.addEventListener('click',()=>{sel=b.dataset.id;renderPanel();}));}
+document.getElementById('replay').addEventListener('click',()=>{replay=REDUCED?performance.now()-flatTrail.length*RSTEP:performance.now();});
+
+// ---- Interaction ----
+const tip=document.getElementById('tip');
+function pick(ev){let best=null,bd=26;for(const id in POS){const [x,y]=W2S(...POS[id]);const d=Math.hypot(x-ev.clientX,y-ev.clientY);if(d<bd){bd=d;best=id;}}return best;}
+function pickLink(ev){return LINKS.findIndex(L=>L._p&&Math.hypot(L._p[0]-ev.clientX,L._p[1]-ev.clientY)<14);}
+cv.addEventListener('mousemove',ev=>{hover=pick(ev);const li=pickLink(ev);hoverLink=li>=0?li:null;cv.style.cursor=hover||li>=0?'pointer':'default';
+  if(li>=0){const L=LINKS[li];tip.innerHTML=`<div class="text-[11px] text-[#FF9AD5] font-semibold uppercase tracking-wider">Your link · not a sourced fact</div><div class="mt-1 text-[12px] text-[#A9B3C9]">${A[L.a].n} ↔ ${A[L.b].n}</div><p class="mt-1.5 text-[13px] text-[#FBE7F3]">${L.text}</p>`;}
+  else if(hover){const a=A[hover];tip.innerHTML=`<div class="font-semibold">${a.n}</div><div class="text-[12px] text-[#A9B3C9] mt-0.5">${a.k} · ${a.genre}</div>${NOTES[hover]?`<div class="text-[12px] text-[#FF9AD5] mt-1.5">✎ ${NOTES[hover].length} note${NOTES[hover].length>1?'s':''}</div>`:''}`;}
+  else{tip.classList.add('hidden');return;}tip.classList.remove('hidden');tip.style.left=Math.min(ev.clientX+16,W-300)+'px';tip.style.top=Math.min(ev.clientY+16,H-140)+'px';});
+cv.addEventListener('mouseleave',()=>{tip.classList.add('hidden');hover=null;hoverLink=null;});
+cv.addEventListener('click',ev=>{const id=pick(ev);if(id){sel=id;renderPanel();}});
+const order=Object.keys(A);cv.addEventListener('keydown',ev=>{if(ev.key==='ArrowRight'||ev.key==='ArrowDown'){sel=order[(order.indexOf(sel)+1)%order.length];renderPanel();ev.preventDefault();}if(ev.key==='ArrowLeft'||ev.key==='ArrowUp'){sel=order[(order.indexOf(sel)-1+order.length)%order.length];renderPanel();ev.preventDefault();}});
+addEventListener('mousemove',ev=>{mouse.x=ev.clientX/W;mouse.y=ev.clientY/H;});
+
+// ---- Obsidian export preview ----
+const slug=n=>n;
+function mdFor(id){const a=A[id];const facts=FACTS.filter(f=>f[0]===id||f[1]===id);const notes=NOTES[id]||[];const links=LINKS.filter(L=>L.a===id||L.b===id);let fn=0;
+  return `<span class="k">---</span>
+<span class="k">type:</span> ${a.k.toLowerCase()}
+<span class="k">genre:</span> ${a.genre}
+<span class="k">sonstellation:</span> <span class="l">https://sonstellation.local/a/${id}</span>
+<span class="k">map:</span> <span class="l">"[[Desert rock roots]]"</span>
+<span class="k">tags:</span> [sonstellation, desert-rock]
+<span class="k">---</span>
+
+<span class="h"># ${a.n}</span>
+${a.meta}
+
+<span class="h">## Connections</span> <span class="k">(sourced)</span>
+${facts.map(f=>{fn++;const o=f[0]===id?f[1]:f[0];return f[0]===id?`- Member of <span class="l">[[${slug(A[o].n)}]]</span> — ${f[3]}, ${f[4]}[^${fn}]`:`- <span class="l">[[${slug(A[o].n)}]]</span> — member, ${f[3]}, ${f[4]}[^${fn}]`;}).join('\n')}
+
+<span class="h">## My notes</span>
+${notes.map(n=>`<span class="n">> ${n.t}</span>\n<span class="n">> — ${n.d}</span>`).join('\n\n')||'<span class="k">(none)</span>'}
+${links.map(L=>{const o=L.a===id?L.b:L.a;return `\n<span class="n">- My link → [[${A[o].n}]]: ${L.text}</span>`;}).join('')}
+
+${facts.map((f,i)=>`<span class="c">[^${i+1}]: ${f[5]}, relation “member of band”, CC0. Retrieved 2026-11-28.</span>`).join('\n')}`;}
+const files=['Desert rock roots',...Object.keys(A).map(id=>A[id].n)];let exSel='kyuss';
+function renderExport(){document.getElementById('exFiles').innerHTML=[['_map','Desert rock roots'],...Object.keys(A).map(id=>[id,A[id].n])].map(([id,n])=>`<li><button data-f="${id}" class="focusable w-full text-left rounded-md px-2 py-1 flex items-center gap-2 ${id===exSel?'bg-white/[.07] text-white':'text-[#A9B3C9] hover:bg-white/[.04]'}"><iconify-icon icon="${id==='_map'?'ph:graph':'ph:file-text'}" width="13" style="color:${id==='_map'?'#F5C66B':'#7682A0'}"></iconify-icon><span class="truncate">${n}.md</span>${NOTES[id]?'<span class="ml-auto text-[#FF7AC6]">✎</span>':''}</button></li>`).join('');
+  document.querySelectorAll('#exFiles [data-f]').forEach(b=>b.addEventListener('click',()=>{exSel=b.dataset.f;renderExport();}));
+  document.getElementById('exPreview').innerHTML=exSel==='_map'?`<span class="k">---</span>\n<span class="k">type:</span> sonstellation-map\n<span class="k">created:</span> 2026-11-28\n<span class="k">tags:</span> [sonstellation]\n<span class="k">---</span>\n\n<span class="h"># Desert rock roots</span>\nWhere the Palm Desert generator parties went next.\n\n<span class="h">## Stars</span>\n${Object.keys(A).map(id=>`- <span class="l">[[${A[id].n}]]</span>`).join('\n')}\n\n<span class="h">## Trail</span>\n${TRAIL.map(s=>`- ${s.s}: ${s.items.map(([id])=>`<span class="l">[[${A[id].n}]]</span>`).join(' → ')}`).join('\n')}`:mdFor(exSel);}
+const dlg=document.getElementById('exportDlg');document.getElementById('exportBtn').addEventListener('click',()=>{renderExport();dlg.showModal();});document.getElementById('exClose').addEventListener('click',()=>dlg.close());
+
+addEventListener('resize',resize);resize();renderPanel();buildTrail();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

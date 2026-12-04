@@ -1,0 +1,11 @@
+{
+  "app": {
+    "name": "Sonstellation",
+    "tagline": "Every artist is a star. Every connection is a story."
+  },
+  "skeleton": {
+    "title": "Sonstellation — Phase 0 skeleton",
+    "body": "The interface is built after the design gate. This page only proves the build, the languages and the design tokens.",
+    "language": "Language"
+  }
+}

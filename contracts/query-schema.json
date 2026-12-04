@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sonstellation.app/contracts/query-schema.json",
+  "title": "InterpretedQuery",
+  "description": "The structured query an NL question is translated into (FR-080, AI-04). Published contract: the AI may only produce this shape; deterministic code validates it (this schema + semantic checks: nesting depth, total predicates, value ranges) and executes it with a result cap and a time-out. Whitelisted fields and operators only. Example: 'British post-punk bands whose drummer later played jazz' — see examples.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "find", "where"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "find": {
+      "description": "The entity kind returned.",
+      "enum": ["artist"]
+    },
+    "where": { "$ref": "#/$defs/condition" },
+    "orderBy": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "direction"],
+        "properties": {
+          "field": { "enum": ["prominence", "name", "beginYear"] },
+          "direction": { "enum": ["asc", "desc"] }
+        }
+      }
+    },
+    "limit": {
+      "description": "Requested result size; the server caps it (configurable, default 50).",
+      "type": "integer", "minimum": 1, "maximum": 100, "default": 25
+    }
+  },
+  "$defs": {
+    "condition": {
+      "oneOf": [
+        { "$ref": "#/$defs/all" },
+        { "$ref": "#/$defs/any" },
+        { "$ref": "#/$defs/not" },
+        { "$ref": "#/$defs/fieldPredicate" },
+        { "$ref": "#/$defs/relationPredicate" }
+      ]
+    },
+    "all": {
+      "type": "object", "additionalProperties": false, "required": ["all"],
+      "properties": { "all": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/condition" } } }
+    },
+    "any": {
+      "type": "object", "additionalProperties": false, "required": ["any"],
+      "properties": { "any": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/condition" } } }
+    },
+    "not": {
+      "type": "object", "additionalProperties": false, "required": ["not"],
+      "properties": { "not": { "$ref": "#/$defs/condition" } }
+    },
+    "fieldPredicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "op", "value"],
+      "properties": {
+        "field": { "enum": ["kind", "name", "country", "genreFamily", "genre", "beginYear", "endYear", "label"] },
+        "op": { "enum": ["eq", "neq", "in", "contains", "gte", "lte", "between"] },
+        "value": {
+          "description": "Type must match the field: kind/country/genreFamily/genre/label → string or string[] (for 'in'); beginYear/endYear → integer or [from, to] (for 'between'); name → string with 'eq' or 'contains'. Checked semantically by the validator.",
+          "oneOf": [
+            { "type": "string", "minLength": 1, "maxLength": 100 },
+            { "type": "integer", "minimum": 1000, "maximum": 2100 },
+            { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+            { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1000, "maximum": 2100 } }
+          ]
+        }
+      }
+    },
+    "relationPredicate": {
+      "description": "There exists a relation of the given type from (or to) the current entity whose other end satisfies 'target'. Nesting depth is limited to 3 by the validator.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relation", "target"],
+      "properties": {
+        "relation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "direction"],
+          "properties": {
+            "type": { "enum": ["member_of", "side_project", "solo_project", "collaboration", "featured_on", "credit", "similar_to", "influenced_by"] },
+            "direction": {
+              "description": "outgoing: current entity is 'from' (a person is member_of a group); incoming: current entity is 'to' (a group has a member).",
+              "enum": ["outgoing", "incoming"]
+            },
+            "role": {
+              "description": "Optional role, e.g. instrument for member_of (drums) or credit role (producer). Matched against a normalised role vocabulary.",
+              "type": "string", "minLength": 1, "maxLength": 50
+            },
+            "timing": {
+              "description": "Optional ordering relative to the parent relation predicate (the one this predicate is nested in): 'after' = this relation begins after the parent relation ended (or began, if it has no end).",
+              "enum": ["after", "before", "overlapping"]
+            }
+          }
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["person", "group", "any"] },
+            "where": { "$ref": "#/$defs/condition" }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schemaVersion": "1.0",
+      "find": "artist",
+      "where": {
+        "all": [
+          { "field": "kind", "op": "eq", "value": "group" },
+          { "field": "country", "op": "eq", "value": "GB" },
+          { "field": "genre", "op": "eq", "value": "post-punk" },
+          {
+            "relation": { "type": "member_of", "direction": "incoming", "role": "drums" },
+            "target": {
+              "kind": "person",
+              "where": {
+                "relation": { "type": "member_of", "direction": "outgoing", "timing": "after" },
+                "target": { "kind": "group", "where": { "field": "genreFamily", "op": "eq", "value": "Jazz" } }
+              }
+            }
+          }
+        ]
+      },
+      "orderBy": [{ "field": "prominence", "direction": "desc" }],
+      "limit": 25
+    }
+  ]
+}

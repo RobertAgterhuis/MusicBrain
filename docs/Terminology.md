@@ -1,0 +1,72 @@
+# Terminology
+
+One term per concept per language (kit rule 21, adapted by D-06). A new concept gets its row **before** it is used in the UI, the API or the code.
+
+Spelling (D-14): the **UI and the docs** use British English (Cambridge spelling: -ise, colour, centre, neighbourhood); **API paths, JSON fields
+and code identifiers** use American English (`neighborhood`, `color`), as most libraries and the brief's API do. Dutch: short and plain, *je*,
+only the first word of a title capitalised.
+
+## Domain
+
+| Concept | UI (en-GB) | UI (nl) | API / code (en-US) | Definition |
+|---|---|---|---|---|
+| Artist | Artist | Artiest | `artist` | A person or a group that makes music. Identified by its MusicBrainz ID (MBID). |
+| Person | Person | Persoon | `person` | An artist that is one human being. |
+| Group | Band / group | Band / groep | `group` | An artist made of members (band, orchestra, choir, duo). |
+| Release | Release | Release | `release` | A published product (album, single, EP) as in MusicBrainz. |
+| Recording | Recording | Opname | `recording` | A distinct audio recording; appears on releases. |
+| Label | Label | Label | `label` | A record label. |
+| Relation | Connection | Verbinding | `relation` | A typed, sourced, dated link between two entities of the source graph (R-02). |
+| Relation type | Connection type | Soort verbinding | `relationType` | `member_of`, `side_project`, `solo_project`, `collaboration`, `featured_on`, `credit`, `similar_to`, … |
+| Member of | Member of | Lid van | `member_of` | A person belongs (or belonged) to a group, with a period. |
+| Side project | Side project | Zijproject | `side_project` | A group a member of another group also plays in. |
+| Solo project | Solo project | Soloproject | `solo_project` | A member's own work under their own name or alias. |
+| Collaboration | Collaboration | Samenwerking | `collaboration` | Artists who made work together without forming a group. |
+| Featured on | Featured on | Gastoptreden | `featured_on` | An artist appears as guest on another's work. |
+| Credit | Credit | Credit | `credit` | Producer, engineer, songwriter or session musician on a release or recording. |
+| Similar to | Sounds like | Klinkt als | `similar_to` | A similarity signal (an opinion, not a fact); never drawn as a hard line. |
+| Neighbourhood | Neighbourhood | Omgeving | `neighborhood` | An artist and the entities directly connected to it (depth 1, or more). |
+| Centre | Centre | Middelpunt | `center` | The artist the graph is currently focused on. |
+| Prominence | Prominence | Bekendheid | `prominence` | The deterministic, documented metric that sets node size (FR-012). |
+| Genre family | Genre family | Genrefamilie | `genreFamily` | The coarse genre grouping that sets node colour (FR-012). |
+| Cluster | "+N more …" | "+N meer …" | `cluster` | Neighbours above the node cap, folded into one node (FR-013). |
+| Lens | Lens | Lens | `lens` | A view of the graph: People, Sound or Credits (FR-020). |
+| Line-up | Line-up | Bezetting | `lineup` | The members of a group at a given time (FR-031). |
+| Time slider | Time slider | Tijdlijn | `at` (query parameter) | Shows the graph as it was in a chosen year (FR-030). |
+| Path | Path | Route | `path` | The shortest chain of relations between two artists (FR-050). |
+| Hop | Step | Stap | `hop` | One relation in a path. |
+| Narration | Story | Verhaal | `narration` | AI-written explanation of a path or relation, grounded in evidence (AI-02). |
+| Evidence | Source | Bron | `evidence` / `evidenceRelationIds` | The relations (and their sources) a narration segment is based on. |
+| Source | Source | Bron | `source` | The dataset a fact comes from (MusicBrainz, Wikidata, …). |
+| Attribution | Attribution | Bronvermelding | `attribution` | The visible credit to a source, with its licence (NFR-07). |
+| Licence | Licence | Licentie | `license` | The terms a source's data is published under (CC0, CC BY-SA, …). |
+| Confidence | Confidence | Betrouwbaarheid | `confidence` | 0–1, by documented rules per source (R-02). |
+| Import run | Import | Import | `importRun` | One execution of an ingest pipeline for one source version (R-03). |
+| Data version | Data version | Dataversie | `dataVersion` | The set of import runs a response is computed from (NFR-02). |
+| Surprise me | Surprise me | Verras me | `surprise` (with `seed`) | A seeded jump to a less-explored region (FR-060). |
+| Breadcrumbs | Your path | Je spoor | `breadcrumbs` | The exploration path of this session (FR-015). |
+
+## Personal layer
+
+| Concept | UI (en-GB) | UI (nl) | API / code (en-US) | Definition |
+|---|---|---|---|---|
+| Trail | Trail | Spoor | `trail` | An automatically saved exploration session (FR-091). |
+| Map | Map | Kaart | `map` | A named, kept collection of nodes, notes and personal links (FR-091). |
+| Note | Note | Notitie | `note` | The user's own Markdown on an artist, release or relation (FR-092). |
+| Personal link | Personal link | Eigen verbinding | `personalLink` | A user-made connection between two nodes with the user's own label; never part of the source graph (FR-093). |
+| Tag | Tag | Tag | `tag` | The user's own label on a node (FR-094). |
+| Favourite | Favourite | Favoriet | `favorite` | A starred node (FR-094). |
+| AI consent | Use my notes for AI | Mijn notities gebruiken voor AI | `aiConsent` | Permission to put the user's notes and personal links into AI prompts (FR-111). |
+
+## General screens
+
+| UI (en-GB) | UI (nl) |
+|---|---|
+| Search | Zoeken |
+| Sign in / Sign out | Aanmelden / Afmelden |
+| Settings | Instellingen |
+| Language | Taal |
+| Administration | Beheer |
+| Save / Cancel / Delete / Close | Opslaan / Annuleren / Verwijderen / Sluiten |
+| List view | Lijstweergave |
+| Export to Obsidian | Exporteren naar Obsidian |

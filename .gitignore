@@ -1,0 +1,47 @@
+# --- Secrets (ADR 0009): never commit; .env.example lists the names ---
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.key
+
+# --- .NET ---
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.binlog
+artifacts/
+StrykerOutput/
+
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.turbo/
+npm-debug.log*
+
+# --- Tests and reports ---
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+k6-results/
+
+# --- Editors / OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# --- Local tooling ---
+.remember/
+# .superdesign/tmp holds the design prototypes and IS kept in git (docs/design references them).

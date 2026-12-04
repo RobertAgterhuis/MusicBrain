@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tier: see quality/tiers.json. No package references: the domain depends on the BCL only (ADR 0001, rule 1). -->
+</Project>

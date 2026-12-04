@@ -1,0 +1,23 @@
+# Backlog
+
+Ideas and deferred work. Nothing here is in scope until it is moved into a phase plan. Newest first within each section.
+
+## Product
+
+| Item | Origin | Note |
+|---|---|---|
+| AI narration in Dutch | D-06 (2026-12-04) | A language parameter in the narration cache key (AI-05) and Dutch eval scenarios |
+| Apple Music embeds and playlist export | D-05 | Needs a paid Apple Developer account |
+| Playlist export to YouTube Music and Deezer | D-05 | After Spotify (FR-095) |
+| Re-import of an Obsidian vault (FR-097) | Brief, stretch | Conflict report for edited notes |
+| "Tell me about my map" — narration over the user's own notes | D-13 | Only with FR-111 consent |
+
+## Platform and operations
+
+| Item | Origin | Note |
+|---|---|---|
+| Choose the hosting target and region | D-02 | At the Phase 1 gate; Bicep skeleton exists from Phase 0 |
+| Move infrastructure secrets to Key Vault (managed identity) | D-08 | When hosting is chosen |
+| Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
+| Trademark check (EUIPO / BOIP) and domain registration for *Sonstellation* | D-04 | Before any public launch |
+| Full text that behaves like fuzzy search without holding everything in memory | Kit rule 19 (open topic) | Relevant if trigram search misses NFR-01 |

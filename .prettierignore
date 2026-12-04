@@ -1,0 +1,16 @@
+# Prettier covers the JS/TS workspaces only; docs, contracts and generated files have their own rules.
+*.md
+docs/
+contracts/
+backend/
+infra/
+.superdesign/
+.remember/
+.github/
+quality/
+evals/
+**/dist/
+**/.next/
+**/node_modules/
+packages/api-client/src/schema.d.ts
+package-lock.json

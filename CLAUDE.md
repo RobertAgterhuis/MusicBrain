@@ -1,0 +1,88 @@
+# Sonstellation
+
+A visual, explorable map of the music world: type an artist, see its connections bloom outward as glowing nodes on a night-sky canvas, click
+through forever, listen as you go, scrub through time, find paths between artists with grounded AI narration, and keep your journeys as a
+personal "second brain" that exports to Obsidian.
+
+The full brief is `docs/PRODUCT_BRIEF.md` (written under the working title *Music.Fabric*; the product is now **Sonstellation**, see decision D-04).
+Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable: reference them in commits, tests and ADRs.
+
+## Open topics (standing list)
+
+Show this list at the start of every session. Only remove an item when it is done; add new open items here.
+
+1. **Phase 1 — Core exploration** (starting). Carried over from the Phase 0 gate: OQ-16 renderer spike (possible brief deviation),
+   OQ-09/OQ-13 SLOs, OQ-10 genre licence, OQ-11 Spotify policy, OQ-12 terms, OQ-15 BPM source.
+2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
+   `.io`, `.fm` not found — probably free, unconfirmed).
+3. Hosting target and region: decided at the Phase 1 gate (D-02).
+
+## Relation to the FabricSuite kit
+
+Sonstellation is **not a FabricSuite product** (user, 2026-12-04: *"dit is geen product voor de fabric suite maar wij gebruiken wel de werkwijze,
+de code patterns … de frontend en database zullen naar alle waarschijnlijkheid afwijken. We maken ook niet een fabric-suite frontend."*).
+
+- The kit `fabric-suite-rules` is a **reference, not a submodule** (D-10). Snapshot used: `fabric-suite-rules@e0405e6`, local copy
+  `G:/PERSONAL/REPOS/ClaudePersonalSkillKit/plugins/fabricsuite/kit` (`S:\fabric-suite` does not exist on this machine).
+- Which kit rules apply, which are adapted and which do not apply: **`docs/fabricsuite-kit-summary.md`**. Where this file or an ADR says
+  otherwise, this file / the ADR wins.
+- No FabricSuite branding, introduction, help system, manuals, workspaces or shared Entra app.
+
+## Phase 0 decisions (2026-12-04, question round with the user)
+
+Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is the record.
+
+| ID | Subject | Decision | Note |
+|---|---|---|---|
+| D-01 | Licensing posture | **Non-commercial**, all sources allowed (Last.fm only after its own ADR) | A later commercial launch requires a re-review of every source |
+| D-02 | Hosting | **Local first (Docker Compose)**; Bicep skeleton only; target chosen at the Phase 1 gate | |
+| D-03 | End-user auth | **Keycloak, self-hosted**, behind an OIDC port | Not Entra External ID; not the FabricSuite app |
+| D-04 | Name | **Sonstellation** — code `Sonstellation.*`, npm `@sonstellation` | *MusicBrain* rejected: too close to MusicBrainz. Repo folder stays `MusicBrain` |
+| D-05 | Streaming | Embeds **YouTube → Spotify → Deezer**; playlist export **Spotify** first | Apple Music on the backlog |
+| D-06 | Languages | UI **English + Dutch** from the first screen; number/date notation **follows the language**; AI narration **English** | Deviates from kit rule 21 (Dutch notation in both) |
+| D-07 | AI budget | **Everything settable in an admin UI** (global cap, per-user quotas, provider, model) | New requirement FR-110; defaults €25/month, 50 narrations/user/day, 20 NL queries/user/day |
+| D-08 | Secrets | **Hybrid**: infrastructure secrets via environment (`.env` locally, never in git; Key Vault later); external-service secrets entered in the admin UI, encrypted (Data Protection), write-only | Deviates from kit rule 00 (appsettings in git) |
+| D-09 | AI providers | Adapter 1 **Anthropic Claude** (Sonnet 5.5 narration, Haiku 5.5 NL→query); adapter 2 **OpenAI-compatible** (Ollama, Azure OpenAI) | Provider/model selectable in the admin UI |
+| D-10 | Repo and CI | **GitHub + GitHub Actions** (CodeQL, Dependabot, SonarQube/Sigrid); kit referenced by hash, no submodule | |
+| D-11 | Data volume | **Always the full MusicBrainz dump locally**; CI runs on versioned fixtures | ~60–100 GB disk, first import takes hours |
+| D-12 | Design spec | On the **Superdesign canvas**, exported to `docs/design/` | ⛔ gate before UI implementation |
+| D-13 | AI prompts (kit rule 16) | Public source data may go into prompts; **personal notes too, only with the user's explicit consent** (Phase 3) | New requirement FR-111; AVG processing register entry |
+| D-14 | Spelling | UI and docs **British English**; API paths, JSON fields and code **American English** (`/neighborhood`) | `docs/Terminology.md` |
+| D-15 | Stack | PostgreSQL (schema per module, RLS on `personal`) + Testcontainers; Next.js (App Router, TS strict) + ASP.NET Core API on .NET 10 (modular monolith); Playwright + axe | Deviates from kit rules 01/02/13 |
+| D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
+| D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
+
+## Requirements added after the brief
+
+| ID | Requirement | Phase |
+|---|---|---|
+| FR-110 | Admin settings UI: AI provider and model, global monthly AI cap, per-user daily quotas, external-service credentials (write-only). Admin role from Keycloak. Every change audited (who, when, old → new; never secret values). | P2 |
+| FR-111 | AI consent: a user may allow their own notes and personal links to be used in AI prompts. Off by default, revocable, recorded with timestamp. Without consent nothing personal reaches a prompt (Critical tier). | P3 |
+
+## Working rules (from the kit, adapted)
+
+- Ask, don't guess on the user's choices; say when Claude chose something itself and record it.
+- Plans and reports keep **Requirements, Assumptions, Decisions, Implementation details, Known limitations** apart.
+- No scope creep: ideas go to `docs/BACKLOG.md`.
+- Never print secrets; never commit them. Commit only when asked; branch first when on `main`.
+- Tests and checks run on throwaway databases (Testcontainers / local Docker), never on a shared or remote database unless asked.
+- Definition of done (per slice): builds; tests pass (new behaviour has a test, tier rules of brief §7); browser check (Playwright + axe) where
+  UI changed; no pending migrations; this file has a numbered working note.
+
+## Working notes
+
+1. 2026-12-04 — Phase 0 step 1: this file, `docs/BACKLOG.md`, `docs/Terminology.md`, `docs/fabricsuite-kit-summary.md`. No code yet.
+2. 2026-12-04 — Steps 2, 3, 6: ADRs 0001–0015 (Proposed), `docs/domain-model.md`, `contracts/query-schema.json` + `narration-schema.json`
+   (ajv strict), `docs/RISKS.md` (RK-01..16, OQ-01..16).
+3. 2026-12-04 — Step 5: design. v1 rejected; v2 (rich 2D) and v3 (extreme) built as interactive prototypes; user chose v3 (D-17, ADR 0005
+   amendment). Eight screens in `docs/design/` (+ Superdesign drafts). Prototypes are references, not code.
+4. 2026-12-04 — Step 4: skeleton. Backend `backend/Sonstellation.slnx` (5 projects + 4 test projects): domain contract types and pure rules,
+   ports, 14 endpoints answering 501 with their requirement, health/OTel/rate limiting/headers, `contracts/openapi.json` generated at build
+   (reproducible byte for byte), chiseled API image. Frontend Next.js 16 + next-intl en/nl, `packages/design-tokens`, `packages/api-client`
+   (generated), `infra/docker-compose.yml` (Postgres 18, Keycloak 26.8, OTel Collector, Grafana LGTM), Bicep skeleton, `.github` CI with the
+   ADR 0013 gates, `quality/tiers.json`. Verified locally: 90 .NET tests (architecture rules mutation-checked), 39 JS tests, lint/typecheck/build,
+   full Compose stack healthy with traces arriving in Tempo. Not verified: CI on GitHub (no remote yet), SonarQube/Sigrid (no tokens).
+5. 2026-12-04 — ⛔ Phase 0 gate report given to the user. Nothing committed (user commits on request; branch first, `main` has no commits).
+6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user ("fase 0 akkoord"). ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
+   (CODEOWNERS). Committed on branch `phase-0-foundations`.
+

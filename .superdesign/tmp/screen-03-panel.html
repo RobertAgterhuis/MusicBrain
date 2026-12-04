@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonstellation — Side panel</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-950:#05070D;--sky-900:#0A0F1C;--sky-800:#121A2E;--sky-700:#1C2742;
+    --glass:rgba(255,255,255,.045);--glass-border:rgba(255,255,255,.09);
+    --text-1:#EEF1F8;--text-2:#A9B3C9;--text-3:#7682A0;
+    --starlight:#F5C66B;--starlight-soft:rgba(245,198,107,.16);--aurora:#FF7AC6;
+  }
+  html,body{height:100%;margin:0;background:var(--sky-950);color:var(--text-1);font-family:Inter,system-ui,sans-serif;overflow:hidden}
+  .serif{font-family:'Instrument Serif',serif}
+  .glass{background:var(--glass);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid var(--glass-border)}
+  .glow-ring:focus-visible,.focusable:focus-visible{outline:none;box-shadow:0 0 0 2px var(--starlight),0 0 18px var(--starlight-soft)}
+  .tnum{font-variant-numeric:tabular-nums}
+  .label-caps{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--text-3)}
+  #panel{transition:transform .55s cubic-bezier(.22,1,.36,1),opacity .4s}
+  #panel.closed{transform:translateX(calc(100% + 24px));opacity:0}
+  .eq span{display:inline-block;width:3px;margin-right:2px;background:var(--starlight);border-radius:2px;height:4px}.playing .eq span{animation:eq .535s ease-in-out infinite}
+  .eq span:nth-child(2){animation-delay:.15s}.eq span:nth-child(3){animation-delay:.3s}.eq span:nth-child(4){animation-delay:.45s}
+  @keyframes eq{0%,100%{height:4px}50%{height:16px}}
+  input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%}
+  input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,rgba(245,198,107,.15),rgba(245,198,107,.6),rgba(245,198,107,.15))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--starlight);margin-top:-8px;box-shadow:0 0 0 6px rgba(245,198,107,.18),0 0 24px rgba(245,198,107,.8)}
+  input[type=range]::-moz-range-track{height:2px;background:rgba(245,198,107,.45)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--starlight);box-shadow:0 0 24px rgba(245,198,107,.8)}
+  .cover{background-size:cover;aspect-ratio:1}
+  @media (prefers-reduced-motion: reduce){ .eq span{animation:none;height:10px} #panel{transition:none} }
+  #app.intro .chrome{opacity:0;transform:translateY(8px)} .chrome{transition:opacity 1s ease .2s,transform 1s cubic-bezier(.22,1,.36,1) .2s}
+  .scroll-thin::-webkit-scrollbar{width:6px}.scroll-thin::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px}
+</style>
+</head>
+<body>
+<div id="app" class="intro relative w-screen h-screen overflow-hidden select-none">
+  <div id="intro" class="absolute inset-0 z-50 grid place-items-center pointer-events-none" style="transition:opacity 1.2s ease">
+    <div class="text-center">
+      <div class="label-caps !text-[12px] !tracking-[.5em]" style="color:#F5C66B">Every artist is a star</div>
+      <div class="serif text-[120px] leading-none mt-4" style="text-shadow:0 0 80px rgba(245,198,107,.45)">Sonstellation</div>
+      <div class="text-[15px] text-[#A9B3C9] mt-4">Every connection is a story.</div>
+    </div>
+    <button id="skipIntro" class="pointer-events-auto absolute bottom-10 right-10 glass focusable rounded-full px-4 py-2 text-[13px] text-[#A9B3C9] hover:text-white">Skip intro <kbd class="ml-1 text-[11px] opacity-70">Esc</kbd></button>
+  </div>
+
+  <!-- The sky -->
+  <canvas id="sky" class="absolute inset-0 w-full h-full focusable" tabindex="0" aria-label="Constellation graph. Use arrow keys to move between connected artists, Enter to travel to the selected artist, L for the list view."></canvas>
+
+  <!-- Top bar -->
+  <header class="chrome absolute top-0 inset-x-0 h-16 px-6 flex items-center gap-6 z-20" style="background:linear-gradient(180deg,rgba(5,7,13,.85),rgba(5,7,13,0))">
+    <a id="home-link" href="#home" class="flex items-center gap-2 shrink-0 focusable rounded-full px-1">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 L13.6 10.4 L23 12 L13.6 13.6 L12 23 L10.4 13.6 L1 12 L10.4 10.4 Z" fill="#F5C66B"/></svg>
+      <span class="serif text-[26px] leading-none tracking-tight">Sonstellation</span>
+    </a>
+    <div class="relative flex-1 max-w-[560px] mx-auto">
+      <div class="glass rounded-full h-11 flex items-center px-4 gap-3 focus-within:shadow-[0_0_0_2px_#F5C66B,0_0_24px_rgba(245,198,107,.25)]">
+        <iconify-icon icon="ph:magnifying-glass" width="18" style="color:var(--text-2)"></iconify-icon>
+        <input id="search" class="bg-transparent outline-none flex-1 text-[15px] placeholder-[#7682A0]" placeholder="Search an artist or band…" autocomplete="off" aria-label="Search an artist or band">
+        <kbd class="text-[11px] text-[#7682A0] border border-white/10 rounded px-1.5 py-0.5">/</kbd>
+      </div>
+      <div id="typeahead" class="hidden absolute top-[52px] inset-x-0 glass rounded-2xl p-2 shadow-[0_24px_64px_rgba(0,0,0,.55)]" role="listbox"></div>
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+      <div class="glass rounded-full p-1 flex text-[13px] font-medium" role="radiogroup" aria-label="Lens">
+        <button data-lens="people" class="lens-btn focusable rounded-full px-3.5 py-1.5" role="radio">People</button>
+        <button data-lens="sound" class="lens-btn focusable rounded-full px-3.5 py-1.5" role="radio">Sound</button>
+        <button data-lens="credits" class="lens-btn focusable rounded-full px-3.5 py-1.5" role="radio">Credits</button>
+      </div>
+      <button id="surprise" class="glass focusable rounded-full h-10 px-3.5 flex items-center gap-2 text-[13px] text-[#A9B3C9] hover:text-white" title="Surprise me">
+        <iconify-icon icon="ph:shooting-star" width="18"></iconify-icon><span>Surprise me</span>
+      </button>
+      <button id="listToggle" class="glass focusable rounded-full w-10 h-10 grid place-items-center text-[#A9B3C9] hover:text-white" title="List view (L)" aria-pressed="false">
+        <iconify-icon icon="ph:list-bullets" width="18"></iconify-icon>
+      </button>
+      <button class="focusable rounded-full w-10 h-10 grid place-items-center text-[13px] font-semibold" style="background:linear-gradient(135deg,#FF7AC6,#7B61FF)" title="Your maps">RA</button>
+    </div>
+  </header>
+
+  <!-- Centre title (big, cinematic) -->
+  <div id="hero" class="chrome absolute left-8 top-24 z-10 pointer-events-none max-w-[420px]">
+    <div class="label-caps" id="heroKind">Group · 1979 — present</div>
+    <h1 id="heroName" class="serif text-[64px] leading-[0.95] mt-2" style="text-shadow:0 0 40px rgba(255,138,91,.35)">King's X</h1>
+    <div id="heroMeta" class="mt-3 text-[14px] text-[#A9B3C9]"></div>
+  </div>
+
+  <!-- Edge / node tooltip -->
+  <div id="tip" class="hidden absolute z-30 glass rounded-xl px-3.5 py-3 text-[13px] pointer-events-none shadow-[0_16px_48px_rgba(0,0,0,.5)] min-w-[220px]"></div>
+
+  <!-- Breadcrumb trail -->
+  <nav id="crumbs" class="chrome absolute left-6 bottom-[104px] z-20 flex items-center gap-1.5 flex-wrap max-w-[50vw]" aria-label="Your path"></nav>
+
+  <!-- Bottom dock: time + legend -->
+  <div class="chrome absolute left-6 right-[564px] bottom-5 z-20 glass rounded-2xl h-[72px] px-5 flex items-center gap-6">
+    <button id="timeToggle" class="focusable shrink-0 flex items-center gap-2 text-[13px] text-[#A9B3C9] hover:text-white rounded-full px-2 py-1" aria-pressed="false" title="Travel through time">
+      <iconify-icon icon="ph:clock-counter-clockwise" width="20"></iconify-icon><span>Time</span>
+    </button>
+    <div class="flex-1 relative">
+      <div class="flex justify-between text-[11px] text-[#7682A0] tnum mb-1.5 px-1"><span>1970</span><span>1980</span><span>1990</span><span>2000</span><span>2010</span><span>2020</span><span>Now</span></div>
+      <input id="year" type="range" min="1970" max="2026" value="2026" aria-label="Year" class="focusable">
+    </div>
+    <div class="shrink-0 w-[120px] text-right">
+      <div id="yearLabel" class="serif text-[34px] leading-none tnum" style="color:var(--starlight)">Now</div>
+      <div class="text-[11px] text-[#7682A0]" id="yearHint">all years</div>
+    </div>
+    <div class="w-px h-9 bg-white/10"></div>
+    <ul class="hidden" aria-label="Legend">
+      <li class="flex items-center gap-2"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#fff" stroke-opacity=".8" stroke-width="1.6"/></svg>Member of</li>
+      <li class="flex items-center gap-2"><svg width="22" height="10"><path d="M0 5 H14 M14 5 L22 1 M14 5 L22 9" stroke="#fff" stroke-opacity=".8" stroke-width="1.3" fill="none"/></svg>Side project</li>
+      <li class="flex items-center gap-2"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#fff" stroke-opacity=".8" stroke-width="1.3" stroke-dasharray="5 3"/></svg>Collaboration</li>
+      <li class="flex items-center gap-2"><span class="inline-block w-[22px] h-[8px] rounded-full" style="background:linear-gradient(90deg,transparent,rgba(77,216,255,.7),transparent);filter:blur(2px)"></span>Sounds like</li>
+      <li class="flex items-center gap-2"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/></svg>Credit</li>
+      <li class="flex items-center gap-2" style="color:var(--aurora)"><svg width="22" height="8"><path d="M0 4 Q5 1 11 4 T22 4" stroke="#FF7AC6" stroke-width="2" stroke-dasharray="1 4" stroke-linecap="round" fill="none"/></svg>Your link</li>
+    </ul>
+  </div>
+
+  <!-- Side panel -->
+  <aside id="panel" class="chrome absolute top-20 right-6 bottom-5 w-[520px] z-20 glass rounded-[22px] overflow-hidden flex flex-col shadow-[0_24px_80px_rgba(0,0,0,.6)]" aria-label="Artist details">
+    <!-- Sticky header -->
+    <div id="panelHead" class="relative px-7 pt-6 pb-0 border-b border-white/[.07]" style="background:linear-gradient(180deg,rgba(10,15,28,.55),rgba(10,15,28,.15))">
+      <div id="panelGlow" class="absolute -top-28 -right-20 w-80 h-80 rounded-full blur-3xl opacity-55 pointer-events-none"></div>
+      <div class="relative flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div class="label-caps" id="pKind">Group</div>
+          <h2 id="pName" class="serif text-[52px] leading-[0.98] mt-1 truncate">King's X</h2>
+          <div id="pDis" class="text-[13px] text-[#A9B3C9] mt-1.5"></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button class="focusable rounded-full w-9 h-9 grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Add to a map"><iconify-icon icon="ph:bookmark-simple" width="18"></iconify-icon></button>
+          <button class="focusable rounded-full w-9 h-9 grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Copy link to this view"><iconify-icon icon="ph:link-simple" width="18"></iconify-icon></button>
+          <button id="panelClose" class="focusable rounded-full w-9 h-9 grid place-items-center text-[#A9B3C9] hover:text-white hover:bg-white/5" title="Close panel"><iconify-icon icon="ph:x" width="18"></iconify-icon></button>
+        </div>
+      </div>
+      <div id="pChips" class="relative flex flex-wrap gap-1.5 mt-4"></div>
+      <nav class="relative flex gap-1 mt-5 -mb-px text-[13px]" aria-label="Sections">
+        <a id="nav-listen" href="#sec-listen" data-sec="sec-listen" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">Listen</a>
+        <a id="nav-about" href="#sec-about" data-sec="sec-about" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">About</a>
+        <a id="nav-facts" href="#sec-facts" data-sec="sec-facts" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">Facts</a>
+        <a id="nav-lineup" href="#lineupSec" data-sec="lineupSec" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">Line-up</a>
+        <a id="nav-disco" href="#sec-disco" data-sec="sec-disco" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">Discography</a>
+        <a id="nav-links" href="#sec-links" data-sec="sec-links" class="secnav focusable px-3 py-2.5 border-b-2 rounded-t-md">Links</a>
+      </nav>
+    </div>
+    <div id="panelBody" class="flex-1 overflow-y-auto scroll-thin px-7 pt-6 pb-8 space-y-8 scroll-smooth">
+      <!-- Listen -->
+      <section id="sec-listen" aria-labelledby="h-listen">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="h-listen" class="label-caps">Listen</h3>
+          <div class="glass rounded-full p-0.5 flex text-[12px]" role="radiogroup" aria-label="Embed provider">
+            <button data-prov="YouTube" data-icon="ph:youtube-logo" class="prov focusable rounded-full px-3 py-1" role="radio">YouTube</button>
+            <button data-prov="Spotify" data-icon="ph:spotify-logo" class="prov focusable rounded-full px-3 py-1" role="radio">Spotify</button>
+            <button data-prov="Deezer" data-icon="ph:music-notes" class="prov focusable rounded-full px-3 py-1" role="radio">Deezer</button>
+          </div>
+        </div>
+        <div class="rounded-2xl overflow-hidden border border-white/10 relative">
+          <div id="pEmbed" class="h-[210px] relative">
+            <div class="absolute inset-0 grid place-items-center">
+              <button id="playBtn" class="focusable w-16 h-16 rounded-full grid place-items-center" style="background:rgba(255,255,255,.94);box-shadow:0 0 48px rgba(255,255,255,.35)" title="Play — the sky dances to the beat"><iconify-icon id="playIcon" icon="ph:play-fill" width="28" style="color:#05070D"></iconify-icon></button>
+            </div>
+            <div class="absolute left-4 bottom-4 right-4 flex items-end justify-between">
+              <div><div class="text-[16px] font-semibold" id="pTrack">Over My Head</div><div class="text-[12px] text-[#A9B3C9]" id="pAlbum">Gretchen Goes to Nebraska · 1989</div></div>
+              <div class="eq h-4 flex items-end"><span></span><span></span><span></span><span></span></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 px-4 py-2.5 text-[11px] text-[#7682A0] bg-black/25">
+            <span class="flex items-center gap-1.5"><iconify-icon id="provIcon" icon="ph:youtube-logo" width="14"></iconify-icon><span id="playCaption">YouTube embed · press play and watch the sky</span></span>
+          </div>
+        </div>
+        <ol class="mt-3 space-y-1 text-[13px]" aria-label="More tracks">
+          <li class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-white/[.04]"><span><span class="text-[#7682A0] tnum mr-3">02</span>It's Love</span><span class="text-[#7682A0] tnum">Faith Hope Love · 1990</span></li>
+          <li class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-white/[.04]"><span><span class="text-[#7682A0] tnum mr-3">03</span>Summerland</span><span class="text-[#7682A0] tnum">Gretchen Goes to Nebraska · 1989</span></li>
+          <li class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-white/[.04]"><span><span class="text-[#7682A0] tnum mr-3">04</span>Dogman</span><span class="text-[#7682A0] tnum">Dogman · 1994</span></li>
+        </ol>
+      </section>
+      <!-- About -->
+      <section id="sec-about" aria-labelledby="h-about">
+        <h3 id="h-about" class="label-caps mb-2.5">About</h3>
+        <p id="pBio" class="text-[15px] leading-[24px] text-[#D7DCE8]"></p>
+        <div class="mt-3 flex items-center gap-2 text-[11px] text-[#7682A0]"><iconify-icon icon="ph:wikipedia-logo" width="14"></iconify-icon>Text: Wikipedia, CC BY-SA 4.0 · revision 1257304411 · retrieved 4 Dec 2026 · <a id="bio-source-link" href="https://en.wikipedia.org/wiki/King%27s_X" class="underline decoration-dotted hover:text-white">read the article</a></div>
+      </section>
+      <!-- Facts -->
+      <section id="sec-facts" aria-labelledby="h-facts">
+        <h3 id="h-facts" class="label-caps mb-3">Facts</h3>
+        <dl class="grid grid-cols-[130px_1fr] gap-y-3 text-[14px]">
+          <dt class="text-[#7682A0]">Years active</dt><dd><span class="tnum">1979 — present</span><span class="block text-[11px] text-[#7682A0] mt-0.5">MusicBrainz · CC0</span></dd>
+          <dt class="text-[#7682A0]">Origin</dt><dd>Springfield, Missouri, US<span class="block text-[11px] text-[#7682A0] mt-0.5">MusicBrainz · CC0</span></dd>
+          <dt class="text-[#7682A0]">Type</dt><dd>Group · 3 members<span class="block text-[11px] text-[#7682A0] mt-0.5">MusicBrainz · CC0</span></dd>
+          <dt class="text-[#7682A0]">Genres</dt><dd><span class="flex flex-wrap gap-1.5"><span class="text-[12px] px-2 py-0.5 rounded-md" style="background:rgba(255,138,91,.16);color:#FF8A5B">Progressive metal</span><span class="text-[12px] px-2 py-0.5 rounded-md bg-white/[.06] text-[#A9B3C9]">Hard rock</span><span class="text-[12px] px-2 py-0.5 rounded-md bg-white/[.06] text-[#A9B3C9]">Funk metal</span></span><span class="block text-[11px] text-[#7682A0] mt-1">MusicBrainz genres · CC BY-NC-SA 3.0</span></dd>
+          <dt class="text-[#7682A0]">Influenced by</dt><dd>The Beatles, Jimi Hendrix<span class="block text-[11px] text-[#7682A0] mt-0.5">Wikidata · CC0</span></dd>
+          <dt class="text-[#7682A0]">Prominence</dt><dd class="flex items-center gap-2"><span class="relative w-28 h-1.5 rounded-full bg-white/[.07]"><span class="absolute inset-y-0 left-0 w-[88%] rounded-full" style="background:linear-gradient(90deg,#F5C66B55,#F5C66B)"></span></span><span class="tnum text-[13px]">0.88</span><span class="text-[11px] text-[#7682A0]">metric v1 · how is this computed?</span></dd>
+        </dl>
+      </section>
+      <!-- Line-up -->
+      <section id="lineupSec" aria-labelledby="h-lineup">
+        <div class="flex items-center justify-between mb-3"><h3 id="h-lineup" class="label-caps">Line-up</h3><div class="text-[11px] text-[#7682A0] tnum">1975 — 2026</div></div>
+        <div id="pLineup" class="space-y-2.5"></div>
+        <div class="flex justify-between text-[10px] text-[#7682A0] tnum mt-2 pl-[122px]"><span>1980</span><span>1990</span><span>2000</span><span>2010</span><span>2020</span></div>
+        <p class="text-[11px] text-[#7682A0] mt-2">Membership: MusicBrainz · CC0</p>
+      </section>
+      <!-- Discography -->
+      <section id="sec-disco" aria-labelledby="h-disco">
+        <div class="flex items-center justify-between mb-3"><h3 id="h-disco" class="label-caps">Discography</h3><span class="text-[11px] text-[#7682A0]">Albums · 13 · showing 8</span></div>
+        <div id="pDisco" class="grid grid-cols-4 gap-3"></div>
+        <p class="text-[11px] text-[#7682A0] mt-2.5">Covers: Cover Art Archive, shown only where the image may be displayed · Releases: MusicBrainz · CC0</p>
+      </section>
+      <!-- External links -->
+      <section id="sec-links" aria-labelledby="h-links">
+        <h3 id="h-links" class="label-caps mb-3">Elsewhere</h3>
+        <div class="grid grid-cols-2 gap-2 text-[13px]">
+          <a id="ext-musicbrainz" href="https://musicbrainz.org/search?query=King%27s+X&type=artist" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:database" width="16"></iconify-icon>MusicBrainz<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+          <a id="ext-wikipedia" href="https://en.wikipedia.org/wiki/King%27s_X" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:wikipedia-logo" width="16"></iconify-icon>Wikipedia<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+          <a id="ext-wikidata" href="https://www.wikidata.org/w/index.php?search=King%27s+X" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:barcode" width="16"></iconify-icon>Wikidata<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+          <a id="ext-discogs" href="https://www.discogs.com/search/?q=King%27s+X&type=artist" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:vinyl-record" width="16"></iconify-icon>Discogs<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+          <a id="ext-youtube" href="https://www.youtube.com/results?search_query=King%27s+X" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:youtube-logo" width="16"></iconify-icon>YouTube<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+          <a id="ext-spotify" href="https://open.spotify.com/search/King%27s%20X" class="focusable glass rounded-xl px-3 py-2.5 flex items-center gap-2 hover:bg-white/[.07]"><iconify-icon icon="ph:spotify-logo" width="16"></iconify-icon>Spotify<iconify-icon icon="ph:arrow-up-right" width="12" class="ml-auto opacity-60"></iconify-icon></a>
+        </div>
+        <p class="text-[11px] text-[#7682A0] mt-2">Links: MusicBrainz URL relations · CC0</p>
+      </section>
+      <!-- Personal: always visibly separate from sourced facts -->
+      <section id="noteSec" class="rounded-2xl p-5" style="background:rgba(255,122,198,.06);border:1px dashed rgba(255,122,198,.5)" aria-labelledby="h-note">
+        <div class="flex items-center justify-between">
+          <h3 id="h-note" class="label-caps" style="color:#FF7AC6">Your note · only visible to you</h3>
+          <button class="focusable rounded-full w-8 h-8 grid place-items-center hover:bg-white/5" title="Edit note"><iconify-icon icon="ph:pencil-simple-line" width="16" style="color:#FF7AC6"></iconify-icon></button>
+        </div>
+        <p class="text-[14px] leading-[22px] text-[#F4D9EA] mt-2">Heard <em>Over My Head</em> live in 1990 — the three-part harmonies sounded like a choir. Find the gospel roots.</p>
+        <div class="flex flex-wrap gap-1.5 mt-3"><span class="text-[11px] px-2 py-0.5 rounded-md" style="border:1px solid rgba(255,122,198,.45);color:#FF9ED3"># harmonies</span><span class="text-[11px] px-2 py-0.5 rounded-md" style="border:1px solid rgba(255,122,198,.45);color:#FF9ED3"># gospel roots</span><span class="text-[11px] px-2 py-0.5 rounded-md" style="border:1px solid rgba(255,122,198,.45);color:#FF9ED3">✎ reminds me of Living Colour</span></div>
+      </section>
+      <!-- Attribution per category (FR-042) -->
+      <section aria-labelledby="h-attr" class="pt-5 border-t border-white/[.07]">
+        <h3 id="h-attr" class="label-caps mb-3">Sources and licences</h3>
+        <table class="w-full text-[12px]">
+          <tbody class="divide-y divide-white/[.05] text-[#A9B3C9]">
+            <tr><td class="py-1.5 text-[#7682A0] w-[150px]">Facts and connections</td><td>MusicBrainz</td><td class="text-right">CC0</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Genres</td><td>MusicBrainz tags</td><td class="text-right">CC BY-NC-SA 3.0</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Biography</td><td>Wikipedia, rev 1257304411</td><td class="text-right">CC BY-SA 4.0</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Identifiers, influences</td><td>Wikidata</td><td class="text-right">CC0</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Cover images</td><td>Cover Art Archive</td><td class="text-right">per image</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Sounds like</td><td>ListenBrainz</td><td class="text-right">under review</td></tr>
+            <tr><td class="py-1.5 text-[#7682A0]">Playback</td><td>YouTube · Spotify · Deezer embeds</td><td class="text-right">provider terms</td></tr>
+          </tbody>
+        </table>
+        <p class="text-[11px] text-[#7682A0] mt-3">Data version 2026-11-28.1 · <span style="color:#FF7AC6">pink</span> content is yours, never part of the sourced graph.</p>
+      </section>
+    </div>
+  </aside>
+
+  <!-- List view overlay (accessible equivalent, FR-100) -->
+  <div id="listView" class="hidden absolute inset-0 z-40 bg-[#05070D]/85 backdrop-blur-md">
+    <div class="absolute inset-x-0 top-20 bottom-24 mx-auto max-w-[920px] glass rounded-2xl p-6 overflow-y-auto scroll-thin" role="region" aria-label="List view">
+      <div class="flex items-center justify-between mb-4"><h2 class="serif text-[32px]" id="listTitle">King's X — connections</h2><button id="listClose" class="focusable glass rounded-full px-3 py-1.5 text-[13px]">Back to the sky (L)</button></div>
+      <table class="w-full text-[14px]"><thead><tr class="text-left label-caps"><th class="py-2">Artist</th><th>Connection</th><th>Period</th><th>Source</th><th>Confidence</th></tr></thead><tbody id="listBody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GENRE = {Rock:'#FF8A5B',Metal:'#B0BEC5',Punk:'#FF5C8A',Pop:'#FFD166',Electronic:'#4DD8FF','Hip hop':'#B388FF',Jazz:'#5B8CFF',Blues:'#4A90E2',Folk:'#C8B88A',Soul:'#F78FB3',Other:'#9AA5BF'};
+
+// ---- Demo data (illustrative; real data comes from the API) ----
+const A = {
+  kingsx:{n:"King's X",k:'group',g:'Rock',p:.88,y:[1979,null],o:'Springfield, Missouri, US',tags:['Progressive metal','Hard rock','Funk metal'],track:['Over My Head','Gretchen Goes to Nebraska · 1989'],
+    bio:"American rock trio formed in Springfield, Missouri, known for blending heavy, down-tuned riffs with Beatles-like three-part vocal harmonies and gospel influences. Widely cited as a forerunner of grunge and progressive metal."},
+  pinnick:{n:'Doug Pinnick',k:'person',g:'Rock',p:.62,y:[1950,null],o:'Braidwood, Illinois, US',tags:['Bass','Vocals']},
+  tabor:{n:'Ty Tabor',k:'person',g:'Rock',p:.58,y:[1961,null],o:'Pearl, Mississippi, US',tags:['Guitar','Vocals']},
+  gaskill:{n:'Jerry Gaskill',k:'person',g:'Rock',p:.46,y:[1957,null],o:'Bridgeton, New Jersey, US',tags:['Drums']},
+  kxm:{n:'KXM',k:'group',g:'Metal',p:.42,y:[2013,null],o:'Los Angeles, US',tags:['Hard rock']},
+  pgp:{n:'Pinnick Gales Pridgen',k:'group',g:'Blues',p:.36,y:[2013,null],o:'US',tags:['Blues rock']},
+  platypus:{n:'Platypus',k:'group',g:'Rock',p:.34,y:[1997,2000],o:'US',tags:['Progressive rock']},
+  jellyjam:{n:'The Jelly Jam',k:'group',g:'Rock',p:.37,y:[2002,null],o:'US',tags:['Progressive rock']},
+  poundhound:{n:'Poundhound',k:'group',g:'Rock',p:.24,y:[1998,2001],o:'US',tags:['Hard rock']},
+  dreamtheater:{n:'Dream Theater',k:'group',g:'Metal',p:.92,y:[1985,null],o:'Boston, US',tags:['Progressive metal']},
+  myung:{n:'John Myung',k:'person',g:'Metal',p:.55,y:[1967,null],o:'Chicago, US',tags:['Bass']},
+  morgenstein:{n:'Rod Morgenstein',k:'person',g:'Rock',p:.44,y:[1953,null],o:'New York, US',tags:['Drums']},
+  sherinian:{n:'Derek Sherinian',k:'person',g:'Metal',p:.45,y:[1966,null],o:'Laguna Beach, US',tags:['Keyboards']},
+  lynch:{n:'George Lynch',k:'person',g:'Metal',p:.56,y:[1954,null],o:'Spokane, US',tags:['Guitar']},
+  luzier:{n:'Ray Luzier',k:'person',g:'Metal',p:.48,y:[1970,null],o:'Pittsburgh, US',tags:['Drums']},
+  gales:{n:'Eric Gales',k:'person',g:'Blues',p:.5,y:[1974,null],o:'Memphis, US',tags:['Guitar']},
+  pridgen:{n:'Thomas Pridgen',k:'person',g:'Jazz',p:.38,y:[1983,null],o:'Oakland, US',tags:['Drums']},
+  galactic:{n:'Galactic Cowboys',k:'group',g:'Metal',p:.34,y:[1989,null],o:'Houston, US',tags:['Progressive metal']},
+  extreme:{n:'Extreme',k:'group',g:'Rock',p:.66,y:[1985,null],o:'Boston, US',tags:['Funk metal']},
+  living:{n:'Living Colour',k:'group',g:'Rock',p:.68,y:[1984,null],o:'New York, US',tags:['Funk metal']},
+  taylor:{n:'Sam Taylor',k:'person',g:'Other',p:.3,y:[null,null],o:'US',tags:['Producer']},
+  petrucci:{n:'John Petrucci',k:'person',g:'Metal',p:.6,y:[1967,null],o:'New York, US',tags:['Guitar']},
+  portnoy:{n:'Mike Portnoy',k:'person',g:'Metal',p:.62,y:[1967,null],o:'New York, US',tags:['Drums']},
+  korn:{n:'Korn',k:'group',g:'Metal',p:.8,y:[1993,null],o:'Bakersfield, US',tags:['Nu metal']},
+};
+// relation: [from, to, type, begin, end, role]   (type: member, side, solo, collab, similar, credit, personal)
+const R = [
+  ['pinnick','kingsx','member',1979,null,'bass, vocals'],['tabor','kingsx','member',1979,null,'guitar, vocals'],['gaskill','kingsx','member',1979,null,'drums'],
+  ['kxm','kingsx','side',2013,null,'via Doug Pinnick'],['pgp','kingsx','side',2013,null,'via Doug Pinnick'],['platypus','kingsx','side',1997,2000,'via Ty Tabor'],['jellyjam','kingsx','side',2002,null,'via Ty Tabor'],
+  ['galactic','kingsx','similar',null,null,''],['extreme','kingsx','similar',null,null,''],['living','kingsx','similar',null,null,''],
+  ['taylor','kingsx','credit',1987,1993,'producer'],
+  ['kingsx','living','personal',null,null,'reminds me of'],
+  ['pinnick','kxm','member',2013,null,'bass'],['lynch','kxm','member',2013,null,'guitar'],['luzier','kxm','member',2013,null,'drums'],
+  ['pinnick','pgp','member',2013,null,'bass'],['gales','pgp','member',2013,null,'guitar'],['pridgen','pgp','member',2013,null,'drums'],
+  ['pinnick','poundhound','solo',1998,2001,'solo project'],
+  ['tabor','platypus','member',1997,2000,'guitar'],['myung','platypus','member',1997,2000,'bass'],['morgenstein','platypus','member',1997,2000,'drums'],['sherinian','platypus','member',1997,2000,'keyboards'],
+  ['tabor','jellyjam','member',2002,null,'guitar'],['myung','jellyjam','member',2002,null,'bass'],['morgenstein','jellyjam','member',2002,null,'drums'],
+  ['myung','dreamtheater','member',1985,null,'bass'],['petrucci','dreamtheater','member',1985,null,'guitar'],['portnoy','dreamtheater','member',1985,2010,'drums'],['sherinian','dreamtheater','member',1994,1999,'keyboards'],
+  ['luzier','korn','member',2007,null,'drums'],['dreamtheater','kingsx','similar',null,null,''],
+];
+const TYPE = {member:'Member of',side:'Side project',solo:'Solo project',collab:'Collaboration',similar:'Sounds like',credit:'Credit',personal:'Your link'};
+const SRC = {member:'MusicBrainz · CC0',side:'Derived from MusicBrainz membership',solo:'MusicBrainz · CC0',collab:'MusicBrainz · CC0',similar:'ListenBrainz similarity',credit:'MusicBrainz · CC0',personal:'Only visible to you'};
+const CONF = {member:5,side:4,solo:5,collab:5,similar:3,credit:5,personal:0};
+const MORE = {kingsx:23,pinnick:11,tabor:9,dreamtheater:41,kxm:4,platypus:2,jellyjam:3,myung:6};
+
+// ---- Canvas & camera ----
+const cv = document.getElementById('sky'), ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;buildNebula();}
+const cam={x:0,y:0,tx:0,ty:0,z:1,yaw:0,pitch:0,yawT:0,pitchT:0};let mouse={x:.5,y:.5};
+const VIEW_OFFSET_X = () => -280; // keep graph left of the side panel
+
+// Seeded RNG (determinism: same seed → same sky)
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};}
+const rnd = rng(1979);
+const stars=[0,1,2].map(l=>Array.from({length:[520,260,90][l]},()=>({x:rnd()*4000-2000,y:rnd()*3000-1500,r:[.5,.9,1.5][l]*(.6+rnd()*.8),a:.25+rnd()*.6,tw:rnd()*6.28,sp:.5+rnd()*1.5,hue:rnd()})));
+const dust=Array.from({length:70},()=>({x:rnd()*2-1,y:rnd()*2-1,v:.02+rnd()*.05,s:rnd()*6.28}));
+
+// Pre-rendered glow sprites per colour
+const spriteCache={};
+function sprite(col){if(spriteCache[col])return spriteCache[col];const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d');const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,col);gr.addColorStop(.18,col+'cc');gr.addColorStop(.45,col+'33');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.fillRect(0,0,128,128);return spriteCache[col]=s;}
+
+// Nebula background (re-tinted by the centre's genre)
+let nebula=null,nebulaTint='#FF8A5B';
+function buildNebula(){nebula=document.createElement('canvas');nebula.width=W;nebula.height=H;const g=nebula.getContext('2d');
+  g.fillStyle='#05070D';g.fillRect(0,0,W,H);
+  const blobs=[[.28,.42,.55,nebulaTint,.22],[.62,.3,.5,'#7B61FF',.16],[.75,.75,.6,'#1E6BFF',.12],[.15,.85,.45,'#FF7AC6',.07],[.5,.55,.35,'#ffffff',.04]];
+  g.globalCompositeOperation='lighter';
+  for(const [x,y,r,c,a] of blobs){const gr=g.createRadialGradient(x*W,y*H,0,x*W,y*H,r*Math.max(W,H));gr.addColorStop(0,hexA(c,a));gr.addColorStop(.5,hexA(c,a*.35));gr.addColorStop(1,hexA(c,0));g.fillStyle=gr;g.fillRect(0,0,W,H);}
+  g.globalCompositeOperation='source-over';const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=v;g.fillRect(0,0,W,H);}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+
+// ---- State ----
+let center='kingsx', history=['dreamtheater','kingsx'], lens='people', year=2026, timeOn=false, hover=null, focusIdx=-1;
+const nodes={}; // id -> {x,y,tx,ty,alpha,talpha,scale,born}
+let edges=[], shock=null, panelOpen=true, t0=performance.now();
+let introDone=false;let warp=null, introT=null, INTRO=3400, playing=false, playStart=0, beatEnv=0, beatRings=[], lastBeat=-1;const BPM=112;
+
+function active(r){if(!timeOn)return true;const b=r[3],e=r[4];return (b==null||b<=year)&&(e==null||e>=year);}
+function lensAllows(type){if(type==='personal')return true;if(lens==='people')return['member','side','solo','collab'].includes(type);if(lens==='sound')return type==='similar'||type==='member';return['credit','member'].includes(type);}
+
+function neighbourhood(c){
+  const out=[];for(const r of R){if(r[0]===c||r[1]===c){const other=r[0]===c?r[1]:r[0];out.push({id:other,r});}}
+  return out;
+}
+const SECTOR={member:[-90,70,220],side:[12,46,300],solo:[55,16,280],collab:[125,26,280],credit:[92,14,250],similar:[160,26,330],personal:[150,10,380]};
+function layout(){
+  const nb=neighbourhood(center);const groups={};
+  for(const x of nb){(groups[x.r[2]]=groups[x.r[2]]||[]).push(x);}
+  const want=new Set([center]);edges=[];
+  for(const [type,list] of Object.entries(groups)){
+    list.sort((a,b)=>A[b.id].p-A[a.id].p||a.id.localeCompare(b.id)); // deterministic order
+    const [ang,spread,rad]=SECTOR[type]||[0,40,300];
+    list.forEach((x,i)=>{const f=list.length===1?0:(i/(list.length-1)-.5)*2;const a=(ang+f*spread)*Math.PI/180;const rr=rad*(1+.12*((i%2)?1:-1)*(list.length>2?1:0))*(type==='personal'?1:1);
+      want.add(x.id);const tx=Math.cos(a)*rr,ty=Math.sin(a)*rr*.82;
+      if(!nodes[x.id])nodes[x.id]={x:0,y:0,alpha:0,scale:.2,born:performance.now()+i*40+(type==='similar'?260:type==='side'?140:0)};
+      const tz=({member:[-110,-40,30],side:[140,200,90],solo:[160],collab:[60,-60],credit:[220],similar:[260,320,200],personal:[240]}[type]||[0])[i%(({member:3,side:3,solo:1,collab:2,credit:1,similar:3,personal:1}[type])||1)];Object.assign(nodes[x.id],{tx,ty,tz,talpha:1});
+      edges.push({a:center,b:x.id,type,r:x.r,seed:(i+1)*1.37});
+    });
+  }
+  // deterministic relaxation: push neighbours apart so labels never collide
+  const ids=edges.map(e=>e.b);
+  for(let it=0;it<60;it++){for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){const p=nodes[ids[i]],q=nodes[ids[j]];const dx=q.tx-p.tx,dy=q.ty-p.ty;const d=Math.hypot(dx,dy)||1;const min=120;if(d<min){const f=(min-d)/2/d;p.tx-=dx*f;p.ty-=dy*f;q.tx+=dx*f;q.ty+=dy*f;}}
+    for(const id of ids){const n=nodes[id];const d=Math.hypot(n.tx,n.ty);if(d<150){n.tx*=150/d;n.ty*=150/d;} n.ty=Math.max(-300,Math.min(250,n.ty));}}
+  if(!nodes[center])nodes[center]={x:0,y:0,alpha:0,scale:.2,born:performance.now()};
+  Object.assign(nodes[center],{tx:0,ty:0,tz:0,talpha:1});
+  // previous centres stay visible, dimmed (FR-010)
+  for(const id of Object.keys(nodes)){if(!want.has(id)){const isTrail=history.includes(id);nodes[id].talpha=isTrail?.32:0;if(isTrail&&!edges.some(e=>e.b===id)){/* keep where it is but pull to the rim */const n=nodes[id];const d=Math.hypot(n.x,n.y)||1;n.tx=Math.max(-520,Math.min(380,n.x/d*500));n.ty=Math.max(-280,Math.min(200,n.y/d*300));}}}
+}
+
+function travel(id){
+  if(id===center)return;
+  const n=nodes[id];
+  // shift world so the clicked star moves to the centre (camera glide), then relayout around it
+  const nz=n.z||0;for(const k in nodes){const m=nodes[k];m.x-=n.x;m.y-=n.y;m.tx-=n.x;m.ty-=n.y;m.z=(m.z||0)-nz;m.tz=(m.tz||0)-nz;}warp={t:performance.now()};
+  cam.x+= -0; center=id;
+  const i=history.indexOf(id);if(i>=0)history=history.slice(0,i+1);else history.push(id);
+  shock={t:performance.now(),col:GENRE[A[id].g]||'#fff'};
+  nebulaTint=GENRE[A[id].g]||'#FF8A5B';buildNebula();
+  layout();renderUI();
+}
+
+// ---- Drawing ----
+function W2S(x,y,z){z=z||0;const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  const X=x+cam.x,Y=y+cam.y;const x1=X*cy-z*sy,z1=X*sy+z*cy;const y1=Y*cp-z1*sp,z2=Y*sp+z1*cp;const f=900;const ps=f/Math.max(200,f+z2)*cam.z;
+  return[x1*ps+W/2+VIEW_OFFSET_X()*(panelOpen?1:0),y1*ps+H/2+10,ps,z2];}
+function depthFade(dz){return Math.max(.3,Math.min(1.15,1-dz/650));}
+function ease(t){return 1-Math.pow(1-t,3);}
+
+function drawStars(now){
+  for(let l=0;l<3;l++){const par=[.04,.09,.18][l];for(const s of stars[l]){
+    const x=((s.x+cam.x*par*40)%4000+4000)%4000-2000+W/2, y=((s.y+cam.y*par*40)%3000+3000)%3000-1500+H/2;
+    if(x<-4||x>W+4||y<-4||y>H+4)continue;
+    const tw=REDUCED?1:.65+.35*Math.sin(now*.001*s.sp+s.tw);
+    ctx.globalAlpha=s.a*tw;ctx.fillStyle=s.hue>.92?'#FFD9A8':s.hue>.85?'#BFD4FF':'#fff';
+    ctx.beginPath();ctx.arc(x,y,s.r,0,6.283);ctx.fill();
+    if(l===2&&s.a>.7){ctx.globalAlpha=s.a*tw*.35;ctx.fillRect(x-s.r*4,y-.3,s.r*8,.6);ctx.fillRect(x-.3,y-s.r*4,.6,s.r*8);}
+  }}
+  ctx.globalAlpha=1;
+}
+
+function edgeVisible(e){return lensAllows(e.type)&&active(e.r);}
+
+function drawEdge(e,now){
+  const na=nodes[e.a],nb=nodes[e.b];if(!na||!nb)return;
+  const vis=edgeVisible(e);const target=vis?1:0;e.al=(e.al??0)+(target-(e.al??0))*.08;if(e.al<.01)return;
+  const [x1,y1,ps1]=W2S(na.x,na.y,na.z),[x2,y2,ps2,dz2]=W2S(nb.x,nb.y,nb.z);const df=depthFade(dz2);
+  const grow=Math.min(1,Math.max(0,(now-nb.born)/650));const g=ease(grow);
+  const ex=x1+(x2-x1)*g,ey=y1+(y2-y1)*g;
+  const hot=hover&&(hover.id===e.b||hover.edge===e)?1:0;const dim=hover&&!hot?.45:1;
+  const ca=GENRE[A[e.a].g]||'#fff',cb=GENRE[A[e.b].g]||'#fff';
+  const base=e.al*dim*Math.min(nb.alpha,1)*df;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  if(e.type==='similar'){
+    // aurora ribbon — an opinion, never a hard line
+    for(let k=0;k<5;k++){ctx.beginPath();const off=(k-2)*3;const steps=40;
+      for(let s=0;s<=steps;s++){const t=s/steps;const x=x1+(ex-x1)*t,y=y1+(ey-y1)*t;const nx=-(ey-y1),ny=ex-x1;const L=Math.hypot(nx,ny)||1;
+        const w=Math.sin(t*Math.PI)*(10+6*Math.sin(now*.0012+t*6+e.seed))+off;ctx[s?'lineTo':'moveTo'](x+nx/L*w,y+ny/L*w);}
+      const gr=ctx.createLinearGradient(x1,y1,ex,ey);gr.addColorStop(0,hexA(ca,0));gr.addColorStop(.5,hexA(cb,.22*base*(hot?1.8:1)));gr.addColorStop(1,hexA(cb,0));
+      ctx.strokeStyle=gr;ctx.lineWidth=5-k*.5;ctx.filter='blur(3px)';ctx.stroke();}
+    ctx.filter='none';
+  } else if(e.type==='personal'){
+    ctx.setLineDash([1.5,6]);ctx.lineCap='round';ctx.strokeStyle=hexA('#FF7AC6',.95*base);ctx.lineWidth=2.2;ctx.beginPath();
+    const steps=30;for(let s=0;s<=steps;s++){const t=s/steps;const x=x1+(ex-x1)*t,y=y1+(ey-y1)*t;const wob=Math.sin(t*9+e.seed)*3+Math.sin(t*23)*1.2;ctx[s?'lineTo':'moveTo'](x+wob,y-wob*.6);}
+    ctx.stroke();ctx.setLineDash([]);
+    const mx=(x1+ex)/2,my=(y1+ey)/2;ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(255,122,198,.14)';ctx.strokeStyle='rgba(255,122,198,.6)';ctx.lineWidth=1;
+    ctx.font='500 11px Inter';const label='✎ '+e.r[5];const tw=ctx.measureText(label).width+14;ctx.beginPath();ctx.roundRect(mx-tw/2,my-10,tw,20,10);ctx.fill();ctx.stroke();ctx.fillStyle='#FFD1EA';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,mx,my+.5);
+  } else {
+    const width={member:1.7,side:1.4,solo:1.3,collab:1.3,credit:.8}[e.type]||1;
+    const op={member:.62,side:.5,solo:.5,collab:.5,credit:.38}[e.type]||.5;
+    const gr=ctx.createLinearGradient(x1,y1,ex,ey);gr.addColorStop(0,hexA(ca,op*base*(hot?1.6:1)));gr.addColorStop(1,hexA(cb,op*base*(hot?1.6:1)));
+    // soft glow underlay
+    ctx.strokeStyle=gr;ctx.globalAlpha=.22;ctx.lineWidth=width*6;ctx.lineCap='round';
+    if(e.type==='collab'){ctx.setLineDash([7,5]);ctx.lineDashOffset=-now*.02;}
+    const fork=e.type==='side'||e.type==='solo';const fx=x1+(ex-x1)*.78,fy=y1+(ey-y1)*.78;
+    const path=()=>{ctx.beginPath();if(fork){ctx.moveTo(x1,y1);ctx.lineTo(fx,fy);const ang=Math.atan2(ey-fy,ex-fx),len=Math.hypot(ex-fx,ey-fy);for(const d of[-.32,.32]){ctx.moveTo(fx,fy);ctx.lineTo(fx+Math.cos(ang+d)*len*1.04,fy+Math.sin(ang+d)*len*1.04);}}else{ctx.moveTo(x1,y1);ctx.lineTo(ex,ey);}};
+    path();ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=width*(hot?1.6:1);path();ctx.stroke();ctx.setLineDash([]);
+    // photons flowing outward along facts
+    if(!REDUCED&&e.type!=='credit'&&g>=1){const n=e.type==='member'?3:2;for(let k=0;k<n;k++){const t=((now*.00018*(e.type==='member'?1.2:.9)*(1+(playing?1.2:0))+k/n+e.seed)%1);const px=x1+(x2-x1)*t,py=y1+(y2-y1)*t;const s=sprite(t<.5?ca:cb);const sz=(hot?26:18)*(1-Math.abs(t-.5));ctx.globalAlpha=base*.9;ctx.drawImage(s,px-sz/2,py-sz/2,sz,sz);ctx.fillStyle='#fff';ctx.globalAlpha=base*.9;ctx.beginPath();ctx.arc(px,py,1.1,0,6.283);ctx.fill();}}
+  }
+  ctx.restore();
+}
+
+function drawNode(id,now){
+  const n=nodes[id];if(n.alpha<.02)return;const a=A[id];const col=GENRE[a.g]||'#fff';const [x,y,ps,dz]=W2S(n.x,n.y,n.z);const df=depthFade(dz);const far=dz>120&&id!==center;
+  const isC=id===center,isH=hover&&hover.id===id,isF=focusIdx>=0&&currentNeighbours()[focusIdx]===id;
+  const breath=(REDUCED?1:1+.06*Math.sin(now*.0016))*(id===center?1+.32*beatEnv:1);
+  const r=(4+a.p*13)*(isC?1.9*breath:1)*(isH||isF?1.35:1)*n.scale*ps;
+  ctx.save();ctx.globalAlpha=n.alpha*df;ctx.globalCompositeOperation='lighter';
+  if(far){const b=sprite(col);const bs=r*14;ctx.globalAlpha=n.alpha*df*.5;ctx.drawImage(b,x-bs/2,y-bs/2,bs,bs);ctx.globalAlpha=n.alpha*df;} // depth of field
+  // halo + bloom
+  const s=sprite(col);const hs=r*(isC?11:7.5);ctx.drawImage(s,x-hs/2,y-hs/2,hs,hs);
+  if(isC){ctx.globalAlpha=n.alpha*.55;const hs2=r*22;ctx.drawImage(s,x-hs2/2,y-hs2/2,hs2,hs2);ctx.globalAlpha=n.alpha;}
+  // diffraction spikes for prominent stars
+  if((a.p>.55&&!far)||isC||isH){const L=r*(isC?9:5.5)*(isH?1.3:1);const rot=REDUCED?0:now*.00004;
+    for(const ang of[rot,rot+Math.PI/2,rot+Math.PI/4,rot+3*Math.PI/4]){const major=ang===rot||ang===rot+Math.PI/2;const ll=major?L:L*.45;const dx=Math.cos(ang)*ll,dy=Math.sin(ang)*ll;const gr=ctx.createLinearGradient(x-dx,y-dy,x+dx,y+dy);gr.addColorStop(0,hexA(col,0));gr.addColorStop(.5,hexA('#ffffff',major?.85:.4));gr.addColorStop(1,hexA(col,0));ctx.strokeStyle=gr;ctx.lineWidth=major?1.2:.7;ctx.beginPath();ctx.moveTo(x-dx,y-dy);ctx.lineTo(x+dx,y+dy);ctx.stroke();}}
+  // core
+  ctx.globalCompositeOperation='source-over';const cg=ctx.createRadialGradient(x,y,0,x,y,r);cg.addColorStop(0,'#ffffff');cg.addColorStop(.45,hexA(col,1));cg.addColorStop(1,hexA(col,.85));ctx.fillStyle=cg;ctx.globalAlpha=n.alpha*df*(far?.75:1);ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.fill();if(isC&&!REDUCED)drawSpectrum(x,y,r,col,now);
+  if(a.k==='group'){ctx.strokeStyle=hexA('#ffffff',.55);ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r+3.5,0,6.283);ctx.stroke();}
+  if(isC&&!REDUCED){ // orbit ring with year ticks
+    const rr=r+26,rot=now*.00012;ctx.strokeStyle=hexA(col,.35);ctx.setLineDash([2,7]);ctx.beginPath();ctx.arc(x,y,rr,0,6.283);ctx.stroke();ctx.setLineDash([]);
+    for(let k=0;k<3;k++){const ang=rot+k*2.094;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+Math.cos(ang)*rr,y+Math.sin(ang)*rr,1.6,0,6.283);ctx.fill();}
+  }
+  if(isF){ctx.strokeStyle='#F5C66B';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+8,0,6.283);ctx.stroke();}
+  // label
+  const fs=isC?0:Math.round(12+a.p*3);
+  if(!isC){ctx.font=`${isH?600:500} ${fs}px Inter`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='rgba(5,7,13,.85)';ctx.strokeText(a.n,x+r+8,y);ctx.fillStyle=isH?'#fff':hexA('#EEF1F8',.88*df);ctx.fillText(a.n,x+r+8,y);
+    if(history.includes(id)&&id!==center){ctx.font='500 10px Inter';ctx.fillStyle='rgba(245,198,107,.85)';ctx.fillText('YOU CAME FROM HERE',x+r+8,y+15);}}
+  ctx.restore();
+}
+
+function drawCluster(){
+  const more=MORE[center];if(!more||lens!=='people')return;const [x,y]=W2S(-120,260);
+  ctx.save();ctx.font='500 12px Inter';const label=`+${more} more collaborators`;const w=ctx.measureText(label).width+40;
+  ctx.fillStyle='rgba(255,255,255,.05)';ctx.strokeStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.roundRect(x-w/2,y-15,w,30,15);ctx.fill();ctx.stroke();
+  for(let k=0;k<3;k++){ctx.fillStyle=['#FF8A5B','#B0BEC5','#5B8CFF'][k];ctx.beginPath();ctx.arc(x-w/2+12+k*5,y,3,0,6.283);ctx.fill();}
+  ctx.fillStyle='#A9B3C9';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(label,x-w/2+30,y+.5);ctx.restore();
+  const [cx,cy]=W2S(0,0);ctx.save();ctx.setLineDash([2,5]);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y-15);ctx.stroke();ctx.restore();
+}
+
+function drawTrail(){ // golden path of where you came from (FR-010, FR-015)
+  const pts=history.filter(id=>nodes[id]&&nodes[id].alpha>.05).map(id=>W2S(nodes[id].x,nodes[id].y,nodes[id].z));if(pts.length<2)return;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(245,198,107,.45)';ctx.lineWidth=1.4;ctx.setLineDash([1,6]);ctx.lineCap='round';ctx.beginPath();
+  pts.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0],p[1]));ctx.stroke();ctx.restore();
+}
+
+function drawShock(now){
+  if(!shock)return;const t=(now-shock.t)/1100;if(t<0)return;if(t>1||REDUCED){shock=null;return;}const [x,y]=W2S(0,0);
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  const r=ease(t)*Math.max(W,H)*.55;ctx.strokeStyle=hexA(shock.col,(1-t)*.55);ctx.lineWidth=2+18*(1-t);ctx.beginPath();ctx.arc(x,y,r,0,6.283);ctx.stroke();
+  ctx.strokeStyle=hexA('#ffffff',(1-t)*.35);ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r*.7,0,6.283);ctx.stroke();
+  const fl=(1-t)*(1-t);const s=sprite('#ffffff');const sz=420*fl+40;ctx.globalAlpha=fl;ctx.drawImage(s,x-sz/2,y-sz/2,sz,sz);ctx.restore();
+}
+
+function drawDust(now){ctx.save();ctx.globalCompositeOperation='lighter';for(const d of dust){const x=(d.x*.5+.5)*W+Math.sin(now*.0001*d.v*10+d.s)*30,y=((d.y*.5+.5)*H-now*d.v*.01)%H;const yy=y<0?y+H:y;ctx.globalAlpha=.08;const s=sprite('#BFD4FF');ctx.drawImage(s,x-6,yy-6,12,12);}ctx.restore();}
+
+function drawWarp(now){
+  let k=0;if(introT){const p=(now-introT)/INTRO;k=p<1?Math.pow(1-p,1.6)*1.0:0;}
+  if(warp){const p=(now-warp.t)/800;if(p>1)warp=null;else k=Math.max(k,Math.sin(p*Math.PI)*.55);}
+  if(k<=.01)return;const cx=W/2+VIEW_OFFSET_X()*(panelOpen?1:0),cy=H/2;ctx.save();ctx.globalCompositeOperation='lighter';
+  for(let l=1;l<3;l++)for(const s of stars[l]){const x=s.x*.6+cx,y=s.y*.6+cy;const dx=x-cx,dy=y-cy;const L=k*.9;ctx.strokeStyle=hexA(s.hue>.9?'#FFD9A8':'#BFD4FF',.55*k*s.a);ctx.lineWidth=s.r*1.2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*L,y+dy*L);ctx.stroke();}
+  ctx.restore();}
+function drawSpectrum(x,y,r,col,now){
+  if(!playing&&beatEnv<.01)return;ctx.save();ctx.globalCompositeOperation='lighter';const N=72;
+  for(let i=0;i<N;i++){const ang=i/N*6.283+now*.0002;const nse=.5+.5*Math.sin(i*1.7+now*.006)*Math.sin(i*.37+now*.0031);const len=(playing?6:0)+34*beatEnv*nse+8*nse*(playing?1:0);
+    const r0=r+18;ctx.strokeStyle=hexA(i%6===0?'#F5C66B':col,.75);ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x+Math.cos(ang)*r0,y+Math.sin(ang)*r0);ctx.lineTo(x+Math.cos(ang)*(r0+len),y+Math.sin(ang)*(r0+len));ctx.stroke();}
+  for(const b of beatRings){const p=(now-b)/1400;if(p>1)continue;ctx.strokeStyle=hexA(col,(1-p)*.5);ctx.lineWidth=2*(1-p)+.5;ctx.beginPath();ctx.arc(x,y,r+20+p*420,0,6.283);ctx.stroke();}
+  ctx.restore();}
+function frame(now){
+  // beat (simulated from tempo: embeds do not expose their audio)
+  if(playing&&!REDUCED){const period=60000/BPM;const beat=Math.floor((now-playStart)/period);const ph=((now-playStart)%period)/period;beatEnv=Math.exp(-ph*4.5)*(beat%4===0?1:.65);if(beat!==lastBeat){lastBeat=beat;beatRings.push(now);beatRings=beatRings.filter(b=>now-b<1500);}}else beatEnv*=.9;
+  // parallax + slow orbit of the whole constellation
+  if(!REDUCED){cam.yawT=(mouse.x-.5)*.55+Math.sin(now*.00009)*.22;cam.pitchT=(mouse.y-.5)*.32;}
+  cam.yaw+=(cam.yawT-cam.yaw)*.04;cam.pitch+=(cam.pitchT-cam.pitch)*.04;
+  if(introT){const p=Math.min(1,(now-introT)/INTRO);cam.z=.08+.92*(1-Math.pow(1-p,3));if(p>=1){endIntro();}}
+  // animate nodes
+  for(const id in nodes){const n=nodes[id];const started=now>=n.born;const k=REDUCED?1:.085;
+    if(started){n.x+=(n.tx-n.x)*k;n.y+=(n.ty-n.y)*k;n.z=(n.z||0)+((n.tz||0)-(n.z||0))*k;n.alpha+=(n.talpha-n.alpha)*(REDUCED?1:.07);n.scale+=(1-n.scale)*(REDUCED?1:.08);}
+    if(n.talpha===0&&n.alpha<.02)delete nodes[id];}
+  for(const e of edges){const n=nodes[e.b];if(!n)continue;const trail=history.includes(e.b)&&e.b!==center;n.talpha=edgeVisible(e)?1:(trail?.32:.05);}
+  cam.x+=(cam.tx-cam.x)*.06;cam.y+=(cam.ty-cam.y)*.06;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(nebula,0,0,W,H);
+  drawStars(now);drawWarp(now);if(!REDUCED)drawDust(now);if(beatEnv>.02){ctx.save();ctx.globalCompositeOperation='lighter';const [bx,by]=W2S(0,0,0);const s=sprite(GENRE[A[center].g]||'#fff');const bs=900;ctx.globalAlpha=.12*beatEnv;ctx.drawImage(s,bx-bs/2,by-bs/2,bs,bs);ctx.restore();}
+  // genre nebula clouds around the constellation
+  ctx.save();ctx.globalCompositeOperation='lighter';for(const id in nodes){const n=nodes[id];const [x,y]=W2S(n.x,n.y,n.z);const s=sprite(GENRE[A[id].g]||'#fff');const sz=(id===center?620:220)*n.alpha;ctx.globalAlpha=.06*n.alpha;ctx.drawImage(s,x-sz/2,y-sz/2,sz,sz);}ctx.restore();
+  drawTrail();
+  for(const e of edges)drawEdge(e,now);
+  if(introDone)drawCluster();
+  const order=Object.keys(nodes).sort((a,b)=>W2S(nodes[b].x,nodes[b].y,nodes[b].z)[3]-W2S(nodes[a].x,nodes[a].y,nodes[a].z)[3]);for(const id of order)drawNode(id,now);
+  drawShock(now);
+  requestAnimationFrame(frame);
+}
+
+// ---- Interaction ----
+function pick(mx,my){let best=null,bd=1e9;for(const id in nodes){const n=nodes[id];if(n.alpha<.2)continue;const [x,y,ps]=W2S(n.x,n.y,n.z);const d=Math.hypot(x-mx,y-my);const r=(4+A[id].p*13)*(id===center?1.9:1)*ps+10;if(d<r&&d<bd){bd=d;best=id;}}return best;}
+const tip=document.getElementById('tip');
+function showTip(id,mx,my){
+  if(!id){tip.classList.add('hidden');hover=null;cv.style.cursor='default';return;}
+  const e=edges.find(e=>e.b===id);hover={id,edge:e};cv.style.cursor=id===center?'default':'pointer';
+  const a=A[id];const col=GENRE[a.g];
+  let html=`<div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${col};box-shadow:0 0 10px ${col}"></span><span class="font-semibold text-[14px]">${a.n}</span><span class="text-[#7682A0]">· ${a.k==='group'?'Group':'Person'}</span></div>`;
+  if(e&&id!==center){const r=e.r;const per=r[3]?`${r[3]} – ${r[4]??'present'}`:'—';const dots='●'.repeat(CONF[e.type])+'○'.repeat(5-CONF[e.type]);
+    html+=`<div class="mt-2.5 label-caps" style="color:${e.type==='personal'?'#FF7AC6':'#A9B3C9'}">${TYPE[e.type]}${r[5]&&e.type!=='personal'?' · '+r[5]:''}</div>`;
+    if(e.type!=='personal')html+=`<div class="mt-1 tnum text-[#EEF1F8]">${per}</div><div class="mt-1 text-[12px] text-[#A9B3C9] flex items-center gap-1.5"><iconify-icon icon="ph:database" width="13"></iconify-icon>${SRC[e.type]}</div><div class="mt-1.5 text-[12px] flex items-center gap-2"><span class="label-caps !text-[10px]">Confidence</span><span style="color:#F5C66B;letter-spacing:2px">${dots}</span><span class="text-[#A9B3C9]">${CONF[e.type]>=5?'high':CONF[e.type]>=4?'good':'opinion'}</span></div>`;
+    else html+=`<div class="mt-1 text-[12px] text-[#F4D9EA]">“${r[5]}” — only visible to you</div>`;}
+  html+=`<div class="mt-2.5 pt-2 border-t border-white/10 text-[11px] text-[#7682A0]">${id===center?'You are here':'Click to travel here · Enter'}</div>`;
+  tip.innerHTML=html;tip.classList.remove('hidden');
+  const tx=Math.min(mx+18,W-260),ty=Math.min(my+18,H-170);tip.style.left=tx+'px';tip.style.top=ty+'px';
+}
+cv.addEventListener('mousemove',ev=>showTip(pick(ev.clientX,ev.clientY),ev.clientX,ev.clientY));
+cv.addEventListener('mouseleave',()=>showTip(null));
+cv.addEventListener('click',ev=>{const id=pick(ev.clientX,ev.clientY);if(id){showTip(null);travel(id);}});
+let drag=null;cv.addEventListener('mousedown',ev=>{drag={x:ev.clientX,y:ev.clientY,cx:cam.tx,cy:cam.ty}});addEventListener('mouseup',()=>drag=null);
+addEventListener('mousemove',ev=>{mouse.x=ev.clientX/W;mouse.y=ev.clientY/H;if(drag&&ev.buttons){cam.tx=drag.cx+(ev.clientX-drag.x)/cam.z;cam.ty=drag.cy+(ev.clientY-drag.y)/cam.z;}});
+cv.addEventListener('wheel',ev=>{ev.preventDefault();cam.z=Math.max(.5,Math.min(2.2,cam.z*(ev.deltaY<0?1.08:.93)));},{passive:false});
+
+function currentNeighbours(){return edges.filter(edgeVisible).map(e=>e.b).sort((a,b)=>{const pa=nodes[a],pb=nodes[b];return Math.atan2(pa.ty,pa.tx)-Math.atan2(pb.ty,pb.tx);});}
+addEventListener('keydown',ev=>{
+  if(ev.target.tagName==='INPUT'&&ev.target.id==='search'){if(ev.key==='Escape'){ev.target.blur();ta.classList.add('hidden');}return;}
+  if(ev.key==='/'){ev.preventDefault();document.getElementById('search').focus();return;}
+  if(ev.key==='l'||ev.key==='L'){toggleList();return;}
+  if(document.activeElement!==cv)return;
+  const nb=currentNeighbours();if(!nb.length)return;
+  if(ev.key==='ArrowRight'||ev.key==='ArrowDown'){focusIdx=(focusIdx+1)%nb.length;ev.preventDefault();}
+  if(ev.key==='ArrowLeft'||ev.key==='ArrowUp'){focusIdx=(focusIdx-1+nb.length)%nb.length;ev.preventDefault();}
+  if(focusIdx>=0){const id=nb[focusIdx];const [x,y]=W2S(nodes[id].x,nodes[id].y,nodes[id].z);showTip(id,x,y);}
+  if(ev.key==='Enter'&&focusIdx>=0){const id=nb[focusIdx];focusIdx=-1;showTip(null);travel(id);}
+  if(ev.key==='Escape'){focusIdx=-1;showTip(null);}
+});
+
+// Lens
+document.querySelectorAll('.lens-btn').forEach(b=>b.addEventListener('click',()=>{lens=b.dataset.lens;renderUI();}));
+// Time
+const yr=document.getElementById('year');
+yr.addEventListener('input',()=>{year=+yr.value;timeOn=year<2026;renderUI();});
+document.getElementById('timeToggle').addEventListener('click',()=>{timeOn=!timeOn;if(timeOn&&year>=2026){year=1994;yr.value=1994;}if(!timeOn){year=2026;yr.value=2026;}renderUI();});
+// Panel
+document.getElementById('panelClose').addEventListener('click',()=>{panelOpen=false;renderUI();});
+document.getElementById('surprise').addEventListener('click',()=>{const pool=['dreamtheater','korn','pgp','jellyjam','extreme'];const id=pool[(history.length*7)%pool.length];if(!nodes[id]){nodes[id]={x:500,y:-300,tx:500,ty:-300,alpha:0,talpha:1,scale:.2,born:performance.now()};}travel(id);});
+// List view
+const lv=document.getElementById('listView');
+function toggleList(){lv.classList.toggle('hidden');document.getElementById('listToggle').setAttribute('aria-pressed',String(!lv.classList.contains('hidden')));if(!lv.classList.contains('hidden'))document.getElementById('listClose').focus();}
+document.getElementById('listToggle').addEventListener('click',toggleList);document.getElementById('listClose').addEventListener('click',toggleList);
+// Search typeahead with disambiguation (FR-001)
+const ta=document.getElementById('typeahead'),si=document.getElementById('search');
+si.addEventListener('focus',()=>{renderTA(si.value);});si.addEventListener('input',()=>renderTA(si.value));
+si.addEventListener('blur',()=>setTimeout(()=>ta.classList.add('hidden'),150));
+function renderTA(q){const all=[['kingsx','US · 1979–present','Rock'],['nirvana_us','US · 1987–1994','Grunge'],['nirvana_uk','GB · 1965–1971, 1985–','Psychedelic pop'],['dreamtheater','US · 1985–present','Progressive metal'],['living','US · 1984–present','Funk metal']];
+  const ql=(q||'').toLowerCase();const list=all.filter(([id])=>!ql||(A[id]?A[id].n:'Nirvana').toLowerCase().includes(ql));
+  ta.innerHTML=`<div class="label-caps px-3 pt-1 pb-2">${ql?'Artists':'Try'}</div>`+list.map(([id,meta,genre])=>{const name=A[id]?A[id].n:'Nirvana';const col=A[id]?GENRE[A[id].g]:(id==='nirvana_us'?GENRE.Punk:GENRE.Pop);
+    return `<button data-id="${id}" class="ta-item focusable w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-left"><span class="w-2.5 h-2.5 rounded-full" style="background:${col};box-shadow:0 0 10px ${col}"></span><span class="font-medium">${name}</span><span class="text-[12px] text-[#7682A0] flex-1">${meta}</span><span class="text-[11px] px-2 py-0.5 rounded-md" style="background:${col}22;color:${col}">${genre}</span></button>`;}).join('');
+  ta.classList.remove('hidden');ta.querySelectorAll('.ta-item').forEach(b=>b.addEventListener('mousedown',()=>{const id=b.dataset.id;if(A[id]){if(!nodes[id])nodes[id]={x:300,y:200,tx:300,ty:200,alpha:0,talpha:1,scale:.2,born:performance.now()};travel(id);}si.value='';}));}
+
+// ---- UI rendering ----
+function renderUI(){
+  const a=A[center];const col=GENRE[a.g];
+  document.querySelectorAll('.lens-btn').forEach(b=>{const on=b.dataset.lens===lens;b.setAttribute('aria-checked',on);b.style.background=on?'#F5C66B':'transparent';b.style.color=on?'#05070D':'#A9B3C9';});
+  document.getElementById('heroName').textContent=a.n;document.getElementById('heroName').style.textShadow=`0 0 48px ${hexA(col,.45)}`;
+  const yrs=a.y[0]?`${a.y[0]} — ${a.y[1]??'present'}`:'';document.getElementById('heroKind').textContent=`${a.k==='group'?'Group':'Person'}${yrs?' · '+yrs:''}`;
+  const nb=neighbourhood(center);const cnt=t=>nb.filter(x=>x.r[2]===t).length;
+  document.getElementById('heroMeta').innerHTML=`${a.o} · <span style="color:${col}">${a.tags[0]}</span><br><span class="text-[#7682A0]">${cnt('member')} ${a.k==='group'?'members':'bands'} · ${cnt('side')+cnt('solo')} projects · ${cnt('similar')} sound-alikes · +${MORE[center]||0} more</span>`;
+  // year
+  document.getElementById('yearLabel').textContent=timeOn?year:'Now';document.getElementById('yearHint').textContent=timeOn?'line-up in this year':'all years';document.getElementById('timeToggle').setAttribute('aria-pressed',timeOn);document.getElementById('timeToggle').style.color=timeOn?'#F5C66B':'';
+  // crumbs
+  document.getElementById('crumbs').innerHTML=history.map((id,i)=>{const on=id===center;const c=GENRE[A[id].g];return `${i?'<iconify-icon icon="ph:caret-right" width="12" style="color:#7682A0"></iconify-icon>':''}<button data-id="${id}" class="crumb focusable rounded-full px-3 py-1.5 text-[12px] flex items-center gap-1.5 ${on?'':'glass'}" style="${on?'background:#F5C66B;color:#05070D;font-weight:600':''}"><span class="w-1.5 h-1.5 rounded-full" style="background:${on?'#05070D':c}"></span>${A[id].n}</button>`;}).join('');
+  document.querySelectorAll('.crumb').forEach(b=>b.addEventListener('click',()=>travel(b.dataset.id)));
+  // panel
+  const p=document.getElementById('panel');p.classList.toggle('closed',!panelOpen);
+  document.getElementById('pKind').textContent=a.k==='group'?'Group':'Person';document.getElementById('pName').textContent=a.n;
+  document.getElementById('pDis').textContent=`${a.o}${yrs?' · '+yrs:''}`;document.getElementById('panelGlow').style.background=col;
+  document.getElementById('pChips').innerHTML=a.tags.map((t,i)=>`<span class="text-[12px] px-2.5 py-1 rounded-md" style="background:${i?'rgba(255,255,255,.06)':hexA(col,.16)};color:${i?'#A9B3C9':col}">${t}</span>`).join('');
+  document.getElementById('pBio').textContent=a.bio||`${a.n} — biography from Wikipedia appears here with its attribution and revision.`;
+  if(!playing){document.getElementById('pTrack').textContent=a.track?a.track[0]:'Top track of '+a.n;document.getElementById('pAlbum').textContent=a.track?a.track[1]:'Official embed · chosen from MusicBrainz links';}document.getElementById('pEmbed').style.background=`radial-gradient(120% 120% at 20% 10%,${hexA(col,.35)},transparent 60%),radial-gradient(120% 120% at 90% 90%,#7B61FF55,transparent 60%),#0d1222`;
+  const members=R.filter(r=>r[1]===center&&r[2]==='member');document.getElementById('lineupSec').style.display=members.length?'':'none';
+  const span=[1975,2026];document.getElementById('pLineup').innerHTML=members.map(r=>{const m=A[r[0]];const b=r[3]||span[0],e=r[4]||2026;const l=(b-span[0])/(span[1]-span[0])*100,w=(e-b)/(span[1]-span[0])*100;const act=!timeOn||((r[3]==null||r[3]<=year)&&(r[4]==null||r[4]>=year));
+    return `<div class="flex items-center gap-3"><div class="w-[110px] text-[13px] truncate ${act?'':'opacity-40'}">${m.n}</div><div class="relative flex-1 h-2.5 rounded-full bg-white/[.04]"><div class="absolute top-0 h-full rounded-full" style="left:${l}%;width:${w}%;background:linear-gradient(90deg,${hexA(GENRE[m.g],.4)},${GENRE[m.g]});box-shadow:0 0 12px ${hexA(GENRE[m.g],.5)};opacity:${act?1:.35}"></div>${timeOn?`<div class="absolute -top-1 bottom-[-4px] w-px bg-[#F5C66B]" style="left:${(year-span[0])/(span[1]-span[0])*100}%;box-shadow:0 0 8px #F5C66B"></div>`:''}</div></div>`;}).join('');
+  const covers=[['Out of the Silent Planet',1988,'#FF8A5B','#7B61FF'],['Gretchen Goes to Nebraska',1989,'#FFD166','#FF5C8A'],['Faith Hope Love',1990,'#4DD8FF','#1E6BFF'],["King's X",1992,'#B0BEC5','#5B8CFF'],['Dogman',1994,'#FF8A5B','#05070D'],['Ear Candy',1996,'#3DDC97','#4DD8FF'],['XV',2008,'#F5C66B','#FF8A5B'],['Three Sides of One',2022,'#B388FF','#FF7AC6']];
+  document.getElementById('pDisco').parentElement.style.display=center==='kingsx'?'':'none';document.getElementById('pDisco').innerHTML=covers.map(([t,y,c1,c2],i)=>i===3?`<div class="text-left" title="${t} (${y}) — cover not licensed for display"><div class="cover rounded-lg border border-dashed border-white/20 grid place-items-center text-center px-2" style="background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 6px,transparent 6px 12px)"><span class="text-[10px] text-[#7682A0] leading-tight"><iconify-icon icon="ph:image-broken" width="16"></iconify-icon><br>Cover not licensed for display</span></div><div class="text-[11px] text-[#A9B3C9] mt-1 truncate">${t}</div><div class="text-[10px] text-[#7682A0] tnum">${y}</div></div>`:`<button class="group focusable text-left" title="${t} (${y})"><div class="cover rounded-lg border border-white/10 group-hover:border-white/30 transition" style="background:radial-gradient(circle at 30% 25%,${c1},transparent 60%),radial-gradient(circle at 75% 80%,${c2},transparent 60%),#0d1222"></div><div class="text-[11px] text-[#A9B3C9] mt-1 truncate">${t}</div><div class="text-[10px] text-[#7682A0] tnum">${y}</div></button>`).join('');
+  document.getElementById('noteSec').style.display=center==='kingsx'?'':'none';
+  // list view
+  document.getElementById('listTitle').textContent=`${a.n} — connections`;
+  document.getElementById('listBody').innerHTML=nb.filter(x=>lensAllows(x.r[2])&&active(x.r)).map(x=>{const r=x.r;const o=A[x.id];return `<tr class="border-t border-white/5"><td class="py-2.5"><button data-id="${x.id}" class="lv-go focusable rounded px-1 flex items-center gap-2 hover:text-white"><span class="w-2 h-2 rounded-full" style="background:${GENRE[o.g]}"></span>${o.n}</button></td><td style="color:${r[2]==='personal'?'#FF7AC6':''}">${TYPE[r[2]]}${r[5]&&r[2]!=='personal'?' <span class="text-[#7682A0]">· '+r[5]+'</span>':''}</td><td class="tnum text-[#A9B3C9]">${r[3]?r[3]+' – '+(r[4]??'present'):'—'}</td><td class="text-[#A9B3C9] text-[13px]">${SRC[r[2]]}</td><td style="color:#F5C66B">${'●'.repeat(CONF[r[2]])}</td></tr>`;}).join('');
+  document.querySelectorAll('.lv-go').forEach(b=>b.addEventListener('click',()=>{toggleList();travel(b.dataset.id);}));
+  if(window.__after)window.__after();
+}
+
+addEventListener('resize',resize);resize();
+// start: we arrived from Dream Theater (previous centre, dimmed)
+
+function endIntro(){if(introDone)return;introDone=true;introT=null;cam.z=1;document.getElementById('app').classList.remove('intro');nodes.dreamtheater={x:-560,y:40,z:120,tx:-560,ty:40,tz:120,alpha:.32,talpha:.32,scale:1,born:0};document.getElementById('intro').style.opacity='0';setTimeout(()=>document.getElementById('intro').remove(),1300);layout();renderUI();shock={t:performance.now(),col:GENRE.Rock};}
+nodes.kingsx={x:0,y:0,z:0,tx:0,ty:0,tz:0,alpha:1,talpha:1,scale:1,born:0};renderUI();
+if(true){document.getElementById('intro').remove();document.getElementById('app').classList.remove('intro');introDone=true;nodes.dreamtheater={x:-560,y:40,z:120,tx:-560,ty:40,tz:120,alpha:.32,talpha:.32,scale:1,born:0};layout();renderUI();}
+document.getElementById('skipIntro')?.addEventListener('click',endIntro);
+addEventListener('keydown',e=>{if(!introDone&&(e.key==='Escape'||e.key===' '))endIntro();},true);
+setTimeout(()=>{if(!introDone)document.getElementById('intro').style.opacity='0';},INTRO*.72);
+document.getElementById('playBtn').addEventListener('click',()=>{playing=!playing;playStart=performance.now();lastBeat=-1;document.getElementById('playIcon').setAttribute('icon',playing?'ph:pause-fill':'ph:play-fill');document.getElementById('panel').classList.toggle('playing',playing);document.getElementById('playCaption').textContent=playing?`Playing · the sky follows the beat (${BPM} BPM)`:(window.__prov||'YouTube')+' embed · press play and watch the sky';});
+
+// ---- Screen 03: provider switch + section navigation ----
+window.__prov='YouTube';
+function paintProv(){document.querySelectorAll('.prov').forEach(b=>{const on=b.dataset.prov===window.__prov;b.setAttribute('aria-checked',String(on));b.style.background=on?'#F5C66B':'transparent';b.style.color=on?'#05070D':'#A9B3C9';if(on)document.getElementById('provIcon').setAttribute('icon',b.dataset.icon);});
+  if(!playing)document.getElementById('playCaption').textContent=window.__prov+' embed · press play and watch the sky';}
+document.querySelectorAll('.prov').forEach(b=>b.addEventListener('click',()=>{window.__prov=b.dataset.prov;paintProv();}));
+const body=document.getElementById('panelBody');const posOf=t=>t.getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
+function paintNav(active){document.querySelectorAll('.secnav').forEach(a=>{const on=a.dataset.sec===active;a.style.borderColor=on?'#F5C66B':'transparent';a.style.color=on?'#EEF1F8':'#7682A0';if(on)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});}
+document.querySelectorAll('.secnav').forEach(a=>a.addEventListener('click',ev=>{ev.preventDefault();const t=document.getElementById(a.dataset.sec);body.scrollTo({top:posOf(t)-8,behavior:REDUCED?'auto':'smooth'});paintNav(a.dataset.sec);}));
+body.addEventListener('scroll',()=>{let cur='sec-listen';for(const a of document.querySelectorAll('.secnav')){const t=document.getElementById(a.dataset.sec);if(posOf(t)-40<=body.scrollTop)cur=a.dataset.sec;}if(body.scrollTop+body.clientHeight>=body.scrollHeight-4)cur='sec-links';paintNav(cur);});
+paintProv();paintNav('sec-listen');renderUI();
+
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

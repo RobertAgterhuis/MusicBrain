@@ -1,0 +1,5 @@
+# Default owner for everything (ADR 0013). Contracts and security-relevant code need the owner's review explicitly.
+*                    @RobertAgterhuis
+/contracts/          @RobertAgterhuis
+/infra/              @RobertAgterhuis
+/.github/            @RobertAgterhuis

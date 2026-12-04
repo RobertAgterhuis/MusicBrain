@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/bin
+**/obj
+**/dist
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+.superdesign
+.remember
+docs
