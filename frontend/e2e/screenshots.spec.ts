@@ -19,3 +19,12 @@ test("screenshots at 1440×900", async ({ page }) => {
   await page.screenshot({ path: path.join(dir, "impl-02-artist-kings-x.png") });
   await page.screenshot({ path: path.join(dir, "impl-02-artist-kings-x-full.png"), fullPage: true });
 });
+
+test("screenshots at 390×844 (focus mode, listen panel)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(artistUrl(KINGS_X, "?trail=28503ab7-8bf2-4666-a7bd-2644bfc7cb1d"));
+  await expect(page.getByRole("region", { name: /one at a time/ })).toBeVisible();
+  await page.screenshot({ path: path.join(dir, "impl-03-focus-mode-mobile.png") });
+  await page.getByRole("region", { name: "Listen" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(dir, "impl-04-listen-panel-mobile.png") });
+});

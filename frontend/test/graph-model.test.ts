@@ -1,6 +1,6 @@
 // FR-011 / FR-010 / FR-013 / FR-003: graph model and relation grouping.
 import { describe, expect, it } from "vitest";
-import { connectedCount, groupRelations, hiddenCounts } from "@/lib/relations";
+import { connectedCount, focusSequence, groupRelations, hiddenCounts } from "@/lib/relations";
 import { CLUSTER_PREFIX, toSkyGraph, TRAIL_EDGE_ID } from "@/sky/graph-model";
 import { centre, DOUG, DREAM_THEATER, KINGS_X, neighborhood, TY } from "./fixtures/neighborhood";
 
@@ -49,5 +49,16 @@ describe("groupRelations", () => {
 
   it("reports hidden counts", () => {
     expect(hiddenCounts(neighborhood)).toEqual([{ type: "collaboration", count: 23 }]);
+  });
+});
+
+describe("focusSequence (FR-101)", () => {
+  it("lists every connected artist once, in list-view order", () => {
+    const groups = groupRelations(neighborhood, KINGS_X);
+    const seq = focusSequence(groups);
+    const listOrder = groups.flatMap((g) => g.rows.map((r) => r.other.mbid));
+    expect(seq.map((s) => s.row.other.mbid)).toEqual([...new Set(listOrder)]);
+    expect(seq.length).toBe(connectedCount(groups));
+    expect(focusSequence(groupRelations(neighborhood, KINGS_X))).toEqual(seq);
   });
 });

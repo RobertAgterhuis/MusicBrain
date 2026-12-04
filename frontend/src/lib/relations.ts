@@ -86,3 +86,20 @@ export function hiddenCounts(neighborhood: Neighborhood): { type: KnownRelationT
 export function connectedCount(groups: readonly RelationGroup[]): number {
   return new Set(groups.flatMap((g) => g.rows.map((r) => r.other.mbid))).size;
 }
+
+/**
+ * Neighbours for the mobile focus mode (FR-101): every connected artist once, in list-view order (group order, then row order), keeping
+ * the first group an artist appears in. Deterministic, so the same URL steps through the same sequence.
+ */
+export function focusSequence(groups: readonly RelationGroup[]): { row: RelationRow; groupKey: string }[] {
+  const seen = new Set<string>();
+  const out: { row: RelationRow; groupKey: string }[] = [];
+  for (const group of groups) {
+    for (const row of group.rows) {
+      if (seen.has(row.other.mbid)) continue;
+      seen.add(row.other.mbid);
+      out.push({ row, groupKey: group.key });
+    }
+  }
+  return out;
+}

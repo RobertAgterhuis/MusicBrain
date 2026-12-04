@@ -25,6 +25,8 @@ export interface SkyHostProps {
 }
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+// FR-101: below the md breakpoint the focus mode replaces the sky, so the WebGL renderer is not even loaded there.
+const focusModeQuery = "(max-width: 767px)";
 
 export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) {
   const t = useTranslations("sky");
@@ -39,6 +41,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
   const [layout, setLayout] = useState<SkyLayout | null>(null);
   const [tier, setTier] = useState<SkyTier | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
+  const [narrow, setNarrow] = useState(false);
   const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const order = useMemo(() => (layout ? keyboardOrder(graph, layout) : []), [graph, layout]);
@@ -78,9 +81,17 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
     };
   }, [graph, seed]);
 
-  // 2. Renderer: lazily imported once the layout is known and the page is idle.
   useEffect(() => {
-    if (!layout || !hostRef.current) return;
+    const mq = window.matchMedia(focusModeQuery);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  // 2. Renderer: lazily imported once the layout is known and the page is idle (not on narrow screens: focus mode).
+  useEffect(() => {
+    if (!layout || !hostRef.current || narrow) return;
     const host = hostRef.current;
     let disposed = false;
     const mq = window.matchMedia(reducedMotionQuery);
@@ -127,7 +138,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [graph, layout, cameFrom]);
+  }, [graph, layout, cameFrom, narrow]);
 
   function move(next: string | null) {
     rendererRef.current?.focus(next);
@@ -184,7 +195,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
   const words = { present: tp("present"), unknown: tp("unknown") };
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0 max-md:hidden">
       <div
         ref={hostRef}
         className="sky-host"

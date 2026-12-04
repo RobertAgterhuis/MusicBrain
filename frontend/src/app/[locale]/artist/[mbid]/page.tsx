@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { ListenPanel } from "@/components/artist/ListenPanel";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
@@ -15,9 +16,9 @@ import { getArtist, getNeighborhood, type ArtistDetail, type Neighborhood } from
 import { embedsFor } from "@/lib/embeds";
 import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format";
 import { genreColour, genreFamily } from "@/lib/genre";
-import { connectedCount, groupRelations, hiddenCounts } from "@/lib/relations";
+import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
 import { toSkyGraph } from "@/sky/graph-model";
-import { artistHref, layoutSeed, loadArtistView, normaliseMbid } from "@/state/url-state";
+import { artistHref, layoutSeed, loadArtistView, normaliseMbid, trailAfterTravel } from "@/state/url-state";
 
 type Params = Promise<{ locale: string; mbid: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -95,6 +96,16 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
   const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
   const currentHref = artistHref(mbid, { lens, trail });
+  const tr = await getTranslations("relations");
+  const periodWords = { present: tp("present"), unknown: tp("unknown") };
+  const focusItems: FocusItem[] = focusSequence(groups).map(({ row, groupKey }) => ({
+    mbid: row.other.mbid,
+    name: row.other.name,
+    label: tr(`group.${groupKey}` as `group.${KnownRelationType}_in`),
+    period: formatPeriodYears(row.relation.period, periodWords),
+    colour: genreColour(row.other.genreFamily),
+    href: artistHref(row.other.mbid, { lens, trail: trailAfterTravel(trail, mbid, row.other.mbid) }),
+  }));
 
   return (
     <div className="min-h-screen bg-sky-950">
@@ -130,7 +141,10 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
               {ts("skipToConnections")}
             </a>
           </div>
-          <div className="pointer-events-none absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4 lg:left-8 lg:right-8">
+          <div className="absolute inset-x-4 bottom-4 md:hidden">
+            <FocusMode items={focusItems} centreName={a.name} />
+          </div>
+          <div className="pointer-events-none absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4 max-md:hidden lg:left-8 lg:right-8">
             <Breadcrumbs crumbs={crumbs} current={a.name} lens={lens} />
             <div className="ml-auto">
               <EdgeLegend />
@@ -138,7 +152,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-[1400px] gap-6 px-6 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
+        <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 md:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
           <div className="flex flex-col gap-6">
             <About detail={detail} />
             <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />

@@ -173,5 +173,15 @@
     "load": "Load {provider} player",
     "frameTitle": "{provider} player: {artist}",
     "openOn": "Open on {provider}"
+  },
+  "focus": {
+    "title": "Connections of {artist}, one at a time",
+    "roledescription": "carousel",
+    "position": "{current} of {total}",
+    "swipeHint": "Swipe or use the arrows to see the next connection.",
+    "previous": "Previous connection",
+    "next": "Next connection",
+    "travel": "Travel to {artist}",
+    "empty": "No connections to show."
   }
 }

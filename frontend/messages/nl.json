@@ -173,5 +173,15 @@
     "load": "{provider}-speler laden",
     "frameTitle": "{provider}-speler: {artist}",
     "openOn": "Openen op {provider}"
+  },
+  "focus": {
+    "title": "Verbindingen van {artist}, één voor één",
+    "roledescription": "carrousel",
+    "position": "{current} van {total}",
+    "swipeHint": "Veeg of gebruik de pijlen voor de volgende verbinding.",
+    "previous": "Vorige verbinding",
+    "next": "Volgende verbinding",
+    "travel": "Reis naar {artist}",
+    "empty": "Geen verbindingen om te tonen."
   }
 }
