@@ -110,3 +110,9 @@ test("an unknown artist gives a 404 page", async ({ page }) => {
   expect(res?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This star is not in our sky");
 });
+
+test("the render bench page does not exist unless SONSTELLATION_BENCH=1", async ({ page }) => {
+  test.skip(!!process.env.BENCH, "the bench run enables the page on purpose");
+  const res = await page.goto("/en/bench/sky");
+  expect(res?.status()).toBe(404);
+});
