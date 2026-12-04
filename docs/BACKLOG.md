@@ -31,6 +31,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | More MusicBrainz link types: subgroup, "is person", tribute bands | Slice 1.2 | Not in mb-relation-map-v1 |
 | Fixture compression per ADR 0014 §10 | Slice 1.2 | Fixtures are plain COPY files + MANIFEST today (≈ 4 MB) |
 | Wikidata membership dates (P463 + P580/P582) to fill RK-17 gaps | RK-17 | Own source/licence row per relation, never overwriting MusicBrainz |
+| solo-project-v2: a real solo project (a separate artist entity a person performs as: MB 'performs as' / 'is person' links, plus single-member groups excluding special-purpose artists such as Various Artists) | User decision 2026-12-04 | v1 removed: it labelled a member's own group as their solo project (130,938 edges duplicating member_of). Needs a fixture case with a member's solo release so the regression test bites on the fixture too |
 | Wikipedia bios beyond the top-N most prominent artists (on-demand fetch with cache) | Slice 1.3 | Phase 1 fetches the top N by prominence into a snapshot |
 
 ## Frontend (found during Phase 1)

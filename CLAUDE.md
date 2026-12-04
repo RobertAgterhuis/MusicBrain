@@ -104,4 +104,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
    Vitest 38 + 36, Playwright + axe 9/9 against the full-dump API, LCP local 224–636 ms. `API_BASE_URL` renamed `SONSTELLATION_API_URL`.
    TanStack Query / Zustand deferred to when client-side server state appears (Claude, BACKLOG). Not verified: e2e in CI, 50 fps with
    2,000 nodes, LCP under throttling.
+10. 2026-12-04 — Security review of slice 1.6 fixed: web tier forwards only a proxy-vouched client IP (`SONSTELLATION_TRUSTED_PROXY_HOPS`,
+    required in production), SSR calls charged to the visitor, breadcrumb lookups capped. **solo-project-v1 removed** (user decision):
+    −130,938 derived edges on the full dump that labelled a member's own group as their solo project; v2 on the BACKLOG.
 

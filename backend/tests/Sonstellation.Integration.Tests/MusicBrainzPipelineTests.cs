@@ -138,6 +138,22 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
     }
 
     [Fact]
+    public async Task No_derived_relation_repeats_a_persons_membership()
+    {
+        // solo-project-v1 (removed 2026-12-04) put a "solo project" edge on the same person-group pair as member_of. Group-group overlaps
+        // stay legitimate (a subgroup such as Passengers is a member of U2 and also its side project).
+        var duplicates = await db.ScalarAsync<long>("""
+            SELECT count(*) FROM catalog.relation d
+            JOIN catalog.artist f ON f.mbid = d.from_id JOIN catalog.artist t ON t.mbid = d.to_id
+            WHERE d.source = 'Derived' AND 'Person' IN (f.kind, t.kind) AND EXISTS (
+                SELECT 1 FROM catalog.relation m WHERE m.type = 'member_of'
+                  AND ((m.from_id = d.from_id AND m.to_id = d.to_id) OR (m.from_id = d.to_id AND m.to_id = d.from_id)))
+            """);
+
+        Assert.Equal(0L, duplicates);
+    }
+
+    [Fact]
     public async Task A_broken_dump_fails_the_run_records_it_and_releases_the_lock()
     {
         var broken = Path.Combine(Path.GetTempPath(), "sonst-broken-" + Guid.NewGuid().ToString("N"));
