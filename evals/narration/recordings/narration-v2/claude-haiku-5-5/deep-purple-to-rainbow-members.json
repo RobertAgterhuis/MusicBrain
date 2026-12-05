@@ -1,0 +1,15 @@
+{
+  "scenarioId": "deep-purple-to-rainbow-members",
+  "scenarioVersion": 1,
+  "inputHash": "968e2485d3252ac38e10699dbfca6f040c1b6ef3564002b5dfb779c2ce7de8fb",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:32.8835028+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Deep Purple to Rainbow, passing through the singer Joe Lynn Turner (hop 0 relation 99e8c473-f8b4-5d74-861e-6eaf9f156cab).\",\"evidenceRelationIds\":[\"99e8c473-f8b4-5d74-861e-6eaf9f156cab\"]},{\"hopIndex\":0,\"text\":\"Deep Purple is linked to Joe Lynn Turner as a member, with Turner listed on lead vocals for the period 1989 to 1992, according to MusicBrainz.\",\"evidenceRelationIds\":[\"99e8c473-f8b4-5d74-861e-6eaf9f156cab\"]},{\"hopIndex\":1,\"text\":\"Joe Lynn Turner is recorded as a member of Rainbow for the period 1980 to 1984, according to MusicBrainz, with no specific role given.\",\"evidenceRelationIds\":[\"45091cf6-cdc2-51c1-9a3f-69faa73c0f93\"]},{\"hopIndex\":null,\"text\":\"The route therefore connects Deep Purple and Rainbow through Joe Lynn Turner, who is documented as a member of both groups in the periods given, though the two periods do not overlap.\",\"evidenceRelationIds\":[\"99e8c473-f8b4-5d74-861e-6eaf9f156cab\",\"45091cf6-cdc2-51c1-9a3f-69faa73c0f93\"]}]}",
+  "inputTokens": 1266,
+  "outputTokens": 516,
+  "firstTextMs": 697,
+  "firstSegmentMs": 1179,
+  "totalMs": 2485
+}

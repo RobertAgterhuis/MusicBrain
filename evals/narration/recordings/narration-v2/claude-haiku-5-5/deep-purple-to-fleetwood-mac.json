@@ -1,0 +1,15 @@
+{
+  "scenarioId": "deep-purple-to-fleetwood-mac",
+  "scenarioVersion": 1,
+  "inputHash": "2c28a66621a29789838415028bf32d3f1599ab39adb37f799347e10c18ae52e0",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:30.3966718+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Deep Purple to Fleetwood Mac, passing through Black Sabbath, as set out in the relations for hop 0 (75207373-d4b9-5a20-a9bc-a14cd84d5ec9).\",\"evidenceRelationIds\":[\"75207373-d4b9-5a20-a9bc-a14cd84d5ec9\"]},{\"hopIndex\":0,\"text\":\"The first link connects Deep Purple and Black Sabbath as a side project. The period is not known, and no role is given. This relation was derived by Sonstellation rather than documented directly, so it is inferred from shared membership.\",\"evidenceRelationIds\":[\"75207373-d4b9-5a20-a9bc-a14cd84d5ec9\"]},{\"hopIndex\":1,\"text\":\"The second link connects Black Sabbath and Fleetwood Mac, also as a side project. The dates are not known and no role is listed. This relation is likewise derived rather than documented directly, so it rests on inferred shared membership.\",\"evidenceRelationIds\":[\"8e87a966-0b09-5adc-911a-f07950fa5b56\"]},{\"hopIndex\":null,\"text\":\"Both hops are inferred side-project links with unknown dates, so the route shows a chain of connections rather than documented collaborations in specific years.\",\"evidenceRelationIds\":[\"75207373-d4b9-5a20-a9bc-a14cd84d5ec9\",\"8e87a966-0b09-5adc-911a-f07950fa5b56\"]}]}",
+  "inputTokens": 1269,
+  "outputTokens": 534,
+  "firstTextMs": 1020,
+  "firstSegmentMs": 1567,
+  "totalMs": 3071
+}

@@ -1,0 +1,15 @@
+{
+  "scenarioId": "bo-diddley-to-qotsa",
+  "scenarioVersion": 1,
+  "inputHash": "d9e487f94317157154067eea408830b95e1013b299ee0ef672f610d7c55bc88f",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:27.3238423+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Bo Diddley to Queens of the Stone Age, starting with the membership relation c38c252c-a43f-5799-b370-2a10d5aed5ff.\",\"evidenceRelationIds\":[\"c38c252c-a43f-5799-b370-2a10d5aed5ff\"]},{\"hopIndex\":0,\"text\":\"Bo Diddley is listed as a member of The Louisiana Gator Boys, according to MusicBrainz. The dates of this membership are not known.\",\"evidenceRelationIds\":[\"c38c252c-a43f-5799-b370-2a10d5aed5ff\"]},{\"hopIndex\":1,\"text\":\"The Louisiana Gator Boys are linked to Saturday Night Live as a side project. This connection is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"0d9f4867-c72a-5a62-8922-3871e720e9b6\"]},{\"hopIndex\":2,\"text\":\"Saturday Night Live is linked to Crisis of Conformity as a side project. This connection is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"7be66834-bc46-5602-9236-0459c964c46b\"]},{\"hopIndex\":3,\"text\":\"Crisis of Conformity is linked to Queens of the Stone Age as a side project. This connection is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"2d95fc52-a7d1-56d8-93f8-accd2aa44909\"]},{\"hopIndex\":null,\"text\":\"The route thus moves from Bo Diddley through three inferred side-project links to Queens of the Stone Age, with only the first hop documented directly.\",\"evidenceRelationIds\":[\"c38c252c-a43f-5799-b370-2a10d5aed5ff\",\"0d9f4867-c72a-5a62-8922-3871e720e9b6\",\"7be66834-bc46-5602-9236-0459c964c46b\",\"2d95fc52-a7d1-56d8-93f8-accd2aa44909\"]}]}",
+  "inputTokens": 1532,
+  "outputTokens": 747,
+  "firstTextMs": 1006,
+  "firstSegmentMs": 1428,
+  "totalMs": 3419
+}

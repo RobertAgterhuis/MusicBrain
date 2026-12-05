@@ -1,0 +1,70 @@
+{
+  "id": "bo-diddley-to-qotsa",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Bo Diddley → Queens of the Stone Age",
+  "bundle": {
+    "route": [
+      "Bo Diddley",
+      "The Louisiana Gator Boys",
+      "Saturday Night Live",
+      "Crisis of Conformity",
+      "Queens of the Stone Age"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "c38c252c-a43f-5799-b370-2a10d5aed5ff",
+        "type": "member_of",
+        "from": "Bo Diddley",
+        "to": "The Louisiana Gator Boys",
+        "role": null,
+        "period": "unknown",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "0d9f4867-c72a-5a62-8922-3871e720e9b6",
+        "type": "side_project",
+        "from": "The Louisiana Gator Boys",
+        "to": "Saturday Night Live",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 2,
+        "relationId": "7be66834-bc46-5602-9236-0459c964c46b",
+        "type": "side_project",
+        "from": "Saturday Night Live",
+        "to": "Crisis of Conformity",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 3,
+        "relationId": "2d95fc52-a7d1-56d8-93f8-accd2aa44909",
+        "type": "side_project",
+        "from": "Crisis of Conformity",
+        "to": "Queens of the Stone Age",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

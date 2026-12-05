@@ -1,0 +1,15 @@
+{
+  "scenarioId": "black-sabbath-to-genesis",
+  "scenarioVersion": 1,
+  "inputHash": "18cedefe9ad7fa6f1c4f5da9b69b674371efd81c6639bdbb6fac4466ff73de16",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:10.9989014+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Black Sabbath to Genesis, by way of Mark Knopfler's Guitar Heroes.\",\"evidenceRelationIds\":[\"cf1777e7-11c0-5a44-876b-2ac2dd869010\"]},{\"hopIndex\":0,\"text\":\"Black Sabbath is linked to Mark Knopfler's Guitar Heroes as a side project. This link is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"cf1777e7-11c0-5a44-876b-2ac2dd869010\"]},{\"hopIndex\":1,\"text\":\"Mark Knopfler's Guitar Heroes is in turn linked to Genesis as a side project. Again this is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"64cc5411-c64f-570a-b378-aadf0d7cd320\"]}]}",
+  "inputTokens": 1300,
+  "outputTokens": 341,
+  "firstTextMs": 1011,
+  "firstSegmentMs": 1658,
+  "totalMs": 2774
+}

@@ -1,0 +1,44 @@
+{
+  "id": "black-sabbath-to-genesis",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Black Sabbath → Genesis",
+  "bundle": {
+    "route": [
+      "Black Sabbath",
+      "Mark Knopfler’s Guitar Heroes",
+      "Genesis"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "cf1777e7-11c0-5a44-876b-2ac2dd869010",
+        "type": "side_project",
+        "from": "Black Sabbath",
+        "to": "Mark Knopfler’s Guitar Heroes",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "64cc5411-c64f-570a-b378-aadf0d7cd320",
+        "type": "side_project",
+        "from": "Mark Knopfler’s Guitar Heroes",
+        "to": "Genesis",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

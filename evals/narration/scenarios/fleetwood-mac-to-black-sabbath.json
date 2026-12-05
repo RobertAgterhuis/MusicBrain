@@ -1,0 +1,31 @@
+{
+  "id": "fleetwood-mac-to-black-sabbath",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Fleetwood Mac → Black Sabbath",
+  "bundle": {
+    "route": [
+      "Fleetwood Mac",
+      "Black Sabbath"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "8e87a966-0b09-5adc-911a-f07950fa5b56",
+        "type": "side_project",
+        "from": "Fleetwood Mac",
+        "to": "Black Sabbath",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

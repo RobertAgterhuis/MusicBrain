@@ -1,0 +1,15 @@
+{
+  "scenarioId": "deep-purple-to-fleetwood-mac",
+  "scenarioVersion": 1,
+  "inputHash": "2c28a66621a29789838415028bf32d3f1599ab39adb37f799347e10c18ae52e0",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:17.701591+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"A route from Deep Purple to Fleetwood Mac, by way of Black Sabbath.\",\"evidenceRelationIds\":[\"75207373-d4b9-5a20-a9bc-a14cd84d5ec9\"]},{\"hopIndex\":0,\"text\":\"Deep Purple connects to Black Sabbath through a side-project link. This is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"75207373-d4b9-5a20-a9bc-a14cd84d5ec9\"]},{\"hopIndex\":1,\"text\":\"Black Sabbath then connects to Fleetwood Mac through another side-project link. Again, this is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"8e87a966-0b09-5adc-911a-f07950fa5b56\"]}]}",
+  "inputTokens": 1268,
+  "outputTokens": 325,
+  "firstTextMs": 936,
+  "firstSegmentMs": 1582,
+  "totalMs": 2697
+}

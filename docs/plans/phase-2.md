@@ -78,6 +78,9 @@ sources last.
 - **Narration SLO revised** (user, 2026-12-05, after the live measurement): first segment median < 3 s, p95 < 6 s (was p95 < 3 s). Prompt
   `narration-v2` opens with one short sentence; the remaining tail is the provider's time to first token. Slice 2.4 compares Haiku 5.5
   with Sonnet 5.5 on speed and eval quality.
+- **Evals** (2.4, Claude within AI-06/D-28): scenarios store the grounding bundle; only the default narration model gates CI; Haiku 5.5 is
+  recorded for comparison and fails (relation UUIDs in its text, long openings), so Sonnet 5.5 stays (D-09). NL→query evals wait for NL
+  queries.
 - **Narration starts only on request** (2.3b, Claude). The panel calls nothing until the visitor presses "Tell the story": every new
   narration costs money, and most visitors look at the route first. The stream is read with `fetch()`, not `EventSource`, which reconnects
   by itself after the stream ends and would narrate (and pay) again. The BFF refuses cross-site starts (`Sec-Fetch-Site`).

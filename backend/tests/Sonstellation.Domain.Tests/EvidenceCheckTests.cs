@@ -48,11 +48,14 @@ public sealed class EvidenceCheckTests
     [InlineData("Visit evil.com today.")]
     [InlineData("Read more at EXAMPLE.ORG")]
     [InlineData("See stream-now.io")]
+    [InlineData("Following the relation c38c252c-a43f-5799-b370-2a10d5aed5ff for hop 0.")]
+    [InlineData("Relation 8F9416F1-DED9-5EE8-B1FA-20BA12F60DD2.")]
     public void Urls_and_markup_are_refused(string text) => Assert.False(Grounded(Valid with { Text = text }));
 
     [Theory]
     [InlineData("Rock 'n' roll, 1955–1960: 3 < 4 and [square] (round).")]
     [InlineData("AC/DC and Guns N' Roses.")]
+    [InlineData("Catalogue number 12345678-1234 and a 1970-1975 run.")]
     [InlineData("Booker T. & the M.G.'s, Sly & Co. and Mr. Bungle.")]
     [InlineData("They met in 1970.Commonly cited as a turning point.")]
     public void Ordinary_punctuation_is_allowed(string text) => Assert.True(Grounded(Valid with { Text = text }));

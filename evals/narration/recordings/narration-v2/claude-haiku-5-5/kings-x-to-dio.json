@@ -1,0 +1,15 @@
+{
+  "scenarioId": "kings-x-to-dio",
+  "scenarioVersion": 1,
+  "inputHash": "4557f6d88518b5abe7fd6ff61cf3eace9053b7a6d26d39a414b0d1601a66697e",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:56.2932765+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from King's X to Dio, passing through KXM and Dokken, as set out in relation c73dfc27-d030-566e-b23a-ebd168721f90.\",\"evidenceRelationIds\":[\"c73dfc27-d030-566e-b23a-ebd168721f90\"]},{\"hopIndex\":0,\"text\":\"The first hop links King's X to KXM as a side project. This relation was derived by Sonstellation rather than documented directly, as it is inferred from shared membership. The period is not known.\",\"evidenceRelationIds\":[\"c73dfc27-d030-566e-b23a-ebd168721f90\"]},{\"hopIndex\":1,\"text\":\"The second hop links KXM to Dokken as a side project. It is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"6c5b49a1-f15c-53cf-acbe-8a2da6ad2b36\"]},{\"hopIndex\":2,\"text\":\"The final hop links Dokken to Dio as a side project. It is also inferred from shared membership rather than documented directly, and the period is not known.\",\"evidenceRelationIds\":[\"62b8dbfa-2bc9-5258-9e27-ca9afb3d420d\"]},{\"hopIndex\":null,\"text\":\"Each link in this chain is a derived side-project relation with no recorded dates, so the route shows connections by shared membership rather than documented collaborations.\",\"evidenceRelationIds\":[\"c73dfc27-d030-566e-b23a-ebd168721f90\",\"6c5b49a1-f15c-53cf-acbe-8a2da6ad2b36\",\"62b8dbfa-2bc9-5258-9e27-ca9afb3d420d\"]}]}",
+  "inputTokens": 1366,
+  "outputTokens": 605,
+  "firstTextMs": 987,
+  "firstSegmentMs": 1365,
+  "totalMs": 3143
+}

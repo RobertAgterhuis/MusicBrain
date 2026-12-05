@@ -63,6 +63,28 @@ public static class GroundingBundleBuilder
         return new GroundingBundle(json, hash, scope);
     }
 
+    /// <summary>
+    /// AI-06: a bundle as stored in an eval scenario (the JSON the model saw). Re-serialised through the same document type, so its input hash
+    /// equals the one production computes for the same path; the scope (relation ids, hop count) is read from the hops.
+    /// </summary>
+    public static GroundingBundle FromJson(string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        var document = JsonSerializer.Deserialize<BundleDocument>(json, Options)
+            ?? throw new ArgumentException("Not a grounding bundle.", nameof(json));
+        if (document.Hops is not { Count: > 0 } || document.Route is null || document.Route.Count != document.Hops.Count + 1
+            || document.Hops.Select((h, i) => h.HopIndex == i && Guid.TryParseExact(h.RelationId, "D", out _)).Contains(false))
+        {
+            throw new ArgumentException("A bundle needs hops numbered from 0 with UUID relation ids and one more route name than hops.", nameof(json));
+        }
+
+        var canonical = JsonSerializer.Serialize(document, Options);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+        var scope = new GroundingScope(document.Hops.Select(h => new RelationId(Guid.ParseExact(h.RelationId, "D"))).ToHashSet(),
+            new HashSet<string>(StringComparer.Ordinal), document.Hops.Count);
+        return new GroundingBundle(canonical, hash, scope);
+    }
+
     private static string PeriodText(Period period)
     {
         var begin = period.Begin?.Year.ToString(CultureInfo.InvariantCulture);

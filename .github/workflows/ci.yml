@@ -40,6 +40,15 @@ jobs:
         run: dotnet format backend/Sonstellation.slnx --verify-no-changes --no-restore
       - name: Unit and architecture tests
         run: dotnet test backend/Sonstellation.slnx -c Release --no-build --filter "Category!=Docker"
+      # AI-06 / D-28: recorded model outputs replayed through the deterministic gates (no API key in CI); the report is kept per run.
+      - name: AI evals on recorded outputs
+        run: dotnet run --project backend/tools/Sonstellation.Evals -c Release --no-build -- check --evals evals --report artifacts/eval-report.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eval-report
+          path: artifacts/eval-report.md
+          if-no-files-found: ignore
       - name: Vulnerable packages (incl. transitive)
         run: |
           dotnet list backend/Sonstellation.slnx package --vulnerable --include-transitive | tee vuln.txt

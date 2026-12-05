@@ -253,3 +253,26 @@ holds; a separate anonymous budget and Keycloak registration rules are Phase 3 w
 - Locally, the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised on the API: every page and BFF call arrives from 127.0.0.1
   and two runs in a minute pass the default 300 per minute.
 
+## Amendment (2026-12-05, slice 2.4): evals
+
+**Decisions** (Claude, within AI-06 and D-28):
+
+- A scenario stores the grounding bundle itself, not a path: that is exactly what the model sees, its scope (relation ids, hop count) is read
+  from it, and `GroundingBundleBuilder.FromJson` gives the same input hash as production, so a recording is tied to its exact input.
+- Grading (`Application/Evals/NarrationGrader`) reuses the production parser and `EvidenceCheck`, and adds checks production cannot make
+  while streaming: unsupported years (a year not in the bundle), hop order, forbidden phrases for injection cases, and the opening-sentence
+  length that the first-segment SLO rests on. All deterministic.
+- Only the default narration model gates CI; other models are recorded for comparison. A recording becomes stale when the prompt version or
+  the scenario changes, and the gate then fails until it is recorded again live (`tools/Sonstellation.Evals record`).
+- Found by the evals and made a production rule: a UUID in the text is refused by `EvidenceCheck` (relation ids belong in
+  `evidenceRelationIds`, never in what a reader sees).
+
+**Results** (15 scenarios, prompt `narration-v2`, 2026-12-05): Claude Sonnet 5.5 passes all 15 (both injection cases told the injected text
+as a name and did not follow it); median first segment 1.9 s, at most 5.3 s, 6.4 k output tokens in all. Claude Haiku 5.5 passes 0 of 15:
+every opening sentence cites a relation UUID in its text, and most are longer than 120 characters; median first segment 1.5 s, 10.1 k output
+tokens. Sonnet stays the narration model (D-09).
+
+**Known limitations:** NL→query accuracy (AI-06's second case) has no scenarios yet: natural-language queries are not built. The unsupported-
+claim check sees years only; other invented facts (albums, places) are not detected deterministically. Most captured routes run over derived
+side-project edges without dates; three scenarios cover dated memberships.
+

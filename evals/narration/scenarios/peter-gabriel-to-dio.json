@@ -1,0 +1,70 @@
+{
+  "id": "peter-gabriel-to-dio",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Peter Gabriel → Dio",
+  "bundle": {
+    "route": [
+      "Peter Gabriel",
+      "Tony Levin",
+      "BEAT",
+      "Whitesnake",
+      "Dio"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "96e882ac-2030-5cba-a4ee-7a580ae0a4b4",
+        "type": "credit",
+        "from": "Peter Gabriel",
+        "to": "Tony Levin",
+        "role": "supporting musician: bass",
+        "period": "unknown",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "300602c8-aa14-56d3-ba1e-d2f1ec31a6b6",
+        "type": "member_of",
+        "from": "Tony Levin",
+        "to": "BEAT",
+        "role": "keyboard",
+        "period": "unknown",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 2,
+        "relationId": "3c5d25c9-ab13-562f-b81d-f6c660a39200",
+        "type": "side_project",
+        "from": "BEAT",
+        "to": "Whitesnake",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 3,
+        "relationId": "8d3b8953-dcc7-5d0c-a2a7-aba9d4f73bd5",
+        "type": "side_project",
+        "from": "Whitesnake",
+        "to": "Dio",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

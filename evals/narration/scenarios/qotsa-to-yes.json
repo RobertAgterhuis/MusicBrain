@@ -1,0 +1,57 @@
+{
+  "id": "qotsa-to-yes",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Queens of the Stone Age → Yes",
+  "bundle": {
+    "route": [
+      "Queens of the Stone Age",
+      "Nighttime Boogie Association",
+      "Anyone",
+      "Yes"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "7f80fb89-7793-5ab6-8ded-98df90bc5bc6",
+        "type": "side_project",
+        "from": "Queens of the Stone Age",
+        "to": "Nighttime Boogie Association",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "4b264209-0b7c-589f-9c3c-3af4bf1e6e01",
+        "type": "side_project",
+        "from": "Nighttime Boogie Association",
+        "to": "Anyone",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 2,
+        "relationId": "07d3ffd1-cb11-5305-87fc-c64acea824b9",
+        "type": "side_project",
+        "from": "Anyone",
+        "to": "Yes",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

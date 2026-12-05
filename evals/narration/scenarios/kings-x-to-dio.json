@@ -1,0 +1,57 @@
+{
+  "id": "kings-x-to-dio",
+  "version": 1,
+  "kind": "grounding",
+  "description": "King’s X → Dio",
+  "bundle": {
+    "route": [
+      "King’s X",
+      "KXM",
+      "Dokken",
+      "Dio"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "c73dfc27-d030-566e-b23a-ebd168721f90",
+        "type": "side_project",
+        "from": "King’s X",
+        "to": "KXM",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "6c5b49a1-f15c-53cf-acbe-8a2da6ad2b36",
+        "type": "side_project",
+        "from": "KXM",
+        "to": "Dokken",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 2,
+        "relationId": "62b8dbfa-2bc9-5258-9e27-ca9afb3d420d",
+        "type": "side_project",
+        "from": "Dokken",
+        "to": "Dio",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

@@ -1,0 +1,15 @@
+{
+  "scenarioId": "deep-purple-to-rainbow-members",
+  "scenarioVersion": 1,
+  "inputHash": "968e2485d3252ac38e10699dbfca6f040c1b6ef3564002b5dfb779c2ce7de8fb",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:20.7257676+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Deep Purple to Rainbow, by way of singer Joe Lynn Turner.\",\"evidenceRelationIds\":[\"99e8c473-f8b4-5d74-861e-6eaf9f156cab\"]},{\"hopIndex\":0,\"text\":\"Our first step links Deep Purple with Joe Lynn Turner, who is listed in MusicBrainz as a member on lead vocals from 1989 to 1992.\",\"evidenceRelationIds\":[\"99e8c473-f8b4-5d74-861e-6eaf9f156cab\"]},{\"hopIndex\":1,\"text\":\"The second step carries us from Joe Lynn Turner to Rainbow, where MusicBrainz records him as a member from 1980 to 1984. No role is given for this membership.\",\"evidenceRelationIds\":[\"45091cf6-cdc2-51c1-9a3f-69faa73c0f93\"]}]}",
+  "inputTokens": 1265,
+  "outputTokens": 330,
+  "firstTextMs": 1003,
+  "firstSegmentMs": 1699,
+  "totalMs": 3023
+}

@@ -1,0 +1,15 @@
+{
+  "scenarioId": "rainbow-to-peter-gabriel",
+  "scenarioVersion": 1,
+  "inputHash": "e4540a813647ad87ad3902a82b7bf3ed2b4fe2fd92894fbaeb0ac6afa274237c",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:51:05.7945286+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Rainbow to Peter Gabriel through three sourced links, beginning with relation dfc4d05a-77cc-55d2-8965-42eff60f2f60.\",\"evidenceRelationIds\":[\"dfc4d05a-77cc-55d2-8965-42eff60f2f60\"]},{\"hopIndex\":0,\"text\":\"Rainbow is connected to Deep Purple by a side project relation. This link was derived by Sonstellation rather than taken from a direct source, so it is inferred from shared membership, and the period is not known.\",\"evidenceRelationIds\":[\"dfc4d05a-77cc-55d2-8965-42eff60f2f60\"]},{\"hopIndex\":1,\"text\":\"Deep Purple is listed as an influence on Daniel Balavoine, according to Wikidata. The period is not known, and the link is recorded with moderate confidence.\",\"evidenceRelationIds\":[\"b23738d7-ceee-5d1c-9acf-041357d5bc65\"]},{\"hopIndex\":2,\"text\":\"Daniel Balavoine is listed as an influence on Peter Gabriel, according to Wikidata. The dates are not known, and the link is recorded with moderate confidence.\",\"evidenceRelationIds\":[\"96052c67-7045-5ed8-9027-9538a2bdd770\"]},{\"hopIndex\":null,\"text\":\"The route ends with Peter Gabriel, linked through Deep Purple and Daniel Balavoine by sourced relations whose dates are not recorded.\",\"evidenceRelationIds\":[\"b23738d7-ceee-5d1c-9acf-041357d5bc65\",\"96052c67-7045-5ed8-9027-9538a2bdd770\"]}]}",
+  "inputTokens": 1376,
+  "outputTokens": 604,
+  "firstTextMs": 978,
+  "firstSegmentMs": 1460,
+  "totalMs": 3077
+}

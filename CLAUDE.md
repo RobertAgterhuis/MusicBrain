@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3 (narration backend + panel, measured live) done;
-   2.4 (evals, incl. Haiku 5.5 vs Sonnet 5.5 for narration) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live) and 2.4 (evals) done;
+   2.5 (time slider + line-up) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -219,4 +219,14 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       thinking off for Sonnet 5.5 (`between_tools`, Claude): p95 5.0 s (no gain, kept: same quality, no thinking tokens); prompt
       **narration-v2** (one short opening sentence first, user's choice): median 2.4 s, p95 5.0 s, cached 49–67 ms. The slow tail is the
       provider's first token, so the user revised D-21 for narration to median < 3 s, p95 < 6 s; the bench now checks that.
+23. 2026-12-05 — **Slice 2.4 evals (AI-06, D-28; ADR 0007 amendment 2.4).**
+    - `evals/narration/scenarios` (15: 13 grounding over the full dump, 3 of them dated memberships; 2 injection cases in a name and a role)
+      store the grounding bundle; `GroundingBundleBuilder.FromJson` reproduces the production input hash.
+    - `Application/Evals/NarrationGrader`: schema, dropped, coverage, order, unsupported years, forbidden phrases, opening length — all
+      deterministic. Runner `backend/tools/Sonstellation.Evals` (`check` offline with a Markdown report, `capture` from the dump, `record`
+      live with the admin-screen key). CI runs `check` after the unit tests and uploads `eval-report`.
+    - Live recordings (≈ €0.12): Sonnet 5.5 15/15 pass, median first segment 1.9 s; Haiku 5.5 0/15 (relation UUIDs in the text, long
+      openings) → Sonnet stays. New production rule from the evals: `EvidenceCheck` refuses a UUID in the text.
+    - Found while building: the bundle JSON escapes "–" as `\u2013`, which hid period end years from the year check (test added).
+    - Verified: .NET Domain 243, Application 138 (+ the rest unchanged), eval check exit 0.
 

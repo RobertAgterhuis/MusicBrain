@@ -1,0 +1,15 @@
+{
+  "scenarioId": "genesis-to-yes-members",
+  "scenarioVersion": 1,
+  "inputHash": "341b9af303dbe80b17c7c7e72eff5b96d208e72c828f98ea68f4db6602ab08da",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:32.3710324+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Genesis to Yes, by way of two guitarists and a band called GTR.\",\"evidenceRelationIds\":[\"e89c567e-65c0-59ca-87a7-e9ff41903508\"]},{\"hopIndex\":0,\"text\":\"Our route begins with Genesis, where Steve Hackett is listed as a guitarist from 1970 to 1977, according to MusicBrainz.\",\"evidenceRelationIds\":[\"e89c567e-65c0-59ca-87a7-e9ff41903508\"]},{\"hopIndex\":1,\"text\":\"Hackett then appears as an original guitarist in GTR, with membership recorded for 1984 to 1986.\",\"evidenceRelationIds\":[\"13c7a9ae-0555-5a4f-b6c3-e2541cc99c1f\"]},{\"hopIndex\":2,\"text\":\"GTR also counts Steve Howe as an original guitarist, with his membership listed from 1984 to 1987, so the band links the two players.\",\"evidenceRelationIds\":[\"1b141118-168e-502b-b4ff-659f29a70507\"]},{\"hopIndex\":3,\"text\":\"Howe's own path leads to Yes, where he is credited with the role of laúd (a lute-type instrument) from 1970 to 1981, bringing the route to its destination.\",\"evidenceRelationIds\":[\"1b24579f-f839-53c5-b3bd-5edc7dcda7ee\"]}]}",
+  "inputTokens": 1481,
+  "outputTokens": 504,
+  "firstTextMs": 1172,
+  "firstSegmentMs": 1727,
+  "totalMs": 4173
+}

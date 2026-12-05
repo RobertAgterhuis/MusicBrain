@@ -1,0 +1,44 @@
+{
+  "id": "deep-purple-to-fleetwood-mac",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Deep Purple → Fleetwood Mac",
+  "bundle": {
+    "route": [
+      "Deep Purple",
+      "Black Sabbath",
+      "Fleetwood Mac"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "75207373-d4b9-5a20-a9bc-a14cd84d5ec9",
+        "type": "side_project",
+        "from": "Deep Purple",
+        "to": "Black Sabbath",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "8e87a966-0b09-5adc-911a-f07950fa5b56",
+        "type": "side_project",
+        "from": "Black Sabbath",
+        "to": "Fleetwood Mac",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

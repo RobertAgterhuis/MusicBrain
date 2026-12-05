@@ -52,8 +52,9 @@ public static partial class EvidenceCheck
     private static bool HopInsidePath(NarrationSegment s, int hopCount) => s.HopIndex is null || (s.HopIndex >= 0 && s.HopIndex < hopCount);
 
     // Rendered as text, never as markup (schema: no Markdown, no HTML, no URLs): a URL scheme, a tag, a Markdown link or a bare domain with a
-    // common top-level domain is refused (security review: "visit evil.com" from an injected artist name would otherwise be cached).
-    [GeneratedRegex(@"://|<\s*[A-Za-z/!]|\]\(|www\.|\b[A-Za-z0-9-]+\.(com|net|org|io|info|biz|xyz|app|dev|ru|cn|ly|gg|me|co|tk)\b",
+    // common top-level domain is refused (security review: "visit evil.com" from an injected artist name would otherwise be cached). So is a
+    // UUID: relation ids belong in evidenceRelationIds, never in the text a reader sees (found by the evals of slice 2.4).
+    [GeneratedRegex(@"://|<\s*[A-Za-z/!]|\]\(|www\.|\b[A-Za-z0-9-]+\.(com|net|org|io|info|biz|xyz|app|dev|ru|cn|ly|gg|me|co|tk)\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Markup();
 }

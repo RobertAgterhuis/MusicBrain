@@ -1,0 +1,15 @@
+{
+  "scenarioId": "black-sabbath-to-genesis",
+  "scenarioVersion": 1,
+  "inputHash": "18cedefe9ad7fa6f1c4f5da9b69b674371efd81c6639bdbb6fac4466ff73de16",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:23.9032277+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Black Sabbath to Genesis via Mark Knopfler's Guitar Heroes, as set out in hop 0 (cf1777e7-11c0-5a44-876b-2ac2dd869010).\",\"evidenceRelationIds\":[\"cf1777e7-11c0-5a44-876b-2ac2dd869010\"]},{\"hopIndex\":0,\"text\":\"The first hop links Black Sabbath to Mark Knopfler's Guitar Heroes as a side project. The dates are not known, and the link is inferred from shared membership rather than documented directly.\",\"evidenceRelationIds\":[\"cf1777e7-11c0-5a44-876b-2ac2dd869010\"]},{\"hopIndex\":1,\"text\":\"The second hop connects Mark Knopfler's Guitar Heroes to Genesis, again as a side project. No period is recorded, and this too is derived by inference from shared membership rather than a direct source.\",\"evidenceRelationIds\":[\"64cc5411-c64f-570a-b378-aadf0d7cd320\"]},{\"hopIndex\":null,\"text\":\"Both links are derived, carry full confidence, and have no recorded dates, so the route shows connection rather than documented chronology.\",\"evidenceRelationIds\":[\"cf1777e7-11c0-5a44-876b-2ac2dd869010\",\"64cc5411-c64f-570a-b378-aadf0d7cd320\"]}]}",
+  "inputTokens": 1301,
+  "outputTokens": 505,
+  "firstTextMs": 1085,
+  "firstSegmentMs": 1536,
+  "totalMs": 2907
+}
