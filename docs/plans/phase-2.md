@@ -1,0 +1,86 @@
+# Phase 2 — Time, lenses, paths, narration (plan)
+
+**Demo at the gate (brief §8):** Bo Diddley → Queens of the Stone Age path with narrated, evidence-linked hops; scrub a band through three
+decades.
+
+## Requirements in scope
+
+- **Exploration:** FR-020 (lenses People / Sound / Credits), FR-021 (filters: genre, country, label, era, relation type), FR-030 (time
+  slider), FR-031 (line-up timeline), FR-050–FR-052 (paths, highlighted route, narration per hop), FR-060 (*Surprise me*), FR-070 extended
+  with year, filters, path and seed.
+- **Admin:** FR-110 (AI provider and model, global cap, per-user quotas, write-only credentials, audit), with the admin role from Keycloak
+  (ADR 0004 §4) — the first signed-in surface; user accounts for everyone stay Phase 3.
+- **AI:** AI-01, AI-02, AI-03, AI-05, AI-06, AI-07, AI-08 (narration only; AI-04 / FR-080 NL questions are Phase 3).
+- **Non-functional:** NFR-02 (narration cached by deterministic key), NFR-04 (narration SLO and traces up to the AI provider), NFR-05 (admin
+  surface: ASVS L2, write-only secrets), NFR-08 (caps and quotas); D-21 SLOs: paths p95 < 1.5 s, narration first segment p95 < 3 s.
+- **Data:** R-01–R-05 for every new source (Discogs; ListenBrainz only with a confirmed licence — D-26, D-27).
+
+Out of this phase: accounts for end users, saved maps, notes, personal links (Phase 3); NL questions (FR-080, Phase 3); Dutch narration
+(BACKLOG, D-06); hosting (D-20).
+
+## Feasibility checked on the full local dump (2026-12-05)
+
+- **Path Bo Diddley → QOTSA exists.** Shortest: **4 hops** over all relation types (12 meeting nodes at 4 hops, 137 at 5). Over facts only
+  (`member_of`, `credit`, `collaboration`, no derived `side_project`, no `influenced_by`): **7 hops**. The 4-hop paths all start
+  Bo Diddley → *The Louisiana Gator Boys* (the *Blues Brothers 2000* supergroup) and continue over derived `side_project` edges (e.g. → Cream →
+  Masters of Reality → QOTSA). Correct by the data, but not the most telling story; see "Known limitations".
+- **Time slider is feasible for well-documented bands.** All `member_of` relations are dated for Yes (73, 1968–2023), Black Sabbath (45),
+  Fleetwood Mac (37), Deep Purple (21), Genesis (12), Pink Floyd (6); QOTSA 24 of 25 (1995–2013). King's X: 0 of 3 (RK-17). Demo band:
+  Deep Purple or Yes.
+- **Relation counts today:** `member_of` 667,250, derived `side_project` 425,873, `credit` 11,170, `collaboration` 9,472, `influenced_by`
+  7,801. The Sound lens has only `influenced_by` until a similarity source arrives; the Credits lens has 11 k edges until Discogs.
+
+## Slices (each ends green: build, tests, browser check where UI changed, CLAUDE.md note)
+
+Order **risk first** (D-25): paths, then the AI chain (admin → narration → evals) while the unknowns are fresh, then the data-ready UI slices,
+sources last.
+
+| # | Slice | Delivers | Key tests |
+|---|---|---|---|
+| 2.1 | **Path finding** (FR-050, FR-051) | `IPathFinder`: bidirectional BFS in application code (ADR 0002 §4), frontier batches per SQL round trip, max 6 hops, node budget; tie-break per the domain model (fewest hops → lowest Σ(1 − confidence) → lexicographic MBIDs/relation ids); `PathId` = hash(query + data version); `GET /paths` replaces the 501; route highlighted in the sky and as an ordered list; "no path within budget" distinct from "no path" | determinism (same pair twice, both directions), tie-break MC/DC, budget behaviour, 50 fixed pairs incl. Bo Diddley → QOTSA in k6 (p95 < 1.5 s) |
+| 2.2 | **Admin sign-in + settings** (FR-110) | Keycloak realm as code (`infra/keycloak/realm-sonstellation.json`, role `sonstellation-admin`, OQ-07), OIDC in the web tier, `AdminOnly` policy; `admin.setting` (provider, model per feature, price table, cap, quotas) and `admin.credential` (Data Protection-encrypted, write-only: the API never returns a value, only "set on … by …"); audit (who, when, old → new; secrets as "changed"); admin screen en/nl | Critical tier: `AdminOnly` MC/DC (token × role), write-only proven (no endpoint/log/trace returns the secret), audit row per change; Playwright + axe on the admin screen |
+| 2.3 | **AI adapters + narration** (FR-052, AI-01/02/03/05/07/08) | `Sonstellation.Narration` ports, `GroundingBundle` builder (allow-list), adapters Anthropic (`claude-sonnet-5-5`) and OpenAI-compatible (Ollama); SSE `GET /narration/path/{pathId}` (segment / dropped / done / error), evidence check `SegmentIsGrounded` (Critical), cache in `narration.narration_record`, quota/cap `MayCallModel` (Critical) with an idempotent usage ledger; narration panel next to the route with each segment linked to its relations | Critical: grounding predicate and quota predicate mutation-tested; adapter tests on an HTTP stub (no network in CI); cache hit replays identical events; first segment p95 < 3 s measured locally |
+| 2.4 | **Evals** (AI-06) | `evals/` with versioned scenarios: grounding (no unsupported claims, evidence coverage), refusal of out-of-scope; deterministic gates (schema validity, evidence coverage ratio) on recorded model outputs in every CI run; a live run against the real model on demand / when a prompt or model changes (D-28) | the gate fails on a planted ungrounded segment; report artifact per run |
+| 2.5 | **Time slider + line-up** (FR-030, FR-031) | `at` already filters the neighbourhood; slider in the sky header (year range from the centre's dated relations), undated relations shown as "date unknown" rather than hidden; `GET /groups/{mbid}/lineup` (replaces the 501) and a swimlane chart in the side panel; year in the URL | lineup deterministic and ordered; undated-membership rule (MC/DC); Playwright: scrub Deep Purple 1968 → 1984 → 2022, axe on the chart; chart has a table alternative (list view) |
+| 2.6 | **Lenses + filters** (FR-020, FR-021) | lens = default relation-type set (People: `member_of`, `side_project`, `collaboration`; Sound: `influenced_by` (+ similarity if a source lands); Credits: `credit`), filters genre family / country / era / relation type applied in the query (label filter only once labels are ingested — see limitations); all of it in the URL | filter combinations on the fixture, same URL → same response, empty state ("no relations in this lens"), k6 scenario with filters |
+| 2.7 | ***Surprise me*** (FR-060) | seeded jump to a less-explored artist at distance 2–4 ("less explored" = lower prominence percentile among the candidates); seed in the URL | same seed → same target; distance always 2–4; no target when the centre is isolated |
+| 2.8 | **New sources** (D-26, D-27) | **Discogs** (D-27): licence ADR, then a snapshot pipeline of the CC0 dumps; release credits aggregated into artist-level `credit` edges. **ListenBrainz** (D-26) only if MetaBrainz confirms a licence in time; otherwise BACKLOG. Per source: licence ADR first, then a snapshot pipeline (ADR 0014 pattern), entity resolution through shared ids only (R-04: MB's own Discogs/ListenBrainz links) | idempotency (run twice → same hash), licence on every fact, attribution rendered |
+| 2.9 | **Verification** | demo journey as a Playwright test on the full local dump (path + narration with a recorded model response + scrub three decades), SLO measurements, ⛔ gate report | — |
+
+## Decisions by the user (2026-12-05)
+
+- **D-25 Order: risk first** — paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources → verification.
+- **D-26 ListenBrainz: ask MetaBrainz first** (OQ-12). The user e-mails MetaBrainz about the licence of the similar-artists data; ListenBrainz
+  joins slice 2.8 only with a confirmed licence. Until then the Sound lens shows influences only.
+- **D-27 Discogs: yes, as the last data slice** (CC0 dumps only; no API, ADR 0008).
+- **D-28 AI during development: Anthropic** (key as a bootstrap credential in `.env` until the admin screen holds it); **CI gates run on
+  recorded model outputs**; live evals run locally on prompt or model changes (no API key in GitHub).
+
+## Decisions taken by Claude in this plan (recorded; changeable)
+
+- **Admin before accounts:** FR-110 needs a signed-in admin in Phase 2, so Keycloak (D-03) arrives now, but only for the admin role; the
+  `SignedIn` user flows stay Phase 3. Until the admin screen exists, a developer can put the provider key in `.env` as a **bootstrap
+  credential** that the admin screen supersedes (D-08 hybrid; never committed).
+- **Narration language English only** (D-06); the language is still part of the cache key so Dutch can be added without invalidating it.
+- **Path cost model = the domain model's tie-break** (hops first). A weighted model (penalising derived edges or supergroups) is a later,
+  versioned change; the path response carries `pathRuleVersion`.
+- **Undated relations under the time slider** are kept and marked "date unknown" (hiding them would empty King's X); this is a rule with a
+  version (`time-filter-v1`).
+
+## Assumptions (to verify in the slice that needs them)
+
+- Bidirectional BFS with SQL frontier batches meets p95 < 1.5 s on the full dump (ADR 0002 assumption; the derived-edge supernodes are the
+  risk). Fallback: an in-memory adjacency snapshot per data version (~2.2 M directed edges).
+- Keycloak 26.8 in Compose can be the admin's OIDC provider locally without extra infrastructure (realm import at start-up).
+- The official `Anthropic` NuGet package supports .NET 11 and streaming structured output (ADR 0007 §2; fallback: `HttpClient`).
+
+## Known limitations going in
+
+- **Shortest is not always the best story:** the Bo Diddley → QOTSA shortest path runs through a film supergroup and derived side-project
+  edges. The narration must say what the evidence is ("derived from shared membership"), and the path list lets the user exclude relation
+  types (FR-050). A better cost model goes to the BACKLOG once the demo shows whether it is needed.
+- **Sound lens is thin** (7.8 k influence edges) without a similarity source.
+- **Label filter (FR-021) needs label data** that the read model does not have yet (release-group → label is not ingested); proposed for
+  the BACKLOG unless Discogs lands.
+- **RK-17:** many bands have undated memberships; the time slider is only as good as the data.
+- Narration is in English only (D-06).

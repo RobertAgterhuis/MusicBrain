@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — not started; plan it first (`docs/plans/phase-2.md`). Phase 1 approved 2026-12-05 (D-19). Still open: OQ-12 ListenBrainz
-   licence (Phase 2), OQ-14 SonarQube/Sigrid tokens.
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) next on branch `phase-2`. Still open: OQ-12 ListenBrainz
+   licence (**user e-mails MetaBrainz**, D-26), OQ-14 SonarQube/Sigrid tokens.
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20).
@@ -58,6 +58,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
 | D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
+| D-25 | Phase 2 order | **Risk first**: paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources (user, 2026-12-05) | Claude proposed quick wins first |
+| D-26 | ListenBrainz | **Ask MetaBrainz first** about the similar-artists licence (OQ-12); ingest only with a confirmed licence | User sends the e-mail |
+| D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
+| D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
 
 ## Requirements added after the brief
 
@@ -141,3 +145,6 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
 16. 2026-12-05 — Node 26 locally via **fnm** (per user, winget; default `system` = Node 22 for other projects; PowerShell profile and
     Git Bash `~/.bashrc` switch on `cd` from `.nvmrc`). `engines` tightened to `>=26 <27`.
+17. 2026-12-05 — Phase 2 plan `docs/plans/phase-2.md` (decisions D-25..D-28). Checked on the full dump: Bo Diddley → QOTSA shortest path
+    4 hops (via The Louisiana Gator Boys and derived side-project edges; 7 hops over facts only); memberships fully dated for Yes, Deep
+    Purple, Fleetwood Mac, Black Sabbath, Genesis (demo band for the time slider), King's X 0 of 3.
