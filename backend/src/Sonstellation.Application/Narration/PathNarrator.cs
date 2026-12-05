@@ -112,6 +112,7 @@ public sealed partial class PathNarrator(
         string? failure = null;
         var receivedText = false;
         var nothingSent = false;
+        var usageIsFinal = false;
         using var deadline = new CancellationTokenSource(CallDeadline, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         var started = time.GetTimestamp();
@@ -125,7 +126,12 @@ public sealed partial class PathNarrator(
                 ModelChunk chunk;
                 try
                 {
-                    if (!await chunks.MoveNextAsync().ConfigureAwait(false)) break;
+                    if (!await chunks.MoveNextAsync().ConfigureAwait(false))
+                    {
+                        usageIsFinal = usage is not null;
+                        break;
+                    }
+
                     chunk = chunks.Current;
                 }
                 catch (OperationCanceledException) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -136,6 +142,8 @@ public sealed partial class PathNarrator(
                 }
                 catch (LanguageModelException ex)
                 {
+                    // UsageSoFar comes from the provider's own stop report (max_tokens, refusal): final. Otherwise only an earlier partial count.
+                    usageIsFinal = ex.UsageSoFar is not null;
                     usage = ex.UsageSoFar ?? usage;
                     nothingSent = ex.Failure == LanguageModelFailure.NotConfigured;
                     failure = ex.Failure == LanguageModelFailure.Incomplete ? NarrationErrorCodes.ValidationFailed : NarrationErrorCodes.ProviderUnavailable;
@@ -168,7 +176,7 @@ public sealed partial class PathNarrator(
         finally
         {
             // Also when the client goes away mid-stream (the enumerator is disposed): the provider bills the call either way.
-            await SettleAsync(requestId, price, usage, reservation, receivedText, nothingSent, estimatedInput).ConfigureAwait(false);
+            await SettleAsync(requestId, price, usage, usageIsFinal, reservation, receivedText, nothingSent, estimatedInput).ConfigureAwait(false);
         }
 
         var latencyMs = (long)time.GetElapsedTime(started).TotalMilliseconds;
@@ -223,23 +231,26 @@ public sealed partial class PathNarrator(
     // CancellationToken.None: settled even when the request was cancelled. Only a call that provably never left (no credential, endpoint
     // refused) is released; once the request may have reached the provider it counts against the quota and costs at least its input
     // (security review 2026-12-05, H1).
-    private async Task SettleAsync(Guid requestId, ModelPrice? price, ModelUsage? usage, decimal? reservation, bool receivedText,
+    private async Task SettleAsync(Guid requestId, ModelPrice? price, ModelUsage? usage, bool usageIsFinal, decimal? reservation, bool receivedText,
         bool nothingSent, long estimatedInput)
     {
-        if (usage is not null && price is not null)
+        if (usage is not null && usageIsFinal && price is not null)
         {
             await ledger.SettleAsync(requestId, usage, price.Cost(usage.InputTokens, usage.OutputTokens), CancellationToken.None)
                 .ConfigureAwait(false);
         }
-        else if (nothingSent)
+        else if (nothingSent && usage is null)
         {
             await ledger.ReleaseAsync(requestId, CancellationToken.None).ConfigureAwait(false);
         }
         else
         {
-            // Tokens unknown: the whole reservation once the model answered, the estimated input before that (never under-count).
-            var cost = receivedText ? reservation ?? 0m : price?.Cost(estimatedInput, 0) ?? 0m;
-            await ledger.SettleAsync(requestId, new ModelUsage(0, 0), cost, CancellationToken.None).ConfigureAwait(false);
+            // No final count (client left, stream broke off): never under-count. The whole reservation once text arrived (output was being
+            // generated), else the estimated input; and never less than what the provider had already reported.
+            var reported = usage is not null ? price?.Cost(usage.InputTokens, usage.OutputTokens) ?? 0m : 0m;
+            var floor = receivedText ? reservation ?? 0m : price?.Cost(estimatedInput, 0) ?? 0m;
+            await ledger.SettleAsync(requestId, usage ?? new ModelUsage(0, 0), Math.Max(reported, floor), CancellationToken.None)
+                .ConfigureAwait(false);
         }
     }
 

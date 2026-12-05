@@ -165,7 +165,33 @@ public sealed class PathNarratorTests
         _model.EarlyUsage = new ModelUsage(5000, 0);
         _model.FailWith = new LanguageModelException(LanguageModelFailure.Unavailable, "reset");
         await Run();
-        Assert.Equal(("settled", 0.01m), (Assert.Single(_ledger.Rows.Values).Status, Assert.Single(_ledger.Rows.Values).Cost));
+        var row = Assert.Single(_ledger.Rows.Values);
+        Assert.Equal("settled", row.Status);
+        Assert.Equal(0.01m, row.Cost);
+    }
+
+    [Fact]
+    public async Task A_partial_count_after_text_never_bills_less_than_the_reservation()
+    {
+        _model.EarlyUsage = new ModelUsage(1200, 0);
+        _model.Chunks = [Answer(Segment(0, "One.", Hop0.Id.Value), Segment(1, "Two.", Hop1.Id.Value))];
+        await foreach (var e in Narrator().NarrateAsync(Path(), new NarrationCaller("anon:x"), CancellationToken.None))
+        {
+            if (e is NarrationSegmentEmitted) break;
+        }
+
+        var row = Assert.Single(_ledger.Rows.Values);
+        Assert.Equal(("settled", row.Reservation.ReservedEur), (row.Status, row.Cost));
+    }
+
+    [Fact]
+    public async Task A_partial_count_above_the_floor_is_billed_as_reported()
+    {
+        _model.Chunks = [];
+        _model.EarlyUsage = new ModelUsage(1_000_000, 0);
+        _model.FailWith = new LanguageModelException(LanguageModelFailure.Unavailable, "reset");
+        await Run();
+        Assert.Equal(2m, Assert.Single(_ledger.Rows.Values).Cost);
     }
 
     [Fact]

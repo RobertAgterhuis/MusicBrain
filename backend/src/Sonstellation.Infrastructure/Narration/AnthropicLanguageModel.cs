@@ -44,10 +44,8 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
             }
             catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
             {
-                throw new LanguageModelException(LanguageModelFailure.Unavailable, "The Anthropic API call failed.", ex)
-                {
-                    UsageSoFar = inputTokens > 0 ? new ModelUsage(inputTokens, outputTokens) : null,
-                };
+                // No UsageSoFar: a broken stream has no final count (the input count was already reported as a chunk).
+                throw new LanguageModelException(LanguageModelFailure.Unavailable, "The Anthropic API call failed.", ex);
             }
 
             if (e.TryPickStart(out var start))

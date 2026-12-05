@@ -195,8 +195,9 @@ Requirements: FR-052, AI-01/02/03/05/07/08, NFR-08, FR-110 (price table). Where 
   or released when nothing reached the model. Reserve and decide happen in one transaction under `pg_advisory_xact_lock`; the request id is the
   key. Settlement also runs when the client disconnects mid-stream. A call is **released only when it provably never left** (no
   credential, endpoint refused); once it may have reached the provider it counts against the quota and costs at least its estimated input.
-  The Anthropic adapter reports input tokens as soon as `message_start` arrives; an endpoint that reports no usage is billed the whole
-  reservation, never zero. The input estimate counts UTF-8 bytes / 2 (non-Latin names). One model call has a 90 s deadline.
+  The Anthropic adapter reports input tokens as soon as `message_start` arrives. Only a final count (stream completed, or the provider's own
+  stop report) settles at actual cost; otherwise the call costs the larger of what was reported and the reservation (once text arrived) or
+  the estimated input (before). An endpoint that reports no usage is billed the whole reservation, never zero. The input estimate counts UTF-8 bytes / 2 (non-Latin names). One model call has a 90 s deadline.
 - **Anonymous callers** share the per-user daily quota per bucket; the bucket is `HMAC-SHA-256(Narration__ClientBucketKey, client IP)`,
   never the address (NFR-06); an IPv6 caller is bucketed per /64. Decision 7's "lower quota for anonymous users" is not implemented: one number to tune is enough until there is
   traffic (BACKLOG).
