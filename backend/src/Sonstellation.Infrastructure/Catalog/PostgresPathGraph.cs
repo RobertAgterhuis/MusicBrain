@@ -59,4 +59,15 @@ public sealed class PostgresPathGraph(NpgsqlDataSource dataSource) : IPathGraph
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         return await PostgresGraphReadModel.ReadArtistsAsync(connection, [.. artistIds.Distinct()], cancellationToken).ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, double>> GetProminenceAsync(IReadOnlyCollection<Guid> artistIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(artistIds);
+        await using var command = dataSource.CreateCommand("SELECT mbid, prominence FROM catalog.artist WHERE mbid = ANY(@ids)");
+        command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = artistIds.Distinct().ToArray() });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var scores = new Dictionary<Guid, double>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) scores[reader.GetGuid(0)] = reader.GetDouble(1);
+        return scores;
+    }
 }

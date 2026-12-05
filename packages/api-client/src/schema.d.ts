@@ -601,16 +601,23 @@ export interface components {
             hits: components["schemas"]["SearchHitDto"][];
             dataVersion: string;
         };
-        /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. */
+        /**
+         * @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome: found (target and distance set), isolated (nothing at
+         *     distance 2–4 over the relation types) or budget_exceeded (the search ran out of time; try again). Candidates: how many artists the seed
+         *     chose among, before the less-explored half was taken.
+         */
         SurpriseResponse: {
             /** Format: uuid */
             from: string;
             /** Format: int64 */
             seed: number | string;
-            /** Format: uuid */
-            target: string;
+            outcome: string;
+            target: null | components["schemas"]["ArtistSummaryDto"];
             /** Format: int32 */
-            distance: number | string;
+            distance: null | number | string;
+            /** Format: int32 */
+            candidates: number | string;
+            ruleVersion: string;
             dataVersion: string;
         };
         TextDto: {
@@ -1039,8 +1046,12 @@ export interface operations {
             query: {
                 /** @description MBID of the current centre. */
                 from: string;
-                /** @description Seed from the URL, e.g. 1979. */
+                /** @description Seed from the URL, 0 to 2^53 − 1, e.g. 1979. */
                 seed: number;
+                /** @description people (default), sound or credits: the relation types walked. */
+                lens?: string;
+                /** @description Comma-separated relation types; overrides the lens. */
+                types?: string;
             };
             header?: never;
             path?: never;
@@ -1055,6 +1066,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurpriseResponse"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */

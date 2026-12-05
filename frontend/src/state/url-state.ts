@@ -114,10 +114,30 @@ export const RELATION_TYPES = [
 ] as const;
 export type RelationType = (typeof RELATION_TYPES)[number];
 
+/** Largest surprise seed (FR-060): 2^53 − 1, the largest integer a JavaScript number holds exactly; the API refuses more. */
+export const MAX_SEED = Number.MAX_SAFE_INTEGER;
+
+/** A surprise seed: digits only, 0 … 2^53 − 1, no leading zeros (one spelling per seed, so one URL per jump). */
+export const parseAsSeed = createParser<number>({
+  parse: (value) => {
+    if (!/^(0|[1-9]\d{0,15})$/.test(value)) return null;
+    const seed = Number(value);
+    return seed <= MAX_SEED ? seed : null;
+  },
+  serialize: (seed) => String(seed),
+});
+
+/** A fresh surprise seed from the platform's cryptographic random source (the only randomness; everything after it is deterministic). */
+export function randomSeed(): number {
+  const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
+  return (hi! & 0x1fffff) * 0x1_0000_0000 + lo!;
+}
+
 export const artistViewParsers = {
   lens: parseAsStringLiteral(LENSES).withDefault(DEFAULT_LENS),
   trail: parseAsTrail.withDefault([]),
   at: parseAsYear,
+  surprise: parseAsSeed,
   types: parseAsSubset(RELATION_TYPES),
   genre: parseAsSubset(GENRE_FAMILIES),
   country: parseAsCountries,
@@ -138,6 +158,8 @@ export interface ArtistViewState extends ArtistFilters {
   trail: string[];
   /** The time-slider year, or null for all years. */
   at: number | null;
+  /** FR-060: the seed of the surprise jump that led here (the jump started at the last trail entry), or null. */
+  surprise: number | null;
 }
 
 export const NO_FILTERS: ArtistFilters = { types: null, genre: null, country: null, era: null };
@@ -163,6 +185,7 @@ export function artistHref(mbid: string, state: Partial<ArtistViewState> = {}): 
     lens: state.lens ?? null,
     trail,
     at: state.at ?? null,
+    surprise: state.surprise ?? null,
     types: list(state.types),
     genre: list(state.genre),
     country: list(state.country),
@@ -248,4 +271,20 @@ export function pathHref(state: Partial<PathViewState>): string {
 export function toggleVia(via: readonly PathType[], type: PathType): PathType[] {
   if (via.includes(type)) return via.length === 1 ? [...via] : via.filter((t) => t !== type);
   return PATH_TYPES.filter((t) => t === type || via.includes(t));
+}
+
+export const surpriseViewParsers = {
+  from: parseAsMbid,
+  seed: parseAsSeed,
+  lens: parseAsStringLiteral(LENSES).withDefault(DEFAULT_LENS),
+};
+export const loadSurpriseView = createLoader(surpriseViewParsers);
+const serializeSurprise = createSerializer(surpriseViewParsers, { clearOnDefault: true });
+
+/**
+ * Locale-less href of a surprise jump (FR-060). Without a seed the page draws one and redirects to the seeded URL; the seeded URL is
+ * the shareable one: same centre + seed + lens + data version → same artist.
+ */
+export function surpriseHref(state: { from: string; seed?: number | null; lens?: Lens }): string {
+  return serializeSurprise("/surprise", { from: state.from, seed: state.seed ?? null, lens: state.lens ?? null });
 }

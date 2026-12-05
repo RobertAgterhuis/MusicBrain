@@ -390,5 +390,20 @@
     "decade": "{decade}s",
     "noOptions": "No values among these neighbours.",
     "clear": "Clear filters"
+  },
+  "surprise": {
+    "button": "Surprise me",
+    "buttonHint": "Jump to a lesser-known artist two to four steps away",
+    "metaTitle": "Surprise jump — Sonstellation",
+    "landed": "Surprise jump from {from} · seed {seed}",
+    "again": "Same jump (shareable link)",
+    "another": "Another surprise",
+    "isolatedTitle": "No surprise from here",
+    "isolated": "{name} has no artists two to four steps away in this lens. Try another lens, or travel on first.",
+    "budgetTitle": "The surprise took too long",
+    "budget": "The search stopped at its time limit. Try again, or try another surprise.",
+    "retry": "Try again",
+    "back": "Back to {name}",
+    "missing": "This surprise link is not complete: it needs an artist to start from."
   }
 }

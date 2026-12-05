@@ -390,5 +390,20 @@
     "decade": "jaren {decade}",
     "noOptions": "Geen waarden bij deze buren.",
     "clear": "Filters wissen"
+  },
+  "surprise": {
+    "button": "Verras me",
+    "buttonHint": "Spring naar een minder bekende artiest twee tot vier stappen verderop",
+    "metaTitle": "Verrassingssprong — Sonstellation",
+    "landed": "Verrassingssprong vanaf {from} · seed {seed}",
+    "again": "Zelfde sprong (deelbare link)",
+    "another": "Nog een verrassing",
+    "isolatedTitle": "Geen verrassing vanaf hier",
+    "isolated": "{name} heeft in deze lens geen artiesten op twee tot vier stappen afstand. Probeer een andere lens, of reis eerst verder.",
+    "budgetTitle": "De verrassing duurde te lang",
+    "budget": "Het zoeken stopte bij de tijdslimiet. Probeer het opnieuw, of kies een andere verrassing.",
+    "retry": "Opnieuw",
+    "back": "Terug naar {name}",
+    "missing": "Deze verrassingslink is niet compleet: er ontbreekt een artiest om vanaf te starten."
   }
 }

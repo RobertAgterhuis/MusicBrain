@@ -32,6 +32,7 @@ import {
   MAX_TRAIL,
   normaliseMbid,
   pathHref,
+  surpriseHref,
   trailAfterTravel,
 } from "@/state/url-state";
 
@@ -91,7 +92,7 @@ async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
 export default async function ArtistPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale, mbid } = await resolve(params);
   setRequestLocale(locale);
-  const { lens, trail: rawTrail, at, types, genre, country, era } = await loadArtistView(searchParams);
+  const { lens, trail: rawTrail, at, surprise, types, genre, country, era } = await loadArtistView(searchParams);
   const trail = rawTrail.filter((id) => id !== mbid);
   const filters = { types, genre, country, era };
   const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens, at, filters)]);
@@ -118,7 +119,11 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const colour = genreColour(a.genreFamily);
   const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
   const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
-  const currentHref = artistHref(mbid, { lens, trail, at, ...filters });
+  const currentHref = artistHref(mbid, { lens, trail, at, surprise, ...filters });
+  const tsur = await getTranslations("surprise");
+  // FR-060: the jump that led here started at the last trail entry; its seeded URL reproduces it.
+  const surpriseFrom = surprise !== null && trail.length > 0 ? trail[trail.length - 1]! : null;
+  const surpriseFromName = surpriseFrom ? (crumbs.find((c) => c.mbid === surpriseFrom)?.name ?? null) : null;
   const tt = await getTranslations("time");
   const range = hood.years
     ? {
@@ -191,6 +196,29 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             >
               {tpath("fromHere")}
             </Link>
+            <Link
+              href={surpriseHref({ from: mbid, lens })}
+              prefetch={false}
+              title={tsur("buttonHint")}
+              className="pointer-events-auto ml-2 mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
+              data-testid="surprise-me"
+            >
+              {tsur("button")}
+            </Link>
+            {surpriseFrom && surpriseFromName ? (
+              <p className="pointer-events-auto mt-3 text-caption text-text-muted tabular" data-testid="surprise-landed">
+                {tsur("landed", { from: surpriseFromName, seed: String(surprise) })}
+                {" · "}
+                <Link
+                  href={surpriseHref({ from: surpriseFrom, seed: surprise, lens })}
+                  prefetch={false}
+                  className="underline hover:text-text-primary"
+                  data-testid="surprise-again"
+                >
+                  {tsur("again")}
+                </Link>
+              </p>
+            ) : null}
           </div>
           <div className="absolute inset-x-4 bottom-4 md:hidden">
             <FocusMode items={focusItems} centreName={a.name} />

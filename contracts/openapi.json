@@ -622,11 +622,31 @@
           {
             "name": "seed",
             "in": "query",
-            "description": "Seed from the URL, e.g. 1979.",
+            "description": "Seed from the URL, 0 to 2^53 − 1, e.g. 1979.",
             "required": true,
             "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "description": "people (default), sound or credits: the relation types walked.",
+            "schema": {
+              "pattern": "^(people|sound|credits)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "Comma-separated relation types; overrides the lens.",
+            "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
+              "type": "string"
             }
           }
         ],
@@ -637,6 +657,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SurpriseResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2592,8 +2635,11 @@
         "required": [
           "from",
           "seed",
+          "outcome",
           "target",
           "distance",
+          "candidates",
+          "ruleVersion",
           "dataVersion"
         ],
         "type": "object",
@@ -2610,11 +2656,29 @@
             ],
             "format": "int64"
           },
+          "outcome": {
+            "type": "string"
+          },
           "target": {
-            "type": "string",
-            "format": "uuid"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArtistSummaryDto"
+              }
+            ]
           },
           "distance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "candidates": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -2622,11 +2686,14 @@
             ],
             "format": "int32"
           },
+          "ruleVersion": {
+            "type": "string"
+          },
           "dataVersion": {
             "type": "string"
           }
         },
-        "description": "FR-060: seeded jump; the seed is echoed so the URL reproduces it."
+        "description": "FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome: found (target and distance set), isolated (nothing at\r\ndistance 2–4 over the relation types) or budget_exceeded (the search ran out of time; try again). Candidates: how many artists the seed\r\nchose among, before the less-explored half was taken."
       },
       "TextDto": {
         "required": [

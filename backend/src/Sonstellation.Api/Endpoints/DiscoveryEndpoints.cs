@@ -7,11 +7,13 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Sonstellation.Api.Contracts;
+using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Narration;
 using Sonstellation.Application.Paths;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
+using Sonstellation.Domain.Exploration;
 using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Api.Endpoints;
@@ -29,7 +31,8 @@ internal static class DiscoveryEndpoints
             .Produces<string>(StatusCodes.Status200OK, contentType: "text/event-stream")
             .ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
         api.MapGet("/surprise", Surprise).WithName("surprise").WithTags("Discovery")
-            .WithSummary("Seeded jump to a less-explored region at graph distance 2–4.");
+            .WithSummary("Seeded jump to a less-explored region at graph distance 2–4.")
+            .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
         api.MapPost("/query", Query).WithName("query").WithTags("Query")
             .WithSummary("Natural-language question → interpreted query (shown and editable) → deterministic results.");
         return api;
@@ -163,13 +166,41 @@ internal static class DiscoveryEndpoints
         return true;
     }
 
-    /// <summary>FR-060. Same seed + data version → same target.</summary>
-    private static Results<Ok<SurpriseResponse>, ProblemHttpResult> Surprise(
+    /// <summary>FR-060. Same centre + seed + relation types + data version → same target (rule surprise-v1).</summary>
+    private static async Task<Results<Ok<SurpriseResponse>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> Surprise(
+        SurpriseFinder finder, IGraphReadModel graph, HttpContext context,
         [Description("MBID of the current centre.")] Guid from,
-        [Description("Seed from the URL, e.g. 1979.")] long seed)
+        [Description("Seed from the URL, 0 to 2^53 − 1, e.g. 1979.")][Range(0, SurpriseRule.MaxSeed)] long seed,
+        [Description("people (default), sound or credits: the relation types walked.")][RegularExpression(CatalogEndpoints.LensPattern)] string? lens = null,
+        [Description("Comma-separated relation types; overrides the lens.")][RegularExpression(CatalogEndpoints.TypesPattern)] string? types = null,
+        CancellationToken cancellationToken = default)
     {
-        _ = (from, seed);
-        return PhaseZero.NotYet("FR-060", "Phase 2");
+        if (seed is < 0 or > SurpriseRule.MaxSeed) return PhaseZero.Invalid("seed", "A whole number from 0 to 2^53 − 1.");
+        if (!CatalogEndpoints.TryParseLens(lens, out var parsedLens)) return PhaseZero.Invalid("lens", "people, sound or credits.");
+        IReadOnlySet<RelationType> typeSet = Lenses.DefaultTypes(parsedLens);
+        if (!string.IsNullOrWhiteSpace(types))
+        {
+            if (!TryParseTypes(types, out var chosen, out var unknown)) return PhaseZero.Invalid("types", $"Unknown relation type(s): {string.Join(", ", unknown)}.");
+            typeSet = chosen;
+        }
+
+        var version = await graph.GetDataVersionAsync(cancellationToken);
+        if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        if (await graph.FindArtistAsync(new Mbid(from), cancellationToken) is null)
+        {
+            return TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {from} in the current data version.", statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var result = await finder.FindAsync(new Mbid(from), typeSet, seed, cancellationToken);
+        return TypedResults.Ok(new SurpriseResponse(
+            from,
+            seed,
+            result.Outcome switch { SurpriseOutcome.Found => "found", SurpriseOutcome.Isolated => "isolated", _ => "budget_exceeded" },
+            result.Target is { } t ? CatalogMappers.Summary(t) : null,
+            result.Distance,
+            result.Candidates,
+            SurpriseRule.RuleVersion,
+            result.DataVersion.Value));
     }
 
     /// <summary>FR-080 / AI-04. The interpreted query conforms to contracts/query-schema.json and is validated before it runs.</summary>

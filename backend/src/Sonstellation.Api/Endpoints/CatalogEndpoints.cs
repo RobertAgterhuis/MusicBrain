@@ -203,7 +203,7 @@ internal static class CatalogEndpoints
         }
     }
 
-    private static bool TryParseLens(string? text, out Lens lens)
+    internal static bool TryParseLens(string? text, out Lens lens)
     {
         // Exactly the names in LensPattern: no numeric values ("1") and no case variants, so schema and handler agree.
         lens = text switch { "sound" => Lens.Sound, "credits" => Lens.Credits, _ => Lens.People };

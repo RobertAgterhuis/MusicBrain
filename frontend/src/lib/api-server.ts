@@ -98,3 +98,17 @@ export const getPath = cache(async (from: string, to: string, types: readonly st
   if (!data) throw new UpstreamError(response.status, `GET path ${from} → ${to} failed with ${response.status}`);
   return data;
 });
+
+export type SurpriseResponse = components["schemas"]["SurpriseResponse"];
+
+/** FR-060: the seeded surprise jump from `from` over the lens's relation types, or null when the API says 404 (an unknown artist). */
+export const getSurprise = cache(async (from: string, seed: number, lens: string): Promise<SurpriseResponse | null> => {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/surprise", {
+    params: { query: { from, seed, lens } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET surprise ${from} #${seed} failed with ${response.status}`);
+  return data;
+});

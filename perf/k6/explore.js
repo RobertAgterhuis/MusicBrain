@@ -16,12 +16,14 @@ export const options = {
     neighborhood: { executor: "constant-vus", vus: 4, duration: "60s", exec: "neighborhood" },
     artist: { executor: "constant-vus", vus: 4, duration: "60s", exec: "artist" },
     filtered: { executor: "constant-vus", vus: 4, duration: "60s", exec: "filtered" },
+    surprise: { executor: "constant-vus", vus: 2, duration: "60s", exec: "surprise" },
   },
   thresholds: {
     "http_req_duration{scenario:search}": ["p(95)<200"],
     "http_req_duration{scenario:neighborhood}": ["p(95)<200"],
     "http_req_duration{scenario:artist}": ["p(95)<200"],
     "http_req_duration{scenario:filtered}": ["p(95)<200"],
+    "http_req_duration{scenario:surprise}": ["p(95)<1500"],
     http_req_failed: ["rate<0.01"],
   },
 };
@@ -78,4 +80,13 @@ export function filtered() {
   if (Math.random() < 0.3) params.push(`types=${pick(typeSets)}`);
   const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood?${params.join("&")}`, { tags: { name: "filtered" } });
   check(r, { "filtered 200": (x) => x.status === 200 });
+}
+
+// FR-060 (slice 2.7): a seeded surprise jump from a seed artist, a fresh seed each time (a breadth-first walk to distance 4 per request,
+// so it shares the path budget, not the neighbourhood one).
+export function surprise() {
+  const mbid = seeds[Math.floor(Math.random() * seeds.length)];
+  const seed = Math.floor(Math.random() * 1e9);
+  const r = http.get(`${API}/api/v1/surprise?from=${mbid}&seed=${seed}`, { tags: { name: "surprise" } });
+  check(r, { "surprise 200": (x) => x.status === 200 });
 }

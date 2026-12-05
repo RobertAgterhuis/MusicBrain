@@ -20,6 +20,9 @@ public interface IPathGraph
     Task<IReadOnlyList<Relation>> GetRelationsAsync(IReadOnlyCollection<Guid> relationIds, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Artist>> GetArtistsAsync(IReadOnlyCollection<Guid> artistIds, CancellationToken cancellationToken);
+
+    /// <summary>FR-060: the prominence score of each known artist (one round trip, unknown ids left out).</summary>
+    Task<IReadOnlyDictionary<Guid, double>> GetProminenceAsync(IReadOnlyCollection<Guid> artistIds, CancellationToken cancellationToken);
 }
 
 /// <summary>A relation as an adjacency entry: from the expanded node <see cref="Node"/> to <see cref="Other"/>.</summary>

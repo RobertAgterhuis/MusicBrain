@@ -228,11 +228,11 @@ public sealed class PathFinderTests
         Assert.Equal(long.MaxValue - 1, result.AlternativeCount);
     }
 
-    private static Guid N(int n) => new($"00000000-0000-0000-0000-{n:D12}");
+    internal static Guid N(int n) => new($"00000000-0000-0000-0000-{n:D12}");
 
     private static Guid R(int n) => new($"ffffffff-0000-0000-0000-{n:D12}");
 
-    private sealed class Graph : IPathGraph, IGraphReadModel
+    internal sealed class Graph : IPathGraph, IGraphReadModel
     {
         private readonly List<(Guid From, Guid To, Guid Id, double Confidence, RelationType Type)> _relations = [];
         private int _nextRelation = 1;
@@ -299,6 +299,15 @@ public sealed class PathFinderTests
                 null, null, Period.Unknown, [], null, new Prominence(0.5, "test"), new ExternalIdentifiers(null, null)))];
             return Task.FromResult(list);
         }
+
+        public Task<IReadOnlyDictionary<Guid, double>> GetProminenceAsync(IReadOnlyCollection<Guid> artistIds, CancellationToken cancellationToken)
+        {
+            IReadOnlyDictionary<Guid, double> scores = artistIds.Distinct().Where(Prominence.ContainsKey).ToDictionary(id => id, id => Prominence[id]);
+            return Task.FromResult(scores);
+        }
+
+        /// <summary>Prominence per node for the surprise tests; nodes without an entry are unknown artists.</summary>
+        public Dictionary<Guid, double> Prominence { get; } = [];
 
         public Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken) => Task.FromResult(new DataVersion("test-v1"));
 

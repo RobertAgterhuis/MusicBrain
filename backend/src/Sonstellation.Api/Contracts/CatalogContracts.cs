@@ -95,5 +95,17 @@ public sealed record PathResponse(
     string RuleVersion,
     string DataVersion);
 
-/// <summary>FR-060: seeded jump; the seed is echoed so the URL reproduces it.</summary>
-public sealed record SurpriseResponse(Guid From, long Seed, Guid Target, int Distance, string DataVersion);
+/// <summary>
+/// FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome: found (target and distance set), isolated (nothing at
+/// distance 2–4 over the relation types) or budget_exceeded (the search ran out of time; try again). Candidates: how many artists the seed
+/// chose among, before the less-explored half was taken.
+/// </summary>
+public sealed record SurpriseResponse(
+    Guid From,
+    long Seed,
+    string Outcome,
+    ArtistSummaryDto? Target,
+    int? Distance,
+    int Candidates,
+    string RuleVersion,
+    string DataVersion);

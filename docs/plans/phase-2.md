@@ -105,6 +105,16 @@ sources last.
   resets the types (they belong to a lens); travelling to another artist resets all of them. Filters apply at once (no Apply button), shown
   optimistically while the page follows.
 
+- **Surprise me** (2.7, Claude): rule `surprise-v1`. Breadth-first from the centre over the lens's relation types to distance 4; the
+  candidates at distance 2–4, ordered by prominence, are cut in half and the less prominent half is the pool ("less explored" = less
+  prominent *among these candidates*, not a global percentile). The pool, in MBID order, is indexed by SHA-256 of rule version, centre,
+  seed and data version: same link + same data → same artist; a new data version may land elsewhere. Seeds are 0 … 2^53 − 1 so they survive
+  a JavaScript number. Work is bounded by data-only budgets (30,000 nodes, 600,000 adjacency rows, at most 2,000 frontier nodes expanded
+  per level, first by MBID), so a hub stops at the same place every time; only the 4 s time limit is non-deterministic and then answers
+  `budget_exceeded`, never a guess. The web flow: the button links to `/surprise?from=…&lens=…`, the server draws the seed (crypto) and
+  redirects to the seeded URL, which redirects to the artist with the start on the trail and `surprise=<seed>` in the URL; the artist page
+  then offers the seeded link as "Same jump (shareable link)". An isolated start shows a page that says so.
+
 ## Assumptions (to verify in the slice that needs them)
 
 - Bidirectional BFS with SQL frontier batches meets p95 < 1.5 s on the full dump (ADR 0002 assumption; the derived-edge supernodes are the
@@ -131,3 +141,6 @@ sources last.
   of at most 6 hops over all relation types (independently confirmed with a SQL search); the rest answer `no_path` quickly. Whether to allow
   more hops, or to add relation types (Discogs credits, D-27), is a question for the gate.
 - Narration is in English only (D-06).
+- **Surprise starts a fresh trail:** the jump keeps only its start on the trail, not the trail that led there (the seeded link must not
+  depend on history). Over popular artists the frontier cap is reached at distance 3–4, so the pool is drawn from the first 2,000 nodes by
+  MBID at that level: deterministic, but not uniform over the whole distance-4 ring.

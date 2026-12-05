@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up) and 2.6 (lenses + filters) done;
-   2.7 (*Surprise me*) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters) and 2.7 (*Surprise me*) done;
+   2.8 (Discogs + ListenBrainz sources) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -256,4 +256,16 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       with `MSYS_NO_PATHCONV=1`, or `-w /k6` becomes a Windows path.
     - Verified: .NET Domain 280, Application 138, Architecture 8, Integration 226; Vitest 154; Playwright + axe 41 passed, 5 skipped
       (filters spec twice in a row); eval check exit 0.
+26. 2026-12-05 — **Slice 2.7 *Surprise me* (FR-060, FR-070).**
+    - Domain: `SurpriseRule` = rule `surprise-v1` (candidates at distance 2–4, less prominent half, index = SHA-256 of rule, centre, seed and
+      data version over the pool in MBID order; seed 0 … 2^53 − 1). Application: `SurpriseFinder` (BFS over `IPathGraph`, data-only budgets
+      so hubs stop deterministically; time limit → `budget_exceeded`). `IPathGraph.GetProminenceAsync` added.
+    - API: `GET /surprise?from&seed&lens|types` live (was 501): outcome found / isolated / budget_exceeded, target summary, distance,
+      candidates, rule and data version; 400 per field, 404 unknown start, ETag. oasdiff ignores added (the endpoint only answered 501 on main).
+    - Web: "Surprise me" on the artist page → `/[locale]/surprise` draws a seed and redirects to the seeded URL → artist with the start on
+      the trail and `surprise=<seed>`, plus "Same jump (shareable link)"; isolated start explained; en/nl.
+    - Full dump: warm 120–330 ms (first cold 1.4 s), 12–23 k candidates from popular artists; k6 `surprise` p95 276 ms (83,424 requests,
+      0 errors; other scenarios unchanged). Isolated test artist: Tôle-Ache (no relations).
+    - Verified: .NET Domain 291, Application 147, Architecture 8, Integration 232; Vitest 168; Playwright + axe 45 passed, 5 skipped
+      (surprise spec twice in a row); eval check exit 0; oasdiff exit 0.
 

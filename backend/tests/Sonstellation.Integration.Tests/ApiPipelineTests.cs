@@ -29,7 +29,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Theory]
-    [InlineData("GET", "/api/v1/surprise?from=" + KingsX + "&seed=1979", null, "FR-060")]
     [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
     [InlineData("GET", "/api/v1/me/maps", null, "FR-091")]
     [InlineData("GET", "/api/v1/me/notes", null, "FR-092")]
@@ -208,6 +207,47 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
             Assert.Equal(m.GetProperty("member").GetProperty("mbid").GetString(), r.GetProperty("from").GetString());
         }));
     }
+
+    [Fact]
+    public async Task Surprise_lands_at_distance_two_to_four_and_the_same_seed_lands_on_the_same_artist_fr_060()
+    {
+        var uri = new Uri($"/api/v1/surprise?from={DreamTheater}&seed=1979", UriKind.Relative);
+        var first = await _client.GetFromJsonAsync<JsonElement>(uri);
+        var again = await _client.GetFromJsonAsync<JsonElement>(uri);
+
+        Assert.Equal("found", first.GetProperty("outcome").GetString());
+        Assert.Equal("surprise-v1", first.GetProperty("ruleVersion").GetString());
+        Assert.Equal(1979, first.GetProperty("seed").GetInt64());
+        Assert.InRange(first.GetProperty("distance").GetInt32(), 2, 4);
+        Assert.True(first.GetProperty("candidates").GetInt32() > 0);
+        Assert.NotEqual(DreamTheater, first.GetProperty("target").GetProperty("mbid").GetString());
+        Assert.Equal(first.GetProperty("target").GetProperty("mbid").GetString(), again.GetProperty("target").GetProperty("mbid").GetString());
+    }
+
+    [Fact]
+    public async Task Different_seeds_reach_different_artists_fr_060()
+    {
+        var targets = new HashSet<string?>();
+        for (var seed = 0; seed < 12; seed++)
+        {
+            var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/surprise?from={DreamTheater}&seed={seed}", UriKind.Relative));
+            targets.Add(body.GetProperty("target").GetProperty("mbid").GetString());
+        }
+
+        Assert.True(targets.Count > 1);
+    }
+
+    [Theory]
+    [InlineData("seed=-1")]
+    [InlineData("seed=9007199254740992")]
+    [InlineData("seed=1&lens=moods")]
+    [InlineData("seed=1&types=friends")]
+    public async Task A_bad_surprise_request_is_refused(string query) =>
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync(new Uri($"/api/v1/surprise?from={DreamTheater}&{query}", UriKind.Relative))).StatusCode);
+
+    [Fact]
+    public async Task A_surprise_from_an_unknown_artist_is_not_found() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(new Uri($"/api/v1/surprise?from={Unknown}&seed=1", UriKind.Relative))).StatusCode);
 
     [Fact]
     public async Task An_unknown_group_has_no_lineup() =>
