@@ -12,6 +12,7 @@ import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChro
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SkyHost } from "@/components/sky/SkyHost";
+import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getArtist, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
 import { embedsFor } from "@/lib/embeds";
@@ -19,7 +20,7 @@ import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format"
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
 import { toSkyGraph } from "@/sky/graph-model";
-import { artistHref, layoutSeed, loadArtistView, MAX_TRAIL, normaliseMbid, trailAfterTravel } from "@/state/url-state";
+import { artistHref, layoutSeed, loadArtistView, MAX_TRAIL, normaliseMbid, pathHref, trailAfterTravel } from "@/state/url-state";
 
 type Params = Promise<{ locale: string; mbid: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -89,6 +90,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const tg = await getTranslations("genre");
   const tp = await getTranslations("period");
   const ts = await getTranslations("nav");
+  const tpath = await getTranslations("path");
   const a = detail.artist;
   const groups = groupRelations(hood, mbid);
   const hidden = hiddenCounts(hood);
@@ -143,6 +145,13 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             >
               {ts("skipToConnections")}
             </a>
+            <Link
+              href={pathHref({ from: mbid })}
+              className="pointer-events-auto ml-2 mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
+              data-testid="path-from-here"
+            >
+              {tpath("fromHere")}
+            </Link>
           </div>
           <div className="absolute inset-x-4 bottom-4 md:hidden">
             <FocusMode items={focusItems} centreName={a.name} />

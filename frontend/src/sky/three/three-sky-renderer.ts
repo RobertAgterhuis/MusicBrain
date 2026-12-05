@@ -15,7 +15,11 @@ import { SkyRendererBase, type SkyEdge, type SkyGraph, type SkyHoverTarget, type
 export interface ThreeSkyOptions {
   tier: SkyTier;
   /** Localised overlay texts (the renderer holds no strings of its own). */
-  labels: { cameFrom: string; more: (relationType: string, count: number) => string };
+  labels: {
+    cameFrom: string;
+    more: (relationType: string, count: number) => string;
+    /** Label the centre too (the path page has no heading on the star). */ centre?: boolean;
+  };
 }
 
 export function createThreeSkyRenderer(host: HTMLElement, options: ThreeSkyOptions): SkyRenderer {
@@ -830,7 +834,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     };
     ctx.textBaseline = "middle";
     for (const node of this.labelOrder) {
-      if (node.role === "centre") continue;
+      if (node.role === "centre" && !this.labels.centre) continue;
       // Label budget: beyond MAX_LABELS the sky is unreadable anyway; focused and hovered stars always get theirs.
       if (count >= MAX_LABELS && node.id !== this.focused && node.id !== this.hover?.id) continue;
       const s = this.project(node.id);

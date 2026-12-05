@@ -83,4 +83,7 @@ sources last.
 - **Label filter (FR-021) needs label data** that the read model does not have yet (release-group → label is not ingested); proposed for
   the BACKLOG unless Discogs lands.
 - **RK-17:** many bands have undated memberships; the time slider is only as good as the data.
+- **The graph is sparse at six hops** (found in slice 2.1): of 49 pairs drawn from the 10,000 most prominent artists, only 13 have a route
+  of at most 6 hops over all relation types (independently confirmed with a SQL search); the rest answer `no_path` quickly. Whether to allow
+  more hops, or to add relation types (Discogs credits, D-27), is a question for the gate.
 - Narration is in English only (D-06).

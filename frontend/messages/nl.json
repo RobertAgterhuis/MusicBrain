@@ -197,5 +197,38 @@
       "broadcast": "Uitzendingen",
       "other": "Overige releases"
     }
+  },
+  "path": {
+    "metaTitle": "Van {from} naar {to} — de kortste route op Sonstellation",
+    "metaTitleEmpty": "Vind de route tussen twee artiesten — Sonstellation",
+    "eyebrow": "Six degrees · kortste route",
+    "titleConnector": "naar",
+    "pickTitle": "Vind de route tussen twee artiesten",
+    "pickIntro": "Kies een start en een bestemming. De route volgt alleen relaties met een bron; dezelfde keuze geeft altijd dezelfde route.",
+    "from": "Van",
+    "to": "naar",
+    "fromLabel": "Startartiest",
+    "toLabel": "Bestemmingsartiest",
+    "fromPlaceholder": "Start: een artiest…",
+    "toPlaceholder": "Bestemming: een artiest…",
+    "swap": "Start en bestemming omwisselen",
+    "travelVia": "Reizen via",
+    "travelViaHint": "Zet een relatietype uit om de route erbuiten te houden. Er blijft er altijd minstens één aan.",
+    "summary": "{hops, plural, one {# stap} other {# stappen}} · {artists} artiesten",
+    "alternatives": "{count, plural, =0 {de enige route van deze lengte} one {1 andere route van dezelfde lengte} other {# andere routes van dezelfde lengte}}",
+    "alternativesMany": "meer dan 2 miljard andere routes van dezelfde lengte",
+    "stepsTitle": "De route, stap voor stap",
+    "step": "Stap {index}",
+    "start": "Start",
+    "destination": "Bestemming",
+    "noPath": "Geen route van hoogstens {max} stappen over deze relatietypes. Zet meer relatietypes aan.",
+    "budgetExceeded": "Het zoeken stopte voordat het klaar was: deze twee artiesten zitten in een heel druk deel van de kaart. Er kan nog steeds een route zijn; probeer minder relatietypes.",
+    "fromHere": "Zoek een route vanaf hier",
+    "skyLabel": "De route van {from} naar {to}. Gebruik de pijltjestoetsen om de route te volgen, Enter om een artiest te openen.",
+    "ruleNote": "Kortste route volgens {rule}: de minste stappen, dan de zekerste relaties, dan een vaste volgorde. Dataversie {version}.",
+    "derivedNote": "afgeleid",
+    "unknownArtist": "Die artiest staat niet in de huidige data.",
+    "viaOn": "aan",
+    "viaOff": "uit"
   }
 }

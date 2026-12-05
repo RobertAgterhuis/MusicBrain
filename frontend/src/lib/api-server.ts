@@ -61,3 +61,17 @@ export const getNeighborhood = cache(async (mbid: string, lens: Lens): Promise<N
   if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
   return data;
 });
+
+export type PathResponse = components["schemas"]["PathResponse"];
+
+/** The shortest path (FR-050) over the given relation types, or null when the API says 404 (an unknown artist). */
+export const getPath = cache(async (from: string, to: string, types: readonly string[]): Promise<PathResponse | null> => {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/paths", {
+    params: { query: { from, to, types: types.join(",") } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET path ${from} → ${to} failed with ${response.status}`);
+  return data;
+});

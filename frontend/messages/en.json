@@ -197,5 +197,38 @@
       "broadcast": "Broadcasts",
       "other": "Other releases"
     }
+  },
+  "path": {
+    "metaTitle": "{from} to {to} — the shortest route on Sonstellation",
+    "metaTitleEmpty": "Find the route between two artists — Sonstellation",
+    "eyebrow": "Six degrees · shortest route",
+    "titleConnector": "to",
+    "pickTitle": "Find the route between two artists",
+    "pickIntro": "Pick a start and a destination. The route follows sourced relations only; the same choice always gives the same route.",
+    "from": "From",
+    "to": "to",
+    "fromLabel": "Start artist",
+    "toLabel": "Destination artist",
+    "fromPlaceholder": "Start: an artist…",
+    "toPlaceholder": "Destination: an artist…",
+    "swap": "Swap start and destination",
+    "travelVia": "Travel via",
+    "travelViaHint": "Switch a relation type off to keep the route away from it. At least one stays on.",
+    "summary": "{hops, plural, one {# step} other {# steps}} · {artists} artists",
+    "alternatives": "{count, plural, =0 {the only route this short} one {1 other route of the same length} other {# other routes of the same length}}",
+    "alternativesMany": "more than 2 billion other routes of the same length",
+    "stepsTitle": "The route, step by step",
+    "step": "Step {index}",
+    "start": "Start",
+    "destination": "Destination",
+    "noPath": "No route of at most {max} steps over these relation types. Try switching more relation types on.",
+    "budgetExceeded": "The search stopped before it could finish: these two artists sit in a very dense part of the map. A route may still exist; try fewer relation types.",
+    "fromHere": "Find a route from here",
+    "skyLabel": "The route from {from} to {to}. Use the arrow keys to walk the route, Enter to open an artist.",
+    "ruleNote": "Shortest route by {rule}: fewest steps, then the most confident relations, then a fixed order. Data version {version}.",
+    "derivedNote": "derived",
+    "unknownArtist": "That artist is not in the current data.",
+    "viaOn": "on",
+    "viaOff": "off"
   }
 }

@@ -82,3 +82,63 @@ export function trailBefore(trail: readonly string[], index: number): string[] {
 export function layoutSeed(centre: string, lens: Lens, dataVersion: string): number {
   return fnv1a(`${centre}|${lens}|${dataVersion}`);
 }
+
+// ---- Paths (FR-050, FR-070): /path?from={mbid}&to={mbid}&via=member_of,credit — same URL → same route (the API is deterministic).
+
+/** Relation types a path may travel over, in the order the "travel via" chips show them (wire names, D-14). */
+export const PATH_TYPES = [
+  "member_of",
+  "side_project",
+  "solo_project",
+  "collaboration",
+  "featured_on",
+  "credit",
+  "influenced_by",
+  "similar_to",
+] as const;
+export type PathType = (typeof PATH_TYPES)[number];
+
+const parseAsMbid = createParser<string>({
+  parse: (value) => normaliseMbid(value),
+  serialize: (value) => value,
+});
+
+/** Comma-separated relation types; unknown names dropped, duplicates removed, kept in PATH_TYPES order (one URL per selection). */
+export const parseAsPathTypes = createParser<PathType[]>({
+  parse: (value) => {
+    const wanted = new Set(value.split(",").map((s) => s.trim()));
+    const types = PATH_TYPES.filter((t) => wanted.has(t));
+    return types.length > 0 ? types : null;
+  },
+  serialize: (types) => types.join(","),
+  eq: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+});
+
+export const pathViewParsers = {
+  from: parseAsMbid,
+  to: parseAsMbid,
+  via: parseAsPathTypes.withDefault([...PATH_TYPES]),
+};
+
+export interface PathViewState {
+  from: string | null;
+  to: string | null;
+  via: PathType[];
+}
+
+export const loadPathView = createLoader(pathViewParsers);
+
+const serializePath = createSerializer(pathViewParsers, { clearOnDefault: true });
+
+/** Locale-less href of the path page. All types = no `via` parameter. */
+export function pathHref(state: Partial<PathViewState>): string {
+  const via =
+    state.via && state.via.length > 0 && state.via.length < PATH_TYPES.length ? PATH_TYPES.filter((t) => state.via!.includes(t)) : null;
+  return serializePath("/path", { from: state.from ?? null, to: state.to ?? null, via });
+}
+
+/** The selection with `type` switched on or off; the last type cannot be switched off (a path needs at least one). */
+export function toggleVia(via: readonly PathType[], type: PathType): PathType[] {
+  if (via.includes(type)) return via.length === 1 ? [...via] : via.filter((t) => t !== type);
+  return PATH_TYPES.filter((t) => t === type || via.includes(t));
+}

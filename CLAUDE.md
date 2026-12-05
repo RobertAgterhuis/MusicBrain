@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) next on branch `phase-2`. Still open: OQ-12 ListenBrainz
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) done, 2.2 (admin sign-in + settings) next on branch `phase-2`. Still open: OQ-12 ListenBrainz
    licence (**user e-mails MetaBrainz**, D-26), OQ-14 SonarQube/Sigrid tokens.
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -148,3 +148,13 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 17. 2026-12-05 — Phase 2 plan `docs/plans/phase-2.md` (decisions D-25..D-28). Checked on the full dump: Bo Diddley → QOTSA shortest path
     4 hops (via The Louisiana Gator Boys and derived side-project edges; 7 hops over facts only); memberships fully dated for Yes, Deep
     Purple, Fleetwood Mac, Black Sabbath, Genesis (demo band for the time slider), King's X 0 of 3.
+18. 2026-12-05 — Slice 2.1 paths (FR-050, FR-051): `PathFinder` (Application) = bidirectional BFS over the `IPathGraph` port, smaller
+    frontier first, batches ≤ 1,000, every parent kept so `path-rule-v1` (hops → Σ(1 − confidence) in thousandths → node ids → relation
+    ids, uuid text order) chooses among all shortest paths; alternatives counted (saturating). Work bounded while expanding (nodes 400 k,
+    adjacency rows 3 M, 5 s; security review finding) → `budget_exceeded`, never "no path". `GET /paths` live; page `/[locale]/path`
+    (pickers reuse the typeahead, "travel via" chips, route left to right in the sky via a fixed `path-layout-v1`, sourced step list,
+    "find a route from here" on the artist page). Full dump: Bo Diddley → QOTSA 4 hops (225 ms cold, 20 ms warm); 50 pairs cold p95
+    110 ms, k6 p95 20 ms; only ~26 % of top-10 k pairs connect within 6 hops (plan, known limitations). Verified: .NET Domain 147,
+    Application 33, Integration API/catalog 59; Vitest 56; Playwright + axe 20/20. Stale `next start` servers from earlier e2e runs
+    (ports 3100–3104) made every e2e fail with 404s until stopped — check for them first.
+

@@ -15,7 +15,18 @@ type Status = "idle" | "loading" | "done" | "error";
 
 const DEBOUNCE_MS = 180;
 
-export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
+export interface SearchBoxProps {
+  variant?: "hero" | "bar" | "picker";
+  /** Where choosing a hit goes; default: the artist page. The path pickers (FR-050) put the hit into the path URL instead. */
+  hrefFor?: (mbid: string) => string;
+  /** Accessible name and placeholder; default: the site search wording. */
+  label?: string;
+  placeholder?: string;
+  /** Text shown before the user types (e.g. the artist already picked). */
+  initialText?: string;
+}
+
+export function SearchBox({ variant = "hero", hrefFor = artistHref, label, placeholder, initialText = "" }: SearchBoxProps) {
   const t = useTranslations("search");
   const tk = useTranslations("kind");
   const tg = useTranslations("genre");
@@ -24,7 +35,7 @@ export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
   const router = useRouter();
   const id = useId();
   const listId = `${id}-list`;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [hits, setHits] = useState<Hit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -78,7 +89,7 @@ export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
   function choose(hit: Hit | undefined) {
     if (!hit) return;
     setOpen(false);
-    router.push(artistHref(hit.mbid.toLowerCase()));
+    router.push(hrefFor(hit.mbid.toLowerCase()));
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -114,9 +125,9 @@ export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
   const hero = variant === "hero";
 
   return (
-    <div className={`relative w-full text-left ${hero ? "max-w-[640px]" : "max-w-[560px]"}`}>
+    <div className={`relative w-full text-left ${hero ? "max-w-[640px]" : variant === "picker" ? "max-w-[320px]" : "max-w-[560px]"}`}>
       <label htmlFor={`${id}-input`} className="sr-only">
-        {t("label")}
+        {label ?? t("label")}
       </label>
       <div
         className={`flex items-center gap-3 rounded-pill border bg-sky-800/80 ${
@@ -148,7 +159,7 @@ export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
           autoComplete="off"
           spellCheck={false}
           maxLength={100}
-          placeholder={t("placeholder")}
+          placeholder={placeholder ?? t("placeholder")}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -182,7 +193,7 @@ export function SearchBox({ variant = "hero" }: { variant?: "hero" | "bar" }) {
           expanded ? "" : "hidden"
         }`}
       >
-        <ul id={listId} role="listbox" aria-label={t("label")} className="max-h-[420px] overflow-auto py-2">
+        <ul id={listId} role="listbox" aria-label={label ?? t("label")} className="max-h-[420px] overflow-auto py-2">
           {hits.map((hit, i) => {
             const family = genreFamily(hit.genreFamily);
             const years = formatPeriodYears(hit.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
