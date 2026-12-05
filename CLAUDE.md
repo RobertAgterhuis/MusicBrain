@@ -135,3 +135,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     Local DB: `pg_upgrade --link` 18 → 19 (tianon/postgres-upgrade, pinned), old `pg_hba.conf` kept, `vacuumdb --analyze`, old cluster
     removed after verification. Re-import on the new stack: 0 changes, same data version. 221 .NET tests, Stryker 100 % (scope now
     Licensing + Personal), e2e 13/13, k6 p95 artist 8 / neighbourhood 11 / search 54 ms. Merged local branches removed.
+15. 2026-12-05 — GitHub dependency graph + Dependabot alerts enabled (user asked); dependency review now runs on PRs. **Node 26 LTS** in
+    CI and the web image (#7; `engines` `>=22 <27` because this machine still has Node 22). Dependabot: #1–#3 superseded and closed,
+    #4 (CodeQL action) and #8 (TypeScript 7.0, OpenTelemetry API 1.10, Tailwind 4.3.5) merged after green CI; workspaces use TS 7,
+    `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
