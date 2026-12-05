@@ -28,7 +28,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
 
     [Theory]
     [InlineData("GET", "/api/v1/groups/" + KingsX + "/lineup", null, "FR-031")]
-    [InlineData("GET", "/api/v1/narration/path/p1", null, "FR-052")]
     [InlineData("GET", "/api/v1/surprise?from=" + KingsX + "&seed=1979", null, "FR-060")]
     [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
     [InlineData("GET", "/api/v1/me/maps", null, "FR-091")]

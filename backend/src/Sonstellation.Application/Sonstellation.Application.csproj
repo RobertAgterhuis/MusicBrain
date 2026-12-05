@@ -2,4 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Sonstellation.Domain\Sonstellation.Domain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Narration\Prompts\*.md" />
+  </ItemGroup>
 </Project>

@@ -50,3 +50,19 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Batch artist-summary endpoint (`GET /artists?ids=…`, max 8) so breadcrumb names cost one API call instead of up to 8 | Slice 1.7 security follow-up | Today bounded by MAX_TRAIL and charged to the visitor's rate-limit partition |
 | Run Schemathesis (`contracts/tests/schemathesis.sh`) in CI against a fixture-backed API, and widen it to each operation as its phase lands | ADR 0013, slice 1.7 | Runs locally against the full-dump API today (256 cases, 0 failures) |
 | Run the e2e job in CI against a fixture-backed API | ADR 0013 | Playwright journeys need the API with data; CI has no dump (D-11) |
+
+## AI narration (found during slice 2.3a)
+
+| Item | Origin | Note |
+|---|---|---|
+| Server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) for `claude-sonnet-5-5` | ADR 0007 amendment, claude-api guidance | Needs the beta Messages namespace in the adapter; a refusal now ends as `validation_failed` |
+| Resolve the openai-compatible host and refuse private / link-local addresses unless loopback (DNS-rebinding guard) | ADR 0009 SSRF follow-up | Today the exact host must be on `Ai__OpenAiCompatibleAllowedHosts`; its DNS is trusted |
+| OTel span and metric per model call (decision 8) next to the structured log line | ADR 0007 amendment | Kept/dropped, tokens, latency, cost as metrics for the AI dashboard |
+| Lower daily quota for anonymous callers than for signed-in users | ADR 0007 §7 | One number per day for both until there is traffic |
+| Prompt version as an admin setting (select among `Prompts/*.md`) | ADR 0007 §3 | A constant (`narration-v1`) until a second version exists |
+| Clean up `reserved` ledger rows left by a crashed process (they count against the cap until the month ends) | Slice 2.3a | Settlement runs in `finally`; only a process crash mid-call leaves one |
+| Separate daily/monthly AI budget for all anonymous callers together, so many buckets cannot spend the global cap in a day | Security review 2.3a (M1) | The global cap still holds; today everyone gets `global_cap_reached` once it is spent |
+| Keycloak: self-registration off, or e-mail verification plus a lower quota for new accounts, before user accounts open (Phase 3) | Security review 2.3a (M1) | `registrationAllowed: true` in the realm; only the admin role is used in Phase 2 |
+| Retention for `admin.ai_usage` (blank the bucket after two months) and an entry in the processing register (HMAC of IP = pseudonymous data) | Security review 2.3a | NFR-06 / AVG |
+| Concurrency limit on the narration endpoint (open SSE streams per bucket) | Security review 2.3a (M1, L2) | The 90 s call deadline and the rate limit bound it today |
+

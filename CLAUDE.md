@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths) and 2.2 (admin backend + web sign-in and admin screen) done, 2.3 (AI adapters + narration) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3a (narration backend) done; 2.3b (narration panel, price table on the admin screen, live measurement) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -184,3 +184,21 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       refresh signing out (Medium) and four Lows fixed with tests; accepted points in ADR 0004 and the BACKLOG.
     - Verified: Vitest 88; Playwright + axe 30 passed, 4 skipped, incl. 10 admin journeys with a real Keycloak sign-in (skipped in CI:
       no Keycloak there). Run the API with `dotnet run --no-launch-profile` (the launch profile overrides `ASPNETCORE_URLS`).
+21. 2026-12-05 — **Slice 2.3a narration backend (FR-052, AI-01/02/05/07/08, NFR-08; ADR 0007 amendment).** Split in 2.3a backend / 2.3b web
+    (Claude).
+    - Domain: `EvidenceCheck.IsGrounded` (schema limits incl. no URLs/markup/bare domains), `ModelCallPolicy.MayCallModel` + `ModelPrice.Cost`,
+      `NarrationCacheKey`; price table in `AdminSettings` (defaults Sonnet 5.5 2/10, Haiku 5.5 0.10/0.50 €/MTok; an update without prices keeps
+      them). Critical tier + Stryker scope extended (100 %).
+    - Application: `PathNarrator` (cache → reserve → stream → grounded segments only → store → settle in `finally`, 90 s deadline),
+      `SegmentStreamParser`, `GroundingBundleBuilder` (allow-list), prompt `narration-v1` (embedded).
+    - Infrastructure: Anthropic adapter (SDK 13.17.0, structured output, effort low; it sends the key as `Authorization: Bearer`),
+      OpenAI-compatible adapter (allow-list `Ai__OpenAiCompatibleAllowedHosts`, no redirects), ledger `admin.ai_usage` (advisory lock,
+      idempotent request id), cache `narration.narration_record`; migration `AiUsageAndNarrationCache` (local DB migrated).
+    - API: SSE `GET /api/v1/narration/path?from&to&types&maxHops` (start/segment/end/error), anonymous bucket = HMAC of IP (/64 for IPv6) with
+      `Narration__ClientBucketKey` (required outside Development); prices in the admin settings contract.
+    - Security review by a sub-agent: H1 (disconnect before first text released the reservation), M1 (IPv6 rotation), M2 (no usage = €0),
+      three Lows fixed with tests; the rest on the BACKLOG. Not yet: server-side refusal fallback (beta), live call with a real key (2.3b).
+    - Verified: .NET Domain 240, Application 113, Architecture 8, Integration 189 (adapters on HTTP stubs, SSE end to end with a fake model,
+      concurrent ledger on Testcontainers); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff green; Vitest 88; no pending
+      model changes.
+

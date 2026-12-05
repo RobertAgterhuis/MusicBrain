@@ -466,26 +466,86 @@
         }
       }
     },
-    "/api/v1/narration/path/{pathId}": {
+    "/api/v1/narration/path": {
       "get": {
         "tags": [
           "Narration"
         ],
-        "summary": "Grounded narration of a path, streamed as server-sent events; every segment cites its evidence.",
+        "summary": "Grounded narration of the path GET /paths finds for the same query, streamed as server-sent events.",
         "operationId": "streamPathNarration",
         "parameters": [
           {
-            "name": "pathId",
-            "in": "path",
+            "name": "from",
+            "in": "query",
+            "description": "MBID of the start artist.",
             "required": true,
             "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "MBID of the target artist.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "Comma-separated relation types, as for GET /paths.",
+            "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
               "type": "string"
+            }
+          },
+          {
+            "name": "maxHops",
+            "in": "query",
+            "description": "Maximum number of hops (1–6).",
+            "schema": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 6
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "429": {
             "description": "Too Many Requests",
@@ -1378,9 +1438,18 @@
               "string"
             ],
             "format": "int32"
+          },
+          "prices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
           }
         },
-        "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409)."
+        "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table."
       },
       "AdminSettingsResponse": {
         "required": [
@@ -1393,7 +1462,8 @@
           "queriesPerUserPerDay",
           "version",
           "updatedBy",
-          "updatedAt"
+          "updatedAt",
+          "prices"
         ],
         "type": "object",
         "properties": {
@@ -1456,6 +1526,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
           }
         },
         "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
@@ -1881,6 +1957,36 @@
             "format": "date-time"
           }
         }
+      },
+      "ModelPriceDto": {
+        "required": [
+          "model",
+          "inputEurPerMillion",
+          "outputEurPerMillion"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "inputEurPerMillion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "outputEurPerMillion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called."
       },
       "NeighborhoodResponse": {
         "required": [

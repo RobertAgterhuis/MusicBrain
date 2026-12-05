@@ -1,8 +1,13 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Sonstellation.Api.Contracts;
+using Sonstellation.Application.Narration;
 using Sonstellation.Application.Paths;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
@@ -19,9 +24,10 @@ internal static class DiscoveryEndpoints
         api.MapGet("/paths", GetPath).WithName("getPath").WithTags("Paths")
             .WithSummary("Shortest path between two artists over the selected relation types.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
-        api.MapGet("/narration/path/{pathId}", StreamPathNarration).WithName("streamPathNarration").WithTags("Narration")
-            .WithSummary("Grounded narration of a path, streamed as server-sent events; every segment cites its evidence.")
-            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream");
+        api.MapGet("/narration/path", StreamPathNarration).WithName("streamPathNarration").WithTags("Narration")
+            .WithSummary("Grounded narration of the path GET /paths finds for the same query, streamed as server-sent events.")
+            .Produces<string>(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .ProducesValidationProblem().ProducesProblem(StatusCodes.Status404NotFound);
         api.MapGet("/surprise", Surprise).WithName("surprise").WithTags("Discovery")
             .WithSummary("Seeded jump to a less-explored region at graph distance 2–4.");
         api.MapPost("/query", Query).WithName("query").WithTags("Query")
@@ -42,13 +48,9 @@ internal static class DiscoveryEndpoints
         if (from == Guid.Empty || to == Guid.Empty) return PhaseZero.Invalid("from", "Both from and to are required.");
         if (from == to) return PhaseZero.Invalid("to", "Choose two different artists.");
         if (maxHops is < 1 or > PathQuery.MaxMaxHops) return PhaseZero.Invalid("maxHops", "Between 1 and 6.");
-        IReadOnlySet<RelationType> typeSet = PathQuery.AllTypes;
-        if (!string.IsNullOrWhiteSpace(types))
+        if (!TryParseTypes(types, out var typeSet, out var unknown))
         {
-            var names = types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var unknown = names.Where(t => !CatalogEndpoints.TypesByWireName.ContainsKey(t)).ToList();
-            if (unknown.Count > 0) return PhaseZero.Invalid("types", $"Unknown relation type(s): {string.Join(", ", unknown)}.");
-            typeSet = names.Select(n => CatalogEndpoints.TypesByWireName[n]).ToHashSet();
+            return PhaseZero.Invalid("types", $"Unknown relation type(s): {string.Join(", ", unknown)}.");
         }
 
         var version = await graph.GetDataVersionAsync(cancellationToken);
@@ -75,11 +77,90 @@ internal static class DiscoveryEndpoints
             result.DataVersion.Value));
     }
 
-    /// <summary>FR-052 / AI-02 / AI-07. Event types: start, segment, end, error (contracts/narration-schema.json).</summary>
-    private static ProblemHttpResult StreamPathNarration(string pathId)
+    /// <summary>
+    /// FR-052 / AI-02 / AI-07: the same query as GET /paths; the path found is narrated. Event types start, segment, end and error
+    /// (contracts/narration-schema.json). Only segments that pass the evidence check are sent. A route that is not found answers one error
+    /// event (path_not_found); an unknown artist answers 404 before the stream starts.
+    /// </summary>
+    private static async Task<IResult> StreamPathNarration(
+        PathFinder finder, IGraphReadModel graph, PathNarrator narrator, NarrationCallers callers, ICurrentUser user, HttpContext context,
+        [Description("MBID of the start artist.")] Guid from,
+        [Description("MBID of the target artist.")] Guid to,
+        [Description("Comma-separated relation types, as for GET /paths.")]
+        [RegularExpression(CatalogEndpoints.TypesPattern)] string? types = null,
+        [Description("Maximum number of hops (1–6).")][Range(1, PathQuery.MaxMaxHops)] int maxHops = PathQuery.DefaultMaxHops,
+        CancellationToken cancellationToken = default)
     {
-        _ = pathId;
-        return PhaseZero.NotYet("FR-052", "Phase 2");
+        if (from == Guid.Empty || to == Guid.Empty) return PhaseZero.Invalid("from", "Both from and to are required.");
+        if (from == to) return PhaseZero.Invalid("to", "Choose two different artists.");
+        if (maxHops is < 1 or > PathQuery.MaxMaxHops) return PhaseZero.Invalid("maxHops", "Between 1 and 6.");
+        if (!TryParseTypes(types, out var typeSet, out var unknown))
+        {
+            return PhaseZero.Invalid("types", $"Unknown relation type(s): {string.Join(", ", unknown)}.");
+        }
+
+        foreach (var (name, id) in new[] { ("from", from), ("to", to) })
+        {
+            if (await graph.FindArtistAsync(new Mbid(id), cancellationToken) is null)
+            {
+                return TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {id} ({name}) in the current data version.",
+                    statusCode: StatusCodes.Status404NotFound);
+            }
+        }
+
+        var path = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops), cancellationToken);
+        var caller = callers.For(user, context);
+        var events = path.Outcome == PathOutcome.Found
+            ? narrator.NarrateAsync(path, caller, cancellationToken)
+            : NotFound(path.Outcome);
+        context.Response.Headers.CacheControl = "no-store";
+        return TypedResults.ServerSentEvents(Sse(events, cancellationToken));
+    }
+
+    private static readonly JsonSerializerOptions EventJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private static async IAsyncEnumerable<SseItem<string>> Sse(IAsyncEnumerable<NarrationEvent> events,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var e in events.WithCancellation(cancellationToken))
+        {
+            var (type, payload) = e switch
+            {
+                NarrationStarted s => ("start", JsonSerializer.Serialize(
+                    new NarrationStartEvent(s.NarrationId.ToString(), s.Model, s.PromptVersion, s.DataVersion, s.Cached), EventJson)),
+                NarrationSegmentEmitted s => ("segment", JsonSerializer.Serialize(new NarrationSegmentEvent(s.Index, new NarrationSegmentDto(
+                    s.Segment.HopIndex, s.Segment.Text, [.. s.Segment.EvidenceRelationIds.Select(r => r.Value)], s.Segment.EvidenceSnippetIds)),
+                    EventJson)),
+                NarrationEnded s => ("end", JsonSerializer.Serialize(new NarrationEndEvent(s.SegmentsEmitted, s.SegmentsDropped, s.EvidenceCoverage),
+                    EventJson)),
+                NarrationFailed s => ("error", JsonSerializer.Serialize(new NarrationErrorEvent(s.Code, s.Detail), EventJson)),
+                _ => throw new InvalidOperationException($"Unknown narration event {e.GetType().Name}."),
+            };
+            yield return new SseItem<string>(payload, type);
+        }
+    }
+
+    private static async IAsyncEnumerable<NarrationEvent> NotFound(PathOutcome outcome)
+    {
+        await Task.CompletedTask;
+        yield return new NarrationFailed("path_not_found", outcome == PathOutcome.NoPath
+            ? "No route within the hop limit."
+            : "The search stopped at its work limit before finding a route.");
+    }
+
+    private static bool TryParseTypes(string? types, out IReadOnlySet<RelationType> typeSet, out IReadOnlyList<string> unknown)
+    {
+        typeSet = PathQuery.AllTypes;
+        unknown = [];
+        if (string.IsNullOrWhiteSpace(types)) return true;
+        var names = types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        unknown = [.. names.Where(t => !CatalogEndpoints.TypesByWireName.ContainsKey(t))];
+        if (unknown.Count > 0) return false;
+        typeSet = names.Select(n => CatalogEndpoints.TypesByWireName[n]).ToHashSet();
+        return true;
     }
 
     /// <summary>FR-060. Same seed + data version → same target.</summary>

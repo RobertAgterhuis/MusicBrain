@@ -1,4 +1,5 @@
 using Sonstellation.Domain.Admin;
+using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Domain.Tests;
 
@@ -40,7 +41,41 @@ public sealed class AdminSettingsTests
         { D with { NarrationsPerUserPerDay = AdminSettings.MaxDailyQuota + 1 }, AdminSettings.Fields.NarrationsPerUserPerDay },
         { D with { QueriesPerUserPerDay = -1 }, AdminSettings.Fields.QueriesPerUserPerDay },
         { D with { QueriesPerUserPerDay = AdminSettings.MaxDailyQuota + 1 }, AdminSettings.Fields.QueriesPerUserPerDay },
+        { D with { Prices = [new("m", 1m, 1m), new("m", 2m, 2m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new("", 1m, 1m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new("model name", 1m, 1m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new(new string('a', AdminSettings.MaxModelLength + 1), 1m, 1m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new("m", -0.0001m, 1m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new("m", 1m, AdminSettings.MaxPricePerMillion + 0.0001m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [new("m", 0.00001m, 1m)] }, AdminSettings.Fields.Prices },
+        { D with { Prices = [.. Enumerable.Range(0, AdminSettings.MaxPrices + 1).Select(i => new ModelPrice($"m{i}", 1m, 1m))] }, AdminSettings.Fields.Prices },
     };
+
+    [Fact]
+    public void Price_table_defaults_sorts_and_looks_up_by_exact_model()
+    {
+        Assert.Equal(["claude-haiku-5-5", "claude-sonnet-5-5"], D.PriceTable.Select(p => p.Model));
+        Assert.Equal(new ModelPrice("claude-sonnet-5-5", 2m, 10m), D.PriceFor("claude-sonnet-5-5"));
+        Assert.Null(D.PriceFor("Claude-Sonnet-5-5"));
+        var custom = D with { Prices = [new("z-model", 1m, 2m), new("a-model", 0m, 0m)] };
+        Assert.Equal(["a-model", "z-model"], custom.PriceTable.Select(p => p.Model));
+        Assert.Null(custom.PriceFor("claude-sonnet-5-5"));
+        Assert.Empty(custom.Validate());
+        Assert.Empty((D with { Prices = [new("m", AdminSettings.MaxPricePerMillion, 0.0001m)] }).Validate());
+        Assert.Empty((D with { Prices = [.. Enumerable.Range(0, AdminSettings.MaxPrices).Select(i => new ModelPrice($"m{i}", 1m, 1m))] }).Validate());
+    }
+
+    [Fact]
+    public void Price_changes_are_audited_as_one_line()
+    {
+        var after = D with { Prices = [new("claude-sonnet-5-5", 2.5m, 10m)] };
+        var change = Assert.Single(AdminSettings.Diff(D, after));
+        Assert.Equal(AdminSettings.Fields.Prices, change.Field);
+        Assert.Equal("claude-haiku-5-5 0.1/0.5; claude-sonnet-5-5 2/10", change.OldValue);
+        Assert.Equal("claude-sonnet-5-5 2.5/10", change.NewValue);
+        Assert.Empty(AdminSettings.Diff(D, D with { Prices = [.. AdminSettings.DefaultPrices.Reverse()] }));
+        Assert.Throws<ArgumentNullException>(() => AdminSettings.PriceText(null!));
+    }
 
     [Theory]
     [MemberData(nameof(Invalid))]

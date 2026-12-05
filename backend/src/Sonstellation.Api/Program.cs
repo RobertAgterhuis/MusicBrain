@@ -11,6 +11,7 @@ using Sonstellation.Api.Endpoints;
 using Sonstellation.Application.Ports;
 using Sonstellation.Infrastructure.Admin;
 using Sonstellation.Infrastructure.Catalog;
+using Sonstellation.Infrastructure.Narration;
 using Sonstellation.Infrastructure.Observability;
 using Sonstellation.Infrastructure.Platform;
 
@@ -100,6 +101,12 @@ var keyRingProtected = builder.Services.AddSonstellationAdmin(builder.Configurat
     persistKeyRing: !isOpenApiGeneration);
 builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 
+// FR-052 / ADR 0007: narration (model adapters, cache, ledger) and the anonymous quota bucket key.
+builder.Services.AddSonstellationNarration(builder.Configuration);
+var narrationCallers = NarrationCallers.FromConfiguration(builder.Configuration["Narration:ClientBucketKey"],
+    allowEphemeral: builder.Environment.IsDevelopment() || isOpenApiGeneration, () => EphemeralKey.Generate());
+builder.Services.AddSingleton(narrationCallers);
+
 var app = builder.Build();
 
 if (!isOpenApiGeneration)
@@ -107,6 +114,7 @@ if (!isOpenApiGeneration)
     var startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Sonstellation.Api.Startup");
     if (!authorityConfigured) StartupLog.NoAuthority(startup);
     if (!keyRingProtected) StartupLog.UnprotectedKeyRing(startup);
+    if (narrationCallers.KeyIsEphemeral) StartupLog.EphemeralBucketKey(startup);
 }
 
 app.Use((ctx, next) =>
@@ -169,4 +177,8 @@ internal static partial class StartupLog
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Data Protection key ring is not protected at rest (no DataProtection__CertificatePath); development only (ADR 0009 §4).")]
     public static partial void UnprotectedKeyRing(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Narration__ClientBucketKey is not set: anonymous AI quotas use a key generated at start-up and reset on every restart (Development only).")]
+    public static partial void EphemeralBucketKey(ILogger logger);
 }

@@ -85,14 +85,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/narration/path/{pathId}": {
+    "/api/v1/narration/path": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Grounded narration of a path, streamed as server-sent events; every segment cites its evidence. */
+        /** Grounded narration of the path GET /paths finds for the same query, streamed as server-sent events. */
         get: operations["streamPathNarration"];
         put?: never;
         post?: never;
@@ -312,7 +312,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description FR-110: the full settings plus the version they were based on (a stale version answers 409). */
+        /** @description FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table. */
         AdminSettingsRequest: {
             provider: string;
             narrationModel: string;
@@ -326,6 +326,7 @@ export interface components {
             queriesPerUserPerDay: number | string;
             /** Format: int32 */
             version: number | string;
+            prices?: null | components["schemas"]["ModelPriceDto"][];
         };
         /** @description FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet. */
         AdminSettingsResponse: {
@@ -344,6 +345,7 @@ export interface components {
             updatedBy: null | string;
             /** Format: date-time */
             updatedAt: null | string;
+            prices: components["schemas"]["ModelPriceDto"][];
         };
         /** @description FR-003 / FR-040: everything the artist page and the side panel need. */
         ArtistDetailDto: {
@@ -449,6 +451,14 @@ export interface components {
             visibility: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called. */
+        ModelPriceDto: {
+            model: string;
+            /** Format: double */
+            inputEurPerMillion: number | string;
+            /** Format: double */
+            outputEurPerMillion: number | string;
         };
         /** @description FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered. */
         NeighborhoodResponse: {
@@ -925,11 +935,18 @@ export interface operations {
     };
     streamPathNarration: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pathId: string;
+            query: {
+                /** @description MBID of the start artist. */
+                from: string;
+                /** @description MBID of the target artist. */
+                to: string;
+                /** @description Comma-separated relation types, as for GET /paths. */
+                types?: string;
+                /** @description Maximum number of hops (1–6). */
+                maxHops?: number;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -939,7 +956,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {

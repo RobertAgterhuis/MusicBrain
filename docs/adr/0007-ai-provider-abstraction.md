@@ -168,3 +168,65 @@ Everything else is deterministic (brief §5).
 - The evidence check proves a segment *cites* bundle relations. It cannot prove that the sentence's meaning is supported. That is what the
   grounding evals measure, and they are reported, not gated.
 - Ollama models may follow JSON schemas less reliably. More segments will be dropped, and that is visible in the metrics.
+
+## Amendment (2026-12-05, slice 2.3a): narration backend as built
+
+Requirements: FR-052, AI-01/02/03/05/07/08, NFR-08, FR-110 (price table). Where this amendment and the decision above differ, this amendment wins.
+
+**Decisions (Claude, recorded; changeable):**
+
+- **Where things live.** The ports and the use case live in `Sonstellation.Application` (`Ports/AiPorts.cs`, `Narration/`), the adapters in
+  `Sonstellation.Infrastructure/Narration/`. There are no separate `Sonstellation.Narration` / `Sonstellation.Ai.*` projects: the modular
+  monolith has four layers, and the existing ArchUnitNET rules already keep SDK types out of Domain and Application. The prompt is
+  `Application/Narration/Prompts/narration-v1.md`, embedded. Its version is a constant (`narration-v1`), not an admin setting yet.
+- **Endpoint.** `GET /api/v1/narration/path?from&to&types&maxHops` takes the same query as `GET /paths` and narrates the path that query
+  finds. It is not keyed by `pathId`: a path id can only be resolved by searching again, so the query is the honest input. A route with stops
+  ("travel via") is narrated leg by leg by the client. The old `/narration/path/{pathId}` was a 501 stub (oasdiff ignore, ADR 0010 amendment).
+- **Events** follow `contracts/narration-schema.json` (`start`, `segment`, `end`, `error`), not the `dropped`/`done` names in decision 5.
+  The dropped count travels in `end`. Validation and unknown-artist errors are answered **before** the stream (400/404 problem details);
+  everything after the first byte is an `error` event. A route that is not found is one `error` event (`path_not_found`). A refusal for
+  quota or cap is one `error` event (`quota_exceeded` / `global_cap_reached`), not a problem-details response as decision 7 said.
+- **Evidence check** (`EvidenceCheck.IsGrounded`, the ADR's `SegmentIsGrounded`) also enforces the schema limits that structured outputs
+  cannot: text 1–600 characters without URLs or markup, 1–8 distinct relations, ≤ 4 distinct snippets, hop index inside the path. The schema
+  sent to the model is the contract without those constraints (`NarrationPrompt.OutputSchema`).
+- **Limits.** `ModelCallPolicy.MayCallModel(usage, callsPerDay, monthlyCapEur, reservation)`: an unknown price fails closed, then the
+  caller's daily quota, then the cap including this call's reservation. The reservation is the cost of an input estimate (characters / 3 + 64)
+  plus the maximum output (4,096 tokens); it is settled with the reported tokens, or kept whole when the model answered but reported no usage,
+  or released when nothing reached the model. Reserve and decide happen in one transaction under `pg_advisory_xact_lock`; the request id is the
+  key. Settlement also runs when the client disconnects mid-stream. A call is **released only when it provably never left** (no
+  credential, endpoint refused); once it may have reached the provider it counts against the quota and costs at least its estimated input.
+  The Anthropic adapter reports input tokens as soon as `message_start` arrives; an endpoint that reports no usage is billed the whole
+  reservation, never zero. The input estimate counts UTF-8 bytes / 2 (non-Latin names). One model call has a 90 s deadline.
+- **Anonymous callers** share the per-user daily quota per bucket; the bucket is `HMAC-SHA-256(Narration__ClientBucketKey, client IP)`,
+  never the address (NFR-06); an IPv6 caller is bucketed per /64. Decision 7's "lower quota for anonymous users" is not implemented: one number to tune is enough until there is
+  traffic (BACKLOG).
+- **Price table** (FR-110): part of the admin settings, euro per million tokens, audited as one line. Starting values are Anthropic's dollar
+  list prices taken over 1:1 (Haiku 5.5 0.10/0.50 up to 100 K prompt tokens, Sonnet 5.5 2.00/10.00; checked 2026-12-05 against the
+  claude-api model reference; 1:1 slightly over-counts while the euro is worth more than the dollar); the admin keeps them current. An update without prices keeps the
+  stored table.
+- **Anthropic adapter:** the official `Anthropic` SDK 13.17.0, non-beta Messages API, streaming, structured output (`output_config.format`
+  JSON schema), effort `low`, no temperature (structured outputs make the shape deterministic; the cache makes the text deterministic). One
+  client per key, kept only as a fingerprint. Stop reasons other than `end_turn`/`stop_sequence` (`refusal`, `max_tokens`) are
+  `Incomplete`: segments already shown stay, nothing is cached. The SDK sends the key as `Authorization: Bearer` (adapter test).
+- **OpenAI-compatible adapter:** `HttpClient` against `{baseUrl}/chat/completions` with `response_format` `json_schema` (strict) and
+  `stream_options.include_usage`. **SSRF guard** (ADR 0009 follow-up): loopback over http or https, any other host only over https and only
+  when listed exactly in `Ai__OpenAiCompatibleAllowedHosts`; redirects are not followed; the key goes only to that host.
+
+**Security review (sub-agent, 2026-12-05)**, all fixed with tests: H1 a client that disconnected before the first text got the reservation
+released while the provider still billed the input (free calls past quota and cap); M1 an IPv6 caller could rotate addresses inside its
+/64; M2 an openai-compatible endpoint without usage was settled at €0; L1 odd usage counts (`null`, fractions, negatives) broke the stream;
+L2 no overall deadline on a model stream; L3 the input estimate under-counted non-Latin names. Bare domains ("visit evil.com") are now
+refused by the evidence check. Accepted or deferred (BACKLOG): many accounts or many paths can still spend the monthly cap in a day (the cap
+holds; a separate anonymous budget and Keycloak registration rules are Phase 3 work); ledger retention; the BFF must forward the client IP
+(`ForwardedHeaders__KnownNetworks`), or every anonymous visitor shares one bucket.
+
+**Known limitations:**
+
+- No server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) yet: it needs the beta Messages namespace.
+  A refused narration ends with `validation_failed`; facts about music rarely trigger refusals (BACKLOG).
+- The allow-list checks the host name, not the address it resolves to; a listed host whose DNS is changed can point elsewhere (BACKLOG).
+- AI-08 traceability is a structured log line per call (input hash, model, prompt version, kept/dropped, tokens, latency); the OTel span and
+  metric of decision 8 are not added yet (BACKLOG).
+- AI-03's read-only database role for narration is not separate: the API uses one connection string (as since slice 1.5).
+- The live first-segment latency (D-21: p95 < 3 s) is measured in slice 2.3b, with the narration panel and a real key.
+

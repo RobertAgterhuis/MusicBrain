@@ -90,6 +90,9 @@ services:
       Authentication__Audience: sonstellation-api
       # NFR-05: trust X-Forwarded-For only from the BFF's network (the fixed subnet below), so rate limits are per end user.
       ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
+      # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
+      Narration__ClientBucketKey: ${Narration__ClientBucketKey:-}
+      Ai__OpenAiCompatibleAllowedHosts: ${Ai__OpenAiCompatibleAllowedHosts:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

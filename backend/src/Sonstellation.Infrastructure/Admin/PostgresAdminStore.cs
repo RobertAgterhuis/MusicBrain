@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
+using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Infrastructure.Admin;
 
@@ -82,14 +83,17 @@ internal static class AuditRows
         new(r.Id, r.At, new Actor(r.ActorSubject, r.ActorName), Enum.Parse<AuditAction>(r.Action), r.Target, r.OldValue, r.NewValue);
 }
 
-/// <summary>The stored JSON shape of the settings, versioned by its field names; unknown providers fail loudly rather than default.</summary>
+/// <summary>
+/// The stored JSON shape of the settings, versioned by its field names; unknown providers fail loudly rather than default. Rows written before
+/// the price table existed have no "prices" and read as the default table.
+/// </summary>
 internal static class SettingsJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
     public static string Write(AdminSettings s) => JsonSerializer.Serialize(
         new Shape(s.Provider.WireName(), s.NarrationModel, s.QueryModel, s.OpenAiCompatibleBaseUrl, s.MonthlyCapEur, s.NarrationsPerUserPerDay,
-            s.QueriesPerUserPerDay), Options);
+            s.QueriesPerUserPerDay, [.. s.PriceTable.Select(p => new PriceShape(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion))]), Options);
 
     public static AdminSettings Read(string json)
     {
@@ -100,10 +104,12 @@ internal static class SettingsJson
         }
 
         return new AdminSettings(provider, x.NarrationModel, x.QueryModel, x.OpenAiCompatibleBaseUrl, x.MonthlyCapEur, x.NarrationsPerUserPerDay,
-            x.QueriesPerUserPerDay);
+            x.QueriesPerUserPerDay, x.Prices?.Select(p => new ModelPrice(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion)).ToList());
     }
 
     private sealed record Shape(
         string Provider, string NarrationModel, string QueryModel, string? OpenAiCompatibleBaseUrl, decimal MonthlyCapEur,
-        int NarrationsPerUserPerDay, int QueriesPerUserPerDay);
+        int NarrationsPerUserPerDay, int QueriesPerUserPerDay, IReadOnlyList<PriceShape>? Prices);
+
+    private sealed record PriceShape(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
 }

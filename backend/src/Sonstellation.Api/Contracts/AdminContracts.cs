@@ -11,9 +11,13 @@ public sealed record AdminSettingsResponse(
     int QueriesPerUserPerDay,
     int Version,
     string? UpdatedBy,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    IReadOnlyList<ModelPriceDto> Prices);
 
-/// <summary>FR-110: the full settings plus the version they were based on (a stale version answers 409).</summary>
+/// <summary>NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called.</summary>
+public sealed record ModelPriceDto(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
+
+/// <summary>FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table.</summary>
 public sealed record AdminSettingsRequest(
     string Provider,
     string NarrationModel,
@@ -22,7 +26,8 @@ public sealed record AdminSettingsRequest(
     decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
-    int Version);
+    int Version,
+    IReadOnlyList<ModelPriceDto>? Prices = null);
 
 /// <summary>ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters.</summary>
 public sealed record CredentialStatusDto(string Kind, bool IsSet, string? Hint, string? UpdatedBy, DateTimeOffset? UpdatedAt);

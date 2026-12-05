@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace Sonstellation.Infrastructure.Admin;
 
 /// <summary>
-/// Schema <c>admin</c> (FR-110, ADR 0009): settings, encrypted external-service credentials, the audit trail and the Data Protection key ring.
+/// Schema <c>admin</c> (FR-110, ADR 0009): settings, encrypted external-service credentials, the audit trail, the Data Protection key ring and
+/// the AI usage ledger (NFR-08). The narration cache (AI-05) lives in schema <c>narration</c> but shares this context and its migrations: both
+/// are written by the API at run time, and one migration history keeps their deployment in step.
 /// Written by the API (unlike the catalog, which only Ingest writes); migrations are applied by <c>Sonstellation.Ingest migrate</c>.
 /// </summary>
 public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : DbContext(options), IDataProtectionKeyContext
@@ -17,6 +19,8 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
     public DbSet<CredentialRow> Credentials => Set<CredentialRow>();
     public DbSet<AuditRow> Audit => Set<AuditRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<AiUsageRow> AiUsage => Set<AiUsageRow>();
+    public DbSet<NarrationRecordRow> NarrationRecords => Set<NarrationRecordRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,7 +55,42 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
         });
 
         modelBuilder.Entity<DataProtectionKey>(e => e.ToTable("data_protection_key"));
+
+        modelBuilder.Entity<AiUsageRow>(e =>
+        {
+            e.ToTable("ai_usage", t => t.HasCheckConstraint("ck_ai_usage_status", "status in ('reserved', 'settled', 'released')"));
+            e.HasKey(x => x.RequestId);
+            e.Property(x => x.RequestId).ValueGeneratedNever();
+            e.Property(x => x.Bucket).HasMaxLength(100);
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.ReservedEur).HasPrecision(12, 4);
+            e.Property(x => x.CostEur).HasPrecision(12, 4);
+            e.HasIndex(x => new { x.Bucket, x.Day, x.Kind }).HasDatabaseName("ix_ai_usage_bucket_day_kind");
+            e.HasIndex(x => x.Month).HasDatabaseName("ix_ai_usage_month");
+        });
+
+        modelBuilder.Entity<NarrationRecordRow>(e =>
+        {
+            e.ToTable("narration_record", NarrationSchema);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.CacheKey).HasMaxLength(64);
+            e.HasIndex(x => x.CacheKey).IsUnique().HasDatabaseName("ux_narration_record_cache_key");
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.Subject).HasMaxLength(100);
+            e.Property(x => x.Provider).HasMaxLength(40);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.PromptVersion).HasMaxLength(40);
+            e.Property(x => x.DataVersion).HasMaxLength(100);
+            e.Property(x => x.Language).HasMaxLength(10);
+            e.Property(x => x.InputHash).HasMaxLength(64);
+            e.Property(x => x.Segments).HasColumnType("jsonb");
+        });
     }
+
+    public const string NarrationSchema = "narration";
 }
 
 public sealed class AdminSettingRow
@@ -85,6 +124,49 @@ public sealed class AuditRow
     public required string Target { get; set; }
     public string? OldValue { get; set; }
     public string? NewValue { get; set; }
+}
+
+/// <summary>
+/// NFR-08 ledger row (ADR 0007 §7): one model call, reserved before and settled after. <see cref="Bucket"/> is a user subject or a keyed hash of
+/// the client address, never the address itself (NFR-06). <see cref="Month"/> is "yyyy-MM" (UTC) for the global cap.
+/// </summary>
+public sealed class AiUsageRow
+{
+    public Guid RequestId { get; set; }
+    public required string Bucket { get; set; }
+    public DateOnly Day { get; set; }
+    public required string Month { get; set; }
+    public required string Kind { get; set; }
+    public required string Model { get; set; }
+    public required string Status { get; set; }
+    public decimal ReservedEur { get; set; }
+    public decimal? CostEur { get; set; }
+    public long? InputTokens { get; set; }
+    public long? OutputTokens { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? SettledAt { get; set; }
+}
+
+/// <summary>AI-05 / AI-08: a stored narration. <see cref="Segments"/> is the validated segments as JSON; the prompt text is never stored.</summary>
+public sealed class NarrationRecordRow
+{
+    public Guid Id { get; set; }
+    public required string CacheKey { get; set; }
+    public required string Kind { get; set; }
+    public required string Subject { get; set; }
+    public required string Provider { get; set; }
+    public required string Model { get; set; }
+    public required string PromptVersion { get; set; }
+    public required string DataVersion { get; set; }
+    public required string Language { get; set; }
+    public required string InputHash { get; set; }
+    public required string Segments { get; set; }
+    public int SegmentsDropped { get; set; }
+    public double EvidenceCoverage { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+    public long LatencyMs { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 internal sealed class AdminDbContextDesignFactory : IDesignTimeDbContextFactory<AdminDbContext>

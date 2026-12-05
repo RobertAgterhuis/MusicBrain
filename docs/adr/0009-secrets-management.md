@@ -118,6 +118,8 @@ Secrets in `appsettings.json`, committed to git.
 - **Open after the review, recorded here:**
   - The hint (last 4 characters) is stored unencrypted. ADR 0009 shows it, so this was accepted.
   - An admin can still point the endpoint at an internal https host (SSRF). The adapter slice (2.3) adds an outbound allow-list check.
+    *Done in slice 2.3a:* only loopback or a host listed in `Ai__OpenAiCompatibleAllowedHosts` (https), no redirects (ADR 0007 amendment);
+    a DNS-level check is on the BACKLOG.
   - The audit list shows the user name, not the subject; the subject is stored.
   - Request bodies on `/admin` keep the Kestrel default limit.
 

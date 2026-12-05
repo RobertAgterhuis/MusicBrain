@@ -5,6 +5,7 @@ using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Admin;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
+using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Api.Endpoints;
 
@@ -56,7 +57,8 @@ internal static class AdminEndpoints
 
         var proposed = new AdminSettings(provider, request.NarrationModel, request.QueryModel,
             string.IsNullOrWhiteSpace(request.OpenAiCompatibleBaseUrl) ? null : request.OpenAiCompatibleBaseUrl.Trim(),
-            request.MonthlyCapEur, request.NarrationsPerUserPerDay, request.QueriesPerUserPerDay);
+            request.MonthlyCapEur, request.NarrationsPerUserPerDay, request.QueriesPerUserPerDay,
+            request.Prices?.Select(p => new ModelPrice(p.Model?.Trim() ?? "", p.InputEurPerMillion, p.OutputEurPerMillion)).ToList());
         return await admin.UpdateSettingsAsync(proposed, request.Version, ct) switch
         {
             SettingsUpdate.Invalid invalid => TypedResults.ValidationProblem(
@@ -113,7 +115,8 @@ internal static class AdminEndpoints
 
     private static AdminSettingsResponse ToDto(StoredSettings s) => new(s.Settings.Provider.WireName(), s.Settings.NarrationModel,
         s.Settings.QueryModel, s.Settings.OpenAiCompatibleBaseUrl, s.Settings.MonthlyCapEur, s.Settings.NarrationsPerUserPerDay,
-        s.Settings.QueriesPerUserPerDay, s.Version, s.UpdatedBy?.Display, s.UpdatedAt);
+        s.Settings.QueriesPerUserPerDay, s.Version, s.UpdatedBy?.Display, s.UpdatedAt,
+        [.. s.Settings.PriceTable.Select(p => new ModelPriceDto(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion))]);
 
     private static CredentialStatusDto ToDto(CredentialStatus c) => new(c.Kind.WireName(), c.IsSet, c.Hint, c.UpdatedBy?.Display, c.UpdatedAt);
 }

@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205112204_InitialAdmin";
+    public override string LastMigrationId => "20261205141212_AiUsageAndNarrationCache";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -86,6 +86,86 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("setting", "admin", t =>
                     {
                         t.HasCheckConstraint("ck_setting_single_row", "id = 1");
+                    });
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Admin.AiUsageRow", b =>
+            {
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<string>("Bucket")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("bucket");
+
+                b.Property<decimal?>("CostEur")
+                    .HasPrecision(12, 4)
+                    .HasColumnType("numeric(12,4)")
+                    .HasColumnName("cost_eur");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<long?>("InputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("input_tokens");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("model");
+
+                b.Property<string>("Month")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("month");
+
+                b.Property<long?>("OutputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("output_tokens");
+
+                b.Property<decimal>("ReservedEur")
+                    .HasPrecision(12, 4)
+                    .HasColumnType("numeric(12,4)")
+                    .HasColumnName("reserved_eur");
+
+                b.Property<DateTimeOffset?>("SettledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("settled_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("status");
+
+                b.HasKey("RequestId")
+                    .HasName("pk_ai_usage");
+
+                b.HasIndex("Month")
+                    .HasDatabaseName("ix_ai_usage_month");
+
+                b.HasIndex("Bucket", "Day", "Kind")
+                    .HasDatabaseName("ix_ai_usage_bucket_day_kind");
+
+                b.ToTable("ai_usage", "admin", t =>
+                    {
+                        t.HasCheckConstraint("ck_ai_usage_status", "status in ('reserved', 'settled', 'released')");
                     });
             });
 
@@ -171,6 +251,105 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_credential");
 
                 b.ToTable("credential", "admin");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Admin.NarrationRecordRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CacheKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("cache_key");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("DataVersion")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("data_version");
+
+                b.Property<double>("EvidenceCoverage")
+                    .HasColumnType("double precision")
+                    .HasColumnName("evidence_coverage");
+
+                b.Property<string>("InputHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("input_hash");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("input_tokens");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("language");
+
+                b.Property<long>("LatencyMs")
+                    .HasColumnType("bigint")
+                    .HasColumnName("latency_ms");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("model");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("output_tokens");
+
+                b.Property<string>("PromptVersion")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("prompt_version");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Segments")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("segments");
+
+                b.Property<int>("SegmentsDropped")
+                    .HasColumnType("integer")
+                    .HasColumnName("segments_dropped");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_narration_record");
+
+                b.HasIndex("CacheKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_narration_record_cache_key");
+
+                b.ToTable("narration_record", "narration");
             });
 #pragma warning restore 612, 618
     }

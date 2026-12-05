@@ -44,6 +44,8 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
         var current = await CurrentAsync(cancellationToken).ConfigureAwait(false);
         if (current.Version != expectedVersion) return new SettingsUpdate.Conflict(current);
 
+        // No price table in the update means "keep the stored one" (forms that do not show prices cannot wipe them).
+        proposed = proposed with { Prices = proposed.Prices ?? current.Settings.PriceTable };
         var changes = AdminSettings.Diff(current.Settings, proposed);
         if (changes.Count == 0) return new SettingsUpdate.Unchanged(current);
 

@@ -71,6 +71,10 @@ sources last.
   in CI by the Testcontainers API tests with signed test tokens. A Keycloak service in CI is possible later if regressions show up.
 - **Settings and audit.** Settings are one versioned JSON row (`admin.setting`, optimistic concurrency → 409); audit rows are written per
   changed field. The price table per model moves to slice 2.3, where the cost cap is enforced; it is not entered before anything uses it.
+- **Slice 2.3 in two parts** (2026-12-05). The backend comes first (2.3a): grounding, limits, ledger, cache, both adapters and the SSE
+  endpoint `GET /narration/path?from&to&types&maxHops` (the same query as `/paths`; ADR 0007 amendment). Then the web tier (2.3b): the
+  narration panel next to the route, a BFF proxy for the stream, the price table on the admin screen, and the live first-segment measurement.
+  The `.env` bootstrap credential above was not needed: the admin screen (2.2b) existed before the first model call.
 - **Undated relations under the time slider** are kept and marked "date unknown" (hiding them would empty King's X); this is a rule with a
   version (`time-filter-v1`).
 
@@ -79,7 +83,9 @@ sources last.
 - Bidirectional BFS with SQL frontier batches meets p95 < 1.5 s on the full dump (ADR 0002 assumption; the derived-edge supernodes are the
   risk). Fallback: an in-memory adjacency snapshot per data version (~2.2 M directed edges).
 - Keycloak 26.8 in Compose can be the admin's OIDC provider locally without extra infrastructure (realm import at start-up).
-- The official `Anthropic` NuGet package supports .NET 11 and streaming structured output (ADR 0007 §2; fallback: `HttpClient`).
+- ~~The official `Anthropic` NuGet package supports .NET 11 and streaming structured output~~ — confirmed in slice 2.3a: 13.17.0
+  (net9.0 assets) runs on .NET 11 and streams `output_config.format` JSON; checked with adapter tests on an HTTP stub, a live call follows
+  in 2.3b.
 
 ## Known limitations going in
 

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+using Sonstellation.Domain.Narration;
+
 namespace Sonstellation.Domain.Admin;
 
 /// <summary>FR-110 / ADR 0009: external services whose credential an admin enters on the settings screen (write-only).</summary>
@@ -75,8 +77,8 @@ public static class AdminWireNames
 }
 
 /// <summary>
-/// FR-110 / D-07: the settings an admin changes at run time. Prices per model (for the cost cap) join with the narration slice, where the cap
-/// is enforced.
+/// FR-110 / D-07: the settings an admin changes at run time. <see cref="Prices"/> is the price table the cost cap is computed with
+/// (NFR-08); null means "the defaults" (and, in an update, "keep the stored table").
 /// </summary>
 public sealed partial record AdminSettings(
     AiProvider Provider,
@@ -85,11 +87,30 @@ public sealed partial record AdminSettings(
     string? OpenAiCompatibleBaseUrl,
     decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
-    int QueriesPerUserPerDay)
+    int QueriesPerUserPerDay,
+    IReadOnlyList<ModelPrice>? Prices = null)
 {
     public const int MaxModelLength = 100;
     public const decimal MaxMonthlyCapEur = 10_000m;
     public const int MaxDailyQuota = 10_000;
+    public const int MaxPrices = 20;
+    public const decimal MaxPricePerMillion = 1_000m;
+
+    /// <summary>
+    /// Starting prices for the D-09 models in € per million tokens (input / output), taken over 1:1 from Anthropic's dollar list price
+    /// (2026-12-05): an approximation the admin keeps current. A model without a price is never called (fail closed).
+    /// </summary>
+    public static readonly IReadOnlyList<ModelPrice> DefaultPrices =
+    [
+        new("claude-haiku-5-5", 0.10m, 0.50m),
+        new("claude-sonnet-5-5", 2.00m, 10.00m),
+    ];
+
+    /// <summary>The price table in effect, ordered by model name.</summary>
+    public IReadOnlyList<ModelPrice> PriceTable => [.. (Prices ?? DefaultPrices).OrderBy(p => p.Model, StringComparer.Ordinal)];
+
+    /// <summary>The price of a model, or null when the admin has not entered one.</summary>
+    public ModelPrice? PriceFor(string model) => PriceTable.FirstOrDefault(p => string.Equals(p.Model, model, StringComparison.Ordinal));
 
     /// <summary>D-07 defaults (€25/month, 50 narrations and 20 NL queries per user per day) and D-09 models.</summary>
     public static readonly AdminSettings Defaults = new(AiProvider.Anthropic, "claude-sonnet-5-5", "claude-haiku-5-5", null, 25m, 50, 20);
@@ -104,6 +125,7 @@ public sealed partial record AdminSettings(
         public const string MonthlyCapEur = "monthlyCapEur";
         public const string NarrationsPerUserPerDay = "narrationsPerUserPerDay";
         public const string QueriesPerUserPerDay = "queriesPerUserPerDay";
+        public const string Prices = "prices";
     }
 
     /// <summary>Every rule broken, field by field in the fixed order (empty when valid).</summary>
@@ -140,6 +162,12 @@ public sealed partial record AdminSettings(
             errors.Add((Fields.QueriesPerUserPerDay, $"Between 0 and {MaxDailyQuota}."));
         }
 
+        if (!PricesValid(PriceTable))
+        {
+            errors.Add((Fields.Prices,
+                $"At most {MaxPrices} distinct models (letters, digits and . _ : / -), each price between 0 and {MaxPricePerMillion.ToString(CultureInfo.InvariantCulture)} with at most four decimals."));
+        }
+
         return errors;
     }
 
@@ -161,8 +189,25 @@ public sealed partial record AdminSettings(
         Add(Fields.MonthlyCapEur, Money(before.MonthlyCapEur), Money(after.MonthlyCapEur));
         Add(Fields.NarrationsPerUserPerDay, Count(before.NarrationsPerUserPerDay), Count(after.NarrationsPerUserPerDay));
         Add(Fields.QueriesPerUserPerDay, Count(before.QueriesPerUserPerDay), Count(after.QueriesPerUserPerDay));
+        Add(Fields.Prices, PriceText(before.PriceTable), PriceText(after.PriceTable));
         return changes;
     }
+
+    /// <summary>The price table as one invariant line, e.g. "claude-haiku-5-5 0.1/0.5; claude-sonnet-5-5 2/10" (audit).</summary>
+    public static string PriceText(IReadOnlyList<ModelPrice> prices)
+    {
+        ArgumentNullException.ThrowIfNull(prices);
+        return string.Join("; ", prices.Select(p =>
+            $"{p.Model} {p.InputEurPerMillion.ToString("0.####", CultureInfo.InvariantCulture)}/{p.OutputEurPerMillion.ToString("0.####", CultureInfo.InvariantCulture)}"));
+    }
+
+    private static bool PricesValid(IReadOnlyList<ModelPrice> prices) =>
+        prices.Count <= MaxPrices
+        && prices.Select(p => p.Model).Distinct(StringComparer.Ordinal).Count() == prices.Count
+        && prices.All(p => !string.IsNullOrEmpty(p.Model) && p.Model.Length <= MaxModelLength && ModelPattern().IsMatch(p.Model)
+            && IsPrice(p.InputEurPerMillion) && IsPrice(p.OutputEurPerMillion));
+
+    private static bool IsPrice(decimal value) => value >= 0 && value <= MaxPricePerMillion && decimal.Round(value, 4) == value;
 
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 
