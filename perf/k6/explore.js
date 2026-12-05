@@ -1,4 +1,6 @@
-// NFR-01 load profile for the Phase 1 gate: search and neighbourhood p95 against the local full-dump catalog.
+// NFR-01 load profile for the Phase 1 gate: search, neighbourhood and artist detail p95 against the local full-dump catalog.
+// The API must run with RateLimiting__PermitPerMinutePerIp raised (e.g. 100000000): all k6 traffic comes from one IP and the public
+// limit (300/min/IP) would turn the run into a 429 benchmark.
 // Run (from repo root): docker run --rm -v "$PWD/perf/k6:/k6" -w /k6 -e API=http://host.docker.internal:8080 grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run explore.js  (k6 v2.4.0)
 // Warm = the same requests repeat (OS/DB caches hot); cold = first touch of artists not requested before in this run.
 import http from "k6/http";
@@ -12,10 +14,12 @@ export const options = {
   scenarios: {
     search: { executor: "constant-vus", vus: 4, duration: "60s", exec: "search" },
     neighborhood: { executor: "constant-vus", vus: 4, duration: "60s", exec: "neighborhood" },
+    artist: { executor: "constant-vus", vus: 4, duration: "60s", exec: "artist" },
   },
   thresholds: {
     "http_req_duration{scenario:search}": ["p(95)<200"],
     "http_req_duration{scenario:neighborhood}": ["p(95)<200"],
+    "http_req_duration{scenario:artist}": ["p(95)<200"],
     http_req_failed: ["rate<0.01"],
   },
 };
@@ -32,4 +36,13 @@ export function neighborhood() {
   const mbid = seeds[Math.floor(Math.random() * seeds.length)];
   const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood`, { tags: { name: "neighborhood" } });
   check(r, { "neighborhood 200": (x) => x.status === 200 });
+}
+
+// Artist detail (FR-040 side panel incl. discography). Various Artists (~300 k release groups) is the worst case and always in the mix.
+const VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377";
+
+export function artist() {
+  const mbid = Math.random() < 0.1 ? VARIOUS_ARTISTS : seeds[Math.floor(Math.random() * seeds.length)];
+  const r = http.get(`${API}/api/v1/artists/${mbid}`, { tags: { name: "artist" } });
+  check(r, { "artist 200": (x) => x.status === 200 });
 }
