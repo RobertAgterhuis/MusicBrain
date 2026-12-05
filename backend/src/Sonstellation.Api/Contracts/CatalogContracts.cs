@@ -95,11 +95,10 @@ public sealed record PathResponse(
     string RuleVersion,
     string DataVersion);
 
-/// <summary>
-/// FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome: found (target and distance set), isolated (nothing at
-/// distance 2–4 over the relation types) or budget_exceeded (the search ran out of time; try again). Candidates: how many artists the seed
-/// chose among, before the less-explored half was taken.
-/// </summary>
+// Outcome: found (target and distance set), isolated (nothing at distance 2–4 over the relation types) or budget_exceeded (out of time; try
+// again). Candidates: how many artists the seed chose among, before the less-explored half was taken. One-line summary: a multi-line one
+// carries the platform's line endings into contracts/openapi.json (CI drift).
+/// <summary>FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded.</summary>
 public sealed record SurpriseResponse(
     Guid From,
     long Seed,

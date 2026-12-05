@@ -268,4 +268,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       0 errors; other scenarios unchanged). Isolated test artist: Tôle-Ache (no relations).
     - Verified: .NET Domain 291, Application 147, Architecture 8, Integration 232; Vitest 168; Playwright + axe 45 passed, 5 skipped
       (surprise spec twice in a row); eval check exit 0; oasdiff exit 0.
+    - Keep XML `<summary>` of contract records and endpoints on **one line**: a multi-line summary puts the platform's line endings into
+      `contracts/openapi.json` and CI fails on drift (hit in 2.5 and again here). Check: no `
+` in the generated file.
 

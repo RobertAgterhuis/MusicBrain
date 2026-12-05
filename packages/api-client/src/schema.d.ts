@@ -601,11 +601,7 @@ export interface components {
             hits: components["schemas"]["SearchHitDto"][];
             dataVersion: string;
         };
-        /**
-         * @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome: found (target and distance set), isolated (nothing at
-         *     distance 2–4 over the relation types) or budget_exceeded (the search ran out of time; try again). Candidates: how many artists the seed
-         *     chose among, before the less-explored half was taken.
-         */
+        /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded. */
         SurpriseResponse: {
             /** Format: uuid */
             from: string;
