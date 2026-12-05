@@ -231,3 +231,22 @@ holds; a separate anonymous budget and Keycloak registration rules are Phase 3 w
 - AI-03's read-only database role for narration is not separate: the API uses one connection string (as since slice 1.5).
 - The live first-segment latency (D-21: p95 < 3 s) is measured in slice 2.3b, with the narration panel and a real key.
 
+## Amendment (2026-12-05, slice 2.3b): narration in the web tier
+
+**Decisions:**
+
+- The browser reads the stream through a same-origin BFF route `GET /api/narration/path?from&to&types` (CSP `connect-src 'self'`). The
+  route rebuilds the query from validated parts, forwards the signed-in visitor's token (per-user quota) or only the proxy-vouched client
+  address (anonymous bucket), and passes the API's events through untouched with `Cache-Control: no-store, no-transform` (Next's response
+  compression would otherwise hold the stream until it ends). Leaving the page aborts the upstream call, so the API settles the ledger.
+- A cross-site request (`Sec-Fetch-Site` `same-site` or `cross-site`) is refused with 403: a paid call starts only from this site's pages.
+- The panel starts nothing by itself, reads the stream with `fetch()` (no automatic reconnect), shows text as text only, and links every part
+  to the steps it rests on (`#step-n`). Errors are shown per code, with a retry only where trying again can help.
+- The admin screen edits the price table (euro per million tokens); the form always sends the whole table, so emptying a row removes it.
+
+**Known limitations:**
+
+- The live first-segment p95 (D-21: < 3 s) needs a real key entered on the admin screen; see the CLAUDE.md working note of this slice.
+- Locally, the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised on the API: every page and BFF call arrives from 127.0.0.1
+  and two runs in a minute pass the default 300 per minute.
+

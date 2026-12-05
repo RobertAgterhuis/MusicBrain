@@ -64,6 +64,40 @@ test("an invalid value is marked on its field and nothing is saved", async ({ pa
   await expectNoSeriousA11yViolations(page);
 });
 
+test("the price table lists a price per model; a broken row is marked, a new model is added and removed again (NFR-08)", async ({
+  page,
+}) => {
+  await signIn(page, ADMIN);
+  const table = page.getByTestId("price-table");
+  await expect(table.getByRole("textbox", { name: "Model, row 1" })).toHaveValue(/claude-/);
+  const rows = await table.getByRole("textbox", { name: /^Model, row/ }).count();
+  const spare = rows - 1;
+  await table.getByRole("textbox", { name: `Model, row ${spare}` }).fill("e2e-model");
+  await table.getByRole("textbox", { name: `Input price, row ${spare}` }).fill("abc");
+  await table.getByRole("textbox", { name: `Output price, row ${spare}` }).fill("1");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByTestId("settings-status")).toHaveText("Check the marked fields.");
+  await expect(table.getByRole("textbox", { name: `Input price, row ${spare}` })).toHaveAttribute("aria-invalid", "true");
+  await expect(table.getByRole("textbox", { name: `Model, row ${spare}` })).toHaveValue("e2e-model");
+  await expectNoSeriousA11yViolations(page);
+
+  await table.getByRole("textbox", { name: `Input price, row ${spare}` }).fill("0,25");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText("prices");
+  await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText("e2e-model");
+
+  await page.reload();
+  const row = page
+    .getByTestId("price-table")
+    .getByRole("row")
+    .filter({ has: page.locator('input[value="e2e-model"]') });
+  for (const box of await row.getByRole("textbox").all()) await box.fill("");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(page.locator('input[value="e2e-model"]')).toHaveCount(0);
+});
+
 test("a stale form gets a conflict instead of overwriting someone else's change (409)", async ({ page, context }) => {
   await signIn(page, ADMIN);
   const other = await context.newPage();

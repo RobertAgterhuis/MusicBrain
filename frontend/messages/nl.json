@@ -229,7 +229,30 @@
     "derivedNote": "afgeleid",
     "unknownArtist": "Die artiest staat niet in de huidige data.",
     "viaOn": "aan",
-    "viaOff": "uit"
+    "viaOff": "uit",
+    "narration": {
+      "title": "Het verhaal van deze route",
+      "disclaimer": "Verteld door een AI-model op basis van de stappen met bronnen hieronder. Elk deel noemt de stappen waarop het steunt; delen die niet aan een stap te koppelen zijn, worden weggelaten. Het kan nog steeds fout zijn — de stappen zijn de bron.",
+      "start": "Vertel het verhaal",
+      "thinking": "De route wordt gelezen…",
+      "writing": "Bezig met schrijven…",
+      "stop": "Stop",
+      "retry": "Opnieuw proberen",
+      "cached": "Eerder verteld",
+      "basedOn": "Gebaseerd op",
+      "step": "stap {index}",
+      "dropped": "{count, plural, one {# deel weggelaten: het was niet aan een stap te koppelen.} other {# delen weggelaten: ze waren niet aan een stap te koppelen.}}",
+      "allGrounded": "Elk deel is aan een stap gekoppeld.",
+      "model": "model {model}",
+      "errors": {
+        "quota_exceeded": "Het aantal verhalen voor vandaag is op. Eerder vertelde routes blijven beschikbaar.",
+        "global_cap_reached": "Verhalen vertellen staat stil: het AI-budget van deze maand is op. Eerder vertelde routes blijven beschikbaar.",
+        "provider_unavailable": "Het AI-model was niet bereikbaar. Probeer het zo opnieuw.",
+        "validation_failed": "Het AI-antwoord was niet aan de bronnen van de route te koppelen en wordt daarom niet getoond.",
+        "path_not_found": "Er is geen route om te vertellen.",
+        "network": "Het verhaal stopte voordat het af was."
+      }
+    }
   },
   "admin": {
     "metaTitle": "Instellingen — Sonstellation",
@@ -277,6 +300,17 @@
         "monthlyCapEur": "Een bedrag van 0 tot 10.000 met hoogstens twee decimalen.",
         "narrationsPerUserPerDay": "Een geheel getal van 0 tot 10.000.",
         "queriesPerUserPerDay": "Een geheel getal van 0 tot 10.000."
+      },
+      "prices": {
+        "title": "Prijzen (euro per miljoen tokens)",
+        "hint": "Het maandbudget wordt met deze prijzen berekend. Een model zonder prijs wordt nooit aangeroepen. Maak een rij leeg om hem te verwijderen.",
+        "model": "Model",
+        "input": "Invoer",
+        "output": "Uitvoer",
+        "modelRow": "Model, rij {row}",
+        "inputRow": "Invoerprijs, rij {row}",
+        "outputRow": "Uitvoerprijs, rij {row}",
+        "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
       }
     },
     "credentials": {

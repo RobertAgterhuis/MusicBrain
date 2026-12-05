@@ -1,12 +1,13 @@
 // Path page (FR-050, FR-051, FR-070; design screen 04): pick a start and a destination, choose which relation types the route may
 // travel over, and see the shortest route — in the sky, left to right, and as an ordered, sourced list. Server-rendered from the URL
-// alone, so the same URL gives the same route (the API is deterministic, NFR-02). Narration (FR-052) joins in slice 2.3.
+// alone, so the same URL gives the same route (the API is deterministic, NFR-02). The narration panel (FR-052) tells the route on request.
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Dots } from "@/components/Dots";
 import { PathSky } from "@/components/path/PathSky";
+import { NarrationPanel } from "@/components/path/NarrationPanel";
 import { PathPicker } from "@/components/path/PathPicker";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
@@ -136,14 +137,21 @@ export default async function PathPage({ params, searchParams }: { params: Param
             </p>
           </section>
         ) : (
-          <Route path={path} fromName={fromName!} toName={toName!} />
+          <Route path={path} fromName={fromName!} toName={toName!} query={narrationQueryOf(view)} />
         )}
       </main>
     </div>
   );
 }
 
-async function Route({ path, fromName, toName }: { path: PathResponse | null; fromName: string; toName: string }) {
+/** The narration asks for exactly the route on screen: same ends, same allowed relation types. */
+function narrationQueryOf(view: PathViewState): string {
+  const q = new URLSearchParams({ from: view.from!, to: view.to! });
+  if (view.via.length < PATH_TYPES.length) q.set("types", view.via.join(","));
+  return q.toString();
+}
+
+async function Route({ path, fromName, toName, query }: { path: PathResponse | null; fromName: string; toName: string; query: string }) {
   const t = await getTranslations("path");
   return (
     <>
@@ -169,12 +177,12 @@ async function Route({ path, fromName, toName }: { path: PathResponse | null; fr
           </p>
         )}
       </section>
-      {path?.outcome === "found" ? <Found path={path} fromName={fromName} toName={toName} /> : null}
+      {path?.outcome === "found" ? <Found path={path} fromName={fromName} toName={toName} query={query} /> : null}
     </>
   );
 }
 
-async function Found({ path, fromName, toName }: { path: PathResponse; fromName: string; toName: string }) {
+async function Found({ path, fromName, toName, query }: { path: PathResponse; fromName: string; toName: string; query: string }) {
   const t = await getTranslations("path");
   const tr = await getTranslations("relations");
   const tp = await getTranslations("period");
@@ -202,7 +210,7 @@ async function Found({ path, fromName, toName }: { path: PathResponse; fromName:
             const conf = confidenceDisplay(r.confidence);
             const period = formatPeriodDetail(locale, r.period, words);
             return (
-              <li key={r.id} className="rounded-card glass p-4">
+              <li key={r.id} id={`step-${i + 1}`} className="scroll-mt-6 rounded-card glass p-4">
                 <p className="text-caption text-text-muted tabular">
                   {t("step", { index: i + 1 })} · {tr(`type.${knownType(r.type)}`)}
                   {r.derived ? <span className="ml-2 rounded-chip border border-glass-border px-1.5">{t("derivedNote")}</span> : null}
@@ -227,6 +235,7 @@ async function Found({ path, fromName, toName }: { path: PathResponse; fromName:
         </ol>
         <p className="mt-4 text-caption text-text-muted">{t("ruleNote", { rule: path.ruleVersion, version: path.dataVersion })}</p>
       </section>
+      <NarrationPanel key={query} query={query} steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))} />
     </>
   );
 }

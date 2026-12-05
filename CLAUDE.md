@@ -11,7 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3a (narration backend) done; 2.3b (narration panel, price table on the admin screen, live measurement) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3 (narration backend + panel) done, except the live
+   first-segment measurement (needs the user's Anthropic key on the admin screen); 2.4 (evals) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -202,4 +203,15 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 240, Application 116, Architecture 8, Integration 190 (adapters on HTTP stubs, SSE end to end with a fake model,
       concurrent ledger on Testcontainers); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff green; Vitest 88; no pending
       model changes.
+22. 2026-12-05 — **Slice 2.3b narration in the web tier (FR-052, FR-110, NFR-08; ADR 0007 amendment 2.3b).**
+    - BFF `GET /api/narration/path` (validated query rebuilt, token or vouched client IP forwarded, stream passed through with
+      `no-store, no-transform`, cross-site `Sec-Fetch-Site` refused); `lib/narration.ts` (query check, incremental SSE reader, event guard).
+    - `NarrationPanel` on the path page: starts only on request (Claude), `fetch()` streaming (no auto-reconnect), parts linked to `#step-n`,
+      error per code with retry where useful, cached badge, `data-first-segment-ms` for measurement. en/nl.
+    - Admin screen: price table (euro per million tokens, two spare rows, emptied row removed, field error on the table).
+    - Local setup found: `.env` lacked `Authentication__Authority`/`Audience` (admin e2e signed in but every API call 401) — added (not
+      secrets); the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised locally (all calls from 127.0.0.1).
+    - Verified: Vitest 125; Playwright + axe 33 passed, 4 skipped, twice in a row (incl. narration without a key → `provider_unavailable`
+      with retry, price table journey with a real Keycloak sign-in). `e2e/narration-bench.spec.ts` (NARRATION_BENCH=1) measures the live
+      first segment once a key is set — **not yet run**.
 

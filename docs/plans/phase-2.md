@@ -75,6 +75,9 @@ sources last.
   endpoint `GET /narration/path?from&to&types&maxHops` (the same query as `/paths`; ADR 0007 amendment). Then the web tier (2.3b): the
   narration panel next to the route, a BFF proxy for the stream, the price table on the admin screen, and the live first-segment measurement.
   The `.env` bootstrap credential above was not needed: the admin screen (2.2b) existed before the first model call.
+- **Narration starts only on request** (2.3b, Claude). The panel calls nothing until the visitor presses "Tell the story": every new
+  narration costs money, and most visitors look at the route first. The stream is read with `fetch()`, not `EventSource`, which reconnects
+  by itself after the stream ends and would narrate (and pay) again. The BFF refuses cross-site starts (`Sec-Fetch-Site`).
 - **Undated relations under the time slider** are kept and marked "date unknown" (hiding them would empty King's X); this is a rule with a
   version (`time-filter-v1`).
 

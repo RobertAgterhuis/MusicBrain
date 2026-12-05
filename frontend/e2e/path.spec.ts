@@ -71,3 +71,48 @@ test("the path page has no serious accessibility violations, in English and Dutc
     await expectNoSeriousA11yViolations(page);
   }
 });
+
+test("the route is narrated only on request, every part tied to a step (FR-052, AI-07, NFR-08)", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/narration/")) calls.push(r.url());
+  });
+  await page.goto(demo);
+  const panel = page.getByTestId("narration");
+  await expect(panel).toHaveAttribute("data-phase", "idle");
+  expect(calls).toHaveLength(0);
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByTestId("narrate").click();
+  // Without a key (CI) the story fails calmly with a retry; with a key (locally, after the admin screen) it ends with grounded parts.
+  await expect(panel).toHaveAttribute("data-phase", /^(done|failed)$/, { timeout: 60_000 });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toContain(`from=${BO_DIDDLEY}`);
+  if ((await panel.getAttribute("data-phase")) === "failed") {
+    await expect(page.getByTestId("narration-error")).toHaveAttribute(
+      "data-code",
+      /^(provider_unavailable|global_cap_reached|quota_exceeded)$/,
+    );
+    if ((await page.getByTestId("narration-error").getAttribute("data-code")) === "provider_unavailable") {
+      await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+    }
+  } else {
+    const parts = page.getByTestId("narration-segments").getByRole("listitem");
+    expect(await parts.count()).toBeGreaterThan(0);
+    for (const part of await parts.all()) {
+      await expect(part.getByRole("link", { name: /step \d/ }).first()).toHaveAttribute("href", /^#step-[1-4]$/);
+    }
+  }
+
+  await expectNoSeriousA11yViolations(page);
+});
+
+test("a new route selection starts a new, idle narration (FR-052)", async ({ page }) => {
+  await page.goto(demo);
+  await page.getByTestId("via-influenced_by").click();
+  await expect(page).toHaveURL(/via=/);
+  await expect(page.getByTestId("narration").or(page.getByTestId("route-outcome"))).toBeVisible();
+  if ((await page.getByTestId("narration").count()) > 0) {
+    await expect(page.getByTestId("narration")).toHaveAttribute("data-phase", "idle");
+  }
+});

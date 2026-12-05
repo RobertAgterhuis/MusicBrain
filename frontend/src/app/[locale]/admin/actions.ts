@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { isCredentialKind } from "@/lib/admin-kinds";
+import { decimal, priceRows, type PriceRow } from "@/lib/admin-prices";
 import { adminApi } from "@/lib/admin-server";
 import { accessToken, authEnv, needsRefresh, readSession, refreshOrKeep, writeSession } from "@/lib/auth/session";
 import { clientIpHeader } from "@/lib/client-ip";
@@ -15,6 +16,7 @@ export type SettingsState = {
   keyCleared?: boolean;
   /** The values as submitted, after a refused save: React resets the form after an action, and the form shows these again. */
   values?: Record<string, string>;
+  prices?: PriceRow[];
 };
 
 const SETTING_FIELDS = [
@@ -61,6 +63,7 @@ function number(form: FormData, name: string): number {
 export async function saveSettings(_previous: SettingsState, form: FormData): Promise<SettingsState> {
   const bearer = await token();
   if (!bearer) return { status: "signedOut" };
+  const rows = priceRows(form);
   const body = {
     provider: text(form, "provider"),
     narrationModel: text(form, "narrationModel"),
@@ -70,12 +73,17 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
     narrationsPerUserPerDay: number(form, "narrationsPerUserPerDay"),
     queriesPerUserPerDay: number(form, "queriesPerUserPerDay"),
     version: Number(text(form, "version")),
+    // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
+    prices: rows.map((r) => ({ model: r.model, inputEurPerMillion: decimal(r.input), outputEurPerMillion: decimal(r.output) })),
   };
   const local = Object.entries(body)
     .filter(([k, v]) => typeof v === "number" && Number.isNaN(v) && k !== "version")
     .map(([k]) => k);
+  if (body.prices.some((p) => p.model === "" || Number.isNaN(p.inputEurPerMillion) || Number.isNaN(p.outputEurPerMillion))) {
+    local.push("prices");
+  }
   const values = Object.fromEntries(SETTING_FIELDS.map((f) => [f, text(form, f).slice(0, 500)]));
-  if (local.length > 0) return { status: "invalid", fields: local, values };
+  if (local.length > 0) return { status: "invalid", fields: local, values, prices: rows };
 
   const before = await (await api(bearer)).GET("/api/v1/admin/credentials");
   const { data, error, response } = await (await api(bearer)).PUT("/api/v1/admin/settings", { body });
@@ -93,6 +101,7 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
         status: "invalid",
         fields: Object.keys((error as { errors?: Record<string, unknown> } | undefined)?.errors ?? {}),
         values,
+        prices: rows,
       };
     case 409:
       return { status: "conflict" };

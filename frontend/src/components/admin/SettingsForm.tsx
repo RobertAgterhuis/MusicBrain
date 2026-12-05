@@ -5,6 +5,10 @@ import { useActionState, useId } from "react";
 import { useTranslations } from "next-intl";
 import { saveSettings, type SettingsState } from "@/app/[locale]/admin/actions";
 import type { AdminSettings } from "@/lib/admin-server";
+import type { PriceRow } from "@/lib/admin-prices";
+
+/** Empty rows shown under the stored prices, for adding a model. */
+const SPARE_ROWS = 2;
 
 const FIELDS = [
   { name: "narrationModel", label: "narrationModel", type: "text" },
@@ -86,6 +90,18 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
           </label>
         );
       })}
+      <PriceTable
+        rows={
+          state.prices ??
+          settings.prices.map((p) => ({
+            model: p.model,
+            input: String(p.inputEurPerMillion),
+            output: String(p.outputEurPerMillion),
+          }))
+        }
+        invalid={invalid.has("prices")}
+        errorId={`${id}-prices-error`}
+      />
       <div className="flex flex-wrap items-center gap-4 md:col-span-2">
         <button
           type="submit"
@@ -99,5 +115,83 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
         </p>
       </div>
     </form>
+  );
+}
+
+/**
+ * NFR-08 price table (euro per million tokens). A model without a price is never called, so the monthly cap always has a number to work
+ * with. A row emptied completely is removed on save. Plain inputs with repeated names: the server action reads them as parallel lists.
+ */
+function PriceTable({ rows, invalid, errorId }: { rows: readonly PriceRow[]; invalid: boolean; errorId: string }) {
+  const t = useTranslations("admin.settings.prices");
+  const all = [...rows, ...Array.from({ length: SPARE_ROWS }, () => ({ model: "", input: "", output: "" }))];
+  const cell =
+    "w-full rounded-card border border-glass-border bg-sky-800/80 px-2 py-1.5 text-small text-text-primary tabular aria-[invalid=true]:border-state-danger";
+  return (
+    <fieldset className="md:col-span-2" aria-describedby={invalid ? `${errorId} ${errorId}-hint` : `${errorId}-hint`}>
+      <legend className="text-small text-text-secondary">{t("title")}</legend>
+      <p id={`${errorId}-hint`} className="mt-1 text-caption text-text-muted">
+        {t("hint")}
+      </p>
+      <table className="mt-2 w-full max-w-2xl text-left" data-testid="price-table">
+        <thead>
+          <tr className="text-caption text-text-muted">
+            <th scope="col" className="pb-1 pr-2 font-normal">
+              {t("model")}
+            </th>
+            <th scope="col" className="pb-1 pr-2 font-normal">
+              {t("input")}
+            </th>
+            <th scope="col" className="pb-1 font-normal">
+              {t("output")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {all.map((r, i) => (
+            <tr key={`${i}-${r.model}`}>
+              <td className="pb-2 pr-2">
+                <input
+                  name="priceModel"
+                  defaultValue={r.model}
+                  aria-label={t("modelRow", { row: i + 1 })}
+                  aria-invalid={invalid}
+                  className={cell}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </td>
+              <td className="pb-2 pr-2">
+                <input
+                  name="priceInput"
+                  defaultValue={r.input}
+                  inputMode="decimal"
+                  aria-label={t("inputRow", { row: i + 1 })}
+                  aria-invalid={invalid}
+                  className={cell}
+                  autoComplete="off"
+                />
+              </td>
+              <td className="pb-2">
+                <input
+                  name="priceOutput"
+                  defaultValue={r.output}
+                  inputMode="decimal"
+                  aria-label={t("outputRow", { row: i + 1 })}
+                  aria-invalid={invalid}
+                  className={cell}
+                  autoComplete="off"
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {invalid ? (
+        <span id={errorId} className="mt-1 block text-caption text-state-danger">
+          {t("error")}
+        </span>
+      ) : null}
+    </fieldset>
   );
 }

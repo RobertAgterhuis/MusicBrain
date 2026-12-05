@@ -229,7 +229,30 @@
     "derivedNote": "derived",
     "unknownArtist": "That artist is not in the current data.",
     "viaOn": "on",
-    "viaOff": "off"
+    "viaOff": "off",
+    "narration": {
+      "title": "The story of this route",
+      "disclaimer": "Told by an AI model from the sourced steps below. Every part names the steps it rests on; parts that cannot be tied to a step are left out. It can still be wrong — the steps are the record.",
+      "start": "Tell the story",
+      "thinking": "Reading the route…",
+      "writing": "Writing…",
+      "stop": "Stop",
+      "retry": "Try again",
+      "cached": "Told before",
+      "basedOn": "Based on",
+      "step": "step {index}",
+      "dropped": "{count, plural, one {# part left out: it could not be tied to a step.} other {# parts left out: they could not be tied to a step.}}",
+      "allGrounded": "Every part is tied to a step.",
+      "model": "model {model}",
+      "errors": {
+        "quota_exceeded": "Today's number of stories is used up. Routes told before are still available.",
+        "global_cap_reached": "Story-telling is paused: this month's AI budget is used up. Routes told before are still available.",
+        "provider_unavailable": "The AI model could not be reached. Try again in a moment.",
+        "validation_failed": "The AI answer could not be tied to the route's sources, so it is not shown.",
+        "path_not_found": "There is no route to tell.",
+        "network": "The story stopped before it was finished."
+      }
+    }
   },
   "admin": {
     "metaTitle": "Settings — Sonstellation",
@@ -277,6 +300,17 @@
         "monthlyCapEur": "An amount from 0 to 10,000 with at most two decimals.",
         "narrationsPerUserPerDay": "A whole number from 0 to 10,000.",
         "queriesPerUserPerDay": "A whole number from 0 to 10,000."
+      },
+      "prices": {
+        "title": "Prices (euro per million tokens)",
+        "hint": "The monthly cap is counted with these prices. A model without a price is never called. Empty a row to remove it.",
+        "model": "Model",
+        "input": "Input",
+        "output": "Output",
+        "modelRow": "Model, row {row}",
+        "inputRow": "Input price, row {row}",
+        "outputRow": "Output price, row {row}",
+        "error": "Each row needs a model name (letters, digits and . _ : / -) and two prices from 0 to 1,000 with at most four decimals; at most 20 models, each once."
       }
     },
     "credentials": {
