@@ -1,5 +1,6 @@
 // Shareable view state (FR-070, ADR 0005 §5): the URL is the single source of truth. The centre artist lives in the path
-// (/[locale]/artist/{mbid}); the lens and the breadcrumb trail live in the query. Pure functions of the URL: same URL → same view.
+// (/[locale]/artist/{mbid}); the lens, the breadcrumb trail and the time-slider year live in the query. Pure functions of the URL: same
+// URL → same view.
 import { createLoader, createParser, createSerializer, parseAsStringLiteral } from "nuqs/server";
 import { fnv1a } from "@/sky/prng";
 
@@ -42,14 +43,31 @@ export const parseAsTrail = createParser<string[]>({
   eq: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
 });
 
+/** The API's accepted range for `at` (FR-030). */
+export const MIN_YEAR = 1000;
+export const MAX_YEAR = 2100;
+
+/** A year for the time slider (FR-030): digits only, inside the API's range; anything else means "all years". */
+export const parseAsYear = createParser<number>({
+  parse: (value) => {
+    if (!/^\d{4}$/.test(value)) return null;
+    const year = Number(value);
+    return year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
+  },
+  serialize: (year) => String(year),
+});
+
 export const artistViewParsers = {
   lens: parseAsStringLiteral(LENSES).withDefault(DEFAULT_LENS),
   trail: parseAsTrail.withDefault([]),
+  at: parseAsYear,
 };
 
 export interface ArtistViewState {
   lens: Lens;
   trail: string[];
+  /** The time-slider year, or null for all years. */
+  at: number | null;
 }
 
 /** Reads the view state from a URL, URLSearchParams or Next's `searchParams` record. */
@@ -57,10 +75,13 @@ export const loadArtistView = createLoader(artistViewParsers);
 
 const serialize = createSerializer(artistViewParsers, { clearOnDefault: true });
 
-/** Locale-less href of an artist page (pass it to next-intl's Link/router, which adds the locale). */
+/**
+ * Locale-less href of an artist page (pass it to next-intl's Link/router, which adds the locale). The year is kept only when given:
+ * switching the lens keeps it, travelling to another artist does not (their years differ; Claude's choice, slice 2.5).
+ */
 export function artistHref(mbid: string, state: Partial<ArtistViewState> = {}): string {
   const trail = state.trail && state.trail.length > 0 ? state.trail.slice(-MAX_TRAIL) : null;
-  return serialize(`/artist/${mbid}`, { lens: state.lens ?? null, trail });
+  return serialize(`/artist/${mbid}`, { lens: state.lens ?? null, trail, at: state.at ?? null });
 }
 
 /**

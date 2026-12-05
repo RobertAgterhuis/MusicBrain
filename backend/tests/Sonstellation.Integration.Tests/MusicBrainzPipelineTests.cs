@@ -84,6 +84,51 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         Assert.Equal(hashAfterFirst, await db.ScalarAsync<string>(CatalogHash));
     }
 
+    // FR-030, side-project-v2 (user decision 2026-12-05): a derived side project is dated from the first year a shared member had been in
+    // both groups, and has no year as soon as one shared member's start is unknown. Recomputed here in C# from the member_of facts.
+    [Fact]
+    public async Task Side_projects_are_dated_from_the_first_year_a_shared_member_was_in_both_groups()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        var members = new List<(Guid Person, Guid Group, int? Begin)>();
+        await using (var command = new NpgsqlCommand(
+            "SELECT r.from_id, r.to_id, r.begin_year FROM catalog.relation r JOIN catalog.artist g ON g.mbid = r.to_id AND g.kind = 'Group' WHERE r.type = 'member_of'",
+            connection))
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync()) members.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetInt16(2)));
+        }
+
+        var sides = new List<(Guid From, Guid To, int? Begin, bool Ended, string Version)>();
+        await using (var command = new NpgsqlCommand(
+            "SELECT from_id, to_id, begin_year, ended, evidence_rule_version FROM catalog.relation WHERE type = 'side_project' AND source = 'Derived'", connection))
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                sides.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetInt16(2), reader.GetBoolean(3), reader.GetString(4)));
+            }
+        }
+
+        Assert.NotEmpty(sides);
+        Assert.Contains(sides, s => s.Begin is not null);
+        Assert.Contains(sides, s => s.Begin is null);
+        foreach (var side in sides)
+        {
+            var pairs = (from a in members.Where(m => m.Group == side.From)
+                         from b in members.Where(m => m.Group == side.To && m.Person == a.Person)
+                         select a.Begin is { } x && b.Begin is { } y ? Math.Max(x, y) : (int?)null).ToList();
+            int? expected = pairs.All(p => p is not null) ? pairs.Min() : null;
+
+            Assert.Equal("v2", side.Version);
+            Assert.False(side.Ended);
+            Assert.Equal(expected, side.Begin);
+        }
+    }
+
     [Fact]
     public async Task Kings_x_has_its_three_members_from_musicbrainz()
     {

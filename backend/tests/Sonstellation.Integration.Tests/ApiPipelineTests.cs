@@ -1,3 +1,5 @@
+using Sonstellation.Domain.Common;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -27,7 +29,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Theory]
-    [InlineData("GET", "/api/v1/groups/" + KingsX + "/lineup", null, "FR-031")]
     [InlineData("GET", "/api/v1/surprise?from=" + KingsX + "&seed=1979", null, "FR-060")]
     [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
     [InlineData("GET", "/api/v1/me/maps", null, "FR-091")]
@@ -186,11 +187,63 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Contains("oldid=", bio.GetProperty("attribution").GetProperty("url").GetString(), StringComparison.Ordinal);
     }
 
+    private const string DreamTheater = "28503ab7-8bf2-4666-a7bd-2644bfc7cb1d";
+
+    [Fact]
+    public async Task The_lineup_lists_every_membership_in_order_fr_031()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/groups/{DreamTheater}/lineup", UriKind.Relative));
+
+        Assert.Equal("lineup-order-v1", body.GetProperty("orderRule").GetString());
+        var members = body.GetProperty("members").EnumerateArray().ToList();
+        Assert.True(members.Count >= 10);
+        var starts = members.Select(m => m.GetProperty("memberships").EnumerateArray()
+            .Select(r => r.GetProperty("period").GetProperty("begin").GetString()).Where(b => b is not null).Select(b => int.Parse(b![..4], CultureInfo.InvariantCulture))
+            .DefaultIfEmpty(int.MaxValue).Min()).ToList();
+        Assert.Equal(starts.Order(), starts);
+        Assert.All(members, m => Assert.All(m.GetProperty("memberships").EnumerateArray(), r =>
+        {
+            Assert.Equal("member_of", r.GetProperty("type").GetString());
+            Assert.Equal(DreamTheater, r.GetProperty("to").GetString());
+            Assert.Equal(m.GetProperty("member").GetProperty("mbid").GetString(), r.GetProperty("from").GetString());
+        }));
+    }
+
+    [Fact]
+    public async Task An_unknown_group_has_no_lineup() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(new Uri($"/api/v1/groups/{Unknown}/lineup", UriKind.Relative))).StatusCode);
+
+    [Fact]
+    public async Task The_time_slider_hides_only_relations_whose_dates_exclude_the_year_fr_030()
+    {
+        var all = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?types=member_of", UriKind.Relative));
+        var at = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?types=member_of&at=1999", UriKind.Relative));
+
+        Assert.Equal("time-filter-v1", at.GetProperty("timeRule").GetString());
+        Assert.Equal(1999, at.GetProperty("at").GetInt32());
+        // The range is the same for every year: it is the slider's scale.
+        Assert.Equal(all.GetProperty("years").GetRawText(), at.GetProperty("years").GetRawText());
+        Assert.True(all.GetProperty("years").GetProperty("first").GetInt32() <= 1986);
+        Assert.Empty(all.GetProperty("dateUnknownEdges").EnumerateArray());
+
+        var kept = at.GetProperty("edges").EnumerateArray().ToList();
+        Assert.True(kept.Count < all.GetProperty("edges").GetArrayLength());
+        Assert.All(kept, e => Assert.NotEqual(TimeStatus.Inactive, StatusOf(e, 1999)));
+        var unknown = at.GetProperty("dateUnknownEdges").EnumerateArray().Select(e => e.GetString()).ToHashSet();
+        Assert.All(kept, e => Assert.Equal(StatusOf(e, 1999) == TimeStatus.DateUnknown, unknown.Contains(e.GetProperty("id").GetString())));
+    }
+
+    private static TimeStatus StatusOf(JsonElement relation, int year)
+    {
+        var period = relation.GetProperty("period");
+        static PartialDate? Year(JsonElement v) => v.ValueKind == JsonValueKind.String ? new PartialDate(int.Parse(v.GetString()![..4], CultureInfo.InvariantCulture)) : null;
+        return new Period(Year(period.GetProperty("begin")), Year(period.GetProperty("end")), period.GetProperty("ended").GetBoolean()).StatusIn(year);
+    }
+
     [Fact]
     public async Task Influences_from_wikidata_appear_in_the_sound_lens()
     {
-        const string dreamTheater = "28503ab7-8bf2-4666-a7bd-2644bfc7cb1d";
-        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{dreamTheater}/neighborhood?lens=sound", UriKind.Relative));
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?lens=sound", UriKind.Relative));
 
         var edge = Assert.Single(body.GetProperty("edges").EnumerateArray());
         Assert.Equal("influenced_by", edge.GetProperty("type").GetString());

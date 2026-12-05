@@ -138,7 +138,8 @@
       "low": "laag",
       "label": "Betrouwbaarheid: {level}"
     },
-    "termsOfUse": "gebruiksvoorwaarden"
+    "termsOfUse": "gebruiksvoorwaarden",
+    "dateUnknown": "datum onbekend"
   },
   "sky": {
     "label": "Sterrenbeeld van {name}. Gebruik de pijltjestoetsen om tussen artiesten te bewegen, Enter om te reizen, Escape om te verlaten.",
@@ -351,5 +352,26 @@
       },
       "hidden": "waarde niet getoond"
     }
+  },
+  "time": {
+    "label": "Jaar",
+    "allYears": "Alle jaren",
+    "allYearsShort": "Alle",
+    "hint": "Schuif door de jaren: relaties waarvan de datums het jaar uitsluiten verdwijnen; ongedateerde blijven staan, gemarkeerd met „datum onbekend”.",
+    "joins": "{names} komt erbij",
+    "leaves": "{names} vertrekt",
+    "undatedKept": "{count, plural, one {# relatie zonder aantoonbare datum blijft staan, gemarkeerd} other {# relaties zonder aantoonbare datum blijven staan, gemarkeerd}}"
+  },
+  "lineup": {
+    "title": "Bezetting door de jaren",
+    "chartTitle": "{count, plural, one {# lid} other {# leden}} van {first} tot {last}",
+    "asTable": "Toon als tabel",
+    "member": "Lid",
+    "role": "Rol",
+    "period": "Periode",
+    "dateUnknown": "datum onbekend",
+    "noDates": "Nog geen enkel lidmaatschap heeft een bekend beginjaar.",
+    "undatedNote": "{count, plural, one {# lidmaatschap heeft geen bekend beginjaar; het staat alleen in de tabel.} other {# lidmaatschappen hebben geen bekend beginjaar; ze staan alleen in de tabel.}}",
+    "source": "Bron: MusicBrainz (CC0)"
   }
 }

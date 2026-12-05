@@ -33,6 +33,8 @@ export interface SkyEdge {
   license: string;
   confidence: number;
   derived: boolean;
+  /** FR-030: kept under the time slider although its dates cannot prove the year (time-filter-v1): drawn dimmed. */
+  dateUnknown?: boolean;
 }
 
 export interface SkyGraph {

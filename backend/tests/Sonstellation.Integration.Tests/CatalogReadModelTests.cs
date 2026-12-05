@@ -30,9 +30,54 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
         var second = await Graph.GetLineupAsync(KingsX, CancellationToken.None);
 
         Assert.Equal(3, first.Count);
-        Assert.All(first, r => Assert.Equal(RelationType.MemberOf, r.Type));
-        Assert.All(first, r => Assert.Equal(KingsX.Value, r.To.Id));
-        Assert.Equal(first.Select(r => r.Id), second.Select(r => r.Id));
+        var relations = first.SelectMany(m => m.Memberships).ToList();
+        Assert.All(relations, r => Assert.Equal(RelationType.MemberOf, r.Type));
+        Assert.All(relations, r => Assert.Equal(KingsX.Value, r.To.Id));
+        Assert.All(first, m => Assert.All(m.Memberships, r => Assert.Equal(m.Member.Id.Value, r.From.Id)));
+        Assert.Equal(first.Select(m => m.Member.Id), second.Select(m => m.Member.Id));
+
+        // lineup-order-v1: King's X has no dated memberships (RK-17), so the order falls back to the name.
+        Assert.Equal(first.Select(m => m.Member.Name).Order(StringComparer.OrdinalIgnoreCase), first.Select(m => m.Member.Name));
+    }
+
+    // FR-030: the SQL filter keeps exactly what Period.StatusIn does not call inactive (time-filter-v1 has one rule, two spellings).
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData(1980, null, false)]
+    [InlineData(1995, null, false)]
+    [InlineData(1980, 1993, true)]
+    [InlineData(1980, 1994, true)]
+    [InlineData(1980, null, true)]
+    [InlineData(null, 1993, true)]
+    [InlineData(null, 1995, true)]
+    [InlineData(1994, 1994, true)]
+    public async Task The_sql_time_filter_matches_the_domain_rule(int? begin, int? end, bool ended)
+    {
+        var dataSource = db.Services.GetRequiredService<NpgsqlDataSource>();
+        foreach (var year in new[] { 1979, 1980, 1993, 1994, 1995, 2030 })
+        {
+            await using var command = dataSource.CreateCommand(
+                $"SELECT {PostgresGraphReadModel.NotInactive} FROM (SELECT @b::smallint AS begin_year, @e::smallint AS end_year, @ended AS ended) r");
+            command.Parameters.AddWithValue("b", begin is null ? DBNull.Value : (short)begin.Value);
+            command.Parameters.AddWithValue("e", end is null ? DBNull.Value : (short)end.Value);
+            command.Parameters.AddWithValue("ended", ended);
+            command.Parameters.Add(new NpgsqlParameter("at", NpgsqlTypes.NpgsqlDbType.Smallint) { Value = (short)year });
+            var kept = (bool)(await command.ExecuteScalarAsync())!;
+
+            var period = new Period(begin is null ? null : new PartialDate(begin.Value), end is null ? null : new PartialDate(end.Value), ended);
+            Assert.Equal(period.StatusIn(year) != TimeStatus.Inactive, kept);
+        }
+    }
+
+    [Fact]
+    public async Task A_dated_lineup_starts_with_the_founders_and_keeps_each_members_periods_in_order()
+    {
+        var lineup = await Graph.GetLineupAsync(new Mbid(Guid.Parse("28503ab7-8bf2-4666-a7bd-2644bfc7cb1d")), CancellationToken.None);
+
+        var starts = lineup.Select(m => m.Memberships.Min(r => r.Period.Begin?.Year ?? int.MaxValue)).ToList();
+        Assert.Equal(starts.Order(), starts);
+        Assert.All(lineup, m => Assert.Equal(m.Memberships.Select(r => r.Period.Begin?.Year ?? int.MaxValue).Order(), m.Memberships.Select(r => r.Period.Begin?.Year ?? int.MaxValue)));
+        Assert.Equal(lineup.Count, lineup.Select(m => m.Member.Id).Distinct().Count());
     }
 
     [Fact]
@@ -54,7 +99,7 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     public async Task Path_expansion_walks_relations_in_both_directions_fr_050()
     {
         // The members point at King's X ("member of"): expanding King's X reaches them against the stored direction.
-        var members = await Graph.GetLineupAsync(KingsX, CancellationToken.None);
+        var members = (await Graph.GetLineupAsync(KingsX, CancellationToken.None)).SelectMany(m => m.Memberships).ToList();
         var edges = await PathGraph.ExpandAsync([KingsX.Value], new HashSet<RelationType> { RelationType.MemberOf }, CancellationToken.None);
 
         Assert.All(edges, e => Assert.Equal(KingsX.Value, e.Node));
@@ -72,7 +117,7 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     [Fact]
     public async Task Path_records_load_by_id()
     {
-        var members = await Graph.GetLineupAsync(KingsX, CancellationToken.None);
+        var members = (await Graph.GetLineupAsync(KingsX, CancellationToken.None)).SelectMany(m => m.Memberships).ToList();
         var relations = await PathGraph.GetRelationsAsync([members[0].Id.Value], CancellationToken.None);
         var artists = await PathGraph.GetArtistsAsync([KingsX.Value, KingsX.Value], CancellationToken.None);
 

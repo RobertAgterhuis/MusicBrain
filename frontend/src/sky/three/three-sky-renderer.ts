@@ -375,7 +375,8 @@ class ThreeSkyRenderer extends SkyRendererBase {
       if (!a || !b) continue;
       // Spokes of the centre are the primary reading; edges between neighbours stay in the background.
       const touchesCentre = edge.from === graph.centre || edge.to === graph.centre || edge.style === "trail";
-      const col = this.endColour(edge).multiplyScalar(touchesCentre ? 1 : 0.3);
+      // FR-030: a relation the selected year cannot be proven for is drawn at less than half strength ("date unknown").
+      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.3) * (edge.dateUnknown ? 0.4 : 1));
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;

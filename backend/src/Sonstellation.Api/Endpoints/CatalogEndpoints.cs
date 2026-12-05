@@ -38,7 +38,8 @@ internal static class CatalogEndpoints
             .WithSummary("The neighbourhood of an artist: typed, sourced relations, capped and clustered.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
         api.MapGet("/groups/{mbid:guid}/lineup", GetLineup).WithName("getLineup").WithTags("Artists")
-            .WithSummary("Members of a group over the years.");
+            .WithSummary("Members of a group over the years: every membership period, deterministically ordered.")
+            .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
         return api;
     }
 
@@ -120,14 +121,27 @@ internal static class CatalogEndpoints
             [.. result.Edges.Select(CatalogMappers.Relation)],
             [.. result.Clusters.Select(c => new ClusterDto(c.Type.WireName(), c.HiddenCount))],
             at,
-            result.DataVersion.Value));
+            result.DataVersion.Value,
+            result.Years is { } y ? new YearRangeDto(y.First, y.Last, y.StillGoing) : null,
+            Period.TimeFilterRule,
+            at is { } year ? [.. result.Edges.Where(e => e.Period.StatusIn(year) == TimeStatus.DateUnknown).Select(e => e.Id.Value)] : []));
     }
 
     /// <summary>FR-031.</summary>
-    private static Results<Ok<LineupResponse>, NotFound<ProblemDetails>, ProblemHttpResult> GetLineup(Guid mbid)
+    private static async Task<Results<Ok<LineupResponse>, ProblemHttpResult, StatusCodeHttpResult>> GetLineup(
+        [Description("The MusicBrainz id of the group.")] Guid mbid, IGraphReadModel graph, HttpContext context,
+        CancellationToken cancellationToken = default)
     {
-        _ = mbid;
-        return PhaseZero.NotYet("FR-031", "Phase 2");
+        var version = await graph.GetDataVersionAsync(cancellationToken);
+        if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+        if (await graph.FindArtistAsync(new Mbid(mbid), cancellationToken) is null) return NotFound(mbid);
+
+        var members = await graph.GetLineupAsync(new Mbid(mbid), cancellationToken);
+        return TypedResults.Ok(new LineupResponse(
+            mbid,
+            [.. members.Select(m => new LineupMemberDto(CatalogMappers.Summary(m.Member), [.. m.Memberships.Select(CatalogMappers.Relation)]))],
+            version.Value,
+            LineupOrder.RuleVersion));
     }
 
     private static bool TryParseLens(string? text, out Lens lens)

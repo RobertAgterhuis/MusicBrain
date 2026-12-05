@@ -58,7 +58,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Members of a group over the years. */
+        /** Members of a group over the years: every membership period, deterministically ordered. */
         get: operations["getLineup"];
         put?: never;
         post?: never;
@@ -435,12 +435,13 @@ export interface components {
             member: components["schemas"]["ArtistSummaryDto"];
             memberships: components["schemas"]["RelationDto"][];
         };
-        /** @description FR-031: members of a group over the years. */
+        /** @description FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id). */
         LineupResponse: {
             /** Format: uuid */
             group: string;
             members: components["schemas"]["LineupMemberDto"][];
             dataVersion: string;
+            orderRule: string;
         };
         MapSummaryDto: {
             /** Format: uuid */
@@ -460,7 +461,11 @@ export interface components {
             /** Format: double */
             outputEurPerMillion: number | string;
         };
-        /** @description FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered. */
+        /**
+         * @description FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered. With `at`, relations whose known
+         *     dates exclude the year are left out and IReadOnlyList&lt;Guid&gt; NeighborhoodResponse.DateUnknownEdges lists the kept relations whose dates cannot prove the year
+         *     (rule string NeighborhoodResponse.TimeRule). YearRangeDto? NeighborhoodResponse.Years is the slider's range, the same for every `at`.
+         */
         NeighborhoodResponse: {
             /** Format: uuid */
             center: string;
@@ -470,6 +475,9 @@ export interface components {
             /** Format: int32 */
             at: null | number | string;
             dataVersion: string;
+            years: null | components["schemas"]["YearRangeDto"];
+            timeRule: string;
+            dateUnknownEdges: string[];
         };
         NoteDto: {
             /** Format: uuid */
@@ -604,6 +612,14 @@ export interface components {
             language: string;
             revisionId: string;
             attribution: components["schemas"]["AttributionDto"];
+        };
+        /** @description FR-030: the years the centre's dated relations span; `StillGoing` when one of them has not ended. */
+        YearRangeDto: {
+            /** Format: int32 */
+            first: number | string;
+            /** Format: int32 */
+            last: number | string;
+            stillGoing: boolean;
         };
     };
     responses: never;
@@ -817,6 +833,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The MusicBrainz id of the group. */
                 mbid: string;
             };
             cookie?: never;
@@ -831,6 +848,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LineupResponse"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

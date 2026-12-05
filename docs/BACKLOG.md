@@ -68,4 +68,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | NL→query eval scenarios (AI-06) once natural-language queries exist: accuracy against `contracts/query-schema.json` | Slice 2.4 | Narration evals only so far |
 | Detect invented facts beyond years (album titles, places) deterministically, e.g. capitalised phrases not in the bundle, report-only first | Slice 2.4 | Years only today |
 | A narration prompt that keeps Haiku 5.5 from citing ids in text, if a cheaper narration model is wanted | Slice 2.4 | Haiku fails 15/15 on `narration-v2` |
+| "Play through time" (design 05): step the time slider a year at a time, paused by any input, off with reduced motion | Slice 2.5 | Slider and URL year are in place |
+| Line-up chart: colour bars by role (vocals, guitar, …) with a legend; keep the shape the carrier (WCAG 1.4.1) | Slice 2.5 | Bars are one colour today |
+| Date more derived side projects: a period from MusicBrainz group life spans where member dates are missing, report-only first | Slice 2.5 | 8.5 % of side projects dated (RK-17) |
 

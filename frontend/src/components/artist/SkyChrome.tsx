@@ -35,14 +35,14 @@ export async function Breadcrumbs({ crumbs, current, lens }: { crumbs: { mbid: s
 }
 
 /** Lens toggle (FR-070 URL state): links, so every lens is a shareable URL. Only the visual switch in Phase 1. */
-export async function LensSwitch({ mbid, lens, trail }: { mbid: string; lens: Lens; trail: string[] }) {
+export async function LensSwitch({ mbid, lens, trail, at = null }: { mbid: string; lens: Lens; trail: string[]; at?: number | null }) {
   const t = await getTranslations("lens");
   return (
     <nav aria-label={t("label")} className="flex shrink-0 items-center rounded-pill border border-glass-border p-1 text-small">
       {LENSES.map((l) => (
         <Link
           key={l}
-          href={artistHref(mbid, { lens: l, trail })}
+          href={artistHref(mbid, { lens: l, trail, at })}
           aria-current={l === lens ? "page" : undefined}
           className={`rounded-pill px-4 py-1.5 ${l === lens ? "bg-accent-starlight font-medium text-sky-950" : "text-text-secondary hover:text-text-primary"}`}
         >

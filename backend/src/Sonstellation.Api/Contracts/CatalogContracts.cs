@@ -53,19 +53,29 @@ public sealed record RelationDto(
 
 public sealed record ClusterDto(string RelationType, int HiddenCount);
 
-/// <summary>FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered.</summary>
+/// <summary>
+/// FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered. With <c>at</c>, relations whose known
+/// dates exclude the year are left out and <see cref="DateUnknownEdges"/> lists the kept relations whose dates cannot prove the year
+/// (rule <see cref="TimeRule"/>). <see cref="Years"/> is the slider's range, the same for every <c>at</c>.
+/// </summary>
 public sealed record NeighborhoodResponse(
     Guid Center,
     IReadOnlyList<ArtistSummaryDto> Nodes,
     IReadOnlyList<RelationDto> Edges,
     IReadOnlyList<ClusterDto> Clusters,
     int? At,
-    string DataVersion);
+    string DataVersion,
+    YearRangeDto? Years,
+    string TimeRule,
+    IReadOnlyList<Guid> DateUnknownEdges);
+
+/// <summary>FR-030: the years the centre's dated relations span; <c>StillGoing</c> when one of them has not ended.</summary>
+public sealed record YearRangeDto(int First, int Last, bool StillGoing);
 
 public sealed record LineupMemberDto(ArtistSummaryDto Member, IReadOnlyList<RelationDto> Memberships);
 
-/// <summary>FR-031: members of a group over the years.</summary>
-public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion);
+/// <summary>FR-031: members of a group over the years, in order <c>OrderRule</c> (earliest known start first, then name, then id).</summary>
+public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion, string OrderRule);
 
 public sealed record PathHopDto(int Index, RelationDto Relation);
 

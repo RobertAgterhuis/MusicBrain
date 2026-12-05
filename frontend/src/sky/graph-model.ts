@@ -64,7 +64,8 @@ export function toSkyGraph({ centre, neighborhood, lens, previous }: SkyGraphInp
     if (!nodes.has(id)) nodes.set(id, summaryNode(a));
   }
 
-  // FR-011: credit lines are only drawn in the Credits lens.
+  // FR-011: credit lines are only drawn in the Credits lens. FR-030: undated relations under the time slider are marked.
+  const dateUnknown = new Set(neighborhood.dateUnknownEdges.map((id) => id.toLowerCase()));
   const edges: SkyEdge[] = neighborhood.edges
     .filter((e) => (e.type !== "credit" || lens === "credits") && nodes.has(e.from.toLowerCase()) && nodes.has(e.to.toLowerCase()))
     .map((e) => ({
@@ -79,6 +80,7 @@ export function toSkyGraph({ centre, neighborhood, lens, previous }: SkyGraphInp
       license: e.license,
       confidence: toNumber(e.confidence),
       derived: e.derived,
+      ...(dateUnknown.has(e.id.toLowerCase()) ? { dateUnknown: true } : {}),
     }));
 
   // FR-013: "+N more" clusters hang off the centre.

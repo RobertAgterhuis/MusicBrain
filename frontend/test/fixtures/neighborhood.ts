@@ -63,4 +63,7 @@ export const neighborhood: components["schemas"]["NeighborhoodResponse"] = {
   clusters: [{ relationType: "collaboration", hiddenCount: 23 }],
   at: null,
   dataVersion: "mb-test",
+  years: null,
+  timeRule: "time-filter-v1",
+  dateUnknownEdges: [],
 };

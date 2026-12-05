@@ -1,5 +1,5 @@
 // Artist page (FR-003, FR-010–FR-015, FR-042, FR-070, FR-100): server-rendered and indexable (name, bio with attribution,
-// key relations, sources), then hydrated into the sky. The centre is in the path; lens and trail in the query.
+// key relations, sources), then hydrated into the sky. The centre is in the path; lens, trail and time-slider year in the query.
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -7,16 +7,19 @@ import { notFound } from "next/navigation";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
+import { Lineup } from "@/components/artist/Lineup";
 import { RelationsTable } from "@/components/artist/RelationsTable";
+import { TimeSlider } from "@/components/artist/TimeSlider";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SkyHost } from "@/components/sky/SkyHost";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { getArtist, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
+import { getArtist, getLineup, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
 import { embedsFor } from "@/lib/embeds";
-import { formatPeriodYears, licence, localeTag, sourceName } from "@/lib/format";
+import { formatPeriodYears, licence, localeTag, sourceName, toNumber } from "@/lib/format";
+import { changesIn, lineupChart } from "@/lib/lineup";
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
 import { toSkyGraph } from "@/sky/graph-model";
@@ -78,10 +81,14 @@ async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
 export default async function ArtistPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale, mbid } = await resolve(params);
   setRequestLocale(locale);
-  const { lens, trail: rawTrail } = await loadArtistView(searchParams);
+  const { lens, trail: rawTrail, at } = await loadArtistView(searchParams);
   const trail = rawTrail.filter((id) => id !== mbid);
-  const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens)]);
+  const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens, at)]);
   if (!detail || !hood) notFound();
+  // FR-031: groups, orchestras and choirs have a line-up. The current year closes still-going bars; read once per render.
+  const hasMembers = ["group", "orchestra", "choir"].includes(detail.artist.kind);
+  const lineup = hasMembers ? await getLineup(mbid) : null;
+  const now = new Date().getUTCFullYear();
   const crumbs = await crumbsFor(trail, hood, locale);
   const previous = crumbs.at(-1) ?? null;
 
@@ -100,7 +107,28 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const colour = genreColour(a.genreFamily);
   const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
   const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
-  const currentHref = artistHref(mbid, { lens, trail });
+  const currentHref = artistHref(mbid, { lens, trail, at });
+  const tt = await getTranslations("time");
+  const range = hood.years
+    ? {
+        first: toNumber(hood.years.first),
+        last: hood.years.stillGoing ? Math.max(toNumber(hood.years.last), now) : toNumber(hood.years.last),
+      }
+    : null;
+  const changes = at !== null && lineup ? changesIn(lineupChart(lineup, now), at) : null;
+  const caption =
+    at === null
+      ? null
+      : changes && (changes.joins.length > 0 || changes.leaves.length > 0)
+        ? [
+            changes.joins.length > 0 ? tt("joins", { names: changes.joins.join(", ") }) : null,
+            changes.leaves.length > 0 ? tt("leaves", { names: changes.leaves.join(", ") }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : hood.dateUnknownEdges.length > 0
+          ? tt("undatedKept", { count: hood.dateUnknownEdges.length })
+          : null;
   const tr = await getTranslations("relations");
   const periodWords = { present: tp("present"), unknown: tp("unknown") };
   const focusItems: FocusItem[] = focusSequence(groups).map(({ row, groupKey }) => ({
@@ -116,7 +144,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
     <div className="min-h-screen bg-sky-950">
       <SiteHeader href={currentHref} locale={locale}>
         <SearchBox variant="bar" />
-        <LensSwitch mbid={mbid} lens={lens} trail={trail} />
+        <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} />
       </SiteHeader>
       <main id="main">
         <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
@@ -164,6 +192,17 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           </div>
         </section>
 
+        {range && range.first < range.last ? (
+          <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
+            <TimeSlider mbid={mbid} lens={lens} trail={trail} at={at} first={range.first} last={range.last} caption={caption} />
+          </div>
+        ) : null}
+        {lineup && lineup.members.length > 0 ? (
+          <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
+            <Lineup lineup={lineup} at={at} now={now} lens={lens} />
+          </div>
+        ) : null}
+
         <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 md:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
           <div className="flex flex-col gap-6">
             <About detail={detail} />
@@ -171,7 +210,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             <Discography discography={detail.discography} />
             <Sources detail={detail} />
           </div>
-          <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} />
+          <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} dateUnknown={hood.dateUnknownEdges} />
         </div>
       </main>
     </div>

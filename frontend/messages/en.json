@@ -138,7 +138,8 @@
       "low": "low",
       "label": "Confidence: {level}"
     },
-    "termsOfUse": "terms of use"
+    "termsOfUse": "terms of use",
+    "dateUnknown": "date unknown"
   },
   "sky": {
     "label": "Constellation of {name}. Use the arrow keys to move between artists, Enter to travel, Escape to leave.",
@@ -351,5 +352,26 @@
       },
       "hidden": "value not shown"
     }
+  },
+  "time": {
+    "label": "Year",
+    "allYears": "All years",
+    "allYearsShort": "All",
+    "hint": "Scrub through the years: relations whose dates exclude the year disappear; undated ones stay, marked “date unknown”.",
+    "joins": "{names} joins",
+    "leaves": "{names} leaves",
+    "undatedKept": "{count, plural, one {# relation without a provable date is kept, marked} other {# relations without a provable date are kept, marked}}"
+  },
+  "lineup": {
+    "title": "Line-up through the years",
+    "chartTitle": "{count, plural, one {# member} other {# members}} from {first} to {last}",
+    "asTable": "Show as a table",
+    "member": "Member",
+    "role": "Role",
+    "period": "Period",
+    "dateUnknown": "date unknown",
+    "noDates": "No membership has a known start year yet.",
+    "undatedNote": "{count, plural, one {# membership has no known start year; it is listed in the table only.} other {# memberships have no known start year; they are listed in the table only.}}",
+    "source": "Source: MusicBrainz (CC0)"
   }
 }

@@ -306,6 +306,6 @@ public sealed class PathFinderTests
 
         public Task<NeighborhoodResult> GetNeighborhoodAsync(NeighborhoodQuery query, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<Relation>> GetLineupAsync(Mbid group, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<LineupMember>> GetLineupAsync(Mbid group, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

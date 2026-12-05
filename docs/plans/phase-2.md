@@ -55,6 +55,9 @@ sources last.
 - **D-27 Discogs: yes, as the last data slice** (CC0 dumps only; no API, ADR 0008).
 - **D-28 AI during development: Anthropic** (key as a bootstrap credential in `.env` until the admin screen holds it); **CI gates run on
   recorded model outputs**; live evals run locally on prompt or model changes (no API key in GitHub).
+- **D-30 Side projects are dated** (slice 2.5): `side-project-v2` gives a derived side project the first year in which a shared member had
+  been in both groups and no end; unknown when any shared member's start is unknown. Without it every side project stayed "date unknown"
+  under the time slider (35 around Deep Purple in 1968).
 
 ## Decisions taken by Claude in this plan (recorded; changeable)
 
@@ -85,7 +88,14 @@ sources last.
   narration costs money, and most visitors look at the route first. The stream is read with `fetch()`, not `EventSource`, which reconnects
   by itself after the stream ends and would narrate (and pay) again. The BFF refuses cross-site starts (`Sec-Fetch-Site`).
 - **Undated relations under the time slider** are kept and marked "date unknown" (hiding them would empty King's X); this is a rule with a
-  version (`time-filter-v1`).
+  version (`time-filter-v1`). Refined in 2.5: a relation is hidden only when a known date excludes the year (began after it, ended before
+  it); it is "active" when a known start and a known end, an open end, or the start year itself prove the year; everything else is kept and
+  marked. The SQL twin hides; the API marks (`dateUnknownEdges`), so the rule is decided in one place.
+- **Time slider details** (2.5, Claude): the year range comes from the centre's dated relations of the lens (`years`, the same for every
+  year); dragging navigates after 250 ms; switching the lens keeps the year, travelling to another artist drops it (their years differ);
+  "date unknown" relations are drawn at 40 % strength in the sky and carry a chip in the list. The line-up order is a versioned rule
+  (`lineup-order-v1`: earliest known start, then name, then id); memberships without a start year are listed in the table, never placed on
+  a guessed year; an end on an unknown date is a fading stub. "Play through time" (design 05) is on the BACKLOG.
 
 ## Assumptions (to verify in the slice that needs them)
 
@@ -104,7 +114,9 @@ sources last.
 - **Sound lens is thin** (7.8 k influence edges) without a similarity source.
 - **Label filter (FR-021) needs label data** that the read model does not have yet (release-group → label is not ingested); proposed for
   the BACKLOG unless Discogs lands.
-- **RK-17:** many bands have undated memberships; the time slider is only as good as the data.
+- **RK-17:** many bands have undated memberships; the time slider is only as good as the data. Measured after `side-project-v2`: 36,375
+  of 425,873 derived side projects (8.5 %) have a year; the rest stay "date unknown". Deep Purple in 1968 shows its five founders and
+  one earlier band of Ritchie Blackmore's, plus 34 marked side projects.
 - **The graph is sparse at six hops** (found in slice 2.1): of 49 pairs drawn from the 10,000 most prominent artists, only 13 have a route
   of at most 6 hops over all relation types (independently confirmed with a SQL search); the rest answer `no_path` quickly. Whether to allow
   more hops, or to add relation types (Discogs credits, D-27), is a question for the gate.

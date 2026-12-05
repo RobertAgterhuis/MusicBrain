@@ -62,3 +62,17 @@ describe("focusSequence (FR-101)", () => {
     expect(focusSequence(groupRelations(neighborhood, KINGS_X))).toEqual(seq);
   });
 });
+
+describe("toSkyGraph under the time slider (FR-030)", () => {
+  it("marks only the relations the API lists as date unknown", () => {
+    const marked = neighborhood.edges[0]!.id;
+    const graph = toSkyGraph({
+      centre,
+      neighborhood: { ...neighborhood, at: 1994, dateUnknownEdges: [marked.toUpperCase()] },
+      lens: "people",
+      previous: null,
+    });
+
+    expect(graph.edges.filter((e) => e.dateUnknown).map((e) => e.id)).toEqual([marked]);
+  });
+});

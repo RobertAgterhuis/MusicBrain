@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live) and 2.4 (evals) done;
-   2.5 (time slider + line-up) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals) and 2.5 (time slider + line-up) done;
+   2.6 (lenses + filters) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -64,6 +64,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
 | D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
 | D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
+| D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
 
 ## Requirements added after the brief
 
@@ -229,4 +230,17 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       openings) → Sonnet stays. New production rule from the evals: `EvidenceCheck` refuses a UUID in the text.
     - Found while building: the bundle JSON escapes "–" as `\u2013`, which hid period end years from the year check (test added).
     - Verified: .NET Domain 243, Application 138 (+ the rest unchanged), eval check exit 0.
+24. 2026-12-05 — **Slice 2.5 time slider + line-up (FR-030, FR-031, FR-070; D-30).**
+    - Domain: `Period.StatusIn` = rule `time-filter-v1` (Active / DateUnknown / Inactive; MC/DC tests), SQL twin `NotInactive` with a parity
+      test on Postgres; `LineupOrder` = rule `lineup-order-v1`.
+    - API: neighbourhood adds `years` (slider range), `timeRule`, `dateUnknownEdges`; `GET /groups/{mbid}/lineup` live (was 501), ETag/404.
+    - **D-30 side-project-v2** (user): derived side projects dated at ingest; full dump re-imported (7.5 min, 425,873 derived updated,
+      36,375 = 8.5 % dated). Deep Purple 1968: 5 founders + The Savages; 34 side projects stay marked "date unknown" (RK-17).
+    - Web: `?at=` in the URL, `TimeSlider` (native range, 250 ms settle, joins/leaves caption, "All years"), `Lineup` swimlane SVG with a
+      table alternative, undated relations dimmed in the sky and chipped in the list; en/nl.
+    - Azure cost estimate by a sub-agent in `docs/azurecosts/` (user request; Sweden Central: demo ≈ €62, small production ≈ €333,
+      HA ≈ €585 per month; managed PostgreSQL 19 not GA in Europe yet).
+    - Found: a `next start` left on port 3100 by an aborted e2e run answered health 200 and pages 500 — e2e reuses it; kill it first.
+    - Verified: .NET Domain 257, Application 138, Architecture 8, Integration 206; Vitest 142; Playwright + axe 37 passed, 5 skipped
+      (time spec twice in a row); eval check exit 0.
 

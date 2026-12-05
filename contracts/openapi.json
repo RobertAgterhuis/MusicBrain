@@ -302,12 +302,13 @@
         "tags": [
           "Artists"
         ],
-        "summary": "Members of a group over the years.",
+        "summary": "Members of a group over the years: every membership period, deterministically ordered.",
         "operationId": "getLineup",
         "parameters": [
           {
             "name": "mbid",
             "in": "path",
+            "description": "The MusicBrainz id of the group.",
             "required": true,
             "schema": {
               "type": "string",
@@ -325,6 +326,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -1904,7 +1908,8 @@
         "required": [
           "group",
           "members",
-          "dataVersion"
+          "dataVersion",
+          "orderRule"
         ],
         "type": "object",
         "properties": {
@@ -1920,9 +1925,12 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "orderRule": {
+            "type": "string"
           }
         },
-        "description": "FR-031: members of a group over the years."
+        "description": "FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id)."
       },
       "MapSummaryDto": {
         "required": [
@@ -1995,7 +2003,10 @@
           "edges",
           "clusters",
           "at",
-          "dataVersion"
+          "dataVersion",
+          "years",
+          "timeRule",
+          "dateUnknownEdges"
         ],
         "type": "object",
         "properties": {
@@ -2032,9 +2043,29 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "years": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/YearRangeDto"
+              }
+            ]
+          },
+          "timeRule": {
+            "type": "string"
+          },
+          "dateUnknownEdges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
-        "description": "FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered."
+        "description": "FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered. With `at`, relations whose known\r\ndates exclude the year are left out and IReadOnlyList&lt;Guid&gt; NeighborhoodResponse.DateUnknownEdges lists the kept relations whose dates cannot prove the year\r\n(rule string NeighborhoodResponse.TimeRule). YearRangeDto? NeighborhoodResponse.Years is the slider's range, the same for every `at`."
       },
       "NoteDto": {
         "required": [
@@ -2549,6 +2580,36 @@
             "$ref": "#/components/schemas/AttributionDto"
           }
         }
+      },
+      "YearRangeDto": {
+        "required": [
+          "first",
+          "last",
+          "stillGoing"
+        ],
+        "type": "object",
+        "properties": {
+          "first": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "last": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stillGoing": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-030: the years the centre's dated relations span; `StillGoing` when one of them has not ended."
       }
     }
   },

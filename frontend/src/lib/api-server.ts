@@ -11,6 +11,7 @@ export type Neighborhood = components["schemas"]["NeighborhoodResponse"];
 export type ArtistSummary = components["schemas"]["ArtistSummaryDto"];
 export type Relation = components["schemas"]["RelationDto"];
 export type SearchResponse = components["schemas"]["SearchResponse"];
+export type LineupResponse = components["schemas"]["LineupResponse"];
 
 /** SONSTELLATION_API_URL, e.g. http://localhost:8080 (see .env.example). Fails loudly when missing: no silent default. */
 export function apiBaseUrl(): string {
@@ -50,15 +51,27 @@ export const getArtist = cache(async (mbid: string, lang: string): Promise<Artis
   return data;
 });
 
-/** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), or null when the API says 404. */
-export const getNeighborhood = cache(async (mbid: string, lens: Lens): Promise<Neighborhood | null> => {
+/** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), at a year when given (FR-030), or null when the API says 404. */
+export const getNeighborhood = cache(async (mbid: string, lens: Lens, at: number | null = null): Promise<Neighborhood | null> => {
   const { data, response } = await (
     await ssrClient()
   ).GET("/api/v1/artists/{mbid}/neighborhood", {
-    params: { path: { mbid }, query: { depth: 1, lens } },
+    params: { path: { mbid }, query: at === null ? { depth: 1, lens } : { depth: 1, lens, at } },
   });
   if (response.status === 404) return null;
   if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
+  return data;
+});
+
+/** The line-up of a group (FR-031), or null when the API says 404. */
+export const getLineup = cache(async (mbid: string): Promise<LineupResponse | null> => {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/groups/{mbid}/lineup", {
+    params: { path: { mbid } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET lineup ${mbid} failed with ${response.status}`);
   return data;
 });
 
