@@ -197,9 +197,9 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - API: SSE `GET /api/v1/narration/path?from&to&types&maxHops` (start/segment/end/error), anonymous bucket = HMAC of IP (/64 for IPv6) with
       `Narration__ClientBucketKey` (required outside Development); prices in the admin settings contract.
     - Security review by a sub-agent: H1 (disconnect before first text released the reservation), M1 (IPv6 rotation), M2 (no usage = €0),
-      three Lows fixed with tests; the automated review after the push found partial usage after text billed too low (now ≥ the
+      three Lows fixed with tests; the automated review after the push found partial usage after text, and a cut-off stream's count, billed too low (now ≥ the
       reservation); the rest on the BACKLOG. Not yet: server-side refusal fallback (beta), live call with a real key (2.3b).
-    - Verified: .NET Domain 240, Application 115, Architecture 8, Integration 189 (adapters on HTTP stubs, SSE end to end with a fake model,
+    - Verified: .NET Domain 240, Application 116, Architecture 8, Integration 190 (adapters on HTTP stubs, SSE end to end with a fake model,
       concurrent ledger on Testcontainers); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff green; Vitest 88; no pending
       model changes.
 

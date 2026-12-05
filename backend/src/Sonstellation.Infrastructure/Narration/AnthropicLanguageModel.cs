@@ -69,9 +69,10 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
         if (stopReason is not ("end_turn" or "stop_sequence"))
         {
             // "refusal", "max_tokens" or a stream that ended without a stop reason: the JSON is not complete.
+            // Only the provider's own stop report carries a final count; a stream cut off without one has none.
             throw new LanguageModelException(LanguageModelFailure.Incomplete, $"The model stopped early ({stopReason ?? "no stop reason"}).")
             {
-                UsageSoFar = usage,
+                UsageSoFar = stopReason is null ? null : usage,
             };
         }
 

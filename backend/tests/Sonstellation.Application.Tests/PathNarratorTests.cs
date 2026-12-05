@@ -185,6 +185,17 @@ public sealed class PathNarratorTests
     }
 
     [Fact]
+    public async Task An_incomplete_answer_without_a_final_count_bills_the_reservation()
+    {
+        _model.EarlyUsage = new ModelUsage(1200, 0);
+        _model.Chunks = [Answer(Segment(0, "Shown.", Hop0.Id.Value))[..^2]];
+        _model.FailWith = new LanguageModelException(LanguageModelFailure.Incomplete, "cut off");
+        await Run();
+        var row = Assert.Single(_ledger.Rows.Values);
+        Assert.Equal(("settled", row.Reservation.ReservedEur), (row.Status, row.Cost));
+    }
+
+    [Fact]
     public async Task A_partial_count_above_the_floor_is_billed_as_reported()
     {
         _model.Chunks = [];

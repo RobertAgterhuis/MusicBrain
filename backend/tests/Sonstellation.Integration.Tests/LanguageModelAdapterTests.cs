@@ -183,14 +183,24 @@ public sealed class LanguageModelAdapterTests
     }
 
     [Theory]
-    [InlineData("length")]
-    [InlineData(null)]
-    public async Task OpenAi_compatible_early_stop_is_incomplete(string? finish)
+    [InlineData("length", true)]
+    [InlineData(null, false)]
+    public async Task OpenAi_compatible_early_stop_is_incomplete_and_final_only_with_a_finish_reason(string? finish, bool final)
     {
         var stub = new Stub(_ => Sse(OpenAiStream(finish, "{")));
         var ex = await Assert.ThrowsAsync<LanguageModelException>(() => Collect(OpenAi(stub), Request(AiProvider.OpenAiCompatible, "http://localhost:11434/v1")));
         Assert.Equal(LanguageModelFailure.Incomplete, ex.Failure);
-        Assert.Equal(new ModelUsage(900, 250), ex.UsageSoFar);
+        Assert.Equal(final ? new ModelUsage(900, 250) : null, ex.UsageSoFar);
+    }
+
+    [Fact]
+    public async Task Anthropic_stream_cut_off_without_a_stop_reason_has_no_final_count()
+    {
+        var full = AnthropicStream("end_turn", "{\"seg");
+        var cut = full[..full.IndexOf("event: message_delta", StringComparison.Ordinal)];
+        var ex = await Assert.ThrowsAsync<LanguageModelException>(() => Collect(Anthropic(new Stub(_ => Sse(cut))), Request()));
+        Assert.Equal(LanguageModelFailure.Incomplete, ex.Failure);
+        Assert.Null(ex.UsageSoFar);
     }
 
     [Fact]

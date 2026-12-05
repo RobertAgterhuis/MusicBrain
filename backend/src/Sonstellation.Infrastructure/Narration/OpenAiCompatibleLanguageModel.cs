@@ -87,7 +87,8 @@ public sealed class OpenAiCompatibleLanguageModel(ICredentialStore credentials, 
             {
                 throw new LanguageModelException(LanguageModelFailure.Incomplete, $"The model stopped early ({finish ?? "no finish reason"}).")
                 {
-                    UsageSoFar = usage,
+                    // Final only when the server sent a finish reason; a stream cut off without one has no final count.
+                    UsageSoFar = finish is null ? null : usage,
                 };
             }
 
