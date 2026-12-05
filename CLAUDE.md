@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) done, 2.2 (admin sign-in + settings) next on branch `phase-2`. Still open: OQ-12 ListenBrainz
-   licence (**user e-mails MetaBrainz**, D-26), OQ-14 SonarQube/Sigrid tokens.
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) done, 2.2 (admin sign-in + settings) next on branch `phase-2`. Still open: OQ-14
+   SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20).
@@ -59,7 +59,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
 | D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
 | D-25 | Phase 2 order | **Risk first**: paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources (user, 2026-12-05) | Claude proposed quick wins first |
-| D-26 | ListenBrainz | **Ask MetaBrainz first** about the similar-artists licence (OQ-12); ingest only with a confirmed licence | User sends the e-mail |
+| D-26 | ListenBrainz | **Allowed** (user, 2026-12-05, revised: no e-mail): the ListenBrainz "Open source" statement on listenbrainz.org ("the music and listen data that our users contribute is all open source … copy and modify it for their own use") is taken as permission under D-01 | No formal licence found in docs or dumps (checked 2026-12-05); attribution to ListenBrainz shown; re-review before any commercial launch |
 | D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
 | D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
 

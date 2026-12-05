@@ -13,7 +13,7 @@ decades.
 - **AI:** AI-01, AI-02, AI-03, AI-05, AI-06, AI-07, AI-08 (narration only; AI-04 / FR-080 NL questions are Phase 3).
 - **Non-functional:** NFR-02 (narration cached by deterministic key), NFR-04 (narration SLO and traces up to the AI provider), NFR-05 (admin
   surface: ASVS L2, write-only secrets), NFR-08 (caps and quotas); D-21 SLOs: paths p95 < 1.5 s, narration first segment p95 < 3 s.
-- **Data:** R-01–R-05 for every new source (Discogs; ListenBrainz only with a confirmed licence — D-26, D-27).
+- **Data:** R-01–R-05 for every new source (Discogs; ListenBrainz allowed per D-26 as revised, D-27).
 
 Out of this phase: accounts for end users, saved maps, notes, personal links (Phase 3); NL questions (FR-080, Phase 3); Dutch narration
 (BACKLOG, D-06); hosting (D-20).
@@ -44,14 +44,14 @@ sources last.
 | 2.5 | **Time slider + line-up** (FR-030, FR-031) | `at` already filters the neighbourhood; slider in the sky header (year range from the centre's dated relations), undated relations shown as "date unknown" rather than hidden; `GET /groups/{mbid}/lineup` (replaces the 501) and a swimlane chart in the side panel; year in the URL | lineup deterministic and ordered; undated-membership rule (MC/DC); Playwright: scrub Deep Purple 1968 → 1984 → 2022, axe on the chart; chart has a table alternative (list view) |
 | 2.6 | **Lenses + filters** (FR-020, FR-021) | lens = default relation-type set (People: `member_of`, `side_project`, `collaboration`; Sound: `influenced_by` (+ similarity if a source lands); Credits: `credit`), filters genre family / country / era / relation type applied in the query (label filter only once labels are ingested — see limitations); all of it in the URL | filter combinations on the fixture, same URL → same response, empty state ("no relations in this lens"), k6 scenario with filters |
 | 2.7 | ***Surprise me*** (FR-060) | seeded jump to a less-explored artist at distance 2–4 ("less explored" = lower prominence percentile among the candidates); seed in the URL | same seed → same target; distance always 2–4; no target when the centre is isolated |
-| 2.8 | **New sources** (D-26, D-27) | **Discogs** (D-27): licence ADR, then a snapshot pipeline of the CC0 dumps; release credits aggregated into artist-level `credit` edges. **ListenBrainz** (D-26) only if MetaBrainz confirms a licence in time; otherwise BACKLOG. Per source: licence ADR first, then a snapshot pipeline (ADR 0014 pattern), entity resolution through shared ids only (R-04: MB's own Discogs/ListenBrainz links) | idempotency (run twice → same hash), licence on every fact, attribution rendered |
+| 2.8 | **New sources** (D-26, D-27) | **Discogs** (D-27): licence ADR, then a snapshot pipeline of the CC0 dumps; release credits aggregated into artist-level `credit` edges. **ListenBrainz** (D-26 revised) similar-artists → `similar_to`, confidence capped at 0.8 (ADR 0008), attribution "ListenBrainz". Per source: licence ADR first, then a snapshot pipeline (ADR 0014 pattern), entity resolution through shared ids only (R-04: MB's own Discogs/ListenBrainz links) | idempotency (run twice → same hash), licence on every fact, attribution rendered |
 | 2.9 | **Verification** | demo journey as a Playwright test on the full local dump (path + narration with a recorded model response + scrub three decades), SLO measurements, ⛔ gate report | — |
 
 ## Decisions by the user (2026-12-05)
 
 - **D-25 Order: risk first** — paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources → verification.
-- **D-26 ListenBrainz: ask MetaBrainz first** (OQ-12). The user e-mails MetaBrainz about the licence of the similar-artists data; ListenBrainz
-  joins slice 2.8 only with a confirmed licence. Until then the Sound lens shows influences only.
+- **D-26 ListenBrainz: allowed** (OQ-12 closed; revised by the user on 2026-12-05, no e-mail). The user takes the ListenBrainz "Open source"
+  statement as permission under D-01. No formal licence exists in the docs or dumps, so this is re-reviewed before any commercial launch.
 - **D-27 Discogs: yes, as the last data slice** (CC0 dumps only; no API, ADR 0008).
 - **D-28 AI during development: Anthropic** (key as a bootstrap credential in `.env` until the admin screen holds it); **CI gates run on
   recorded model outputs**; live evals run locally on prompt or model changes (no API key in GitHub).
