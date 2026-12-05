@@ -76,7 +76,12 @@ test("no serious or critical axe violations on landing and artist page (WCAG 2.1
   await page.goto(artistUrl(KINGS_X));
   await layoutHash(page);
   await expectNoSeriousA11yViolations(page);
+  // Folded discography groups opened (FR-040): their content is scanned too.
+  for (const summary of await page.getByTestId("discography").locator("summary").all()) await summary.click();
+  await expectNoSeriousA11yViolations(page);
   await page.goto(artistUrl(KINGS_X, "", "nl"));
+  await expectNoSeriousA11yViolations(page);
+  await page.goto(artistUrl("00000000-0000-4000-8000-000000000000"));
   await expectNoSeriousA11yViolations(page);
 });
 
