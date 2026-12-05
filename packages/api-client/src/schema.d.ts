@@ -461,11 +461,7 @@ export interface components {
             /** Format: double */
             outputEurPerMillion: number | string;
         };
-        /**
-         * @description FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered. With `at`, relations whose known
-         *     dates exclude the year are left out and IReadOnlyList&lt;Guid&gt; NeighborhoodResponse.DateUnknownEdges lists the kept relations whose dates cannot prove the year
-         *     (rule string NeighborhoodResponse.TimeRule). YearRangeDto? NeighborhoodResponse.Years is the slider's range, the same for every `at`.
-         */
+        /** @description FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered; with a year, only relations that time-filter-v1 does not exclude, the undated ones listed in dateUnknownEdges. */
         NeighborhoodResponse: {
             /** Format: uuid */
             center: string;
