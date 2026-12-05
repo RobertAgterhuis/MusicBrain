@@ -26,6 +26,10 @@ internal static class CatalogEndpoints
     internal const string TypesPattern =
         @"^\s*$|^\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*(,\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*)*,?\s*$";
     internal const string NonBlankPattern = @"\S";
+    internal const string GenrePattern =
+        "^(rock|metal|punk|pop|electronic|hiphop|jazz|blues|soulrnb|folk|country|classical|reggae|latin|world|other)(,(rock|metal|punk|pop|electronic|hiphop|jazz|blues|soulrnb|folk|country|classical|reggae|latin|world|other))*$";
+    internal const string CountryPattern = "^[A-Z]{2}(,[A-Z]{2}){0,9}$";
+    internal const string EraPattern = "^[0-9]{4}-[0-9]{4}$";
 
     public static RouteGroupBuilder MapCatalog(this RouteGroupBuilder api)
     {
@@ -91,6 +95,9 @@ internal static class CatalogEndpoints
         [Description("people (default), sound or credits.")][RegularExpression(LensPattern)] string? lens = null,
         [Description("Year (1000–2100) for the time slider, e.g. 1994.")][Range(1000, 2100)] int? at = null,
         [Description("Node cap per expansion (1–200).")][Range(1, NeighborhoodQuery.MaxLimit)] int limit = NeighborhoodQuery.DefaultLimit,
+        [Description("FR-021: comma-separated genre families of the neighbours, e.g. rock,metal.")][RegularExpression(GenrePattern)] string? genre = null,
+        [Description("FR-021: comma-separated ISO 3166-1 alpha-2 countries of the neighbours (at most 10), e.g. GB,US.")][RegularExpression(CountryPattern)] string? country = null,
+        [Description("FR-021: years the neighbours' life spans must touch, e.g. 1960-1979 (only a known date excludes).")][RegularExpression(EraPattern)] string? era = null,
         CancellationToken cancellationToken = default)
     {
         if (depth is < 1 or > 2) return PhaseZero.Invalid("depth", "1 or 2.");
@@ -110,11 +117,13 @@ internal static class CatalogEndpoints
             typeSet = names.Select(n => TypesByWireName[n]).ToHashSet();
         }
 
+        if (!TryParseFilter(genre, country, era, out var filter, out var invalid)) return PhaseZero.Invalid(invalid.Field, invalid.Message);
+
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
         if (await graph.FindArtistAsync(new Mbid(mbid), cancellationToken) is null) return NotFound(mbid);
 
-        var result = await graph.GetNeighborhoodAsync(new NeighborhoodQuery(new Mbid(mbid), depth, typeSet, at, limit, parsedLens), cancellationToken);
+        var result = await graph.GetNeighborhoodAsync(new NeighborhoodQuery(new Mbid(mbid), depth, typeSet, at, limit, parsedLens, filter), cancellationToken);
         return TypedResults.Ok(new NeighborhoodResponse(
             mbid,
             [CatalogMappers.Summary(result.Center), .. result.Nodes.Select(CatalogMappers.Summary)],
@@ -124,7 +133,10 @@ internal static class CatalogEndpoints
             result.DataVersion.Value,
             result.Years is { } y ? new YearRangeDto(y.First, y.Last, y.StillGoing) : null,
             Period.TimeFilterRule,
-            at is { } year ? [.. result.Edges.Where(e => e.Period.StatusIn(year) == TimeStatus.DateUnknown).Select(e => e.Id.Value)] : []));
+            at is { } year ? [.. result.Edges.Where(e => e.Period.StatusIn(year) == TimeStatus.DateUnknown).Select(e => e.Id.Value)] : [],
+            NeighbourFilter.RuleVersion,
+            [.. (result.Facets ?? []).Select(f => new FacetDto(f.Dimension, f.Dimension == "genre" ? f.Value.ToLowerInvariant() : f.Value, f.Count))],
+            [.. typeSet.OrderBy(Lenses.CapPriority).Select(t => t.WireName())]));
     }
 
     /// <summary>FR-031.</summary>
@@ -142,6 +154,53 @@ internal static class CatalogEndpoints
             [.. members.Select(m => new LineupMemberDto(CatalogMappers.Summary(m.Member), [.. m.Memberships.Select(CatalogMappers.Relation)]))],
             version.Value,
             LineupOrder.RuleVersion));
+    }
+
+    private static readonly Dictionary<string, GenreFamily> FamiliesByWireName =
+        Enum.GetValues<GenreFamily>().ToDictionary(f => f.ToString().ToLowerInvariant(), StringComparer.Ordinal);
+
+    /// <summary>FR-021: the neighbour filters from the query. The patterns already checked the shape; here ranges and duplicates.</summary>
+    private static bool TryParseFilter(string? genre, string? country, string? era, out NeighbourFilter filter, out (string Field, string Message) invalid)
+    {
+        filter = NeighbourFilter.None;
+        invalid = default;
+        var families = new HashSet<GenreFamily>();
+        foreach (var name in Split(genre))
+        {
+            if (!FamiliesByWireName.TryGetValue(name, out var family)) return Fail("genre", $"Unknown genre family: {name}.", out invalid);
+            families.Add(family);
+        }
+
+        var countries = Split(country).ToHashSet(StringComparer.Ordinal);
+        if (countries.Count > NeighbourFilter.MaxCountries || countries.Any(c => c.Length != 2 || !c.All(char.IsAsciiLetterUpper)))
+        {
+            return Fail("country", "At most 10 ISO 3166-1 alpha-2 codes in upper case, e.g. GB,US.", out invalid);
+        }
+
+        Era? range = null;
+        if (!string.IsNullOrEmpty(era))
+        {
+            var parts = era.Split('-');
+            if (parts.Length != 2 || !int.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var from)
+                || !int.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var to)
+                || from is < 1000 or > 2100 || to is < 1000 or > 2100 || to < from)
+            {
+                return Fail("era", "Two years between 1000 and 2100, the first not after the second, e.g. 1960-1979.", out invalid);
+            }
+
+            range = new Era(from, to);
+        }
+
+        filter = new NeighbourFilter(families, countries, range);
+        return true;
+
+        static IEnumerable<string> Split(string? text) => string.IsNullOrEmpty(text) ? [] : text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        static bool Fail(string field, string message, out (string Field, string Message) invalid)
+        {
+            invalid = (field, message);
+            return false;
+        }
     }
 
     private static bool TryParseLens(string? text, out Lens lens)

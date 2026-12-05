@@ -1,6 +1,15 @@
 // FR-070 / FR-015 / NFR-02: URL state encode/decode and trail rules.
 import { describe, expect, it } from "vitest";
-import { artistHref, layoutSeed, loadArtistView, MAX_TRAIL, normaliseMbid, trailAfterTravel, trailBefore } from "@/state/url-state";
+import {
+  artistHref,
+  layoutSeed,
+  loadArtistView,
+  NO_FILTERS,
+  MAX_TRAIL,
+  normaliseMbid,
+  trailAfterTravel,
+  trailBefore,
+} from "@/state/url-state";
 import { DOUG, JELLY_JAM, KINGS_X, TY } from "./fixtures/neighborhood";
 
 describe("url state", () => {
@@ -12,12 +21,12 @@ describe("url state", () => {
   });
 
   it("decodes defaults when the query is empty", () => {
-    expect(loadArtistView("https://x.test/en/artist/a")).toEqual({ lens: "people", trail: [], at: null });
+    expect(loadArtistView("https://x.test/en/artist/a")).toEqual({ lens: "people", trail: [], at: null, ...NO_FILTERS });
   });
 
   it("decodes lens and trail, dropping invalid ids and duplicates", () => {
     const state = loadArtistView(`https://x.test/en/artist/a?lens=credits&trail=${DOUG},nonsense,${TY},${DOUG}`);
-    expect(state).toEqual({ lens: "credits", trail: [TY, DOUG], at: null });
+    expect(state).toEqual({ lens: "credits", trail: [TY, DOUG], at: null, ...NO_FILTERS });
   });
 
   it("falls back to the default lens for an unknown lens", () => {
@@ -38,7 +47,7 @@ describe("url state", () => {
   it("round-trips lens and trail", () => {
     const href = artistHref(JELLY_JAM, { lens: "sound", trail: [KINGS_X, TY] });
     expect(href.startsWith(`/artist/${JELLY_JAM}?`)).toBe(true);
-    expect(loadArtistView(`https://x.test${href}`)).toEqual({ lens: "sound", trail: [KINGS_X, TY], at: null });
+    expect(loadArtistView(`https://x.test${href}`)).toEqual({ lens: "sound", trail: [KINGS_X, TY], at: null, ...NO_FILTERS });
   });
 
   it("appends the old centre when travelling forward", () => {

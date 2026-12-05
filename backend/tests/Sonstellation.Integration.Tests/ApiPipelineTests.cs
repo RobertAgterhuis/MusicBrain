@@ -233,6 +233,73 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.All(kept, e => Assert.Equal(StatusOf(e, 1999) == TimeStatus.DateUnknown, unknown.Contains(e.GetProperty("id").GetString())));
     }
 
+    [Fact]
+    public async Task Neighbour_filters_narrow_the_neighbourhood_and_facets_stay_fr_021()
+    {
+        var all = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood", UriKind.Relative));
+        Assert.Equal("neighbour-filter-v1", all.GetProperty("filterRule").GetString());
+        Assert.Equal(["member_of", "side_project", "solo_project", "collaboration"], all.GetProperty("types").EnumerateArray().Select(t => t.GetString()));
+        var facets = all.GetProperty("facets").EnumerateArray().ToList();
+        var genre = facets.First(f => f.GetProperty("dimension").GetString() == "genre");
+        var country = facets.First(f => f.GetProperty("dimension").GetString() == "country");
+        var genreValue = genre.GetProperty("code").GetString()!;
+        var countryValue = country.GetProperty("code").GetString()!;
+        Assert.Equal(genreValue.ToLowerInvariant(), genreValue);
+
+        var byGenre = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?genre={genreValue}", UriKind.Relative));
+        var neighbours = byGenre.GetProperty("nodes").EnumerateArray().Where(n => n.GetProperty("mbid").GetString() != DreamTheater).ToList();
+        Assert.Equal(Math.Min(genre.GetProperty("count").GetInt32(), 40), neighbours.Count);
+        Assert.All(neighbours, n => Assert.Equal(genreValue, n.GetProperty("genreFamily").GetString()));
+        Assert.Equal(all.GetProperty("facets").GetRawText(), byGenre.GetProperty("facets").GetRawText());
+
+        var byCountry = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?country={countryValue}", UriKind.Relative));
+        Assert.All(byCountry.GetProperty("nodes").EnumerateArray().Where(n => n.GetProperty("mbid").GetString() != DreamTheater),
+            n => Assert.Equal(countryValue, n.GetProperty("country").GetString()));
+
+        // Every edge connects kept nodes only: a filtered neighbour takes its relations with it.
+        var ids = byCountry.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()).ToHashSet();
+        Assert.All(byCountry.GetProperty("edges").EnumerateArray(), e =>
+        {
+            Assert.Contains(e.GetProperty("from").GetString(), ids);
+            Assert.Contains(e.GetProperty("to").GetString(), ids);
+        });
+    }
+
+    [Fact]
+    public async Task The_same_filtered_url_gives_the_same_response()
+    {
+        var uri = new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?genre=metal,rock&era=1980-1999&depth=2", UriKind.Relative);
+        Assert.Equal(await _client.GetStringAsync(uri), await _client.GetStringAsync(uri));
+    }
+
+    [Fact]
+    public async Task A_filter_that_matches_nobody_leaves_only_the_centre()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?country=AQ", UriKind.Relative));
+
+        Assert.Equal(DreamTheater, Assert.Single(body.GetProperty("nodes").EnumerateArray()).GetProperty("mbid").GetString());
+        Assert.Empty(body.GetProperty("edges").EnumerateArray());
+        Assert.Empty(body.GetProperty("clusters").EnumerateArray());
+        Assert.NotEmpty(body.GetProperty("facets").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("genre=vaporwave", "genre")]
+    [InlineData("genre=Rock", "genre")]
+    [InlineData("country=us", "country")]
+    [InlineData("country=AA,BB,CC,DD,EE,FF,GG,HH,II,JJ,KK", "country")]
+    [InlineData("era=1980", "era")]
+    [InlineData("era=1990-1980", "era")]
+    [InlineData("era=0999-1980", "era")]
+    public async Task Malformed_filters_are_refused(string query, string field)
+    {
+        var response = await _client.GetAsync(new Uri($"/api/v1/artists/{DreamTheater}/neighborhood?{query}", UriKind.Relative));
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
+    }
+
     private static TimeStatus StatusOf(JsonElement relation, int year)
     {
         var period = relation.GetProperty("period");

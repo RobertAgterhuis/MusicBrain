@@ -139,7 +139,8 @@
       "label": "Confidence: {level}"
     },
     "termsOfUse": "terms of use",
-    "dateUnknown": "date unknown"
+    "dateUnknown": "date unknown",
+    "emptyFiltered": "No relations in this lens with these filters."
   },
   "sky": {
     "label": "Constellation of {name}. Use the arrow keys to move between artists, Enter to travel, Escape to leave.",
@@ -373,5 +374,21 @@
     "noDates": "No membership has a known start year yet.",
     "undatedNote": "{count, plural, one {# membership has no known start year; it is listed in the table only.} other {# memberships have no known start year; they are listed in the table only.}}",
     "source": "Source: MusicBrainz (CC0)"
+  },
+  "filters": {
+    "title": "Filters",
+    "titleActive": "{count, plural, one {Filters (# active)} other {Filters (# active)}}",
+    "types": "Relation type",
+    "genre": "Genre",
+    "country": "Country",
+    "era": "Era",
+    "eraHint": "Artists whose known dates touch the era; unknown dates are kept.",
+    "eraFrom": "Era from",
+    "eraTo": "Era to",
+    "anyStart": "Any start",
+    "anyEnd": "Any end",
+    "decade": "{decade}s",
+    "noOptions": "No values among these neighbours.",
+    "clear": "Clear filters"
   }
 }

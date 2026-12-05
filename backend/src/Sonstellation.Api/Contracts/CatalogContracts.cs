@@ -63,7 +63,13 @@ public sealed record NeighborhoodResponse(
     string DataVersion,
     YearRangeDto? Years,
     string TimeRule,
-    IReadOnlyList<Guid> DateUnknownEdges);
+    IReadOnlyList<Guid> DateUnknownEdges,
+    string FilterRule,
+    IReadOnlyList<FacetDto> Facets,
+    IReadOnlyList<string> Types);
+
+/// <summary>FR-021: direct neighbours per genre family or country before the neighbour filters; dimension is genre or country, code the filter value.</summary>
+public sealed record FacetDto(string Dimension, string Code, int Count);
 
 /// <summary>FR-030: the years the centre's dated relations span; <c>StillGoing</c> when one of them has not ended.</summary>
 public sealed record YearRangeDto(int First, int Last, bool StillGoing);

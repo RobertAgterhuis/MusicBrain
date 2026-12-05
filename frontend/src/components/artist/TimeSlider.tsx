@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { artistHref, type Lens } from "@/state/url-state";
+import { artistHref, NO_FILTERS, type ArtistFilters, type Lens } from "@/state/url-state";
 
 const SETTLE_MS = 250;
 
@@ -18,9 +18,11 @@ export interface TimeSliderProps {
   last: number;
   /** Shown under the slider for the selected year, e.g. "1984 — Ian Gillan joins". */
   caption?: string | null;
+  /** FR-021 filters, kept while scrubbing. */
+  filters?: ArtistFilters;
 }
 
-export function TimeSlider({ mbid, lens, trail, at, first, last, caption }: TimeSliderProps) {
+export function TimeSlider({ mbid, lens, trail, at, first, last, caption, filters = NO_FILTERS }: TimeSliderProps) {
   const t = useTranslations("time");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -39,7 +41,7 @@ export function TimeSlider({ mbid, lens, trail, at, first, last, caption }: Time
   const go = (next: number | null) => {
     if (timer.current) clearTimeout(timer.current);
     if (next === at) return;
-    startTransition(() => router.replace(artistHref(mbid, { lens, trail, at: next }), { scroll: false }));
+    startTransition(() => router.replace(artistHref(mbid, { lens, trail, ...filters, at: next }), { scroll: false }));
   };
 
   const onChange = (value: number) => {

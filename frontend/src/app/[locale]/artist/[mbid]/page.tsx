@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
+import { FilterPanel } from "@/components/artist/FilterPanel";
 import { Lineup } from "@/components/artist/Lineup";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
@@ -23,7 +24,16 @@ import { changesIn, lineupChart } from "@/lib/lineup";
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
 import { toSkyGraph } from "@/sky/graph-model";
-import { artistHref, layoutSeed, loadArtistView, MAX_TRAIL, normaliseMbid, pathHref, trailAfterTravel } from "@/state/url-state";
+import {
+  activeFilterCount,
+  artistHref,
+  layoutSeed,
+  loadArtistView,
+  MAX_TRAIL,
+  normaliseMbid,
+  pathHref,
+  trailAfterTravel,
+} from "@/state/url-state";
 
 type Params = Promise<{ locale: string; mbid: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -81,9 +91,10 @@ async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
 export default async function ArtistPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale, mbid } = await resolve(params);
   setRequestLocale(locale);
-  const { lens, trail: rawTrail, at } = await loadArtistView(searchParams);
+  const { lens, trail: rawTrail, at, types, genre, country, era } = await loadArtistView(searchParams);
   const trail = rawTrail.filter((id) => id !== mbid);
-  const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens, at)]);
+  const filters = { types, genre, country, era };
+  const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens, at, filters)]);
   if (!detail || !hood) notFound();
   // FR-031: groups, orchestras and choirs have a line-up. The current year closes still-going bars; read once per render.
   const hasMembers = ["group", "orchestra", "choir"].includes(detail.artist.kind);
@@ -107,7 +118,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const colour = genreColour(a.genreFamily);
   const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
   const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
-  const currentHref = artistHref(mbid, { lens, trail, at });
+  const currentHref = artistHref(mbid, { lens, trail, at, ...filters });
   const tt = await getTranslations("time");
   const range = hood.years
     ? {
@@ -144,7 +155,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
     <div className="min-h-screen bg-sky-950">
       <SiteHeader href={currentHref} locale={locale}>
         <SearchBox variant="bar" />
-        <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} />
+        <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} />
       </SiteHeader>
       <main id="main">
         <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
@@ -192,9 +203,29 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           </div>
         </section>
 
+        <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
+          <FilterPanel
+            mbid={mbid}
+            lens={lens}
+            trail={trail}
+            at={at}
+            filters={filters}
+            appliedTypes={hood.types}
+            facets={hood.facets.map((f) => ({ dimension: f.dimension, value: f.code, count: toNumber(f.count) }))}
+          />
+        </div>
         {range && range.first < range.last ? (
           <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
-            <TimeSlider mbid={mbid} lens={lens} trail={trail} at={at} first={range.first} last={range.last} caption={caption} />
+            <TimeSlider
+              mbid={mbid}
+              lens={lens}
+              trail={trail}
+              at={at}
+              first={range.first}
+              last={range.last}
+              caption={caption}
+              filters={filters}
+            />
           </div>
         ) : null}
         {lineup && lineup.members.length > 0 ? (
@@ -210,7 +241,15 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             <Discography discography={detail.discography} />
             <Sources detail={detail} />
           </div>
-          <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} dateUnknown={hood.dateUnknownEdges} />
+          <RelationsTable
+            groups={groups}
+            hidden={hidden}
+            centre={mbid}
+            lens={lens}
+            trail={trail}
+            dateUnknown={hood.dateUnknownEdges}
+            filtered={activeFilterCount(filters) > 0}
+          />
         </div>
       </main>
     </div>

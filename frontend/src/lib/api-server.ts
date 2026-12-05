@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { clientIpHeader } from "@/lib/client-ip";
 import { createSonstellationClient, type components } from "@sonstellation/api-client";
-import type { Lens } from "@/state/url-state";
+import { NO_FILTERS, type ArtistFilters, type Lens } from "@/state/url-state";
 
 export type ArtistDetail = components["schemas"]["ArtistDetailDto"];
 export type Neighborhood = components["schemas"]["NeighborhoodResponse"];
@@ -51,17 +51,27 @@ export const getArtist = cache(async (mbid: string, lang: string): Promise<Artis
   return data;
 });
 
-/** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), at a year when given (FR-030), or null when the API says 404. */
-export const getNeighborhood = cache(async (mbid: string, lens: Lens, at: number | null = null): Promise<Neighborhood | null> => {
-  const { data, response } = await (
-    await ssrClient()
-  ).GET("/api/v1/artists/{mbid}/neighborhood", {
-    params: { path: { mbid }, query: at === null ? { depth: 1, lens } : { depth: 1, lens, at } },
-  });
-  if (response.status === 404) return null;
-  if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
-  return data;
-});
+/**
+ * The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), at a year when given (FR-030), narrowed by the filters (FR-021), or
+ * null when the API says 404. `filters` is compared by identity in React's cache: pass the object from the page, not a fresh literal.
+ */
+export const getNeighborhood = cache(
+  async (mbid: string, lens: Lens, at: number | null = null, filters: ArtistFilters = NO_FILTERS): Promise<Neighborhood | null> => {
+    const query = {
+      depth: 1,
+      lens,
+      ...(at === null ? {} : { at }),
+      ...(filters.types ? { types: filters.types.join(",") } : {}),
+      ...(filters.genre ? { genre: filters.genre.join(",") } : {}),
+      ...(filters.country ? { country: filters.country.join(",") } : {}),
+      ...(filters.era ? { era: `${filters.era.from}-${filters.era.to}` } : {}),
+    };
+    const { data, response } = await (await ssrClient()).GET("/api/v1/artists/{mbid}/neighborhood", { params: { path: { mbid }, query } });
+    if (response.status === 404) return null;
+    if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
+    return data;
+  },
+);
 
 /** The line-up of a group (FR-031), or null when the API says 404. */
 export const getLineup = cache(async (mbid: string): Promise<LineupResponse | null> => {

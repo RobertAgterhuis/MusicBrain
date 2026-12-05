@@ -97,6 +97,14 @@ sources last.
   (`lineup-order-v1`: earliest known start, then name, then id); memberships without a start year are listed in the table, never placed on
   a guessed year; an end on an unknown date is a fading stub. "Play through time" (design 05) is on the BACKLOG.
 
+- **Filters** (2.6, Claude): genre family, country and era filter the *neighbours*, never the centre (`neighbour-filter-v1`, a named
+  predicate with a parity-tested SQL twin). Genre and country need a known value to match; the era looks at the neighbour's life span and,
+  like the time slider, excludes only on a known date. Relation types stay the query's type set (lens default or chosen); the API now echoes
+  the applied `types`, so the web tier never copies the lens table. The API returns facets (direct neighbours per genre family and country,
+  before the filters) so the panel only offers values that give a result. Switching the lens keeps the year and the neighbour filters but
+  resets the types (they belong to a lens); travelling to another artist resets all of them. Filters apply at once (no Apply button), shown
+  optimistically while the page follows.
+
 ## Assumptions (to verify in the slice that needs them)
 
 - Bidirectional BFS with SQL frontier batches meets p95 < 1.5 s on the full dump (ADR 0002 assumption; the derived-edge supernodes are the
@@ -112,6 +120,8 @@ sources last.
   edges. The narration must say what the evidence is ("derived from shared membership"), and the path list lets the user exclude relation
   types (FR-050). A better cost model goes to the BACKLOG once the demo shows whether it is needed.
 - **Sound lens is thin** (7.8 k influence edges) without a similarity source.
+- **Era is the neighbour's life span**, not the relation's period (that is the time slider): a person's span starts at birth, so an era
+  filter keeps anyone alive in it. Facets count direct neighbours only (depth 1).
 - **Label filter (FR-021) needs label data** that the read model does not have yet (release-group → label is not ingested); proposed for
   the BACKLOG unless Discogs lands.
 - **RK-17:** many bands have undated memberships; the time slider is only as good as the data. Measured after `side-project-v2`: 36,375

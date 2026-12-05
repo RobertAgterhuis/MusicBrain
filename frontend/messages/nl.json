@@ -139,7 +139,8 @@
       "label": "Betrouwbaarheid: {level}"
     },
     "termsOfUse": "gebruiksvoorwaarden",
-    "dateUnknown": "datum onbekend"
+    "dateUnknown": "datum onbekend",
+    "emptyFiltered": "Geen relaties in deze lens met deze filters."
   },
   "sky": {
     "label": "Sterrenbeeld van {name}. Gebruik de pijltjestoetsen om tussen artiesten te bewegen, Enter om te reizen, Escape om te verlaten.",
@@ -373,5 +374,21 @@
     "noDates": "Nog geen enkel lidmaatschap heeft een bekend beginjaar.",
     "undatedNote": "{count, plural, one {# lidmaatschap heeft geen bekend beginjaar; het staat alleen in de tabel.} other {# lidmaatschappen hebben geen bekend beginjaar; ze staan alleen in de tabel.}}",
     "source": "Bron: MusicBrainz (CC0)"
+  },
+  "filters": {
+    "title": "Filters",
+    "titleActive": "{count, plural, one {Filters (# actief)} other {Filters (# actief)}}",
+    "types": "Soort relatie",
+    "genre": "Genre",
+    "country": "Land",
+    "era": "Periode",
+    "eraHint": "Artiesten van wie de bekende datums de periode raken; onbekende datums blijven staan.",
+    "eraFrom": "Periode vanaf",
+    "eraTo": "Periode tot",
+    "anyStart": "Elk begin",
+    "anyEnd": "Elk einde",
+    "decade": "jaren {decade}",
+    "noOptions": "Geen waarden bij deze buren.",
+    "clear": "Filters wissen"
   }
 }

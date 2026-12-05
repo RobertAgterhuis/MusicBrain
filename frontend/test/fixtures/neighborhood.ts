@@ -66,4 +66,7 @@ export const neighborhood: components["schemas"]["NeighborhoodResponse"] = {
   years: null,
   timeRule: "time-filter-v1",
   dateUnknownEdges: [],
+  filterRule: "neighbour-filter-v1",
+  facets: [],
+  types: ["member_of", "side_project", "solo_project", "collaboration"],
 };

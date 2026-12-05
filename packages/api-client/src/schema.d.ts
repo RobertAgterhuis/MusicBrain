@@ -419,6 +419,13 @@ export interface components {
             /** Format: uri */
             url: string;
         };
+        /** @description FR-021: direct neighbours per genre family or country before the neighbour filters; dimension is genre or country, code the filter value. */
+        FacetDto: {
+            dimension: string;
+            code: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -474,6 +481,9 @@ export interface components {
             years: null | components["schemas"]["YearRangeDto"];
             timeRule: string;
             dateUnknownEdges: string[];
+            filterRule: string;
+            facets: components["schemas"]["FacetDto"][];
+            types: string[];
         };
         NoteDto: {
             /** Format: uuid */
@@ -760,6 +770,12 @@ export interface operations {
                 at?: number;
                 /** @description Node cap per expansion (1–200). */
                 limit?: number;
+                /** @description FR-021: comma-separated genre families of the neighbours, e.g. rock,metal. */
+                genre?: string;
+                /** @description FR-021: comma-separated ISO 3166-1 alpha-2 countries of the neighbours (at most 10), e.g. GB,US. */
+                country?: string;
+                /** @description FR-021: years the neighbours' life spans must touch, e.g. 1960-1979 (only a known date excludes). */
+                era?: string;
             };
             header?: never;
             path: {

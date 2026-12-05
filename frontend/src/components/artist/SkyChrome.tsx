@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { artistHref, LENSES, trailBefore, type Lens } from "@/state/url-state";
+import { artistHref, LENSES, NO_FILTERS, trailBefore, type ArtistFilters, type Lens } from "@/state/url-state";
 
 /** Breadcrumbs (FR-015): the trail from the URL plus the current artist; each crumb travels back and cuts the trail there. */
 export async function Breadcrumbs({ crumbs, current, lens }: { crumbs: { mbid: string; name: string }[]; current: string; lens: Lens }) {
@@ -35,14 +35,27 @@ export async function Breadcrumbs({ crumbs, current, lens }: { crumbs: { mbid: s
 }
 
 /** Lens toggle (FR-070 URL state): links, so every lens is a shareable URL. Only the visual switch in Phase 1. */
-export async function LensSwitch({ mbid, lens, trail, at = null }: { mbid: string; lens: Lens; trail: string[]; at?: number | null }) {
+export async function LensSwitch({
+  mbid,
+  lens,
+  trail,
+  at = null,
+  filters = NO_FILTERS,
+}: {
+  mbid: string;
+  lens: Lens;
+  trail: string[];
+  at?: number | null;
+  filters?: ArtistFilters;
+}) {
   const t = await getTranslations("lens");
   return (
     <nav aria-label={t("label")} className="flex shrink-0 items-center rounded-pill border border-glass-border p-1 text-small">
       {LENSES.map((l) => (
         <Link
           key={l}
-          href={artistHref(mbid, { lens: l, trail, at })}
+          // The year and the neighbour filters carry over; the relation types belong to a lens and are reset.
+          href={artistHref(mbid, { lens: l, trail, at, ...filters, types: null })}
           aria-current={l === lens ? "page" : undefined}
           className={`rounded-pill px-4 py-1.5 ${l === lens ? "bg-accent-starlight font-medium text-sky-950" : "text-text-secondary hover:text-text-primary"}`}
         >

@@ -18,6 +18,7 @@ export async function RelationsTable({
   lens,
   trail,
   dateUnknown = [],
+  filtered = false,
 }: {
   groups: RelationGroup[];
   hidden: { type: KnownRelationType | "other"; count: number }[];
@@ -26,6 +27,8 @@ export async function RelationsTable({
   trail: string[];
   /** FR-030: relations kept under the time slider whose dates cannot prove the year. */
   dateUnknown?: readonly string[];
+  /** FR-021: filters narrow the neighbourhood, so an empty table says so (and the panel above offers to clear them). */
+  filtered?: boolean;
 }) {
   const t = await getTranslations("relations");
   const tk = await getTranslations("kind");
@@ -42,7 +45,9 @@ export async function RelationsTable({
       <p className="mt-1 text-small text-text-secondary">{t("subtitle", { count: total })}</p>
       <p className="mt-1 text-caption text-text-muted">{t("keyboardHint")}</p>
       {groups.length === 0 ? (
-        <p className="mt-6 text-body text-text-secondary">{t("empty")}</p>
+        <p className="mt-6 text-body text-text-secondary" data-testid="relations-empty">
+          {filtered ? t("emptyFiltered") : t("empty")}
+        </p>
       ) : (
         <ArrowKeyList className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-small">

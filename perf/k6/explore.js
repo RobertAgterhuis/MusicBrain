@@ -15,11 +15,13 @@ export const options = {
     search: { executor: "constant-vus", vus: 4, duration: "60s", exec: "search" },
     neighborhood: { executor: "constant-vus", vus: 4, duration: "60s", exec: "neighborhood" },
     artist: { executor: "constant-vus", vus: 4, duration: "60s", exec: "artist" },
+    filtered: { executor: "constant-vus", vus: 4, duration: "60s", exec: "filtered" },
   },
   thresholds: {
     "http_req_duration{scenario:search}": ["p(95)<200"],
     "http_req_duration{scenario:neighborhood}": ["p(95)<200"],
     "http_req_duration{scenario:artist}": ["p(95)<200"],
+    "http_req_duration{scenario:filtered}": ["p(95)<200"],
     http_req_failed: ["rate<0.01"],
   },
 };
@@ -56,4 +58,24 @@ export function artist() {
   const mbid = Math.random() < 0.1 ? VARIOUS_ARTISTS : seeds[Math.floor(Math.random() * seeds.length)];
   const r = http.get(`${API}/api/v1/artists/${mbid}`, { tags: { name: "artist" } });
   check(r, { "artist 200": (x) => x.status === 200 });
+}
+
+// FR-021 / FR-030 (slice 2.6): the neighbourhood with filter combinations — genre, country, era, year and relation types, each present
+// about half the time, so the mix covers single filters, combinations and none.
+const genres = ["rock", "metal", "pop", "electronic", "jazz", "rock,metal", "punk,rock"];
+const countries = ["US", "GB", "DE", "JP", "GB,US", "SE,NO,FI"];
+const eras = ["1960-1979", "1980-1999", "2000-2100", "1000-1969"];
+const typeSets = ["member_of", "member_of,side_project", "collaboration,credit", "influenced_by"];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+export function filtered() {
+  const mbid = seeds[Math.floor(Math.random() * seeds.length)];
+  const params = [];
+  if (Math.random() < 0.5) params.push(`genre=${pick(genres)}`);
+  if (Math.random() < 0.5) params.push(`country=${pick(countries)}`);
+  if (Math.random() < 0.5) params.push(`era=${pick(eras)}`);
+  if (Math.random() < 0.3) params.push(`at=${1960 + Math.floor(Math.random() * 60)}`);
+  if (Math.random() < 0.3) params.push(`types=${pick(typeSets)}`);
+  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood?${params.join("&")}`, { tags: { name: "filtered" } });
+  check(r, { "filtered 200": (x) => x.status === 200 });
 }

@@ -2,6 +2,7 @@
 // (/[locale]/artist/{mbid}); the lens, the breadcrumb trail and the time-slider year live in the query. Pure functions of the URL: same
 // URL → same view.
 import { createLoader, createParser, createSerializer, parseAsStringLiteral } from "nuqs/server";
+import { GENRE_FAMILIES, type GenreFamily } from "@/lib/genre";
 import { fnv1a } from "@/sky/prng";
 
 export const LENSES = ["people", "sound", "credits"] as const;
@@ -57,17 +58,92 @@ export const parseAsYear = createParser<number>({
   serialize: (year) => String(year),
 });
 
+/** A comma-separated subset of a fixed list, kept in the list's order (one URL per selection); unknown names dropped; empty = no filter. */
+function parseAsSubset<T extends string>(all: readonly T[]) {
+  return createParser<T[]>({
+    parse: (value) => {
+      const wanted = new Set(value.split(",").map((s) => s.trim()));
+      const picked = all.filter((v) => wanted.has(v));
+      return picked.length > 0 ? picked : null;
+    },
+    serialize: (values) => all.filter((v) => values.includes(v)).join(","),
+    eq: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+  });
+}
+
+export const MAX_COUNTRIES = 10;
+
+/** FR-021: ISO 3166-1 alpha-2 codes, upper case, sorted, at most MAX_COUNTRIES. */
+export const parseAsCountries = createParser<string[]>({
+  parse: (value) => {
+    const codes = [...new Set(value.split(",").map((s) => s.trim().toUpperCase()))].filter((c) => /^[A-Z]{2}$/.test(c)).sort();
+    return codes.length > 0 ? codes.slice(0, MAX_COUNTRIES) : null;
+  },
+  serialize: (codes) => [...codes].sort().join(","),
+  eq: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+});
+
+export interface Era {
+  from: number;
+  to: number;
+}
+
+/** FR-021: "1960-1979" — two years inside the API's range, the first not after the second. */
+export const parseAsEra = createParser<Era>({
+  parse: (value) => {
+    const m = /^(\d{4})-(\d{4})$/.exec(value);
+    if (!m) return null;
+    const from = Number(m[1]);
+    const to = Number(m[2]);
+    return from >= MIN_YEAR && to <= MAX_YEAR && from <= to ? { from, to } : null;
+  },
+  serialize: (era) => `${era.from}-${era.to}`,
+  eq: (a, b) => a.from === b.from && a.to === b.to,
+});
+
+/** Relation types a neighbourhood can be narrowed to (wire names, D-14). */
+export const RELATION_TYPES = [
+  "member_of",
+  "side_project",
+  "solo_project",
+  "collaboration",
+  "featured_on",
+  "credit",
+  "influenced_by",
+  "similar_to",
+] as const;
+export type RelationType = (typeof RELATION_TYPES)[number];
+
 export const artistViewParsers = {
   lens: parseAsStringLiteral(LENSES).withDefault(DEFAULT_LENS),
   trail: parseAsTrail.withDefault([]),
   at: parseAsYear,
+  types: parseAsSubset(RELATION_TYPES),
+  genre: parseAsSubset(GENRE_FAMILIES),
+  country: parseAsCountries,
+  era: parseAsEra,
 };
 
-export interface ArtistViewState {
+/** FR-021 neighbour filters; null = not filtered. */
+export interface ArtistFilters {
+  /** Relation types; null = the lens default. */
+  types: RelationType[] | null;
+  genre: GenreFamily[] | null;
+  country: string[] | null;
+  era: Era | null;
+}
+
+export interface ArtistViewState extends ArtistFilters {
   lens: Lens;
   trail: string[];
   /** The time-slider year, or null for all years. */
   at: number | null;
+}
+
+export const NO_FILTERS: ArtistFilters = { types: null, genre: null, country: null, era: null };
+
+export function activeFilterCount(f: ArtistFilters): number {
+  return (f.types ? 1 : 0) + (f.genre?.length ?? 0) + (f.country?.length ?? 0) + (f.era ? 1 : 0);
 }
 
 /** Reads the view state from a URL, URLSearchParams or Next's `searchParams` record. */
@@ -76,12 +152,22 @@ export const loadArtistView = createLoader(artistViewParsers);
 const serialize = createSerializer(artistViewParsers, { clearOnDefault: true });
 
 /**
- * Locale-less href of an artist page (pass it to next-intl's Link/router, which adds the locale). The year is kept only when given:
- * switching the lens keeps it, travelling to another artist does not (their years differ; Claude's choice, slice 2.5).
+ * Locale-less href of an artist page (pass it to next-intl's Link/router, which adds the locale). The year and the filters are kept only
+ * when given: switching the lens keeps the year and the neighbour filters (not the types, which belong to a lens); travelling to another
+ * artist keeps neither (their years and neighbours differ; Claude's choices, slices 2.5 and 2.6).
  */
 export function artistHref(mbid: string, state: Partial<ArtistViewState> = {}): string {
   const trail = state.trail && state.trail.length > 0 ? state.trail.slice(-MAX_TRAIL) : null;
-  return serialize(`/artist/${mbid}`, { lens: state.lens ?? null, trail, at: state.at ?? null });
+  const list = <T>(v: T[] | null | undefined) => (v && v.length > 0 ? v : null);
+  return serialize(`/artist/${mbid}`, {
+    lens: state.lens ?? null,
+    trail,
+    at: state.at ?? null,
+    types: list(state.types),
+    genre: list(state.genre),
+    country: list(state.country),
+    era: state.era ?? null,
+  });
 }
 
 /**

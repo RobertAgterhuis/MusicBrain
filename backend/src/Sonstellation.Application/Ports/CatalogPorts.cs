@@ -24,7 +24,14 @@ public sealed record NeighborhoodResult(
     IReadOnlyList<Relation> Edges,
     IReadOnlyList<NeighborhoodCluster> Clusters,
     DataVersion DataVersion,
-    YearRange? Years = null);
+    YearRange? Years = null,
+    IReadOnlyList<NeighborhoodFacet>? Facets = null);
+
+/// <summary>
+/// FR-021: how many direct neighbours (of the asked types, at the asked year, before the neighbour filters) have a genre family or country:
+/// the filter panel offers only values that give a result. <see cref="Dimension"/> is "genre" or "country".
+/// </summary>
+public sealed record NeighborhoodFacet(string Dimension, string Value, int Count);
 
 /// <summary>
 /// FR-030: the years the centre's dated relations of the asked types span, independent of the selected year (the time slider's range).

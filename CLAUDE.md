@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals) and 2.5 (time slider + line-up) done;
-   2.6 (lenses + filters) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up) and 2.6 (lenses + filters) done;
+   2.7 (*Surprise me*) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -243,4 +243,17 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Found: a `next start` left on port 3100 by an aborted e2e run answered health 200 and pages 500 — e2e reuses it; kill it first.
     - Verified: .NET Domain 257, Application 138, Architecture 8, Integration 206; Vitest 142; Playwright + axe 37 passed, 5 skipped
       (time spec twice in a row); eval check exit 0.
+25. 2026-12-05 — **Slice 2.6 lenses + filters (FR-020, FR-021, FR-070).**
+    - Domain: `NeighbourFilter` = rule `neighbour-filter-v1` (genre family, country, era on the neighbours; MC/DC tests), `Era`;
+      SQL twin `KeepsNeighbour` (COALESCE so an unknown value is false, not NULL) parity-tested on Postgres.
+    - API: neighbourhood takes `genre`, `country`, `era` (validated, 400 per field) and returns `filterRule`, `facets` (per genre family and
+      country, before filters) and the applied `types`. A facet's filter value is `code`: `WriteOnlyContractTests` forbids a `value` field in
+      any response schema (credential guard) — keep it that way.
+    - Web: `types`, `genre`, `country`, `era` in the URL (canonical order, one URL per selection); `FilterPanel` (native checkboxes/selects,
+      `useOptimistic`, facet counts, countries via `Intl.DisplayNames`, clear); empty state "No relations in this lens with these filters";
+      lens switch keeps year + filters but not types; travel resets them (Claude). en/nl.
+    - k6 `filtered` scenario: p95 11.6 ms (neighbourhood 13.7, artist 10.9, search 61.4; 92,123 requests, 0 errors). Run k6 from Git Bash
+      with `MSYS_NO_PATHCONV=1`, or `-w /k6` becomes a Windows path.
+    - Verified: .NET Domain 280, Application 138, Architecture 8, Integration 226; Vitest 154; Playwright + axe 41 passed, 5 skipped
+      (filters spec twice in a row); eval check exit 0.
 

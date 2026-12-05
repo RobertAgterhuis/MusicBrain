@@ -27,7 +27,13 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
     internal const string NotInactive =
         "(@at IS NULL OR ((r.begin_year IS NULL OR r.begin_year <= @at) AND (r.end_year IS NULL OR r.end_year >= @at)))";
 
-    // Shared by the three statements of one neighbourhood read; each statement is self-contained and they run in one snapshot.
+    // SQL twin of NeighbourFilter.Keeps (neighbour-filter-v1), on the neighbour `a`: genre family and country must match when asked; the era
+    // excludes only on a known life-span date. NULL arrays / years mean "no filter".
+    internal const string KeepsNeighbour =
+        "((@families::text[] IS NULL OR COALESCE(a.primary_genre_family = ANY(@families), false)) AND (@countries::text[] IS NULL OR COALESCE(a.country_code = ANY(@countries), false)) "
+        + "AND (@era_from::smallint IS NULL OR ((a.begin_year IS NULL OR a.begin_year <= @era_to::smallint) AND (a.end_year IS NULL OR a.end_year >= @era_from::smallint))))";
+
+    // Shared by the statements of one neighbourhood read; each statement is self-contained and they run in one snapshot.
     private static readonly string NodesCte = $"""
         WITH prio(type, p) AS (SELECT * FROM unnest(@types::text[], @prios::int[])),
         edges AS (
@@ -42,6 +48,7 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
         ranked AS (
             SELECT r1.other, r1.best_type, row_number() OVER (ORDER BY r1.p, a.prominence DESC, a.mbid) AS rn
             FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+            WHERE {KeepsNeighbour}
         ),
         kept1 AS (SELECT other FROM ranked WHERE rn <= @limit),
         ring2 AS (
@@ -53,7 +60,7 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
         ranked2 AS (
             SELECT r2.other, row_number() OVER (ORDER BY a.prominence DESC, a.mbid) AS rn
             FROM ring2 r2 JOIN catalog.artist a ON a.mbid = r2.other
-            WHERE r2.other <> @center AND r2.other NOT IN (SELECT other FROM kept1)
+            WHERE r2.other <> @center AND r2.other NOT IN (SELECT other FROM kept1) AND {KeepsNeighbour}
         ),
         nodes AS (SELECT @center AS mbid UNION SELECT other FROM kept1 UNION SELECT other FROM ranked2 WHERE rn <= @limit)
         """;
@@ -71,6 +78,13 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
         SELECT min(r.begin_year), max(GREATEST(r.begin_year, r.end_year)), bool_or(r.begin_year IS NOT NULL AND r.end_year IS NULL AND NOT r.ended)
         FROM catalog.relation r
         WHERE (r.from_id = @center OR r.to_id = @center) AND r.type = ANY(@types) AND (r.begin_year IS NOT NULL OR r.end_year IS NOT NULL);
+        {NodesCte}
+        SELECT 'genre', a.primary_genre_family, count(*) FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+        WHERE a.primary_genre_family IS NOT NULL GROUP BY a.primary_genre_family
+        UNION ALL
+        SELECT 'country', a.country_code, count(*) FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+        WHERE a.country_code IS NOT NULL GROUP BY a.country_code
+        ORDER BY 1, 3 DESC, 2;
         """;
 
     public async Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken)
@@ -102,11 +116,23 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
         command.Parameters.Add(new NpgsqlParameter("at", NpgsqlDbType.Smallint) { Value = query.At is { } at ? (short)at : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = query.Limit });
         command.Parameters.Add(new NpgsqlParameter("depth", NpgsqlDbType.Integer) { Value = query.Depth });
+        var filter = query.Filter;
+        command.Parameters.Add(new NpgsqlParameter("families", NpgsqlDbType.Array | NpgsqlDbType.Text)
+        {
+            Value = filter.GenreFamilies.Count == 0 ? DBNull.Value : filter.GenreFamilies.Select(f => f.ToString()).Order(StringComparer.Ordinal).ToArray(),
+        });
+        command.Parameters.Add(new NpgsqlParameter("countries", NpgsqlDbType.Array | NpgsqlDbType.Text)
+        {
+            Value = filter.Countries.Count == 0 ? DBNull.Value : filter.Countries.Order(StringComparer.Ordinal).ToArray(),
+        });
+        command.Parameters.Add(new NpgsqlParameter("era_from", NpgsqlDbType.Smallint) { Value = filter.Era is { } e1 ? (short)e1.From : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("era_to", NpgsqlDbType.Smallint) { Value = filter.Era is { } e2 ? (short)e2.To : DBNull.Value });
 
         var nodes = new List<Artist>();
         var clusters = new List<NeighborhoodCluster>();
         var edges = new List<Relation>();
         YearRange? years = null;
+        var facets = new List<NeighborhoodFacet>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) nodes.Add(CatalogMapping.Artist(reader, 0));
@@ -123,13 +149,19 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
             {
                 years = new YearRange(reader.GetInt16(0), reader.GetInt16(1), !reader.IsDBNull(2) && reader.GetBoolean(2));
             }
+
+            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                facets.Add(new NeighborhoodFacet(reader.GetString(0), reader.GetString(1), (int)reader.GetInt64(2)));
+            }
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         var center = nodes.SingleOrDefault(n => n.Id == query.Center)
             ?? throw new KeyNotFoundException($"Artist {query.Center} not found.");
         return new NeighborhoodResult(center, [.. nodes.Where(n => n.Id != query.Center)], edges,
-            [.. clusters.OrderBy(c => Lenses.CapPriority(c.Type))], version, years);
+            [.. clusters.OrderBy(c => Lenses.CapPriority(c.Type))], version, years, facets);
     }
 
     public async Task<IReadOnlyList<LineupMember>> GetLineupAsync(Mbid group, CancellationToken cancellationToken)

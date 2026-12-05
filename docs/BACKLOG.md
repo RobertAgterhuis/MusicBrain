@@ -71,4 +71,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | "Play through time" (design 05): step the time slider a year at a time, paused by any input, off with reduced motion | Slice 2.5 | Slider and URL year are in place |
 | Line-up chart: colour bars by role (vocals, guitar, …) with a legend; keep the shape the carrier (WCAG 1.4.1) | Slice 2.5 | Bars are one colour today |
 | Date more derived side projects: a period from MusicBrainz group life spans where member dates are missing, report-only first | Slice 2.5 | 8.5 % of side projects dated (RK-17) |
+| Keep the neighbour filters while travelling (opt-in "keep filters" toggle) | Slice 2.6 | Travel resets filters today (Claude) |
+| Era filter on a person's active years (first release / first membership) instead of their life span | Slice 2.6 | Life span starts at birth |
+| Label filter (FR-021) once release-group → label is ingested (Discogs, slice 2.8, or MusicBrainz labels) | Slice 2.6 | No label data in the read model |
 

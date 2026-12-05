@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Exploration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sonstellation.Application.Ports;
@@ -66,6 +67,56 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
 
             var period = new Period(begin is null ? null : new PartialDate(begin.Value), end is null ? null : new PartialDate(end.Value), ended);
             Assert.Equal(period.StatusIn(year) != TimeStatus.Inactive, kept);
+        }
+    }
+
+    // FR-021: the SQL neighbour filter keeps exactly what NeighbourFilter.Keeps keeps (neighbour-filter-v1, two spellings of one rule).
+    [Theory]
+    [InlineData("Metal", "US", 1970, null)]
+    [InlineData("Rock", "US", 1970, null)]
+    [InlineData(null, "US", 1970, null)]
+    [InlineData("Metal", "GB", 1970, null)]
+    [InlineData("Metal", null, 1970, null)]
+    [InlineData("Metal", "US", 1990, null)]
+    [InlineData("Metal", "US", 1940, 1959)]
+    [InlineData("Metal", "US", 1940, 1960)]
+    [InlineData("Metal", "US", null, null)]
+    [InlineData("Metal", "US", null, 1959)]
+    public async Task The_sql_neighbour_filter_matches_the_domain_rule(string? family, string? country, int? begin, int? end)
+    {
+        var dataSource = db.Services.GetRequiredService<NpgsqlDataSource>();
+        var artist = new Artist(new Mbid(Guid.NewGuid()), ArtistKind.Group, "X", "X", null, country,
+            new Period(begin is null ? null : new PartialDate(begin.Value), end is null ? null : new PartialDate(end.Value), end is not null), [],
+            family is null ? null : Enum.Parse<GenreFamily>(family), new Prominence(0.5, "test"), new ExternalIdentifiers(null, null));
+        NeighbourFilter[] filters =
+        [
+            NeighbourFilter.None,
+            new(new HashSet<GenreFamily> { GenreFamily.Metal }, new HashSet<string>(StringComparer.Ordinal), null),
+            new(new HashSet<GenreFamily>(), new HashSet<string>(["US", "CA"], StringComparer.Ordinal), null),
+            new(new HashSet<GenreFamily>(), new HashSet<string>(StringComparer.Ordinal), new Era(1960, 1979)),
+            new(new HashSet<GenreFamily> { GenreFamily.Metal, GenreFamily.Punk }, new HashSet<string>(["US"], StringComparer.Ordinal), new Era(1960, 1979)),
+        ];
+
+        foreach (var filter in filters)
+        {
+            await using var command = dataSource.CreateCommand(
+                $"SELECT {PostgresGraphReadModel.KeepsNeighbour} FROM (SELECT @f::text AS primary_genre_family, @c::text AS country_code, @b::smallint AS begin_year, @e::smallint AS end_year) a");
+            command.Parameters.AddWithValue("f", family is null ? DBNull.Value : family);
+            command.Parameters.AddWithValue("c", country is null ? DBNull.Value : country);
+            command.Parameters.AddWithValue("b", begin is null ? DBNull.Value : (short)begin.Value);
+            command.Parameters.AddWithValue("e", end is null ? DBNull.Value : (short)end.Value);
+            command.Parameters.Add(new NpgsqlParameter("families", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text)
+            {
+                Value = filter.GenreFamilies.Count == 0 ? DBNull.Value : filter.GenreFamilies.Select(x => x.ToString()).ToArray(),
+            });
+            command.Parameters.Add(new NpgsqlParameter("countries", NpgsqlTypes.NpgsqlDbType.Array | NpgsqlTypes.NpgsqlDbType.Text)
+            {
+                Value = filter.Countries.Count == 0 ? DBNull.Value : filter.Countries.ToArray(),
+            });
+            command.Parameters.Add(new NpgsqlParameter("era_from", NpgsqlTypes.NpgsqlDbType.Smallint) { Value = filter.Era is { } a ? (short)a.From : DBNull.Value });
+            command.Parameters.Add(new NpgsqlParameter("era_to", NpgsqlTypes.NpgsqlDbType.Smallint) { Value = filter.Era is { } z ? (short)z.To : DBNull.Value });
+
+            Assert.Equal(filter.Keeps(artist), (bool)(await command.ExecuteScalarAsync())!);
         }
     }
 
