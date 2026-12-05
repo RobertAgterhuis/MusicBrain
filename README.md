@@ -26,7 +26,7 @@ A visual, explorable map of the music world: every artist is a star, every conne
 
 ```bash
 cp .env.example .env          # fill in locally; never commit (ADR 0009)
-docker compose -f infra/docker-compose.yml --env-file .env up -d   # PostgreSQL 18, Keycloak, OTel collector, Grafana (localhost:3001)
+docker compose -f infra/docker-compose.yml --env-file .env up -d   # PostgreSQL 19, Keycloak, OTel collector, Grafana (localhost:3001)
 dotnet build backend/Sonstellation.slnx                             # also writes contracts/openapi.json
 npm ci && npm run generate:api && npm run dev -w @sonstellation/frontend
 ```

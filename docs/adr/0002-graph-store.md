@@ -121,3 +121,13 @@ Rules that a review or test can check:
   budget", which must be shown as such and not as "no path exists".
 - Laptop measurements do not prove hosted performance. The rerun on the hosting target is part of the Phase 1 gate (D-02).
 - `similar_to` volumes from ListenBrainz (Phase 2) are unknown and may need their own top-N truncation per artist.
+
+## Amendment 2026-12-05 — PostgreSQL 19 (D-24)
+
+PostgreSQL 19 (image `postgres:19.0`, pinned by digest in `infra/docker-compose.yml` and the Testcontainers tests) replaces 18. The decision
+(option B, own read model in `catalog`) is unchanged; pg_trgm 1.6, unaccent 1.1 and uuid-ossp are available. The local full-dump database
+was upgraded in place with `pg_upgrade --link` (image `tianon/postgres-upgrade:18-to-19`): the official image refuses to start on another
+major version's data directory. Afterwards: copy the old `pg_hba.conf` (the new cluster is not initialised by the official entrypoint),
+run `vacuumdb --all --analyze-in-stages --missing-stats-only` and `--analyze-only`, verify (counts, data version, a full re-import with zero
+changes, k6), then delete the old cluster. A fresh database needs none of this: start Compose and run the ingest (D-11).
+

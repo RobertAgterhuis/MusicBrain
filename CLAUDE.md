@@ -48,7 +48,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-12 | Design spec | On the **Superdesign canvas**, exported to `docs/design/` | ⛔ gate before UI implementation |
 | D-13 | AI prompts (kit rule 16) | Public source data may go into prompts; **personal notes too, only with the user's explicit consent** (Phase 3) | New requirement FR-111; AVG processing register entry |
 | D-14 | Spelling | UI and docs **British English**; API paths, JSON fields and code **American English** (`/neighborhood`) | `docs/Terminology.md` |
-| D-15 | Stack | PostgreSQL (schema per module, RLS on `personal`) + Testcontainers; Next.js (App Router, TS strict) + ASP.NET Core API on .NET 10 (modular monolith); Playwright + axe | Deviates from kit rules 01/02/13 |
+| D-15 | Stack | PostgreSQL (schema per module, RLS on `personal`) + Testcontainers; Next.js (App Router, TS strict) + ASP.NET Core API on .NET 10 → **.NET 11** since D-24 (modular monolith); Playwright + axe | Deviates from kit rules 01/02/13 |
 | D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
 | D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
@@ -57,6 +57,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment < 3 s, availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | |
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
+| D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
 
 ## Requirements added after the brief
 
@@ -128,3 +129,9 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     QUIC CVEs in `.trivyignore`, expiry 2026-12-31), API image honours `.editorconfig`, coverage gate now measures unit + Testcontainers
     tests (`backend/coverage.runsettings`), new tests bring Critical to 100 % line/branch; `Sonstellation.Ingest` tier Low (Claude).
     **CI green** (run 47493938726). SonarQube/Sigrid still skip without tokens (OQ-14).
+14. 2026-12-05 — D-24: **.NET 11 + PostgreSQL 19** (branch `upgrade-dotnet11-pg19`). Npgsql 11 folds `AddNpgsqlDataSource` into the core
+    package (`Npgsql.DependencyInjection` removed); API image on `aspnet:11.0-resolute-chiseled` (Ubuntu 26.04), both images pinned by
+    digest; EF 11: no pending model changes; contract semantically equal except tag order and two 404s now `application/problem+json`.
+    Local DB: `pg_upgrade --link` 18 → 19 (tianon/postgres-upgrade, pinned), old `pg_hba.conf` kept, `vacuumdb --analyze`, old cluster
+    removed after verification. Re-import on the new stack: 0 changes, same data version. 221 .NET tests, Stryker 100 % (scope now
+    Licensing + Personal), e2e 13/13, k6 p95 artist 8 / neighbourhood 11 / search 54 ms. Merged local branches removed.

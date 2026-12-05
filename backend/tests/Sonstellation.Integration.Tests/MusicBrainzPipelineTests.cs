@@ -11,10 +11,10 @@ using Testcontainers.PostgreSql;
 
 namespace Sonstellation.Integration.Tests;
 
-/// <summary>One throwaway PostgreSQL 18 per test class, migrated with the real migrations, plus the ingest services.</summary>
+/// <summary>One throwaway PostgreSQL 19 per test class, migrated with the real migrations, plus the ingest services.</summary>
 public sealed class CatalogDatabase : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e").Build();
 
     public ServiceProvider Services { get; private set; } = null!;
 
