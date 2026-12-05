@@ -8,7 +8,7 @@ namespace Sonstellation.Integration.Tests;
 // NFR-08 / NFR-06: who pays for a narration, without ever storing an address.
 public sealed class NarrationCallersTests
 {
-    private const string Key = "0123456789abcdef0123456789abcdef";
+    private static readonly string Key = new('k', 32);
 
     private static DefaultHttpContext From(string? ip)
     {

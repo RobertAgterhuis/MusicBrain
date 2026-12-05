@@ -1,2 +1,4 @@
 # Built-in Azure role id (Key Vault Secrets Officer), public, not a secret.
 ab68d9f97f8692270e66ccecadfbffb4ba067874:infra/bicep/modules/keyvault.bicep:generic-api-key:26
+# Test-only HMAC key constant in NarrationCallersTests (slice 2.3a), not a secret; replaced in the next commit.
+503d852b9eb3dac17bf21b7548c1871a8a348123:backend/tests/Sonstellation.Integration.Tests/NarrationCallersTests.cs:generic-api-key:11
