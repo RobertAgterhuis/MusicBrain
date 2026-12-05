@@ -139,3 +139,5 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     CI and the web image (#7; `engines` `>=22 <27` because this machine still has Node 22). Dependabot: #1–#3 superseded and closed,
     #4 (CodeQL action) and #8 (TypeScript 7.0, OpenTelemetry API 1.10, Tailwind 4.3.5) merged after green CI; workspaces use TS 7,
     `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
+16. 2026-12-05 — Node 26 locally via **fnm** (per user, winget; default `system` = Node 22 for other projects; PowerShell profile and
+    Git Bash `~/.bashrc` switch on `cd` from `.nvmrc`). `engines` tightened to `>=26 <27`.
