@@ -350,12 +350,7 @@ export interface components {
             index: number | string;
             relation: components["schemas"]["RelationDto"];
         };
-        /**
-         * @description FR-050: the shortest path with deterministic tie-breaking (`RuleVersion`). `Outcome`: found, no_path (exhaustive within the hop
-         *     limit) or budget_exceeded (the search gave up: a path may exist). `Nodes` run from `From` to `To` in walking order, one more
-         *     than `Hops`; each hop's relation keeps its stored direction. `AlternativeCount`: other paths with the same number of hops
-         *     (2147483647 means at least that many).
-         */
+        /** @description FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). */
         PathResponse: {
             pathId: string;
             outcome: string;

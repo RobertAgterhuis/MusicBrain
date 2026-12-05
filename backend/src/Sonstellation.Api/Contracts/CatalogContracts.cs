@@ -69,12 +69,9 @@ public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> M
 
 public sealed record PathHopDto(int Index, RelationDto Relation);
 
-/// <summary>
-/// FR-050: the shortest path with deterministic tie-breaking (<c>RuleVersion</c>). <c>Outcome</c>: found, no_path (exhaustive within the hop
-/// limit) or budget_exceeded (the search gave up: a path may exist). <c>Nodes</c> run from <c>From</c> to <c>To</c> in walking order, one more
-/// than <c>Hops</c>; each hop's relation keeps its stored direction. <c>AlternativeCount</c>: other paths with the same number of hops
-/// (2147483647 means at least that many).
-/// </summary>
+// Single-line summary on purpose: a multi-line XML summary is emitted with the OS line ending, so the generated contract would differ
+// between Windows and Linux (CI drift check, ADR 0010).
+/// <summary>FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least).</summary>
 public sealed record PathResponse(
     string PathId,
     string Outcome,
