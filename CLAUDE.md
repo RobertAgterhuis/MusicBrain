@@ -113,7 +113,6 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     timeout): Various Artists (298,566 release groups) 290 ms → 11 ms warm. Full-dump re-import after the migration: 0 changes (backfill
     = ingest order). Verified: .NET 211 tests, Vitest 48, Playwright + axe 13/13 on the full dump. Covers (per-image rights) and paging on
     the BACKLOG (Claude's choice: text-only list for now).
-
 12. 2026-12-05 — Slice 1.8: ⛔ **Phase 1 gate report** `docs/reports/phase-1-gate.md` (decisions G-1..G-7 for the user). k6 now also
     measures artist detail: p95 search 52 ms, neighbourhood 10 ms, artist 7.5 ms (88,853 requests, 0 errors; API needs
     `RateLimiting__PermitPerMinutePerIp` raised for k6). Embed terms read from the providers' current documents: YouTube and Deezer allowed,
