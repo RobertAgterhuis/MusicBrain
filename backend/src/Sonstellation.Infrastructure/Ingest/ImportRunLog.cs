@@ -44,7 +44,13 @@ internal sealed partial class ImportRunLog(CatalogDbContext db, TimeProvider tim
         var now = time.GetUtcNow();
         db.ImportRunTransitions.Add(new ImportRunTransitionRow
         {
-            ImportRunId = runId, At = now, FromState = from.ToString(), ToState = to.ToString(), Actor = Actor, Stage = stage, Detail = detail,
+            ImportRunId = runId,
+            At = now,
+            FromState = from.ToString(),
+            ToState = to.ToString(),
+            Actor = Actor,
+            Stage = stage,
+            Detail = detail,
         });
         run.State = to.ToString();
         run.Stage = stage;

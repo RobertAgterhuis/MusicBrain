@@ -26,7 +26,20 @@ for (const { gpu, args, dpr } of GPUS) {
       await bench.waitFor({ state: "attached" });
       await page.waitForFunction(() => document.querySelector("[data-testid=bench]")?.getAttribute("data-p95"), null, { timeout: 120_000 });
       const r = await bench.evaluate((e) => ({ ...e.dataset }));
-      rows.push({ gpu, dpr, tier, cpuThrottle: rate, nodes: 2000, edges: Number(r.edges), frames: Number(r.frames), p95Ms: Number(r.p95), fps: Number(r.fps), renderer: r.gpu, pixelRatioAtEnd: Number(r.skyPixelRatio), pass: Number(r.p95) <= 20 });
+      rows.push({
+        gpu,
+        dpr,
+        tier,
+        cpuThrottle: rate,
+        nodes: 2000,
+        edges: Number(r.edges),
+        frames: Number(r.frames),
+        p95Ms: Number(r.p95),
+        fps: Number(r.fps),
+        renderer: r.gpu,
+        pixelRatioAtEnd: Number(r.skyPixelRatio),
+        pass: Number(r.p95) <= 20,
+      });
       await ctx.close();
     }
   }

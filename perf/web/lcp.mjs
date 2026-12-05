@@ -15,17 +15,26 @@ for (const [profile, net] of Object.entries(PROFILES)) {
   for (const [name, path] of Object.entries(PAGES)) {
     const runs = [];
     for (let i = 0; i < 5; i++) {
-      const ctx = await browser.newContext(net ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true } : { viewport: { width: 1440, height: 900 } });
+      const ctx = await browser.newContext(
+        net ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true } : { viewport: { width: 1440, height: 900 } },
+      );
       const page = await ctx.newPage();
       const cdp = await ctx.newCDPSession(page);
       if (net) {
         await cdp.send("Network.enable");
-        await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: net.latency, downloadThroughput: net.downloadThroughput, uploadThroughput: net.uploadThroughput });
+        await cdp.send("Network.emulateNetworkConditions", {
+          offline: false,
+          latency: net.latency,
+          downloadThroughput: net.downloadThroughput,
+          uploadThroughput: net.uploadThroughput,
+        });
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: net.cpu });
       }
       await page.addInitScript(() => {
         window.__lcp = 0;
-        new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries()) window.__lcp = e.startTime;
+        }).observe({ type: "largest-contentful-paint", buffered: true });
       });
       await page.goto(BASE + path, { waitUntil: "load" });
       await page.waitForTimeout(1500);

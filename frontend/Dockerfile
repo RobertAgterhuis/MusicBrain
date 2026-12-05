@@ -12,12 +12,14 @@ COPY frontend/ frontend/
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
+# Runtime: distroless Node (no npm, no shell, no package manager), non-root. The build image's npm and Debian packages carried HIGH/CRITICAL
+# findings that the runtime never needs (Trivy, first CI run 2026-12-05). The image's entrypoint is node.
+FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:c73ddeb03e1dc2d579aa111c83d6699c6b8b487e35c0c631d4a3a20229fc25ee AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
-COPY --from=build --chown=node:node /repo/frontend/.next/standalone ./
-COPY --from=build --chown=node:node /repo/frontend/.next/static ./frontend/.next/static
-USER node
+COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/standalone ./
+COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/static ./frontend/.next/static
+USER nonroot
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=3s CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["node", "frontend/server.js"]
+HEALTHCHECK --interval=30s --timeout=3s CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+CMD ["frontend/server.js"]

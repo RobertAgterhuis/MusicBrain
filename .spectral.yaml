@@ -1,0 +1,2 @@
+# OpenAPI lint for contracts/openapi.json (ADR 0010, CI contract job).
+extends: ["spectral:oas"]

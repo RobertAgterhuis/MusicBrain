@@ -47,23 +47,23 @@ switch (command)
         Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], CancellationToken.None));
         return 0;
     case "wikimedia-fetch" when args.Length >= 2:
-    {
-        var top = args.SkipWhile(a => a != "--top").Skip(1).Select(int.Parse).FirstOrDefault(2000);
-        var options = WikimediaFetchOptions.Create(builder.Configuration["Wikimedia:UserAgent"]);
-        var qids = new List<string>();
-        await using (var query = host.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(
-            "SELECT wikidata_qid FROM catalog.artist WHERE wikidata_qid IS NOT NULL ORDER BY prominence DESC, mbid LIMIT @top"))
         {
-            query.Parameters.AddWithValue("top", top);
-            await using var reader = await query.ExecuteReaderAsync();
-            while (await reader.ReadAsync()) qids.Add(reader.GetString(0));
-        }
+            var top = args.SkipWhile(a => a != "--top").Skip(1).Select(int.Parse).FirstOrDefault(2000);
+            var options = WikimediaFetchOptions.Create(builder.Configuration["Wikimedia:UserAgent"]);
+            var qids = new List<string>();
+            await using (var query = host.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(
+                "SELECT wikidata_qid FROM catalog.artist WHERE wikidata_qid IS NOT NULL ORDER BY prominence DESC, mbid LIMIT @top"))
+            {
+                query.Parameters.AddWithValue("top", top);
+                await using var reader = await query.ExecuteReaderAsync();
+                while (await reader.ReadAsync()) qids.Add(reader.GetString(0));
+            }
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
-        var fetcher = new WikimediaFetcher(http, options, TimeProvider.System, host.Services.GetRequiredService<ILogger<WikimediaFetcher>>());
-        Console.WriteLine($"Snapshot {await fetcher.FetchAsync(qids, args[1], CancellationToken.None)} written to {args[1]} ({qids.Count} artists).");
-        return 0;
-    }
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+            var fetcher = new WikimediaFetcher(http, options, TimeProvider.System, host.Services.GetRequiredService<ILogger<WikimediaFetcher>>());
+            Console.WriteLine($"Snapshot {await fetcher.FetchAsync(qids, args[1], CancellationToken.None)} written to {args[1]} ({qids.Count} artists).");
+            return 0;
+        }
 
     default:
         Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir>");

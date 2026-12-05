@@ -24,7 +24,18 @@ export const options = {
   },
 };
 
-const queries = ["King's X", "kings x", "nirvana", "dream thea", "queens of the stone age", "kyuss", "bo diddley", "radiohead", "the beatles", "metallica"];
+const queries = [
+  "King's X",
+  "kings x",
+  "nirvana",
+  "dream thea",
+  "queens of the stone age",
+  "kyuss",
+  "bo diddley",
+  "radiohead",
+  "the beatles",
+  "metallica",
+];
 
 export function search() {
   const q = queries[Math.floor(Math.random() * queries.length)];

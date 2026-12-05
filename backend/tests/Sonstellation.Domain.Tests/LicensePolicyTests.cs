@@ -92,14 +92,14 @@ public sealed class LicensePolicyTests
     public void Every_source_and_licence_combination_gives_a_decision_with_a_reason()
     {
         foreach (var s in Enum.GetValues<SourceId>())
-        foreach (var l in Enum.GetValues<LicenseId>())
-        foreach (var c in Enum.GetValues<Channel>())
-        foreach (var commercial in new[] { false, true })
-        {
-            var d = LicensePolicy.Decide(s, l, c, commercial);
-            Assert.False(string.IsNullOrEmpty(d.Reason));
-            Assert.Equal(d.Allowed, d.AttributionText is not null);
-        }
+            foreach (var l in Enum.GetValues<LicenseId>())
+                foreach (var c in Enum.GetValues<Channel>())
+                    foreach (var commercial in new[] { false, true })
+                    {
+                        var d = LicensePolicy.Decide(s, l, c, commercial);
+                        Assert.False(string.IsNullOrEmpty(d.Reason));
+                        Assert.Equal(d.Allowed, d.AttributionText is not null);
+                    }
     }
 
     [Theory]

@@ -14,3 +14,5 @@ evals/
 **/node_modules/
 packages/api-client/src/schema.d.ts
 package-lock.json
+# Frozen reference spike (slice 1.1, ADR 0016); not maintained code.
+spikes/
