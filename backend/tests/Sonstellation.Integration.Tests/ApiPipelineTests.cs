@@ -89,6 +89,26 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task The_discography_lists_albums_first_in_release_order_fr_040()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}", UriKind.Relative));
+        var disco = body.GetProperty("discography");
+        var items = disco.GetProperty("items").EnumerateArray().ToList();
+        Assert.NotEmpty(items);
+        Assert.True(disco.GetProperty("total").GetInt32() >= items.Count);
+        Assert.Equal("Out of the Silent Planet", items[0].GetProperty("title").GetString());
+        Assert.Equal("album", items[0].GetProperty("kind").GetString());
+        Assert.StartsWith("1988", items[0].GetProperty("firstReleased").GetString(), StringComparison.Ordinal);
+        // Order: kind rank, then first release year (unknown last); never an album after a single.
+        var kinds = items.Select(i => i.GetProperty("kind").GetString()).ToList();
+        var rank = new[] { "album", "ep", "single", "broadcast", "other" };
+        Assert.Equal(kinds.OrderBy(k => Array.IndexOf(rank, k)).ToList(), kinds);
+        var albumYears = items.Where(i => i.GetProperty("kind").GetString() == "album" && i.GetProperty("firstReleased").ValueKind == JsonValueKind.String)
+            .Select(i => int.Parse(i.GetProperty("firstReleased").GetString()![..4], System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(albumYears.Order().ToList(), albumYears);
+    }
+
+    [Fact]
     public async Task Non_commercial_genres_come_with_their_licence_and_disappear_in_commercial_mode()
     {
         var uri = new Uri($"/api/v1/artists/{KingsX}", UriKind.Relative);

@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
+import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
@@ -158,6 +159,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           <div className="flex flex-col gap-6">
             <About detail={detail} />
             <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />
+            <Discography discography={detail.discography} />
             <Sources detail={detail} />
           </div>
           <RelationsTable groups={groups} hidden={hidden} centre={mbid} lens={lens} trail={trail} />

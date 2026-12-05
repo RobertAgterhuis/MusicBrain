@@ -64,6 +64,7 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
                             prominence, wikidata_qid)::text AS x FROM catalog.artist
           UNION ALL SELECT 'r' || row(id, type, role, from_id, to_id, begin_year, end_year, ended, source, confidence, evidence_relation_ids)::text FROM catalog.relation
           UNION ALL SELECT 'g' || row(mbid, title, kind, first_year)::text FROM catalog.release_group
+          UNION ALL SELECT 'p' || row(artist_mbid, release_group_mbid, position)::text FROM catalog.artist_release_group
           UNION ALL SELECT 'l' || row(subject_id, kind, url)::text FROM catalog.external_link
           UNION ALL SELECT 'n' || row(artist_mbid, genre, family, votes)::text FROM catalog.artist_genre) s
         """;
@@ -151,6 +152,32 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
             """);
 
         Assert.Equal(0L, duplicates);
+    }
+
+    [Fact]
+    public async Task Discography_positions_run_1_to_n_per_artist_in_discography_order_fr_040()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        // Every artist's positions are exactly 1..n (no gaps, no duplicates): the API's page and total rely on it.
+        var broken = await db.ScalarAsync<long>("""
+            SELECT count(*) FROM (SELECT artist_mbid FROM catalog.artist_release_group GROUP BY artist_mbid
+                                  HAVING min(position) <> 1 OR max(position) <> count(*) OR count(DISTINCT position) <> count(*)) x
+            """);
+        Assert.Equal(0L, broken);
+
+        // discography-order-v1: no release of a later kind before one of an earlier kind, and within a kind never an earlier year after a later.
+        var outOfOrder = await db.ScalarAsync<long>("""
+            SELECT count(*) FROM (
+              SELECT array_position(ARRAY['Album','Ep','SingleRelease','Broadcast','Other'], g.kind) AS k, coalesce(g.first_year, 32767) AS y,
+                     lag(array_position(ARRAY['Album','Ep','SingleRelease','Broadcast','Other'], g.kind)) OVER w AS pk,
+                     lag(coalesce(g.first_year, 32767)) OVER w AS py
+              FROM catalog.artist_release_group a JOIN catalog.release_group g ON g.mbid = a.release_group_mbid
+              WINDOW w AS (PARTITION BY a.artist_mbid ORDER BY a.position)) s
+            WHERE k < pk OR (k = pk AND y < py)
+            """);
+        Assert.Equal(0L, outOfOrder);
+        Assert.True(await db.ScalarAsync<long>($"SELECT count(*) FROM catalog.artist_release_group WHERE artist_mbid = '{KingsX}'") > 10);
     }
 
     [Fact]

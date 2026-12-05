@@ -29,7 +29,10 @@ var command = args.FirstOrDefault(a => !a.StartsWith('-')) ?? "help";
 await using (var scope = host.Services.CreateAsyncScope())
 {
     // Ingest owns the catalog schema (ADR 0002): it applies pending migrations before anything else.
-    await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+    // Migrations may backfill millions of rows on the full dump (D-11), far beyond the 30 s default command timeout.
+    var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    catalog.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+    await catalog.Database.MigrateAsync();
 }
 
 switch (command)

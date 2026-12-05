@@ -40,6 +40,10 @@ Out of this phase (Phase 2+): lenses Sound/Credits beyond the visual toggle, fil
   MBID, `wbgetentities` sitelinks and the Wikipedia REST summary for the top N artists by prominence, en + nl) writes a versioned snapshot
   outside the repo; `wikimedia` imports it deterministically. QIDs resolve only through MusicBrainz's own Wikidata link, and only when exactly
   one artist carries the QID (R-04). The User-Agent with a contact URL is configuration (`Wikimedia__UserAgent`), never defaulted.
+- **Discography order v1** (FR-040, slice 1.7): album, EP, single, broadcast, other; then first release year (unknown last), month and day
+  (unknown first within a year), title, MBID. Computed at ingest as `artist_release_group.position`, so the API reads a page by index and
+  the total in one probe (Various Artists: ~300 k release groups; sorting at request time cost ~400 ms). Changing the order is a
+  pipeline-version bump plus a re-import. The artist endpoint returns the first 100; covers and paging are on the BACKLOG.
 - **Data version = all source versions** (`mb-…+wm-….…`), so a new snapshot of any source changes ETags (NFR-02).
 
 ## Assumptions (to verify in the slice that needs them)

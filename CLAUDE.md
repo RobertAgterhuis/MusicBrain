@@ -107,4 +107,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 10. 2026-12-04 — Security review of slice 1.6 fixed: web tier forwards only a proxy-vouched client IP (`SONSTELLATION_TRUSTED_PROXY_HOPS`,
     required in production), SSR calls charged to the visitor, breadcrumb lookups capped. **solo-project-v1 removed** (user decision):
     −130,938 derived edges on the full dump that labelled a member's own group as their solo project; v2 on the BACKLOG.
+11. 2026-12-05 — Slice 1.7 discography (FR-040): artist endpoint returns `discography` (first 100 release groups + total), side-panel
+    component (albums/EPs open, long tail folded, MusicBrainz CC0 attribution, en/nl). Order **discography-order-v1** precomputed at ingest
+    as `artist_release_group.position` (migration `DiscographyPosition` with backfill + ANALYZE; ingest migrations now get a 30 min command
+    timeout): Various Artists (298,566 release groups) 290 ms → 11 ms warm. Full-dump re-import after the migration: 0 changes (backfill
+    = ingest order). Verified: .NET 211 tests, Vitest 48, Playwright + axe 13/13 on the full dump. Covers (per-image rights) and paging on
+    the BACKLOG (Claude's choice: text-only list for now).
 

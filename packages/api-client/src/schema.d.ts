@@ -251,6 +251,7 @@ export interface components {
             links: components["schemas"]["ExternalLinkDto"][];
             attributions: components["schemas"]["AttributionDto"][];
             dataVersion: string;
+            discography: components["schemas"]["DiscographyDto"];
         };
         ArtistSummaryDto: {
             /** Format: uuid */
@@ -276,6 +277,12 @@ export interface components {
             relationType: string;
             /** Format: int32 */
             hiddenCount: number | string;
+        };
+        /** @description FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date. */
+        DiscographyDto: {
+            items: components["schemas"]["ReleaseGroupDto"][];
+            /** Format: int32 */
+            total: number | string;
         };
         ExternalLinkDto: {
             kind: string;
@@ -411,6 +418,15 @@ export interface components {
             confidence: number | string;
             derived: boolean;
             evidenceRelationIds: string[];
+        };
+        /** @description One release group. `Kind`: album, ep, single, broadcast or other. `FirstReleased`: YYYY, YYYY-MM or YYYY-MM-DD. */
+        ReleaseGroupDto: {
+            /** Format: uuid */
+            mbid: string;
+            title: string;
+            kind: string;
+            firstReleased: null | string;
+            artistCredit: string;
         };
         /** @description One typeahead hit with disambiguation (FR-001). */
         SearchHitDto: {

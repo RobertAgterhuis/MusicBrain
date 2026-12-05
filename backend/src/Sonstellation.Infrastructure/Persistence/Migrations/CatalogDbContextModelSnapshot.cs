@@ -65,11 +65,18 @@ namespace Sonstellation.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("release_group_mbid");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
                     b.HasKey("ArtistMbid", "ReleaseGroupMbid")
                         .HasName("pk_artist_release_group");
 
                     b.HasIndex("ReleaseGroupMbid")
                         .HasDatabaseName("ix_artist_release_group_release_group_mbid");
+
+                    b.HasIndex(new[] { "ArtistMbid", "Position" }, "ix_artist_release_group_position")
+                        .HasDatabaseName("ix_artist_release_group_position");
 
                     b.ToTable("artist_release_group", "catalog");
                 });

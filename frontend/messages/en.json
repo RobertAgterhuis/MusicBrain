@@ -183,5 +183,19 @@
     "next": "Next connection",
     "travel": "Travel to {artist}",
     "empty": "No connections to show."
+  },
+  "discography": {
+    "title": "Discography",
+    "none": "No releases are known for this artist yet.",
+    "kind": "{label} ({count})",
+    "partial": "Showing the first {shown} of {total} releases.",
+    "attribution": "Releases: MusicBrainz (CC0). Titles link to MusicBrainz.",
+    "kinds": {
+      "album": "Albums",
+      "ep": "EPs",
+      "single": "Singles",
+      "broadcast": "Broadcasts",
+      "other": "Other releases"
+    }
   }
 }

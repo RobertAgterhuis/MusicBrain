@@ -42,6 +42,12 @@ public interface IArtistDetails
     Task<ArtistDetail?> GetAsync(Mbid id, string language, CancellationToken cancellationToken);
 }
 
-public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres, IReadOnlyList<ExternalLink> Links, TextSnippet? Bio, DataVersion DataVersion);
+public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres, IReadOnlyList<ExternalLink> Links, TextSnippet? Bio, DataVersion DataVersion)
+{
+    /// <summary>FR-040: the first release groups (at most a page) in discography order; <see cref="DiscographyTotal"/> counts all.</summary>
+    public IReadOnlyList<ReleaseGroup> Discography { get; init; } = [];
+
+    public int DiscographyTotal { get; init; }
+}
 
 public sealed record GenreVote(string Name, GenreFamily Family, int Votes, LicenseId License);

@@ -74,11 +74,21 @@ JOIN mb_raw.artist_credit ac                    ON ac.id = rg.artist_credit
 LEFT JOIN mb_raw.release_group_primary_type pt  ON pt.id = rg.type
 LEFT JOIN mb_raw.release_group_meta m           ON m.id = rg.id;
 
+-- position (discography-order-v1, FR-040, NFR-02): kind (album, EP, single, broadcast, other), first release year (unknown last), month and
+-- day (unknown first within the year), title (C collation), MBID. Changing this order is a pipeline-version bump and needs a re-import.
 CREATE UNLOGGED TABLE ingest_stage.artist_release_group AS
-SELECT DISTINCT a.mbid AS artist_mbid, rg.mbid AS release_group_mbid
-FROM ingest_stage.release_group rg
-JOIN mb_raw.artist_credit_name acn ON acn.artist_credit::int = rg.mb_artist_credit
-JOIN ingest_stage.artist a         ON a.mb_id = acn.artist::int;
+WITH credited AS (
+    SELECT DISTINCT a.mbid AS artist_mbid, rg.mbid AS release_group_mbid
+    FROM ingest_stage.release_group rg
+    JOIN mb_raw.artist_credit_name acn ON acn.artist_credit::int = rg.mb_artist_credit
+    JOIN ingest_stage.artist a         ON a.mb_id = acn.artist::int
+)
+SELECT c.artist_mbid, c.release_group_mbid,
+       row_number() OVER (PARTITION BY c.artist_mbid
+                          ORDER BY array_position(ARRAY['Album','Ep','SingleRelease','Broadcast','Other'], rg.kind), rg.first_year NULLS LAST,
+                                   rg.first_month NULLS FIRST, rg.first_day NULLS FIRST, rg.title COLLATE "C", rg.mbid)::int AS position
+FROM credited c
+JOIN ingest_stage.release_group rg ON rg.mbid = c.release_group_mbid;
 
 -- Genres (CC-BY-NC-SA-3.0, mbdump-derived): artist tags that are MusicBrainz genres, with their family. Most artists carry their genres on
 -- their release groups, not on the artist (King's X: none on the artist), so an artist without any genre tag of its own gets the genre tags

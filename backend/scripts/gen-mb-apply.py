@@ -18,7 +18,7 @@ TABLES = [
     ("catalog.relation", "ingest_stage.relation", ["id"], RELATION_VALUES, "source = 'MusicBrainz'", True),
     ("catalog.relation", "ingest_stage.derived_relation", ["id"], RELATION_VALUES, "source = 'Derived'", True),
     ("catalog.release_group", "ingest_stage.release_group", ["mbid"], ["title", "kind", "first_year", "first_month", "first_day", "artist_credit"], None, False),
-    ("catalog.artist_release_group", "ingest_stage.artist_release_group", ["artist_mbid", "release_group_mbid"], [], None, False),
+    ("catalog.artist_release_group", "ingest_stage.artist_release_group", ["artist_mbid", "release_group_mbid"], ["position"], None, False),
     ("catalog.artist_genre", "ingest_stage.artist_genre", ["artist_mbid", "genre"], ["family", "votes", "license"], None, False),
     ("catalog.artist_search_term", "ingest_stage.artist_search_term", ["artist_mbid", "normalised"], ["term", "origin", "notable"], None, False),
     ("catalog.external_link", "ingest_stage.external_link", ["subject_id", "url"], ["kind", "source"], "source = 'MusicBrainz'", False),

@@ -26,6 +26,8 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 
 | Item | Origin | Note |
 |---|---|---|
+| Discography covers (Cover Art Archive) with per-image rights | Slice 1.7 (FR-040) | CAA images carry no uniform licence; needs a per-image rights check before showing any. The list ships text-only |
+| Discography beyond the first 100 release groups (paging) | Slice 1.7 (FR-040) | The panel says "first 100 of N"; a `?offset` on the artist endpoint or a separate discography endpoint |
 | Country of origin through the area hierarchy (city → country) | Slice 1.2 | MusicBrainz often sets a city as the artist's area; only countries resolve today |
 | Scheduled imports (Quartz.NET) with replication packets | ADR 0014 | Phase 1 runs imports by hand |
 | More MusicBrainz link types: subgroup, "is person", tribute bands | Slice 1.2 | Not in mb-relation-map-v1 |

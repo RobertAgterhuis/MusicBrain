@@ -78,7 +78,8 @@ internal static class CatalogEndpoints
             CatalogMappers.Bio(d.Bio, licensing.CommercialMode),
             [.. d.Links.Select(l => new ExternalLinkDto(l.Kind.ToString().ToLowerInvariant(), l.Url))],
             CatalogMappers.Attributions(d, genres.Count > 0, licensing.CommercialMode),
-            d.DataVersion.Value));
+            d.DataVersion.Value,
+            new DiscographyDto([.. d.Discography.Select(CatalogMappers.ReleaseGroup)], d.DiscographyTotal)));
     }
 
     /// <summary>FR-002 / FR-010 / FR-011 / FR-013 / FR-030. NFR-01: p95 &lt; 200 ms warm, &lt; 800 ms cold.</summary>

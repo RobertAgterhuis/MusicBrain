@@ -9,6 +9,15 @@ namespace Sonstellation.Api.Endpoints;
 /// <summary>Domain → contract records (D-14: wire values American English, snake_case for relation types).</summary>
 internal static class CatalogMappers
 {
+    public static ReleaseGroupDto ReleaseGroup(ReleaseGroup g) => new(g.Id.Value, g.Title, g.Kind switch
+    {
+        ReleaseKind.Album => "album",
+        ReleaseKind.Ep => "ep",
+        ReleaseKind.SingleRelease => "single",
+        ReleaseKind.Broadcast => "broadcast",
+        _ => "other",
+    }, g.FirstReleased?.ToString(), g.ArtistCredit);
+
     public static PeriodDto Period(Period p) => new(p.Begin?.ToString(), p.End?.ToString(), p.Ended);
 
     public static string Kind(ArtistKind kind) => kind.ToString().ToLowerInvariant();

@@ -874,7 +874,8 @@
           "bio",
           "links",
           "attributions",
-          "dataVersion"
+          "dataVersion",
+          "discography"
         ],
         "type": "object",
         "properties": {
@@ -917,6 +918,9 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "discography": {
+            "$ref": "#/components/schemas/DiscographyDto"
           }
         },
         "description": "FR-003 / FR-040: everything the artist page and the side panel need."
@@ -1022,6 +1026,30 @@
             "format": "int32"
           }
         }
+      },
+      "DiscographyDto": {
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseGroupDto"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date."
       },
       "ExternalLinkDto": {
         "required": [
@@ -1537,6 +1565,38 @@
           }
         },
         "description": "FR-011 / FR-014 / R-02: a typed, sourced, dated relation."
+      },
+      "ReleaseGroupDto": {
+        "required": [
+          "mbid",
+          "title",
+          "kind",
+          "firstReleased",
+          "artistCredit"
+        ],
+        "type": "object",
+        "properties": {
+          "mbid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "firstReleased": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "artistCredit": {
+            "type": "string"
+          }
+        },
+        "description": "One release group. `Kind`: album, ep, single, broadcast or other. `FirstReleased`: YYYY, YYYY-MM or YYYY-MM-DD."
       },
       "SearchHitDto": {
         "required": [

@@ -183,5 +183,19 @@
     "next": "Volgende verbinding",
     "travel": "Reis naar {artist}",
     "empty": "Geen verbindingen om te tonen."
+  },
+  "discography": {
+    "title": "Discografie",
+    "none": "Voor deze artiest zijn nog geen releases bekend.",
+    "kind": "{label} ({count})",
+    "partial": "De eerste {shown} van {total} releases.",
+    "attribution": "Releases: MusicBrainz (CC0). Titels linken naar MusicBrainz.",
+    "kinds": {
+      "album": "Albums",
+      "ep": "EP's",
+      "single": "Singles",
+      "broadcast": "Uitzendingen",
+      "other": "Overige releases"
+    }
   }
 }

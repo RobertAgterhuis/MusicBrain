@@ -28,7 +28,14 @@ public sealed record ArtistDetailDto(
     TextDto? Bio,
     IReadOnlyList<ExternalLinkDto> Links,
     IReadOnlyList<AttributionDto> Attributions,
-    string DataVersion);
+    string DataVersion,
+    DiscographyDto Discography);
+
+/// <summary>FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date.</summary>
+public sealed record DiscographyDto(IReadOnlyList<ReleaseGroupDto> Items, int Total);
+
+/// <summary>One release group. <c>Kind</c>: album, ep, single, broadcast or other. <c>FirstReleased</c>: YYYY, YYYY-MM or YYYY-MM-DD.</summary>
+public sealed record ReleaseGroupDto(Guid Mbid, string Title, string Kind, string? FirstReleased, string ArtistCredit);
 
 /// <summary>FR-011 / FR-014 / R-02: a typed, sourced, dated relation.</summary>
 public sealed record RelationDto(

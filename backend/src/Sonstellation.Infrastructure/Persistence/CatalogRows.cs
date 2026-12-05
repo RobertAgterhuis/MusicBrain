@@ -75,6 +75,9 @@ public sealed class ArtistReleaseGroupRow
 {
     public Guid ArtistMbid { get; set; }
     public Guid ReleaseGroupMbid { get; set; }
+
+    /// <summary>FR-040: 1-based rank in this artist's discography order (discography-order-v1, computed at ingest; NFR-02).</summary>
+    public int Position { get; set; }
 }
 
 public sealed class ExternalLinkRow

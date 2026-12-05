@@ -65,6 +65,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             e.ToTable("artist_release_group", "catalog");
             e.HasKey(x => new { x.ArtistMbid, x.ReleaseGroupMbid });
             e.HasIndex(x => x.ReleaseGroupMbid);
+            // FR-040 / NFR-01: a discography page is an index range scan, the total one probe (Various Artists: ~300 k release groups).
+            e.HasIndex(x => new { x.ArtistMbid, x.Position }, "ix_artist_release_group_position").HasDatabaseName("ix_artist_release_group_position");
         });
 
         modelBuilder.Entity<ExternalLinkRow>(e =>

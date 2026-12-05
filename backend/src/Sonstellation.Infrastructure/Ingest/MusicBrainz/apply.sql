@@ -27,7 +27,7 @@ INSERT INTO ingest_stage.apply_count SELECT 'catalog.release_group', NULL,
        (SELECT count(*) FILTER (WHERE inserted) FROM up), (SELECT count(*) FILTER (WHERE NOT inserted) FROM up), (SELECT count(*) FROM del);
 
 -- catalog.artist_release_group
-WITH up AS (INSERT INTO catalog.artist_release_group AS t (artist_mbid, release_group_mbid) SELECT DISTINCT ON (artist_mbid, release_group_mbid) artist_mbid, release_group_mbid FROM ingest_stage.artist_release_group ORDER BY artist_mbid, release_group_mbid ON CONFLICT (artist_mbid, release_group_mbid) DO NOTHING RETURNING (xmax = 0) AS inserted),
+WITH up AS (INSERT INTO catalog.artist_release_group AS t (artist_mbid, release_group_mbid, position) SELECT DISTINCT ON (artist_mbid, release_group_mbid) artist_mbid, release_group_mbid, position FROM ingest_stage.artist_release_group ORDER BY artist_mbid, release_group_mbid ON CONFLICT (artist_mbid, release_group_mbid) DO UPDATE SET position = EXCLUDED.position WHERE (t.position) IS DISTINCT FROM (EXCLUDED.position) RETURNING (xmax = 0) AS inserted),
      del AS (DELETE FROM catalog.artist_release_group t WHERE NOT EXISTS (SELECT 1 FROM ingest_stage.artist_release_group s WHERE s.artist_mbid = t.artist_mbid AND s.release_group_mbid = t.release_group_mbid) RETURNING 1)
 INSERT INTO ingest_stage.apply_count SELECT 'catalog.artist_release_group', NULL,
        (SELECT count(*) FILTER (WHERE inserted) FROM up), (SELECT count(*) FILTER (WHERE NOT inserted) FROM up), (SELECT count(*) FROM del);

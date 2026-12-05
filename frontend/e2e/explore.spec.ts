@@ -116,3 +116,14 @@ test("the render bench page does not exist unless SONSTELLATION_BENCH=1", async 
   const res = await page.goto("/en/bench/sky");
   expect(res?.status()).toBe(404);
 });
+
+test("the discography lists albums in release order and folds the long tail (FR-040)", async ({ page }) => {
+  await page.goto("/en/artist/c8f5272e-8a94-4807-9099-70181e92fc46");
+  const disco = page.getByTestId("discography");
+  await expect(disco.getByRole("heading", { name: "Discography" })).toBeVisible();
+  await expect(disco.getByRole("heading", { name: /^Albums \(\d+\)$/ })).toBeVisible();
+  await expect(disco.getByRole("link").first()).toHaveText("Out of the Silent Planet");
+  await expect(disco.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/musicbrainz\.org\/release-group\/[0-9a-f-]{36}$/);
+  await expect(disco.locator("details").first()).not.toHaveAttribute("open", "");
+  await expect(disco.getByText("Releases: MusicBrainz (CC0).", { exact: false })).toBeVisible();
+});
