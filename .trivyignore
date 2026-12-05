@@ -1,6 +1,7 @@
 # Container scan exceptions (ADR 0013 §4). Every entry: why it is unreachable, and an expiry so the gate re-checks it.
-# Web runtime (gcr.io/distroless/nodejs22-debian13): Debian's libssl3t64 is present in the base image but never loaded. Node uses its
-# own statically linked OpenSSL (verified 2026-12-05: no libssl/libcrypto in /proc/self/maps), and Node 22 does not use OpenSSL's QUIC
-# stack. Both are DoS issues in QUIC handling. Remove when the distroless image ships libssl3t64 >= 3.5.10.
+# Web runtime (gcr.io/distroless/nodejs26-debian13): Debian's libssl3t64 is present in the base image but never loaded. Node uses its
+# own statically linked OpenSSL (verified 2026-12-05 for Node 22 and 26: no libssl/libcrypto in /proc/self/maps), and Node's QUIC is only
+# reachable behind --experimental-quic, which Sonstellation never sets. Both are DoS issues in QUIC handling. Remove when the distroless
+# image ships libssl3t64 >= 3.5.10.
 CVE-2026-107494 exp:2026-12-31
 CVE-2026-124709 exp:2026-12-31

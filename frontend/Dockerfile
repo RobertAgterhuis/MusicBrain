@@ -1,5 +1,5 @@
 # Next.js standalone image (ADR 0013 §4). Base images pinned by digest; build context is the repository root.
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS build
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS build
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY packages/design-tokens/package.json packages/design-tokens/
@@ -14,7 +14,7 @@ RUN npm run build
 
 # Runtime: distroless Node (no npm, no shell, no package manager), non-root. The build image's npm and Debian packages carried HIGH/CRITICAL
 # findings that the runtime never needs (Trivy, first CI run 2026-12-05). The image's entrypoint is node.
-FROM gcr.io/distroless/nodejs22-debian13:nonroot@sha256:c73ddeb03e1dc2d579aa111c83d6699c6b8b487e35c0c631d4a3a20229fc25ee AS runtime
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:077050cf9333a4f9e51239fa2d51edb4cb1d31047eb23bfc428a2b33218ddb98 AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/standalone ./
