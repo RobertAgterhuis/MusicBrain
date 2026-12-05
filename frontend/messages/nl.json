@@ -230,5 +230,92 @@
     "unknownArtist": "Die artiest staat niet in de huidige data.",
     "viaOn": "aan",
     "viaOff": "uit"
+  },
+  "admin": {
+    "metaTitle": "Instellingen — Sonstellation",
+    "eyebrow": "Beheer",
+    "title": "Instellingen",
+    "notConfigured": "Inloggen is op deze server niet ingesteld.",
+    "signInTitle": "Log in om Sonstellation te beheren",
+    "signInIntro": "De instellingen zijn voor beheerders. Voor het verkennen van de muziekkaart heb je nooit een account nodig.",
+    "signIn": "Inloggen",
+    "signOut": "Uitloggen",
+    "signedInAs": "Ingelogd als {name}",
+    "forbiddenTitle": "Geen toegang",
+    "forbiddenIntro": "Je account heeft geen beheerdersrol.",
+    "unavailable": "De instellingen konden niet worden geladen. Probeer het later opnieuw.",
+    "timeZoneNote": "Tijden in UTC.",
+    "settings": {
+      "title": "AI-instellingen",
+      "provider": "Aanbieder",
+      "providers": {
+        "anthropic": "Anthropic",
+        "openai-compatible": "OpenAI-compatibel (Ollama, Azure OpenAI)"
+      },
+      "narrationModel": "Model voor vertellingen",
+      "queryModel": "Model voor vragen",
+      "baseUrl": "Adres van de OpenAI-compatibele dienst",
+      "baseUrlHint": "Alleen https, of http op deze computer. Wijzigen verwijdert de opgeslagen sleutel van die dienst.",
+      "monthlyCap": "AI-budget per maand (€)",
+      "narrationsPerDay": "Vertellingen per gebruiker per dag",
+      "queriesPerDay": "Vragen per gebruiker per dag",
+      "save": "Instellingen opslaan",
+      "saved": "Instellingen opgeslagen.",
+      "unchanged": "Er is niets gewijzigd.",
+      "conflict": "Iemand anders heeft de instellingen intussen opgeslagen. Het formulier toont nu die waarden; voer je wijziging opnieuw door.",
+      "keyCleared": "De opgeslagen sleutel van de OpenAI-compatibele dienst is verwijderd, omdat het adres is gewijzigd.",
+      "lastChange": "Laatst gewijzigd {when} door {who}.",
+      "never": "Nog niet gewijzigd: de standaardwaarden gelden.",
+      "invalid": "Controleer de gemarkeerde velden.",
+      "error": "Opslaan is mislukt. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+      "fieldErrors": {
+        "provider": "Kies een aanbieder.",
+        "narrationModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
+        "queryModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
+        "openAiCompatibleBaseUrl": "Een https-adres (http alleen op deze computer), zonder gebruikersnaam, query of fragment. Verplicht bij de OpenAI-compatibele aanbieder.",
+        "monthlyCapEur": "Een bedrag van 0 tot 10.000 met hoogstens twee decimalen.",
+        "narrationsPerUserPerDay": "Een geheel getal van 0 tot 10.000.",
+        "queriesPerUserPerDay": "Een geheel getal van 0 tot 10.000."
+      }
+    },
+    "credentials": {
+      "title": "Sleutels van externe diensten",
+      "intro": "Sleutels worden versleuteld opgeslagen en zijn nooit meer terug te lezen. Laat het veld leeg om de opgeslagen sleutel te houden.",
+      "kind": {
+        "anthropic": "Anthropic",
+        "openai-compatible": "OpenAI-compatibele dienst",
+        "spotify": "Spotify",
+        "youtube": "YouTube",
+        "discogs": "Discogs",
+        "lastfm": "Last.fm"
+      },
+      "set": "Ingesteld",
+      "notSet": "Niet ingesteld",
+      "hint": "eindigt op {hint}",
+      "setBy": "ingesteld {when} door {who}",
+      "newValue": "Nieuwe sleutel voor {service}",
+      "save": "Sleutel opslaan",
+      "clear": "Sleutel verwijderen",
+      "saved": "Sleutel opgeslagen.",
+      "kept": "Er is niets gewijzigd: het veld was leeg of de sleutel is dezelfde.",
+      "cleared": "Sleutel verwijderd.",
+      "error": "Opslaan is mislukt. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in."
+    },
+    "audit": {
+      "title": "Wijzigingslog",
+      "empty": "Nog geen wijzigingen.",
+      "when": "Wanneer",
+      "who": "Wie",
+      "what": "Wat",
+      "change": "Wijziging",
+      "actions": {
+        "setting_changed": "Instelling gewijzigd",
+        "credential_set": "Sleutel ingesteld",
+        "credential_cleared": "Sleutel verwijderd"
+      },
+      "hidden": "waarde niet getoond"
+    }
   }
 }

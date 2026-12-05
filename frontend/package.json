@@ -18,9 +18,11 @@
     "@vercel/otel": "2.3.0",
     "graphology": "0.26.0",
     "graphology-layout-forceatlas2": "0.10.1",
+    "jose": "6.3.0",
     "next": "16.5.0",
     "next-intl": "4.16.3",
     "nuqs": "2.10.3",
+    "openid-client": "6.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"

@@ -21,6 +21,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
 | Trademark check (EUIPO / BOIP) and domain registration for *Sonstellation* | D-04 | Before any public launch |
 | Full text that behaves like fuzzy search without holding everything in memory | Kit rule 19 (open topic) | Relevant if trigram search misses NFR-01 |
+| Web session hardening before hosting: `AUTH_SECRET` rotation (list of candidate keys), server-side session revocation (back-channel logout or a session id list) | Slice 2.2b security review (ADR 0004) | Today a stolen cookie works until the Keycloak session ends (≤ 10 h) |
 
 ## Data (found during Phase 1)
 

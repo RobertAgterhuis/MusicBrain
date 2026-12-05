@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths) and 2.2a (admin backend) done, 2.2b (web sign-in + admin screen) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths) and 2.2 (admin backend + web sign-in and admin screen) done, 2.3 (AI adapters + narration) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -169,4 +169,18 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       Development-only unprotected key ring, credential insert race. Remaining points are in ADR 0009 (SSRF allow-list → slice 2.3).
     - Verified: .NET Domain 180, Application 60, Architecture 8, Integration 141; coverage gate passed (Critical 100 %); Stryker 100 %
       (`Secret` added to the scope); no pending model changes for either context.
-
+20. 2026-12-05 — **Slice 2.2b web sign-in + admin screen (FR-110, D-29):**
+    - `openid-client` 6.9.1 + `jose` 6.3.0: `lib/auth/seal.ts` (HKDF key per purpose, JWE dir/A256GCM, chunked cookies, `returnTo` guard)
+      and `lib/auth/session.ts` (the only module touching tokens); routes `/api/auth/login`, `/api/auth/callback/keycloak`, POST
+      `/api/auth/logout` (same-origin, answers a continue page because CSP `form-action 'self'` blocks a 303 after a form post); `proxy.ts`
+      refreshes tokens on admin page loads.
+    - Admin screen `/[locale]/admin` en/nl: settings form (server actions, 409 → conflict message, field errors tied to inputs, submitted
+      values kept after a refused save), write-only keys (hint + who/when, set/remove), change log in UTC. Not indexed.
+    - **Realm fix:** the realm file's own `clientScopes` made Keycloak skip `basic`/`profile` (`invalid_scope`, and no `sub` in tokens);
+      the API mappers now sit on the `sonstellation-web` client. Local realm re-imported. `infra/keycloak/provision-dev-users.sh`
+      (idempotent) creates `e2e-admin@example.invalid` / `e2e-user@example.invalid`; passwords only in `.env` (`E2E_*`). `.env` had
+      empty `AUTH_KEYCLOAK_ID`, `AUTH_KEYCLOAK_ISSUER`, `AUTH_URL`; filled with the local values (not secrets).
+    - Security review by a sub-agent: open redirect after URL normalisation (High), lost escape in the proxy matcher (Medium), concurrent
+      refresh signing out (Medium) and four Lows fixed with tests; accepted points in ADR 0004 and the BACKLOG.
+    - Verified: Vitest 88; Playwright + axe 30 passed, 4 skipped, incl. 10 admin journeys with a real Keycloak sign-in (skipped in CI:
+      no Keycloak there). Run the API with `dotnet run --no-launch-profile` (the launch profile overrides `ASPNETCORE_URLS`).

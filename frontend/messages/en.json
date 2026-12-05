@@ -230,5 +230,92 @@
     "unknownArtist": "That artist is not in the current data.",
     "viaOn": "on",
     "viaOff": "off"
+  },
+  "admin": {
+    "metaTitle": "Settings — Sonstellation",
+    "eyebrow": "Administration",
+    "title": "Settings",
+    "notConfigured": "Sign-in is not configured on this server.",
+    "signInTitle": "Sign in to manage Sonstellation",
+    "signInIntro": "The settings are for administrators. Exploring the music map never needs an account.",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {name}",
+    "forbiddenTitle": "No access",
+    "forbiddenIntro": "Your account does not have the administrator role.",
+    "unavailable": "The settings could not be loaded. Try again later.",
+    "timeZoneNote": "Times in UTC.",
+    "settings": {
+      "title": "AI settings",
+      "provider": "Provider",
+      "providers": {
+        "anthropic": "Anthropic",
+        "openai-compatible": "OpenAI-compatible (Ollama, Azure OpenAI)"
+      },
+      "narrationModel": "Model for narration",
+      "queryModel": "Model for questions",
+      "baseUrl": "Endpoint of the OpenAI-compatible service",
+      "baseUrlHint": "Only https, or http on this machine. Changing it removes the stored key for that service.",
+      "monthlyCap": "Monthly AI budget (€)",
+      "narrationsPerDay": "Narrations per user per day",
+      "queriesPerDay": "Questions per user per day",
+      "save": "Save settings",
+      "saved": "Settings saved.",
+      "unchanged": "Nothing changed.",
+      "conflict": "Someone else saved the settings in the meantime. The form now shows their values; apply your change again.",
+      "keyCleared": "The stored key for the OpenAI-compatible service was removed because its endpoint changed.",
+      "lastChange": "Last changed {when} by {who}.",
+      "never": "Not changed yet: the defaults apply.",
+      "invalid": "Check the marked fields.",
+      "error": "Saving failed. Try again.",
+      "signedOut": "Your session has ended. Sign in again.",
+      "fieldErrors": {
+        "provider": "Choose a provider.",
+        "narrationModel": "1 to 100 characters: letters, digits and . _ : / -",
+        "queryModel": "1 to 100 characters: letters, digits and . _ : / -",
+        "openAiCompatibleBaseUrl": "An https address (http only on this machine), without user name, query or fragment. Required for the OpenAI-compatible provider.",
+        "monthlyCapEur": "An amount from 0 to 10,000 with at most two decimals.",
+        "narrationsPerUserPerDay": "A whole number from 0 to 10,000.",
+        "queriesPerUserPerDay": "A whole number from 0 to 10,000."
+      }
+    },
+    "credentials": {
+      "title": "Keys for external services",
+      "intro": "Keys are stored encrypted and can never be read back. Leave the field empty to keep the stored key.",
+      "kind": {
+        "anthropic": "Anthropic",
+        "openai-compatible": "OpenAI-compatible service",
+        "spotify": "Spotify",
+        "youtube": "YouTube",
+        "discogs": "Discogs",
+        "lastfm": "Last.fm"
+      },
+      "set": "Set",
+      "notSet": "Not set",
+      "hint": "ends in {hint}",
+      "setBy": "set {when} by {who}",
+      "newValue": "New key for {service}",
+      "save": "Save key",
+      "clear": "Remove key",
+      "saved": "Key saved.",
+      "kept": "Nothing changed: the field was empty or the key is the same.",
+      "cleared": "Key removed.",
+      "error": "Saving failed. Try again.",
+      "signedOut": "Your session has ended. Sign in again."
+    },
+    "audit": {
+      "title": "Change log",
+      "empty": "No changes yet.",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "change": "Change",
+      "actions": {
+        "setting_changed": "Setting changed",
+        "credential_set": "Key set",
+        "credential_cleared": "Key removed"
+      },
+      "hidden": "value not shown"
+    }
   }
 }
