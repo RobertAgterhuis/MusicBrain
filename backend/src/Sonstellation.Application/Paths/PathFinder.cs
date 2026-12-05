@@ -5,6 +5,9 @@ using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Application.Paths;
 
+/// <summary>Limits of one path search (NFR-05): visited nodes on both sides, adjacency rows read, wall-clock time.</summary>
+public sealed record PathBudget(int Nodes, long AdjacencyRows, TimeSpan Time);
+
 /// <summary>FR-050 result: the chosen shortest path (relations and nodes in walking order) and how many other shortest paths tie on hops.</summary>
 public sealed record PathResult(
     PathId Id,
@@ -16,48 +19,66 @@ public sealed record PathResult(
 
 /// <summary>
 /// FR-050 / ADR 0002 §4: bidirectional breadth-first search in application code, expanding the smaller frontier one full level at a time in
-/// batches of <see cref="IPathGraph.MaxBatch"/> nodes, with a node budget. All shortest paths are kept implicitly (every parent at the
-/// previous level), so the tie-break of <see cref="PathRules"/> picks among all of them, not among the ones found first.
+/// batches of <see cref="IPathGraph.MaxBatch"/> nodes. All shortest paths are kept implicitly (every parent at the previous level), so the
+/// tie-break of <see cref="PathRules"/> picks among all of them, not among the ones found first.
+/// NFR-05: the work of one request is bounded three ways, each checked while expanding (not after a level): visited nodes, adjacency rows
+/// read, and wall-clock time. Running out of any of them is <see cref="PathOutcome.BudgetExceeded"/>, never "no path".
 /// </summary>
-public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel)
+public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, TimeProvider time)
 {
-    /// <summary>Visited nodes on both sides together before the search gives up with <see cref="PathOutcome.BudgetExceeded"/>.</summary>
-    public const int DefaultNodeBudget = 400_000;
+    /// <summary>Default limits for one search; generous for the full dump (the 50 k6 pairs stay far below them).</summary>
+    public static readonly PathBudget DefaultBudget = new(Nodes: 400_000, AdjacencyRows: 3_000_000, Time: TimeSpan.FromSeconds(5));
 
-    public async Task<PathResult> FindAsync(PathQuery query, CancellationToken cancellationToken, int nodeBudget = DefaultNodeBudget)
+    public async Task<PathResult> FindAsync(PathQuery query, CancellationToken cancellationToken, PathBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(query);
+        var limits = budget ?? DefaultBudget;
         var version = await readModel.GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
         var id = PathId.For(query, version);
-        var forward = new Side(query.From.Value);
-        var backward = new Side(query.To.Value);
-
-        while (forward.Depth + backward.Depth < query.MaxHops)
+        using var timeout = new CancellationTokenSource(limits.Time, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        var search = new Search(query.From.Value, query.To.Value, limits);
+        try
         {
-            var side = forward.Frontier.Count <= backward.Frontier.Count ? forward : backward;
-            var other = ReferenceEquals(side, forward) ? backward : forward;
-            if (side.Frontier.Count == 0) return Empty(id, PathOutcome.NoPath, version);
+            while (search.Forward.Depth + search.Backward.Depth < query.MaxHops)
+            {
+                var side = search.Forward.Frontier.Count <= search.Backward.Frontier.Count ? search.Forward : search.Backward;
+                var other = ReferenceEquals(side, search.Forward) ? search.Backward : search.Forward;
+                if (side.Frontier.Count == 0) return Empty(id, PathOutcome.NoPath, version);
 
-            await ExpandAsync(side, query.Types, cancellationToken).ConfigureAwait(false);
-            if (forward.Level.Count + backward.Level.Count > nodeBudget) return Empty(id, PathOutcome.BudgetExceeded, version);
+                if (!await ExpandAsync(search, side, query.Types, linked.Token).ConfigureAwait(false))
+                {
+                    return Empty(id, PathOutcome.BudgetExceeded, version);
+                }
 
-            // The first expansion that touches the other side fixes the distance: every touched node lies at this side's new depth and at the
-            // other side's current depth (a touch at a shallower level would have been seen at an earlier expansion), so every shortest path
-            // crosses this frontier exactly once, at one of these meeting nodes.
-            var meeting = side.Frontier.Where(other.Level.ContainsKey).ToList();
-            if (meeting.Count > 0) return await BuildAsync(id, version, forward, backward, meeting, cancellationToken).ConfigureAwait(false);
+                // The first expansion that touches the other side fixes the distance: every touched node lies at this side's new depth and at
+                // the other side's current depth (a touch at a shallower level would have been seen at an earlier expansion), so every
+                // shortest path crosses this frontier exactly once, at one of these meeting nodes.
+                var meeting = side.Frontier.Where(other.Level.ContainsKey).ToList();
+                if (meeting.Count > 0)
+                {
+                    return await BuildAsync(id, version, search.Forward, search.Backward, meeting, linked.Token).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return Empty(id, PathOutcome.BudgetExceeded, version);
         }
 
         return Empty(id, PathOutcome.NoPath, version);
     }
 
-    private async Task ExpandAsync(Side side, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+    /// <summary>Expands one level; false as soon as a budget would be exceeded (before the next batch is read, and while adding).</summary>
+    private async Task<bool> ExpandAsync(Search search, Side side, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
     {
         var depth = side.Depth + 1;
         var next = new List<Guid>();
         foreach (var batch in side.Frontier.Chunk(IPathGraph.MaxBatch))
         {
             var edges = await graph.ExpandAsync(batch, types, cancellationToken).ConfigureAwait(false);
+            search.AdjacencyRows += edges.Count;
+            if (search.AdjacencyRows > search.Budget.AdjacencyRows) return false;
             foreach (var e in edges)
             {
                 if (side.Level.TryGetValue(e.Other, out var level))
@@ -66,6 +87,7 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel)
                     continue;
                 }
 
+                if (search.Forward.Level.Count + search.Backward.Level.Count >= search.Budget.Nodes) return false;
                 side.Level[e.Other] = depth;
                 side.Links[e.Other] = [new Link(e.Node, e.Relation, PathRules.HopCost(e.Confidence))];
                 next.Add(e.Other);
@@ -74,6 +96,7 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel)
 
         side.Depth = depth;
         side.Frontier = next;
+        return true;
     }
 
     private async Task<PathResult> BuildAsync(
@@ -146,6 +169,17 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel)
 
     /// <summary>A link to a node from the node one level closer to this side's origin.</summary>
     private readonly record struct Link(Guid From, Guid Relation, int Cost);
+
+    private sealed class Search(Guid from, Guid to, PathBudget budget)
+    {
+        public Side Forward { get; } = new(from);
+
+        public Side Backward { get; } = new(to);
+
+        public PathBudget Budget { get; } = budget;
+
+        public long AdjacencyRows { get; set; }
+    }
 
     private sealed class Side(Guid origin)
     {

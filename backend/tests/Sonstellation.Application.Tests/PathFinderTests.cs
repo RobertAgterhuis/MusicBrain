@@ -136,13 +136,63 @@ public sealed class PathFinderTests
     [Fact]
     public async Task Running_out_of_node_budget_is_reported_as_such_not_as_no_path()
     {
-        var g = new Graph();
-        for (var i = 100; i < 200; i++) g.Link(1, i);
-        g.Link(199, 2);
-
-        var result = await g.FindAsync(1, 2, nodeBudget: 50);
+        var g = Star();
+        var result = await g.FindAsync(1, 2, budget: PathFinder.DefaultBudget with { Nodes = 50 });
 
         Assert.Equal(PathOutcome.BudgetExceeded, result.Outcome);
+    }
+
+    [Fact]
+    public async Task The_node_budget_stops_the_search_inside_a_level_not_after_it()
+    {
+        // 100 neighbours in one expansion: with a budget of 50 the search stops while adding, not after holding all 100.
+        var g = Star();
+        var result = await g.FindAsync(1, 2, budget: PathFinder.DefaultBudget with { Nodes = 50 });
+
+        Assert.Equal(PathOutcome.BudgetExceeded, result.Outcome);
+        Assert.Equal(1, g.BatchSizes.Count(b => b > 0));
+    }
+
+    [Fact]
+    public async Task Running_out_of_adjacency_rows_is_budget_exceeded()
+    {
+        var g = Star();
+        var result = await g.FindAsync(1, 2, budget: PathFinder.DefaultBudget with { AdjacencyRows = 10 });
+
+        Assert.Equal(PathOutcome.BudgetExceeded, result.Outcome);
+    }
+
+    [Fact]
+    public async Task Running_out_of_time_is_budget_exceeded()
+    {
+        var g = Star();
+        g.BeforeExpand = ct => Task.Delay(TimeSpan.FromSeconds(30), ct);
+
+        var result = await g.FindAsync(1, 2, budget: PathFinder.DefaultBudget with { Time = TimeSpan.FromMilliseconds(50) });
+
+        Assert.Equal(PathOutcome.BudgetExceeded, result.Outcome);
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_is_cancelled_not_budget_exceeded()
+    {
+        var g = Star();
+        using var cts = new CancellationTokenSource();
+        g.BeforeExpand = async ct =>
+        {
+            await cts.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => g.FindAsync(1, 2, cancellationToken: cts.Token));
+    }
+
+    /// <summary>1 has 100 neighbours (100–199); 199 leads to 2.</summary>
+    private static Graph Star()
+    {
+        var g = new Graph();
+        for (var i = 100; i < 200; i++) g.Link(1, i);
+        return g.Link(199, 2);
     }
 
     [Fact]
@@ -198,12 +248,17 @@ public sealed class PathFinderTests
         }
 
         public Task<PathResult> FindAsync(int from, int to, int maxHops = PathQuery.DefaultMaxHops, IReadOnlySet<RelationType>? types = null,
-            int nodeBudget = PathFinder.DefaultNodeBudget) =>
-            new PathFinder(this, this).FindAsync(new PathQuery(new Mbid(N(from)), new Mbid(N(to)), types ?? All, maxHops), default, nodeBudget);
+            PathBudget? budget = null, CancellationToken cancellationToken = default) =>
+            new PathFinder(this, this, TimeProvider.System).FindAsync(
+                new PathQuery(new Mbid(N(from)), new Mbid(N(to)), types ?? All, maxHops), cancellationToken, budget);
+
+        /// <summary>Called before each expansion batch; tests use it to simulate a slow store.</summary>
+        public Func<CancellationToken, Task>? BeforeExpand { get; set; }
 
         public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
         {
             BatchSizes.Add(nodes.Count);
+            if (BeforeExpand is { } hook) return ExpandAfterAsync(hook, nodes, types, cancellationToken);
             var set = nodes.ToHashSet();
             IReadOnlyList<AdjacentRelation> edges =
             [
@@ -211,6 +266,23 @@ public sealed class PathFinderTests
                 .. _relations.Where(r => types.Contains(r.Type) && set.Contains(r.To)).Select(r => new AdjacentRelation(r.To, r.From, r.Id, r.Confidence)),
             ];
             return Task.FromResult(edges);
+        }
+
+        private async Task<IReadOnlyList<AdjacentRelation>> ExpandAfterAsync(
+            Func<CancellationToken, Task> hook, IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+        {
+            await hook(cancellationToken);
+            var saved = BeforeExpand;
+            BeforeExpand = null;
+            try
+            {
+                BatchSizes.RemoveAt(BatchSizes.Count - 1);
+                return await ExpandAsync(nodes, types, cancellationToken);
+            }
+            finally
+            {
+                BeforeExpand = saved;
+            }
         }
 
         public Task<IReadOnlyList<Relation>> GetRelationsAsync(IReadOnlyCollection<Guid> relationIds, CancellationToken cancellationToken)
