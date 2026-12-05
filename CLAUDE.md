@@ -11,11 +11,11 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 1 — Core exploration** (in progress). Carried over from the Phase 0 gate:
-   OQ-09/OQ-13 SLOs, OQ-10 genre licence, OQ-11 Spotify policy, OQ-12 terms, OQ-15 BPM source.
+1. **Phase 2** — not started; plan it first (`docs/plans/phase-2.md`). Phase 1 approved 2026-12-05 (D-19). Still open: OQ-12 ListenBrainz
+   licence (Phase 2), OQ-14 SonarQube/Sigrid tokens.
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
-3. Hosting target and region: decided at the Phase 1 gate (D-02).
+3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20).
 
 ## Relation to the FabricSuite kit
 
@@ -52,6 +52,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
 | D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
+| D-19 | Phase 1 gate | **Approved** (user, 2026-12-05: *"fase 1 akkoord"*), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
+| D-20 | Hosting (G-2, OQ-01) | **Local through Phase 2**; target chosen before the first public demo | D-02 continues |
+| D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment < 3 s, availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | |
+| D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
+| D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
 
 ## Requirements added after the brief
 

@@ -3,7 +3,7 @@
 Date: 2026-12-05. Branch `phase-1-explore` (not pushed: no remote yet). Plan: `docs/plans/phase-1.md`.
 Data: full MusicBrainz dump of 2026-12-02 + Wikimedia snapshot, data version `mb-0845f3eaf0fcad08+wm-9b02f341e73c0143.c8d94d1d`.
 
-⛔ **Gate**: the user approves or rejects Phase 1 and takes the decisions in §6. Nothing of Phase 2 starts before that.
+✅ **Gate approved** by the user on 2026-12-05 (*"fase 1 akkoord"*), with the recommendations of §6 (CLAUDE.md D-19..D-23).
 
 ## 1. Requirements — what Phase 1 delivers
 
