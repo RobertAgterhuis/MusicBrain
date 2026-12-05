@@ -6,8 +6,10 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
+using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Endpoints;
 using Sonstellation.Application.Ports;
+using Sonstellation.Infrastructure.Admin;
 using Sonstellation.Infrastructure.Catalog;
 using Sonstellation.Infrastructure.Observability;
 using Sonstellation.Infrastructure.Platform;
@@ -92,7 +94,20 @@ builder.Services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();
 builder.Services.AddSingleton<IRandomSource, SplitMixRandomSource>();
 builder.Services.AddSingleton<Sonstellation.Application.Paths.PathFinder>();
 
+// ADR 0004: resource server for Keycloak (or any OIDC provider) access tokens; FR-110 admin settings behind the AdminOnly policy.
+var authorityConfigured = builder.Services.AddSonstellationAuthentication(builder.Configuration, builder.Environment.IsDevelopment());
+var keyRingProtected = builder.Services.AddSonstellationAdmin(builder.Configuration, requireProtectedKeyRing: !builder.Environment.IsDevelopment() && !isOpenApiGeneration,
+    persistKeyRing: !isOpenApiGeneration);
+builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
+
 var app = builder.Build();
+
+if (!isOpenApiGeneration)
+{
+    var startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Sonstellation.Api.Startup");
+    if (!authorityConfigured) StartupLog.NoAuthority(startup);
+    if (!keyRingProtected) StartupLog.UnprotectedKeyRing(startup);
+}
 
 app.Use((ctx, next) =>
 {
@@ -119,6 +134,8 @@ app.Use(async (ctx, next) =>
     await next(ctx);
 });
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") || c.Tags.Contains("live") });
@@ -137,8 +154,19 @@ var api = app.MapGroup("/api/v1")
 api.MapCatalog();
 api.MapDiscovery();
 api.MapPersonal();
+api.MapAdmin();
 
 app.Run();
 
 /// <summary>Entry point; partial so the integration tests can host it with WebApplicationFactory.</summary>
 public partial class Program;
+
+internal static partial class StartupLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Authentication__Authority is not set: admin endpoints reject every token (ADR 0004).")]
+    public static partial void NoAuthority(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Data Protection key ring is not protected at rest (no DataProtection__CertificatePath); development only (ADR 0009 §4).")]
+    public static partial void UnprotectedKeyRing(ILogger logger);
+}

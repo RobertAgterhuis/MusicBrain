@@ -25,14 +25,8 @@ public interface ICurrentUser
 
     string? Subject { get; }
 
+    /// <summary>The user name from the token (`preferred_username`); only stored for admins, as the "who" of the audit (FR-110).</summary>
+    string? Name { get; }
+
     bool IsAdministrator { get; }
-}
-
-/// <summary>ADR 0009: admin-entered external-service secrets, encrypted and write-only (FR-110).</summary>
-public interface ICredentialStore
-{
-    Task SetAsync(string service, string secret, CancellationToken cancellationToken);
-
-    /// <summary>Only a hint (last 4 characters of long secrets) ever leaves the store; never the value.</summary>
-    Task<string?> GetHintAsync(string service, CancellationToken cancellationToken);
 }

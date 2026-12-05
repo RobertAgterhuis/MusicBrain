@@ -1,0 +1,34 @@
+namespace Sonstellation.Api.Contracts;
+
+/// <summary>FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet.</summary>
+public sealed record AdminSettingsResponse(
+    string Provider,
+    string NarrationModel,
+    string QueryModel,
+    string? OpenAiCompatibleBaseUrl,
+    decimal MonthlyCapEur,
+    int NarrationsPerUserPerDay,
+    int QueriesPerUserPerDay,
+    int Version,
+    string? UpdatedBy,
+    DateTimeOffset? UpdatedAt);
+
+/// <summary>FR-110: the full settings plus the version they were based on (a stale version answers 409).</summary>
+public sealed record AdminSettingsRequest(
+    string Provider,
+    string NarrationModel,
+    string QueryModel,
+    string? OpenAiCompatibleBaseUrl,
+    decimal MonthlyCapEur,
+    int NarrationsPerUserPerDay,
+    int QueriesPerUserPerDay,
+    int Version);
+
+/// <summary>ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters.</summary>
+public sealed record CredentialStatusDto(string Kind, bool IsSet, string? Hint, string? UpdatedBy, DateTimeOffset? UpdatedAt);
+
+/// <summary>ADR 0009: an empty value keeps the stored one; the same value as stored changes nothing.</summary>
+public sealed record CredentialRequest(string? Value);
+
+/// <summary>FR-110 audit: who, when, what, old → new. Credential rows never carry values.</summary>
+public sealed record AuditEntryDto(Guid Id, DateTimeOffset At, string Actor, string Action, string Target, string? OldValue, string? NewValue);

@@ -64,6 +64,11 @@ sources last.
 - **Narration language English only** (D-06); the language is still part of the cache key so Dutch can be added without invalidating it.
 - **Path cost model = the domain model's tie-break** (hops first). A weighted model (penalising derived edges or supergroups) is a later,
   versioned change; the path response carries `pathRuleVersion`.
+- **Slice 2.2 in two parts** (2026-12-05). The backend comes first (2.2a): JWT resource server, `AdminOnly`, settings, write-only credentials
+  and audit. Then the web tier (2.2b): `openid-client` sign-in (D-29), the admin screen in en/nl, and Playwright + axe with a real Keycloak
+  sign-in.
+- **Settings and audit.** Settings are one versioned JSON row (`admin.setting`, optimistic concurrency → 409); audit rows are written per
+  changed field. The price table per model moves to slice 2.3, where the cost cap is enforced; it is not entered before anything uses it.
 - **Undated relations under the time slider** are kept and marked "date unknown" (hiding them would empty King's X); this is a rule with a
   version (`time-filter-v1`).
 

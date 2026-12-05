@@ -33,12 +33,13 @@ await using (var scope = host.Services.CreateAsyncScope())
     var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     catalog.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
     await catalog.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<Sonstellation.Infrastructure.Admin.AdminDbContext>().Database.MigrateAsync();
 }
 
 switch (command)
 {
     case "migrate":
-        Console.WriteLine("Catalog schema is up to date.");
+        Console.WriteLine("Catalog and admin schemas are up to date.");
         return 0;
     case "musicbrainz" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], CancellationToken.None));

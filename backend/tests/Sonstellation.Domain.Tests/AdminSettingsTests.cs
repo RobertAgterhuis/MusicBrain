@@ -1,0 +1,142 @@
+using Sonstellation.Domain.Admin;
+
+namespace Sonstellation.Domain.Tests;
+
+/// <summary>FR-110 settings rules: validation per field, deterministic diff for the audit, wire names.</summary>
+public sealed class AdminSettingsTests
+{
+    private static readonly AdminSettings D = AdminSettings.Defaults;
+
+    [Fact]
+    public void Defaults_follow_D07_and_D09_and_are_valid()
+    {
+        Assert.Equal(AiProvider.Anthropic, D.Provider);
+        Assert.Equal("claude-sonnet-5-5", D.NarrationModel);
+        Assert.Equal("claude-haiku-5-5", D.QueryModel);
+        Assert.Equal(25m, D.MonthlyCapEur);
+        Assert.Equal(50, D.NarrationsPerUserPerDay);
+        Assert.Equal(20, D.QueriesPerUserPerDay);
+        Assert.Empty(D.Validate());
+    }
+
+    public static TheoryData<AdminSettings, string> Invalid => new()
+    {
+        { D with { NarrationModel = "" }, AdminSettings.Fields.NarrationModel },
+        { D with { NarrationModel = "model name" }, AdminSettings.Fields.NarrationModel },
+        { D with { QueryModel = new string('a', AdminSettings.MaxModelLength + 1) }, AdminSettings.Fields.QueryModel },
+        { D with { Provider = AiProvider.OpenAiCompatible }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "ftp://ollama.local" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "http://attacker.example/v1" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "http://169.254.169.254/latest" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "https://user:pw@ollama.local" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "https://ollama.local/v1?key=1" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "https://ollama.local/v1#x" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "/v1" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { OpenAiCompatibleBaseUrl = "https://ollama.local/" + new string('a', 500) }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
+        { D with { MonthlyCapEur = -0.01m }, AdminSettings.Fields.MonthlyCapEur },
+        { D with { MonthlyCapEur = AdminSettings.MaxMonthlyCapEur + 0.01m }, AdminSettings.Fields.MonthlyCapEur },
+        { D with { MonthlyCapEur = 1.005m }, AdminSettings.Fields.MonthlyCapEur },
+        { D with { NarrationsPerUserPerDay = -1 }, AdminSettings.Fields.NarrationsPerUserPerDay },
+        { D with { NarrationsPerUserPerDay = AdminSettings.MaxDailyQuota + 1 }, AdminSettings.Fields.NarrationsPerUserPerDay },
+        { D with { QueriesPerUserPerDay = -1 }, AdminSettings.Fields.QueriesPerUserPerDay },
+        { D with { QueriesPerUserPerDay = AdminSettings.MaxDailyQuota + 1 }, AdminSettings.Fields.QueriesPerUserPerDay },
+    };
+
+    [Theory]
+    [MemberData(nameof(Invalid))]
+    public void Each_rule_names_its_field(AdminSettings settings, string field) =>
+        Assert.Equal([field], settings.Validate().Select(e => e.Field));
+
+    [Fact]
+    public void Boundaries_and_an_openai_compatible_endpoint_are_valid()
+    {
+        Assert.Empty((D with
+        {
+            Provider = AiProvider.OpenAiCompatible,
+            OpenAiCompatibleBaseUrl = "http://localhost:11434/v1",
+            NarrationModel = "llama3.1:8b-instruct",
+            QueryModel = "org/model_v2-q4",
+            MonthlyCapEur = AdminSettings.MaxMonthlyCapEur,
+            NarrationsPerUserPerDay = 0,
+            QueriesPerUserPerDay = AdminSettings.MaxDailyQuota,
+        }).Validate());
+        Assert.Empty((D with { MonthlyCapEur = 0m, OpenAiCompatibleBaseUrl = "https://example.openai.azure.com/openai" }).Validate());
+        Assert.Empty((D with { OpenAiCompatibleBaseUrl = "http://127.0.0.1:11434/v1" }).Validate());
+        Assert.Empty((D with { OpenAiCompatibleBaseUrl = "http://[::1]:11434/v1" }).Validate());
+    }
+
+    [Fact]
+    public void Several_broken_rules_come_back_in_the_fixed_field_order()
+    {
+        var errors = (D with { QueriesPerUserPerDay = -1, NarrationModel = "", MonthlyCapEur = -1 }).Validate();
+
+        Assert.Equal(
+            [AdminSettings.Fields.NarrationModel, AdminSettings.Fields.MonthlyCapEur, AdminSettings.Fields.QueriesPerUserPerDay],
+            errors.Select(e => e.Field));
+    }
+
+    [Fact]
+    public void Diff_lists_every_changed_field_in_order_as_invariant_text()
+    {
+        var after = new AdminSettings(AiProvider.OpenAiCompatible, "n2", "q2", "http://localhost:11434/v1", 12.5m, 51, 21);
+
+        var changes = AdminSettings.Diff(D, after);
+
+        Assert.Equal(
+        [
+            new SettingChange(AdminSettings.Fields.Provider, "anthropic", "openai-compatible"),
+            new SettingChange(AdminSettings.Fields.NarrationModel, "claude-sonnet-5-5", "n2"),
+            new SettingChange(AdminSettings.Fields.QueryModel, "claude-haiku-5-5", "q2"),
+            new SettingChange(AdminSettings.Fields.OpenAiCompatibleBaseUrl, null, "http://localhost:11434/v1"),
+            new SettingChange(AdminSettings.Fields.MonthlyCapEur, "25.00", "12.50"),
+            new SettingChange(AdminSettings.Fields.NarrationsPerUserPerDay, "50", "51"),
+            new SettingChange(AdminSettings.Fields.QueriesPerUserPerDay, "20", "21"),
+        ], changes);
+    }
+
+    [Fact]
+    public void Diff_of_equal_settings_is_empty_even_when_the_cap_is_written_differently()
+    {
+        Assert.Empty(AdminSettings.Diff(D, D with { }));
+        Assert.Empty(AdminSettings.Diff(D, D with { MonthlyCapEur = 25.00m }));
+        Assert.Throws<ArgumentNullException>(() => AdminSettings.Diff(null!, D));
+        Assert.Throws<ArgumentNullException>(() => AdminSettings.Diff(D, null!));
+    }
+
+    [Fact]
+    public void Wire_names_round_trip_and_unknown_names_are_refused()
+    {
+        foreach (var kind in AdminWireNames.AllKinds)
+        {
+            Assert.True(AdminWireNames.TryParseKind(kind.WireName(), out var parsed));
+            Assert.Equal(kind, parsed);
+        }
+
+        foreach (var provider in Enum.GetValues<AiProvider>())
+        {
+            Assert.True(AdminWireNames.TryParseProvider(provider.WireName(), out var parsed));
+            Assert.Equal(provider, parsed);
+        }
+
+        Assert.Equal(["anthropic", "openai-compatible", "spotify", "youtube", "discogs", "lastfm"], AdminWireNames.AllKinds.Select(k => k.WireName()));
+        Assert.False(AdminWireNames.TryParseKind("Anthropic", out _));
+        Assert.False(AdminWireNames.TryParseKind(null, out _));
+        Assert.False(AdminWireNames.TryParseProvider("openai", out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((CredentialKind)99).WireName());
+        Assert.Throws<ArgumentOutOfRangeException>(() => ((AiProvider)99).WireName());
+    }
+
+    [Fact]
+    public void Audit_entries_for_credentials_never_carry_values()
+    {
+        var actor = new Actor("sub-1", null);
+        var set = AuditEntry.Credential(Guid.Empty, DateTimeOffset.UnixEpoch, actor, CredentialKind.Anthropic, cleared: false);
+        var cleared = AuditEntry.Credential(Guid.Empty, DateTimeOffset.UnixEpoch, actor, CredentialKind.LastFm, cleared: true);
+
+        Assert.Equal((AuditAction.CredentialSet, "anthropic", (string?)null, (string?)null), (set.Action, set.Target, set.OldValue, set.NewValue));
+        Assert.Equal((AuditAction.CredentialCleared, "lastfm"), (cleared.Action, cleared.Target));
+        Assert.Equal("sub-1", actor.Display);
+        Assert.Equal("robert", new Actor("sub-1", "robert").Display);
+        Assert.Throws<ArgumentNullException>(() => AuditEntry.Setting(Guid.Empty, DateTimeOffset.UnixEpoch, actor, null!));
+    }
+}

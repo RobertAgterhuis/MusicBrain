@@ -92,3 +92,32 @@ Secrets in `appsettings.json`, committed to git.
 - Data Protection keys are symmetric and shared by all API instances; a compromised database **plus** the protecting certificate exposes the
   external credentials.
 - Key-ring protection for the cloud is not decided yet (open item, hosting gate).
+
+## Amendment (2026-12-05, slice 2.2): as built
+
+- **Port.** `ICredentialStore` is `GetAsync(kind) → Secret?`, `GetStatusAsync()`, `SetAsync(kind, Secret, AuditEntry)` and
+  `ClearAsync(kind, AuditEntry)`. The audit row is written in the same transaction as the change.
+- **Write rules.** "Empty keeps" and "the same value is a no-op" are rules of `AdminService` (Application), not of the store.
+- **Kinds.** `anthropic`, `openai-compatible`, `spotify`, `youtube`, `discogs`, `lastfm`. Each uses its own purpose
+  `Sonstellation.Credentials.{Kind}.v1`.
+- **Ciphertext that no longer decrypts** (lost key ring) reads as "not set" and logs the kind only. It must be re-entered.
+- **Key ring.** It lives in `admin.data_protection_key` (`PersistKeysToDbContext<AdminDbContext>`, application name `Sonstellation`). It is
+  certificate-protected when `DataProtection__CertificatePath` (and `DataProtection__CertificatePassword`) are set. Production refuses to start
+  without them; Development logs a warning.
+- **Migrations.** The `admin` schema has its own migrations history (`admin.__ef_migrations_history`). `Sonstellation.Ingest migrate` applies
+  it, so there is still one migrator.
+- **Tests.**
+  - The contract test `WriteOnlyContractTests` checks that no schema reachable from a response has a `value` property.
+  - The integration test checks that the secret appears in no response body, no captured log line, and not in the database as plain text.
+  - `Secret` is in the Stryker scope.
+- **Security review (2026-12-05) changed three things:**
+  - The openai-compatible key is bound to its endpoint. A changed base URL clears the key (audited), so a stored key never follows to a new
+    host. Plain http is allowed only on loopback.
+  - An unprotected key ring is allowed in **Development only**, not in every environment except Production.
+  - Two simultaneous first saves of one credential no longer fail with a 500.
+- **Open after the review, recorded here:**
+  - The hint (last 4 characters) is stored unencrypted. ADR 0009 shows it, so this was accepted.
+  - An admin can still point the endpoint at an internal https host (SSRF). The adapter slice (2.3) adds an outbound allow-list check.
+  - The audit list shows the user name, not the subject; the subject is stored.
+  - Request bodies on `/admin` keep the Kestrel default limit.
+

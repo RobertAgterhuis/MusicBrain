@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slice 2.1 (paths) done, 2.2 (admin sign-in + settings) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths) and 2.2a (admin backend) done, 2.2b (web sign-in + admin screen) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -62,6 +62,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-26 | ListenBrainz | **Allowed** (user, 2026-12-05, revised: no e-mail): the ListenBrainz "Open source" statement on listenbrainz.org ("the music and listen data that our users contribute is all open source … copy and modify it for their own use") is taken as permission under D-01 | No formal licence found in docs or dumps (checked 2026-12-05); attribution to ListenBrainz shown; re-review before any commercial launch |
 | D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
 | D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
+| D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
 
 ## Requirements added after the brief
 
@@ -157,4 +158,15 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     110 ms, k6 p95 20 ms; only ~26 % of top-10 k pairs connect within 6 hops (plan, known limitations). Verified: .NET Domain 147,
     Application 33, Integration API/catalog 59; Vitest 56; Playwright + axe 20/20. Stale `next start` servers from earlier e2e runs
     (ports 3100–3104) made every e2e fail with 404s until stopped — check for them first.
+19. 2026-12-05 — D-26 revised (ListenBrainz allowed, OQ-12 closed). D-29: `openid-client` v6 instead of Auth.js v5, which is still beta.
+    **Slice 2.2a admin backend (FR-110):**
+    - JWT resource server (`AuthenticationSetup`, ADR 0004 amendment) and the `AdminOnly` policy; `AdminService` re-checks the role first.
+    - Settings in `admin.setting` as one versioned JSON row (409 on a stale version; the same values write nothing).
+    - Write-only credentials, encrypted with Data Protection (purpose per kind, key ring in `admin.data_protection_key`, certificate required
+      outside Development).
+    - Audit per changed field; credentials are audited without values. `Ingest migrate` applies the admin schema (local DB migrated).
+    - Security review by a sub-agent: endpoint-bound openai-compatible key (cleared when the base URL changes; http only on loopback),
+      Development-only unprotected key ring, credential insert race. Remaining points are in ADR 0009 (SSRF allow-list → slice 2.3).
+    - Verified: .NET Domain 180, Application 60, Architecture 8, Integration 141; coverage gate passed (Critical 100 %); Stryker 100 %
+      (`Secret` added to the scope); no pending model changes for either context.
 

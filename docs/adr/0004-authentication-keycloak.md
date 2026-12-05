@@ -88,3 +88,22 @@ The API runs the OIDC flow and issues its own cookie; Next.js forwards the cooki
 - Keycloak's own UI (login pages) must be themed and translated (EN/NL) separately; a basic theme is Phase 3 work.
 - **Assumption** to verify when pinning: Auth.js v5 stability and its refresh-token handling with Keycloak (community reports one Docker networking
   issue: issuer URL must be reachable both from the browser and from the Next.js container — use the same host name in both).
+
+## Amendment (2026-12-05, D-29): openid-client instead of Auth.js; backend as built
+
+- **Web tier library.** The assumption above was checked when pinning: Auth.js v5 is still a beta (`next-auth@5.0.0-beta.32`; stable is
+  4.24.x). The user chose **`openid-client` v6** (6.9.1, OpenID-certified relying party) with a small session module of our own: authorisation
+  code + PKCE, refresh and RP-initiated logout, and tokens in an encrypted `HttpOnly`, `SameSite=Lax` cookie (sealed with `jose`). Decision 1
+  otherwise stands: no token ever reaches browser JavaScript, and all token access goes through `lib/auth/session.ts`. Because this is
+  security-sensitive code of our own, it gets its own security review. The `AUTH_*` environment names are kept.
+- **Backend (slice 2.2):**
+  - `AuthenticationSetup` validates issuer, audience, signature, lifetime (60 s skew) and `exp` presence, with `MapInboundClaims = false`.
+    It has no provider-specific code.
+  - Without `Authentication__Authority` every token is refused, so the anonymous catalog keeps working without Keycloak.
+  - Metadata over http is allowed only in Development or when `Authentication__RequireHttpsMetadata=false` is set explicitly.
+  - `AdminPolicy` is a pure predicate (authenticated × exact `sonstellation-admin` in `roles`), tested condition by condition.
+  - `ICurrentUser` gained `Name` (`preferred_username`). It is used only as the "who" in the admin audit (FR-110); no e-mail is read.
+  - `AdminService` re-checks the role as the first statement of every use case (decision 5, third enforcement).
+- **Docker Compose:** `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`. The API container then fetches JWKS from `http://keycloak:8080`, while tokens
+  keep the browser-facing issuer `http://localhost:8081/...` (the known limitation above).
+
