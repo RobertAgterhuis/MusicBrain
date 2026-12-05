@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3 (narration backend + panel) done, except the live
-   first-segment measurement (needs the user's Anthropic key on the admin screen); 2.4 (evals) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) and 2.3 (narration backend + panel, measured live) done;
+   2.4 (evals, incl. Haiku 5.5 vs Sonnet 5.5 for narration) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -55,7 +55,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
 | D-19 | Phase 1 gate | **Approved** (user, 2026-12-05: *"fase 1 akkoord"*), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
 | D-20 | Hosting (G-2, OQ-01) | **Local through Phase 2**; target chosen before the first public demo | D-02 continues |
-| D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment < 3 s, availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | |
+| D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment **median < 3 s, p95 < 6 s** (revised by the user 2026-12-05 after the live measurement; was p95 < 3 s), availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | The slowest narrations wait on the provider's first token; Haiku 5.5 is compared in slice 2.4 with the evals |
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
 | D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
@@ -213,5 +213,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       secrets); the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised locally (all calls from 127.0.0.1).
     - Verified: Vitest 125; Playwright + axe 33 passed, 4 skipped, twice in a row (incl. narration without a key → `provider_unavailable`
       with retry, price table journey with a real Keycloak sign-in). `e2e/narration-bench.spec.ts` (NARRATION_BENCH=1) measures the live
-      first segment once a key is set — **not yet run**.
+      first segment once a key is set.
+    - **Live measurement** (user's key on the admin screen, 9 routes over the full dump, ≈ €0.18 in total): the key works as
+      `Authorization: Bearer`; every narration grounded (0 dropped, coverage 1.00). First segment cold, v1 prompt: median 3.0 s, p95 5.6 s;
+      thinking off for Sonnet 5.5 (`between_tools`, Claude): p95 5.0 s (no gain, kept: same quality, no thinking tokens); prompt
+      **narration-v2** (one short opening sentence first, user's choice): median 2.4 s, p95 5.0 s, cached 49–67 ms. The slow tail is the
+      provider's first token, so the user revised D-21 for narration to median < 3 s, p95 < 6 s; the bench now checks that.
 

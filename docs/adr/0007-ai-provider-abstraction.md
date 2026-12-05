@@ -246,7 +246,10 @@ holds; a separate anonymous budget and Keycloak registration rules are Phase 3 w
 
 **Known limitations:**
 
-- The live first-segment p95 (D-21: < 3 s) needs a real key entered on the admin screen; see the CLAUDE.md working note of this slice.
+- Live first segment (9 routes, full dump): median 2.4 s, p95 5.0 s with prompt `narration-v2`, which opens with one short sentence (v1:
+  median 3.0 s, p95 5.6 s). Turning thinking off for Claude Sonnet 5.5 (`thinking: between_tools`; other models reject it and keep the
+  default) did not change the tail, which is the provider's own time to first token. The user revised D-21 for narration to median < 3 s,
+  p95 < 6 s (2026-12-05); `e2e/narration-bench.spec.ts` checks it. Haiku 5.5 is compared with the evals of slice 2.4.
 - Locally, the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised on the API: every page and BFF call arrives from 127.0.0.1
   and two runs in a minute pass the default 300 per minute.
 

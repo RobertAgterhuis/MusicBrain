@@ -1,3 +1,4 @@
+using Sonstellation.Application.Narration;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -83,7 +84,7 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         Assert.All(events, e => Assert.Equal(e.Event, e.Data.GetProperty("type").GetString()));
         var start = events[0].Data;
         Assert.False(start.GetProperty("cached").GetBoolean());
-        Assert.Equal("narration-v1", start.GetProperty("promptVersion").GetString());
+        Assert.Equal(NarrationPrompt.PathVersion, start.GetProperty("promptVersion").GetString());
         Assert.Equal(path.GetProperty("dataVersion").GetString(), start.GetProperty("dataVersion").GetString());
         for (var i = 0; i < hopIds.Count; i++)
         {

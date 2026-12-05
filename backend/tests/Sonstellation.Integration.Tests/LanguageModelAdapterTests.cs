@@ -67,6 +67,19 @@ public sealed class LanguageModelAdapterTests
         Assert.Equal("low", output.GetProperty("effort").GetString());
         Assert.Equal("json_schema", output.GetProperty("format").GetProperty("type").GetString());
         Assert.Equal("object", output.GetProperty("format").GetProperty("schema").GetProperty("type").GetString());
+        Assert.Equal("between_tools", body.RootElement.GetProperty("thinking").GetProperty("type").GetString());
+    }
+
+    [Theory]
+    [InlineData("claude-haiku-5-5")]
+    [InlineData("claude-opus-5-5")]
+    [InlineData("claude-sonnet-5-50")]
+    public async Task Anthropic_models_other_than_sonnet_5_5_keep_the_default_thinking(string model)
+    {
+        var stub = new Stub(_ => Sse(AnthropicStream("end_turn", "{}")));
+        await Collect(Anthropic(stub), Request() with { Model = model });
+        using var body = JsonDocument.Parse(Assert.Single(stub.Requests).Body);
+        Assert.False(body.RootElement.TryGetProperty("thinking", out _));
     }
 
     [Theory]

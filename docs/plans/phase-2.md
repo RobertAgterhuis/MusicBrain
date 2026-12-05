@@ -12,7 +12,7 @@ decades.
   (ADR 0004 §4) — the first signed-in surface; user accounts for everyone stay Phase 3.
 - **AI:** AI-01, AI-02, AI-03, AI-05, AI-06, AI-07, AI-08 (narration only; AI-04 / FR-080 NL questions are Phase 3).
 - **Non-functional:** NFR-02 (narration cached by deterministic key), NFR-04 (narration SLO and traces up to the AI provider), NFR-05 (admin
-  surface: ASVS L2, write-only secrets), NFR-08 (caps and quotas); D-21 SLOs: paths p95 < 1.5 s, narration first segment p95 < 3 s.
+  surface: ASVS L2, write-only secrets), NFR-08 (caps and quotas); D-21 SLOs: paths p95 < 1.5 s, narration first segment median < 3 s and p95 < 6 s (revised 2026-12-05).
 - **Data:** R-01–R-05 for every new source (Discogs; ListenBrainz allowed per D-26 as revised, D-27).
 
 Out of this phase: accounts for end users, saved maps, notes, personal links (Phase 3); NL questions (FR-080, Phase 3); Dutch narration
@@ -75,6 +75,9 @@ sources last.
   endpoint `GET /narration/path?from&to&types&maxHops` (the same query as `/paths`; ADR 0007 amendment). Then the web tier (2.3b): the
   narration panel next to the route, a BFF proxy for the stream, the price table on the admin screen, and the live first-segment measurement.
   The `.env` bootstrap credential above was not needed: the admin screen (2.2b) existed before the first model call.
+- **Narration SLO revised** (user, 2026-12-05, after the live measurement): first segment median < 3 s, p95 < 6 s (was p95 < 3 s). Prompt
+  `narration-v2` opens with one short sentence; the remaining tail is the provider's time to first token. Slice 2.4 compares Haiku 5.5
+  with Sonnet 5.5 on speed and eval quality.
 - **Narration starts only on request** (2.3b, Claude). The panel calls nothing until the visitor presses "Tell the story": every new
   narration costs money, and most visitors look at the route first. The stream is read with `fetch()`, not `EventSource`, which reconnects
   by itself after the stream ends and would narrate (and pay) again. The BFF refuses cross-site starts (`Sec-Fetch-Site`).

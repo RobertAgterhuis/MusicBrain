@@ -45,7 +45,7 @@ public sealed class PathNarratorTests
 
         var start = Assert.IsType<NarrationStarted>(events[0]);
         Assert.False(start.Cached);
-        Assert.Equal(("claude-sonnet-5-5", "narration-v1", "mb-1"), (start.Model, start.PromptVersion, start.DataVersion));
+        Assert.Equal(("claude-sonnet-5-5", "narration-v2", "mb-1"), (start.Model, start.PromptVersion, start.DataVersion));
         var segments = events.OfType<NarrationSegmentEmitted>().ToList();
         Assert.Equal([0, 1], segments.Select(s => s.Index));
         Assert.Equal("Gamma is inferred.", segments[1].Segment.Text);
@@ -60,7 +60,7 @@ public sealed class PathNarratorTests
         Assert.Equal(("user:1", new DateOnly(2026, 12, 5), "path", "claude-sonnet-5-5"), (row.Reservation.Bucket, row.Reservation.Day, row.Reservation.Kind,
             row.Reservation.Model));
         Assert.True(row.Reservation.ReservedEur > 0.04m, "the reservation covers the maximum output");
-        Assert.Equal("narration-v1", _model.LastRequest!.SystemPrompt.Length > 0 ? "narration-v1" : "");
+        Assert.Contains("single short sentence", _model.LastRequest!.SystemPrompt, StringComparison.Ordinal);
         Assert.Equal(NarrationPrompt.MaxOutputTokens, _model.LastRequest.MaxOutputTokens);
     }
 

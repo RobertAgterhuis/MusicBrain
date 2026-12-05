@@ -29,6 +29,7 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
             System = request.SystemPrompt,
             Messages = [new UserMessageParam { Content = request.UserPrompt }],
             OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = SchemaOf(request.JsonSchema) } },
+            Thinking = ThinkingFor(request.Model),
         };
 
         long inputTokens = 0, outputTokens = 0;
@@ -86,6 +87,16 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
     }
 
     // A cancelled client request is not a provider failure: it ends the stream as cancelled.
+    /// <summary>
+    /// D-21 (first segment &lt; 3 s): narration retells a given bundle and needs no thinking before its first word. Claude Sonnet 5.5 turns
+    /// thinking off only with <c>between_tools</c>, which every other model rejects with a 400; those keep the default (adaptive at effort
+    /// low, where simple requests mostly skip thinking). Measured on the full dump, 2026-12-05: see ADR 0007 amendment 2.3b.
+    /// </summary>
+    internal static ThinkingConfigParam? ThinkingFor(string model) =>
+        model is "claude-sonnet-5-5" || model.StartsWith("claude-sonnet-5-5-", StringComparison.Ordinal)
+            ? (ThinkingConfigParam)new ThinkingConfigBetweenTools()
+            : null;
+
     private static bool IsProviderFailure(Exception ex, CancellationToken ct) =>
         ex is AnthropicApiException or HttpRequestException or IOException or JsonException
         || (ex is OperationCanceledException && !ct.IsCancellationRequested);

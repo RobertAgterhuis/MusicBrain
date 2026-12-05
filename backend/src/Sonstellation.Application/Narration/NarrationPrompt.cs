@@ -8,7 +8,7 @@ namespace Sonstellation.Application.Narration;
 /// </summary>
 public static class NarrationPrompt
 {
-    public const string PathVersion = "narration-v1";
+    public const string PathVersion = "narration-v2";
 
     /// <summary>D-06: narration is English only for now; the language is part of the cache key so Dutch can be added without a collision.</summary>
     public const string Language = "en";
@@ -16,7 +16,7 @@ public static class NarrationPrompt
     /// <summary>Upper bound on output tokens of one path narration; also the basis of the cost reservation (NFR-08).</summary>
     public const int MaxOutputTokens = 4096;
 
-    public static string PathSystemPrompt { get; } = Load("narration-v1.md");
+    public static string PathSystemPrompt { get; } = Load("narration-v2.md");
 
     /// <summary>
     /// The JSON schema the model must answer with: contracts/narration-schema.json without the constraints structured outputs do not accept

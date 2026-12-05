@@ -1,4 +1,4 @@
-// D-21 / FR-052: live measurement of the narration's first segment (p95 < 3 s). Calls the real model, so it costs money: it runs only with
+// D-21 (revised 2026-12-05) / FR-052: live measurement of the narration's first segment, median < 3 s and p95 < 6 s. Calls the real model, so it costs money: it runs only with
 // NARRATION_BENCH=1, after a key has been entered on the admin screen. Each route is narrated once cold (a cache miss, paid) and once again
 // (a cache hit, free); the times are read from the panel's data-first-segment-ms (fetch start → first grounded part on screen).
 import { expect, test } from "@playwright/test";
@@ -19,17 +19,22 @@ const ARTISTS = [
   "Dio",
 ];
 
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)]!;
+}
+
 function p95(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)]!;
 }
 
-test("first narration segment p95 < 3 s, cold and cached (D-21)", async ({ page, request }) => {
+test("first narration segment: median < 3 s, p95 < 6 s cold; cached replay (D-21)", async ({ page, request }) => {
   test.setTimeout(15 * 60_000);
   const ids: string[] = [];
   for (const name of ARTISTS) {
     const res = await request.get(`/api/search?q=${encodeURIComponent(name)}&limit=1`);
-    const hit = (await res.json()).results?.[0];
+    const hit = (await res.json()).hits?.[0];
     if (hit) ids.push(hit.mbid.toLowerCase());
   }
 
@@ -61,5 +66,6 @@ test("first narration segment p95 < 3 s, cold and cached (D-21)", async ({ page,
     `cold: n=${cold.length} p95=${cold.length ? p95(cold) : "-"} ms; cached: n=${cached.length} p95=${cached.length ? p95(cached) : "-"} ms`,
   );
   expect(cold.length).toBeGreaterThan(0);
-  expect(p95(cold)).toBeLessThan(3_000);
+  expect(median(cold)).toBeLessThan(3_000);
+  expect(p95(cold)).toBeLessThan(6_000);
 });
