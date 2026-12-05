@@ -1,0 +1,2 @@
+# Built-in Azure role id (Key Vault Secrets Officer), public, not a secret.
+ab68d9f97f8692270e66ccecadfbffb4ba067874:infra/bicep/modules/keyvault.bicep:generic-api-key:26
