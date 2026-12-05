@@ -135,4 +135,12 @@ public sealed class LicensePolicyTests
         Assert.False(d.ShareAlike);
         Assert.Null(d.LicenseUrl);
     }
+
+    [Fact]
+    public void An_unknown_licence_is_never_silently_allowed() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => LicensePolicy.Decide(SourceId.MusicBrainz, (LicenseId)999, Channel.UiDisplay, false));
+
+    [Fact]
+    public void An_unknown_source_never_gets_an_attribution_text() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => LicensePolicy.Decide((SourceId)999, LicenseId.CcBySa40, Channel.UiDisplay, false));
 }

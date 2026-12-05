@@ -8,7 +8,7 @@ public readonly record struct UserId(Guid Value);
 
 public sealed record AiConsent(DateTimeOffset GrantedAt, DateTimeOffset? RevokedAt)
 {
-    public bool IsActiveAt(DateTimeOffset moment) => GrantedAt <= moment && (RevokedAt is null || RevokedAt > moment);
+    public bool IsActiveAt(DateTimeOffset moment) => GrantedAt <= moment && (RevokedAt is not { } revoked || revoked > moment);
 }
 
 public sealed record User(UserId Id, string Issuer, string Subject, string DisplayName, string Locale, AiConsent? AiConsent);

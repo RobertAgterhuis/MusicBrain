@@ -7,15 +7,6 @@ namespace Sonstellation.Infrastructure.Catalog;
 /// <summary>Maps catalog rows to domain records. Unknown codes fail loudly: a silent default would mislabel a licence (R-05).</summary>
 internal static class CatalogMapping
 {
-    public static string LicenseCode(LicenseId id) => id switch
-    {
-        LicenseId.Cc0 => "CC0-1.0",
-        LicenseId.CcBySa40 => "CC-BY-SA-4.0",
-        LicenseId.CcByNcSa30 => "CC-BY-NC-SA-3.0",
-        LicenseId.ProprietaryTerms => "proprietary-terms",
-        _ => throw new ArgumentOutOfRangeException(nameof(id)),
-    };
-
     public static LicenseId License(string code) => code switch
     {
         "CC0-1.0" => LicenseId.Cc0,

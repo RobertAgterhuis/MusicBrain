@@ -27,16 +27,43 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Theory]
-    [InlineData("/api/v1/groups/" + KingsX + "/lineup", "FR-031")]
-    [InlineData("/api/v1/me/maps", "FR-091")]
-    public async Task Later_phases_answer_501_with_the_requirement_and_phase(string path, string requirement)
+    [InlineData("GET", "/api/v1/groups/" + KingsX + "/lineup", null, "FR-031")]
+    [InlineData("GET", "/api/v1/paths?from=" + KingsX + "&to=5b11f4ce-a62d-471e-81fc-a69a8278c7da", null, "FR-050")]
+    [InlineData("GET", "/api/v1/narration/path/p1", null, "FR-052")]
+    [InlineData("GET", "/api/v1/surprise?from=" + KingsX + "&seed=1979", null, "FR-060")]
+    [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
+    [InlineData("GET", "/api/v1/me/maps", null, "FR-091")]
+    [InlineData("GET", "/api/v1/me/notes", null, "FR-092")]
+    [InlineData("GET", "/api/v1/me/links", null, "FR-093")]
+    [InlineData("POST", "/api/v1/me/maps/0193c4b2-0000-7000-8000-000000000001/export/obsidian", null, "FR-096")]
+    [InlineData("POST", "/api/v1/me/export", null, "NFR-06 export")]
+    [InlineData("DELETE", "/api/v1/me", null, "NFR-06 delete")]
+    public async Task Later_phases_answer_501_with_the_requirement_and_phase(string method, string path, string? json, string requirement)
     {
-        var response = await _client.GetAsync(new Uri(path, UriKind.Relative));
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+        if (json is not null) request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await _client.SendAsync(request);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 
         Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.StartsWith(requirement, problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/v1/paths?from=" + KingsX + "&to=" + KingsX, null, "to")]
+    [InlineData("GET", "/api/v1/paths?from=00000000-0000-0000-0000-000000000000&to=" + KingsX, null, "from")]
+    [InlineData("POST", "/api/v1/query", """{"question":" "}""", "question")]
+    [InlineData("POST", "/api/v1/query", """{"question":"QUESTION_301"}""", "question")]
+    public async Task Invalid_input_to_later_phase_endpoints_is_a_validation_problem(string method, string path, string? json, string field)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+        if (json is not null) request.Content = new StringContent(json.Replace("QUESTION_301", new string('a', 301), StringComparison.Ordinal), System.Text.Encoding.UTF8, "application/json");
+        var response = await _client.SendAsync(request);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _), $"no error for '{field}'");
     }
 
     [Fact]
@@ -61,6 +88,31 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Contains("Jerry Gaskill", names);
         Assert.Contains(edges, e => e.GetProperty("type").GetString() == "member_of" && e.GetProperty("source").GetString() == "musicbrainz");
         Assert.All(edges, e => Assert.False(string.IsNullOrEmpty(e.GetProperty("license").GetString())));
+    }
+
+    [Fact]
+    public async Task Above_the_node_cap_the_rest_folds_into_clusters_per_relation_type_fr_013()
+    {
+        var full = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}/neighborhood", UriKind.Relative));
+        var capped = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}/neighborhood?limit=5", UriKind.Relative));
+        static int Hidden(JsonElement body) => body.GetProperty("clusters").EnumerateArray().Sum(c => c.GetProperty("hiddenCount").GetInt32());
+        // nodes = the centre + at most `limit` neighbours; every neighbour beyond the cap is counted in exactly one cluster.
+        var neighbours = full.GetProperty("nodes").GetArrayLength() - 1 + Hidden(full);
+        var clusters = capped.GetProperty("clusters").EnumerateArray().ToList();
+
+        Assert.True(neighbours > 5, "King's X needs more than 5 neighbours for this test");
+        Assert.Equal(1 + 5, capped.GetProperty("nodes").GetArrayLength());
+        Assert.Equal(KingsX, capped.GetProperty("nodes")[0].GetProperty("mbid").GetString());
+        Assert.NotEmpty(clusters);
+        Assert.Equal(neighbours - 5, Hidden(capped));
+        Assert.All(clusters, c => Assert.False(string.IsNullOrEmpty(c.GetProperty("relationType").GetString())));
+        // Edges only between shown nodes and the centre (a folded artist never appears as an edge end).
+        var shown = capped.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()).Append(KingsX).ToHashSet();
+        Assert.All(capped.GetProperty("edges").EnumerateArray(), e =>
+        {
+            Assert.Contains(e.GetProperty("from").GetString(), shown);
+            Assert.Contains(e.GetProperty("to").GetString(), shown);
+        });
     }
 
     [Fact]

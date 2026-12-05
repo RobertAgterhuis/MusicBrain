@@ -1,5 +1,5 @@
 {
-  "$comment": "Criticality tiers (brief §7, ADR 0013 §9). The coverage gate (check-coverage.mjs) reads this file; each project README explains its tier. Classes match the most specific rule: 'critical' patterns win over the project default.",
+  "$comment": "Sonstellation.Ingest is Low (Claude, 2026-12-05): a CLI composition root only; the pipelines it runs live in Sonstellation.Infrastructure (Standard) and are tested there on Testcontainers. Criticality tiers (brief §7, ADR 0013 §9). The coverage gate (check-coverage.mjs) reads this file; each project README explains its tier. Classes match the most specific rule: 'critical' patterns win over the project default.",
   "thresholds": {
     "Critical": { "branch": 100, "line": 100, "mutation": 80 },
     "Standard": { "branch": 80, "line": 80 },
@@ -10,7 +10,7 @@
     "Sonstellation.Application": "Standard",
     "Sonstellation.Infrastructure": "Standard",
     "Sonstellation.Api": "Standard",
-    "Sonstellation.Ingest": "Standard",
+    "Sonstellation.Ingest": "Low",
     "@sonstellation/frontend": "Low",
     "@sonstellation/design-tokens": "Low",
     "@sonstellation/api-client": "Low"
