@@ -104,6 +104,42 @@ public sealed class SurpriseFinderTests
     }
 
     [Fact]
+    public async Task A_hub_cannot_pass_the_row_budget_in_one_read_and_its_level_is_dropped()
+    {
+        // 1 — 2, and 2 is a hub with 100 leaves. Row budget 50: level 1 reads 1 row; level 2 asks for at most 50 more and gets a full
+        // answer, so the level is dropped whole and nothing lies at distance 2.
+        var g = new Graph().Link(1, 2);
+        for (var i = 0; i < 100; i++) g.Link(2, 100 + i);
+
+        var result = await new SurpriseFinder(g, g, TimeProvider.System).FindAsync(
+            new Mbid(N(1)), Members, 1, CancellationToken.None, new SurpriseBudget(1_000, 50, 2_000, TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(SurpriseOutcome.Isolated, result.Outcome);
+        Assert.Equal([51, 50], g.RowLimits);
+    }
+
+    [Fact]
+    public async Task The_node_budget_keeps_the_first_nodes_by_mbid_of_the_level_that_passes_it()
+    {
+        // From 1: a star of 10 leaves (11–20) at distance 1, each with its own leaf (21–30) at distance 2. Node budget 14: the centre and
+        // the 10 neighbours fill 11, so only the first 3 of the second level (21, 22, 23) are kept and the pool is {21, 22}.
+        var g = new Graph();
+        for (var i = 0; i < 10; i++) g.Link(1, 11 + i).Link(11 + i, 21 + i);
+        foreach (var n in Enumerable.Range(21, 10)) g.Prominence[N(n)] = 0.5;
+
+        var budget = new SurpriseBudget(14, 1_000_000, 2_000, TimeSpan.FromSeconds(5));
+        var targets = new HashSet<Guid>();
+        for (var seed = 0; seed < 40; seed++)
+        {
+            var result = await new SurpriseFinder(g, g, TimeProvider.System).FindAsync(new Mbid(N(1)), Members, seed, CancellationToken.None, budget);
+            Assert.Equal(3, result.Candidates);
+            targets.Add(result.Target!.Id.Value);
+        }
+
+        Assert.Equal(new HashSet<Guid> { N(21), N(22) }, targets);
+    }
+
+    [Fact]
     public async Task Running_out_of_time_is_budget_exceeded_not_a_guess()
     {
         var g = Chain();

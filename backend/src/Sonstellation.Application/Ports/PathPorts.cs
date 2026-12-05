@@ -17,6 +17,14 @@ public interface IPathGraph
     /// </summary>
     Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// As <see cref="ExpandAsync"/>, but returns at most
+    /// <paramref name="maxRows"/> rows (an arbitrary subset when there are more). Callers pass their remaining budget + 1 and treat a full
+    /// answer as "over budget", never as the adjacency (NFR-05: one hub cannot make one call unbounded).
+    /// </summary>
+    Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
+        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<Relation>> GetRelationsAsync(IReadOnlyCollection<Guid> relationIds, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Artist>> GetArtistsAsync(IReadOnlyCollection<Guid> artistIds, CancellationToken cancellationToken);

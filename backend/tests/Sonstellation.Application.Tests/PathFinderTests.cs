@@ -255,6 +255,16 @@ public sealed class PathFinderTests
         /// <summary>Called before each expansion batch; tests use it to simulate a slow store.</summary>
         public Func<CancellationToken, Task>? BeforeExpand { get; set; }
 
+        /// <summary>Row limits asked for by the limited overload, in call order.</summary>
+        public List<int> RowLimits { get; } = [];
+
+        public async Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
+            IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken)
+        {
+            RowLimits.Add(maxRows);
+            return [.. (await ExpandAsync(nodes, types, cancellationToken)).Take(maxRows)];
+        }
+
         public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
         {
             BatchSizes.Add(nodes.Count);

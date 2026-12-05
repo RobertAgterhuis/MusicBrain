@@ -19,13 +19,25 @@ public sealed class PostgresPathGraph(NpgsqlDataSource dataSource) : IPathGraph
         WHERE r.to_id = ANY(@ids) AND r.type = ANY(@types) AND r.to_id <> r.from_id
         """;
 
-    public async Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(
-        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(
+        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken) =>
+        ReadAdjacencyAsync(nodes, types, null, cancellationToken);
+
+    public Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
+        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
+        return ReadAdjacencyAsync(nodes, types, maxRows, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<AdjacentRelation>> ReadAdjacencyAsync(
+        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int? maxRows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(types);
         if (nodes.Count > IPathGraph.MaxBatch) throw new ArgumentException($"At most {IPathGraph.MaxBatch} nodes per batch.", nameof(nodes));
-        await using var command = dataSource.CreateCommand(ExpandSql);
+        await using var command = dataSource.CreateCommand(maxRows is null ? ExpandSql : $"SELECT * FROM ({ExpandSql}) adjacency LIMIT @max_rows");
+        if (maxRows is { } max) command.Parameters.AddWithValue("max_rows", max);
         command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = nodes.ToArray() });
         command.Parameters.Add(new NpgsqlParameter("types", NpgsqlDbType.Array | NpgsqlDbType.Text)
         {

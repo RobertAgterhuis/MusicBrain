@@ -76,4 +76,5 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Label filter (FR-021) once release-group → label is ingested (Discogs, slice 2.8, or MusicBrainz labels) | Slice 2.6 | No label data in the read model |
 | Surprise from a filtered view (carry genre / country / era into the jump) | Slice 2.7 | The jump uses the lens types only (Claude) |
 | Surprise pool uniform over the whole distance-4 ring (random-but-seeded frontier sample instead of the first 2,000 by MBID) | Slice 2.7 | Deterministic cap today |
+| PathFinder on `ExpandBoundedAsync` too (one hub batch can exceed its row budget before the check) | Slice 2.7 security review | Same fix as SurpriseFinder |
 

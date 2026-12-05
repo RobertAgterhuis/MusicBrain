@@ -161,6 +161,27 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     }
 
     [Fact]
+    public async Task Bounded_expansion_returns_at_most_the_asked_rows_fr_060()
+    {
+        var types = new HashSet<RelationType> { RelationType.MemberOf };
+        var all = await PathGraph.ExpandAsync([KingsX.Value], types, CancellationToken.None);
+        Assert.True(all.Count > 2);
+
+        Assert.Equal(2, (await PathGraph.ExpandBoundedAsync([KingsX.Value], types, 2, CancellationToken.None)).Count);
+        Assert.Equal(all.OrderBy(e => e.Relation), (await PathGraph.ExpandBoundedAsync([KingsX.Value], types, all.Count + 1, CancellationToken.None)).OrderBy(e => e.Relation));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => PathGraph.ExpandBoundedAsync([KingsX.Value], types, 0, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Prominence_is_read_for_known_artists_only_fr_060()
+    {
+        var scores = await PathGraph.GetProminenceAsync([KingsX.Value, Guid.Empty], CancellationToken.None);
+
+        Assert.Equal([KingsX.Value], scores.Keys);
+        Assert.InRange(scores[KingsX.Value], 0.0, 1.0);
+    }
+
+    [Fact]
     public async Task Path_expansion_refuses_more_than_one_batch() =>
         await Assert.ThrowsAsync<ArgumentException>(() => PathGraph.ExpandAsync(
             [.. Enumerable.Range(0, IPathGraph.MaxBatch + 1).Select(_ => Guid.NewGuid())], PathQueryTypes.All, CancellationToken.None));

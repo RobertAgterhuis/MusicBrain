@@ -65,7 +65,11 @@ public sealed class SurpriseFinder(IPathGraph graph, IGraphReadModel readModel, 
         }
     }
 
-    /// <summary>Distance of every node reached, the centre at 0. Stops early (deterministically) on the node or row budget.</summary>
+    /// <summary>
+    /// Distance of every node reached, the centre at 0. Stops early, deterministically, on the node or row budget: every read asks for at
+    /// most the remaining rows + 1, and a level that would pass the row budget is dropped whole (its partial answer is an arbitrary subset);
+    /// a level that would pass the node budget keeps only its first nodes by MBID.
+    /// </summary>
     private async Task<Dictionary<Guid, int>> WalkAsync(Guid centre, IReadOnlySet<RelationType> types, SurpriseBudget limits, CancellationToken cancellationToken)
     {
         var distance = new Dictionary<Guid, int> { [centre] = 0 };
@@ -76,16 +80,21 @@ public sealed class SurpriseFinder(IPathGraph graph, IGraphReadModel readModel, 
             var next = new SortedSet<Guid>();
             foreach (var batch in frontier.Order().Take(limits.FrontierCap).Chunk(IPathGraph.MaxBatch))
             {
-                if (rows >= limits.AdjacencyRows) return distance;
-                var edges = await graph.ExpandAsync(batch, types, cancellationToken).ConfigureAwait(false);
+                var remaining = limits.AdjacencyRows - rows;
+                if (remaining <= 0) return distance;
+                var edges = await graph.ExpandBoundedAsync(batch, types, (int)Math.Min(remaining + 1, int.MaxValue), cancellationToken).ConfigureAwait(false);
                 rows += edges.Count;
+                if (rows > limits.AdjacencyRows) return distance;
                 foreach (var other in edges.Select(e => e.Other))
                 {
                     if (!distance.ContainsKey(other)) next.Add(other);
                 }
+
+                if (distance.Count + next.Count >= limits.Nodes) break;
             }
 
-            foreach (var id in next) distance[id] = depth;
+            var room = limits.Nodes - distance.Count;
+            foreach (var id in next.Take(Math.Max(room, 0))) distance[id] = depth;
             if (distance.Count >= limits.Nodes) return distance;
             frontier = [.. next];
         }

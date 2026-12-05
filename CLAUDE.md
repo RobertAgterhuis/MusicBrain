@@ -266,7 +266,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       the trail and `surprise=<seed>`, plus "Same jump (shareable link)"; isolated start explained; en/nl.
     - Full dump: warm 120–330 ms (first cold 1.4 s), 12–23 k candidates from popular artists; k6 `surprise` p95 276 ms (83,424 requests,
       0 errors; other scenarios unchanged). Isolated test artist: Tôle-Ache (no relations).
-    - Verified: .NET Domain 291, Application 147, Architecture 8, Integration 232; Vitest 168; Playwright + axe 45 passed, 5 skipped
+    - Automated security review after the push: the row and node budgets were checked only between batches / levels, so one hub could
+      make a single read unbounded. Fixed: `IPathGraph.ExpandBoundedAsync` (SQL `LIMIT` = remaining rows + 1; a level that reaches it is
+      dropped whole, so the partial answer never counts) and the node budget checked per batch, keeping the first nodes by MBID. Same
+      targets on the full dump as before the fix. (`PathFinder` still uses the unbounded read under its own 3 M row budget — BACKLOG.)
+    - Verified: .NET Domain 291, Application 150, Architecture 8, Integration 234; Vitest 168; Playwright + axe 45 passed, 5 skipped
       (surprise spec twice in a row); eval check exit 0; oasdiff exit 0.
     - Keep XML `<summary>` of contract records and endpoints on **one line**: a multi-line summary puts the platform's line endings into
       `contracts/openapi.json` and CI fails on drift (hit in 2.5 and again here). Check: no `
