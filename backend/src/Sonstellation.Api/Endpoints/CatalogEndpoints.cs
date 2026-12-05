@@ -16,7 +16,7 @@ public sealed record LicensingSettings(bool CommercialMode);
 
 internal static class CatalogEndpoints
 {
-    private static readonly Dictionary<string, RelationType> TypesByWireName =
+    internal static readonly Dictionary<string, RelationType> TypesByWireName =
         Enum.GetValues<RelationType>().ToDictionary(t => t.WireName(), StringComparer.Ordinal);
 
     // Contract constraints (ADR 0010, Schemathesis ST202): the schema states exactly what the handlers below accept, so a schema-valid

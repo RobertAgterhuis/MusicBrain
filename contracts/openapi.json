@@ -364,7 +364,7 @@
         "tags": [
           "Paths"
         ],
-        "summary": "Shortest path(s) between two artists over the selected relation types.",
+        "summary": "Shortest path between two artists over the selected relation types.",
         "operationId": "getPath",
         "parameters": [
           {
@@ -390,9 +390,22 @@
           {
             "name": "types",
             "in": "query",
-            "description": "Comma-separated relation types; empty = all factual types.",
+            "description": "Comma-separated relation types, e.g. member_of,collaboration. Empty = every type.",
             "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
               "type": "string"
+            }
+          },
+          {
+            "name": "maxHops",
+            "in": "query",
+            "description": "Maximum number of hops (1–6).",
+            "schema": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 6
             }
           }
         ],
@@ -406,6 +419,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "400": {
             "description": "Bad Request",
@@ -1301,15 +1317,21 @@
       "PathResponse": {
         "required": [
           "pathId",
+          "outcome",
           "from",
           "to",
+          "nodes",
           "hops",
           "alternativeCount",
+          "ruleVersion",
           "dataVersion"
         ],
         "type": "object",
         "properties": {
           "pathId": {
+            "type": "string"
+          },
+          "outcome": {
             "type": "string"
           },
           "from": {
@@ -1319,6 +1341,12 @@
           "to": {
             "type": "string",
             "format": "uuid"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummaryDto"
+            }
           },
           "hops": {
             "type": "array",
@@ -1334,11 +1362,14 @@
             ],
             "format": "int32"
           },
+          "ruleVersion": {
+            "type": "string"
+          },
           "dataVersion": {
             "type": "string"
           }
         },
-        "description": "FR-050: shortest path(s) with deterministic tie-breaking."
+        "description": "FR-050: the shortest path with deterministic tie-breaking (`RuleVersion`). `Outcome`: found, no_path (exhaustive within the hop\r\nlimit) or budget_exceeded (the search gave up: a path may exist). `Nodes` run from `From` to `To` in walking order, one more\r\nthan `Hops`; each hop's relation keeps its stored direction. `AlternativeCount`: other paths with the same number of hops\r\n(2147483647 means at least that many)."
       },
       "PeriodDto": {
         "required": [

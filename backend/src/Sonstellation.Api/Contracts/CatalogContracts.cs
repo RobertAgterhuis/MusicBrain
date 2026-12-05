@@ -69,8 +69,22 @@ public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> M
 
 public sealed record PathHopDto(int Index, RelationDto Relation);
 
-/// <summary>FR-050: shortest path(s) with deterministic tie-breaking.</summary>
-public sealed record PathResponse(string PathId, Guid From, Guid To, IReadOnlyList<PathHopDto> Hops, int AlternativeCount, string DataVersion);
+/// <summary>
+/// FR-050: the shortest path with deterministic tie-breaking (<c>RuleVersion</c>). <c>Outcome</c>: found, no_path (exhaustive within the hop
+/// limit) or budget_exceeded (the search gave up: a path may exist). <c>Nodes</c> run from <c>From</c> to <c>To</c> in walking order, one more
+/// than <c>Hops</c>; each hop's relation keeps its stored direction. <c>AlternativeCount</c>: other paths with the same number of hops
+/// (2147483647 means at least that many).
+/// </summary>
+public sealed record PathResponse(
+    string PathId,
+    string Outcome,
+    Guid From,
+    Guid To,
+    IReadOnlyList<ArtistSummaryDto> Nodes,
+    IReadOnlyList<PathHopDto> Hops,
+    int AlternativeCount,
+    string RuleVersion,
+    string DataVersion);
 
 /// <summary>FR-060: seeded jump; the seed is echoed so the URL reproduces it.</summary>
 public sealed record SurpriseResponse(Guid From, long Seed, Guid Target, int Distance, string DataVersion);

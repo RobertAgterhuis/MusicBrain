@@ -28,7 +28,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
 
     [Theory]
     [InlineData("GET", "/api/v1/groups/" + KingsX + "/lineup", null, "FR-031")]
-    [InlineData("GET", "/api/v1/paths?from=" + KingsX + "&to=5b11f4ce-a62d-471e-81fc-a69a8278c7da", null, "FR-050")]
     [InlineData("GET", "/api/v1/narration/path/p1", null, "FR-052")]
     [InlineData("GET", "/api/v1/surprise?from=" + KingsX + "&seed=1979", null, "FR-060")]
     [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
@@ -246,5 +245,111 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
 
         Assert.StartsWith("3.1", doc.GetProperty("openapi").GetString(), StringComparison.Ordinal);
         Assert.True(doc.GetProperty("paths").TryGetProperty("/api/v1/artists/{mbid}/neighborhood", out _));
+    }
+
+    [Fact]
+    public async Task A_path_to_a_two_hop_neighbour_walks_from_start_to_target_fr_050()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/paths?from={KingsX}&to={target}", UriKind.Relative));
+
+        Assert.Equal("found", body.GetProperty("outcome").GetString());
+        Assert.Equal("path-rule-v1", body.GetProperty("ruleVersion").GetString());
+        Assert.Matches("^[0-9a-f]{32}$", body.GetProperty("pathId").GetString());
+        var nodes = body.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()).ToList();
+        var hops = body.GetProperty("hops").EnumerateArray().ToList();
+        Assert.Equal(2, hops.Count);
+        Assert.Equal(3, nodes.Count);
+        Assert.Equal(KingsX, nodes[0]);
+        Assert.Equal(target, nodes[^1]);
+        for (var i = 0; i < hops.Count; i++)
+        {
+            Assert.Equal(i, hops[i].GetProperty("index").GetInt32());
+            var relation = hops[i].GetProperty("relation");
+            var ends = new[] { relation.GetProperty("from").GetString(), relation.GetProperty("to").GetString() };
+            Assert.Contains(nodes[i], ends);
+            Assert.Contains(nodes[i + 1], ends);
+        }
+    }
+
+    [Fact]
+    public async Task The_same_path_request_gives_the_same_body_twice_nfr_02()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var uri = new Uri($"/api/v1/paths?from={KingsX}&to={target}", UriKind.Relative);
+
+        Assert.Equal(await _client.GetStringAsync(uri), await _client.GetStringAsync(uri));
+    }
+
+    [Fact]
+    public async Task A_path_uses_only_the_requested_relation_types()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var body = await _client.GetFromJsonAsync<JsonElement>(
+            new Uri($"/api/v1/paths?from={KingsX}&to={target}&types=member_of", UriKind.Relative));
+
+        var outcome = body.GetProperty("outcome").GetString();
+        Assert.True(outcome is "found" or "no_path", outcome);
+        Assert.All(body.GetProperty("hops").EnumerateArray(), h => Assert.Equal("member_of", h.GetProperty("relation").GetProperty("type").GetString()));
+    }
+
+    [Fact]
+    public async Task One_hop_limit_reports_no_path_for_a_two_hop_neighbour()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/paths?from={KingsX}&to={target}&maxHops=1", UriKind.Relative));
+
+        Assert.Equal("no_path", body.GetProperty("outcome").GetString());
+        Assert.Empty(body.GetProperty("hops").EnumerateArray());
+        Assert.Empty(body.GetProperty("nodes").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("from")]
+    [InlineData("to")]
+    public async Task A_path_to_or_from_an_unknown_artist_is_a_404_problem(string unknownSide)
+    {
+        var (from, to) = unknownSide == "from" ? (Unknown, KingsX) : (KingsX, Unknown);
+        var response = await _client.GetAsync(new Uri($"/api/v1/paths?from={from}&to={to}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("maxHops=7", "maxHops")]
+    [InlineData("maxHops=0", "maxHops")]
+    [InlineData("types=member_of,best_friends", "types")]
+    public async Task Invalid_path_parameters_are_validation_problems(string query, string field)
+    {
+        var response = await _client.GetAsync(new Uri($"/api/v1/paths?from={KingsX}&to={Unknown}&{query}", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("errors").TryGetProperty(field, out _));
+    }
+
+    [Fact]
+    public async Task A_path_answers_304_for_the_etag_of_the_current_data_version()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var uri = new Uri($"/api/v1/paths?from={KingsX}&to={target}", UriKind.Relative);
+        var first = await _client.GetAsync(uri);
+        using var again = new HttpRequestMessage(HttpMethod.Get, uri);
+        again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+
+        Assert.Equal(HttpStatusCode.NotModified, (await _client.SendAsync(again)).StatusCode);
+    }
+
+    /// <summary>The smallest MBID in King's X's depth-2 neighbourhood that is not directly related to King's X.</summary>
+    private async Task<string> TwoHopNeighbourAsync()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}/neighborhood?depth=2&limit=200", UriKind.Relative));
+        var direct = body.GetProperty("edges").EnumerateArray()
+            .Select(e => (e.GetProperty("from").GetString(), e.GetProperty("to").GetString()))
+            .Where(e => e.Item1 == KingsX || e.Item2 == KingsX)
+            .SelectMany(e => new[] { e.Item1, e.Item2 }).ToHashSet();
+        return body.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()!)
+            .Where(m => !direct.Contains(m)).Order(StringComparer.Ordinal).First();
     }
 }

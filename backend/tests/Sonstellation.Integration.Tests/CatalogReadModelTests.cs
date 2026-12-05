@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
 using Sonstellation.Infrastructure.Catalog;
@@ -14,6 +15,8 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     private static readonly Mbid KingsX = new(Guid.Parse("c8f5272e-8a94-4807-9099-70181e92fc46"));
 
     private PostgresGraphReadModel Graph => new(db.Services.GetRequiredService<NpgsqlDataSource>());
+
+    private PostgresPathGraph PathGraph => new(db.Services.GetRequiredService<NpgsqlDataSource>());
 
     public async Task InitializeAsync() =>
         await db.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(FixturePath.MusicBrainz, CancellationToken.None);
@@ -46,4 +49,39 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     [Fact]
     public void An_unknown_licence_code_fails_loudly_instead_of_defaulting() =>
         Assert.Throws<InvalidDataException>(() => CatalogMapping.License("CC-BY-4.0"));
+
+    [Fact]
+    public async Task Path_expansion_walks_relations_in_both_directions_fr_050()
+    {
+        // The members point at King's X ("member of"): expanding King's X reaches them against the stored direction.
+        var members = await Graph.GetLineupAsync(KingsX, CancellationToken.None);
+        var edges = await PathGraph.ExpandAsync([KingsX.Value], new HashSet<RelationType> { RelationType.MemberOf }, CancellationToken.None);
+
+        Assert.All(edges, e => Assert.Equal(KingsX.Value, e.Node));
+        Assert.Equal(members.Select(m => m.From.Id).Order(), edges.Select(e => e.Other).Order());
+
+        var back = await PathGraph.ExpandAsync([members[0].From.Id], new HashSet<RelationType> { RelationType.MemberOf }, CancellationToken.None);
+        Assert.Contains(back, e => e.Other == KingsX.Value && e.Relation == members[0].Id.Value);
+    }
+
+    [Fact]
+    public async Task Path_expansion_refuses_more_than_one_batch() =>
+        await Assert.ThrowsAsync<ArgumentException>(() => PathGraph.ExpandAsync(
+            [.. Enumerable.Range(0, IPathGraph.MaxBatch + 1).Select(_ => Guid.NewGuid())], PathQueryTypes.All, CancellationToken.None));
+
+    [Fact]
+    public async Task Path_records_load_by_id()
+    {
+        var members = await Graph.GetLineupAsync(KingsX, CancellationToken.None);
+        var relations = await PathGraph.GetRelationsAsync([members[0].Id.Value], CancellationToken.None);
+        var artists = await PathGraph.GetArtistsAsync([KingsX.Value, KingsX.Value], CancellationToken.None);
+
+        Assert.Equal(members[0].Id, Assert.Single(relations).Id);
+        Assert.Equal(KingsX, Assert.Single(artists).Id);
+    }
+
+    private static class PathQueryTypes
+    {
+        public static readonly IReadOnlySet<RelationType> All = Sonstellation.Domain.Paths.PathQuery.AllTypes;
+    }
 }

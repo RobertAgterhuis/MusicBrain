@@ -90,6 +90,7 @@ builder.Services.AddSingleton(new LicensingSettings(builder.Configuration.GetVal
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();
 builder.Services.AddSingleton<IRandomSource, SplitMixRandomSource>();
+builder.Services.AddSingleton<Sonstellation.Application.Paths.PathFinder>();
 
 var app = builder.Build();
 

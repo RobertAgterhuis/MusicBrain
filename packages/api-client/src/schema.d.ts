@@ -75,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shortest path(s) between two artists over the selected relation types. */
+        /** Shortest path between two artists over the selected relation types. */
         get: operations["getPath"];
         put?: never;
         post?: never;
@@ -350,16 +350,24 @@ export interface components {
             index: number | string;
             relation: components["schemas"]["RelationDto"];
         };
-        /** @description FR-050: shortest path(s) with deterministic tie-breaking. */
+        /**
+         * @description FR-050: the shortest path with deterministic tie-breaking (`RuleVersion`). `Outcome`: found, no_path (exhaustive within the hop
+         *     limit) or budget_exceeded (the search gave up: a path may exist). `Nodes` run from `From` to `To` in walking order, one more
+         *     than `Hops`; each hop's relation keeps its stored direction. `AlternativeCount`: other paths with the same number of hops
+         *     (2147483647 means at least that many).
+         */
         PathResponse: {
             pathId: string;
+            outcome: string;
             /** Format: uuid */
             from: string;
             /** Format: uuid */
             to: string;
+            nodes: components["schemas"]["ArtistSummaryDto"][];
             hops: components["schemas"]["PathHopDto"][];
             /** Format: int32 */
             alternativeCount: number | string;
+            ruleVersion: string;
             dataVersion: string;
         };
         /** @description A partial date as text: "1979", "1979-06" or "1979-06-21". */
@@ -727,8 +735,10 @@ export interface operations {
                 from: string;
                 /** @description MBID of the target artist. */
                 to: string;
-                /** @description Comma-separated relation types; empty = all factual types. */
+                /** @description Comma-separated relation types, e.g. member_of,collaboration. Empty = every type. */
                 types?: string;
+                /** @description Maximum number of hops (1–6). */
+                maxHops?: number;
             };
             header?: never;
             path?: never;
@@ -744,6 +754,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PathResponse"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
