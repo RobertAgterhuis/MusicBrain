@@ -2,7 +2,7 @@
 # syntax=docker/dockerfile:1
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY backend/ backend/
 # The build regenerates contracts/openapi.json; inside the image that copy is discarded (CI checks drift on the host).
 RUN mkdir -p contracts \

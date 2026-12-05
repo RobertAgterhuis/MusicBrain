@@ -43,7 +43,6 @@ jobs:
           dotnet test backend/Sonstellation.slnx -c Release --no-build
           --filter "Category!=Docker"
           --collect "XPlat Code Coverage" --results-directory TestResults
-          -- DataCollectionRunSettings.DataCollector.Configuration.Format=cobertura
       - name: Merge coverage
         run: |
           dotnet tool install --tool-path .tools dotnet-reportgenerator-globaltool --version 5.6.2
