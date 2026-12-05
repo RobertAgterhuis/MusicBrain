@@ -122,3 +122,9 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     measures artist detail: p95 search 52 ms, neighbourhood 10 ms, artist 7.5 ms (88,853 requests, 0 errors; API needs
     `RateLimiting__PermitPerMinutePerIp` raised for k6). Embed terms read from the providers' current documents: YouTube and Deezer allowed,
     Spotify ambiguous on "integration with other services" → RK-18; the listen panel already meets the obligations. Waiting for the gate.
+13. 2026-12-05 — Phase 1 approved (D-19..D-23). `main` created from `phase-1-explore` and pushed to `github.com/RobertAgterhuis/MusicBrain`
+    (public; gitleaks over the full history: one false positive, the built-in Key Vault Secrets Officer role id, in `.gitleaksignore`).
+    First CI runs fixed: formatting, Spectral ruleset, web image → distroless nodejs22-debian13 (Trivy 37 → 0; two unreachable libssl
+    QUIC CVEs in `.trivyignore`, expiry 2026-12-31), API image honours `.editorconfig`, coverage gate now measures unit + Testcontainers
+    tests (`backend/coverage.runsettings`), new tests bring Critical to 100 % line/branch; `Sonstellation.Ingest` tier Low (Claude).
+    **CI green** (run 47493938726). SonarQube/Sigrid still skip without tokens (OQ-14).
