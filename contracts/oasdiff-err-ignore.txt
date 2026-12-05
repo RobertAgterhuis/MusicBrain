@@ -1,0 +1,1 @@
+GET /api/v1/paths added the pattern `^\s*$|^\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*(,\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*)*,?\s*$` to the `query` request parameter `types`

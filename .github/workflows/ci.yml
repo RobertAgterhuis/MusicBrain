@@ -105,7 +105,7 @@ jobs:
           if ! git cat-file -e origin/main:contracts/openapi.json 2>/dev/null; then
             echo "::notice::No contract on main yet — breaking-change check skipped."; exit 0; fi
           git show origin/main:contracts/openapi.json > /tmp/base.json
-          docker run --rm -v /tmp:/base -v "$PWD/contracts":/rev tufin/oasdiff:v1.41.0@sha256:cb7cd2acde680a724c9d08c27bc687c83628c02c5869ead033b857935fb4e9f4 breaking /base/base.json /rev/openapi.json --fail-on ERR
+          docker run --rm -v /tmp:/base -v "$PWD/contracts":/rev tufin/oasdiff:v1.41.0@sha256:cb7cd2acde680a724c9d08c27bc687c83628c02c5869ead033b857935fb4e9f4 breaking /base/base.json /rev/openapi.json --fail-on ERR --err-ignore /rev/oasdiff-err-ignore.txt
       - name: Schemathesis (Phase 1)
         run: echo "::notice::Schemathesis against the API on fixture data starts in Phase 1 (endpoints return 501 in Phase 0)."
 

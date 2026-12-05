@@ -89,3 +89,11 @@ The document is served at `/openapi/v1.json`; the client is generated from a run
 - The document is only as precise as the C# types and attributes; constraints that live only in validation code (e.g. `limit ≤ 200`) must also be
   declared (attributes or transformers), or the spec under-describes them.
 - **Assumption:** Schemathesis and oasdiff fully support OpenAPI 3.1 for our constructs; verified when CI is built (ADR 0013).
+
+## Amendment (2026-12-05, Claude): changes to endpoints that only answered 501
+
+An endpoint that answers `501 Not Implemented` on `main` has no working clients, so tightening its parameters when it goes live is not a
+break. Such findings go into `contracts/oasdiff-err-ignore.txt`, one exact oasdiff line each, added in the same PR that makes the endpoint
+live. The PR names the endpoint and its 501 status on `main`. Every other breaking finding keeps rule 8: the `api-breaking` label and a new
+version path. First entry: the `types` pattern on `GET /api/v1/paths` (slice 2.1; it was a 501 stub until then).
+
