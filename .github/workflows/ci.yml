@@ -178,6 +178,8 @@ jobs:
           if [ -f backend/src/Sonstellation.Api/Dockerfile ]; then
             docker build -f backend/src/Sonstellation.Api/Dockerfile -t sonstellation-api:ci .
           else echo "::notice::API Dockerfile not present yet — API image scan skipped."; fi
+      - name: Worker image
+        run: docker build -f backend/src/Sonstellation.Ingest/Dockerfile -t sonstellation-worker:ci .
 
   codeql:
     name: SAST (CodeQL)
@@ -233,6 +235,7 @@ jobs:
         run: |
           sed -E 's/^([A-Z_]+)=$/\1=ci-placeholder/; s/_PORT=ci-placeholder/_PORT=15432/' .env.example > ci.env
           docker compose -f infra/docker-compose.yml --env-file ci.env --profile app config -q
+          docker compose -f infra/docker-compose.yml --env-file ci.env --profile worker config -q
       - name: Bicep build + lint
         run: |
           az bicep install
