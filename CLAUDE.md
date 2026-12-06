@@ -538,4 +538,5 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       red: `ObsidianVaultTests` (golden files) and `QueryTests` (schema parity) located files through `CallerFilePath`, which is `/_/…` under
       `ContinuousIntegrationBuild`; the Critical mutation score fell to 91.3 % with them. Both now walk up to `global.json` (as
       `ArtistSearchTests`). Locally with `CI=true`: Domain 628/628, Stryker whole Critical scope 100 %. Never use `CallerFilePath` for paths.
-    - Verified: .NET 1,311 (628 + 298 + 10 + 375), coverage gate passed, Vitest 270, evals `check` and `query-check` exit 0.
+    - Verified: .NET 1,311 (628 + 298 + 10 + 375), coverage gate passed, Vitest 270, evals `check` and `query-check` exit 0; CI run
+      47668979858 on `a766ecd` green.

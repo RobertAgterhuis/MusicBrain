@@ -42,7 +42,7 @@ notes 31–40 and the BACKLOG).
 | Playwright + axe on the full dump, incl. every signed-in journey with a real Keycloak sign-in | **75 passed**, 5 opt-in skipped (benches, screenshots); **five full runs in a row green** after the fixes in §5.1 |
 | Evals (recorded, as in CI) | narration `check` exit 0 (Sonnet 5.5 15/15); NL query `query-check` exit 0 (Haiku 5.5 16/16) |
 | Contract | oasdiff against `main`: no breaking change; `contracts/openapi.json` without CR line endings |
-| CI on GitHub | run 47668348995 on `1d3ca49` **red** (see §5.2), fixed in slice 3.11; the run on the 3.11 commit is named in the commit's CLAUDE.md note |
+| CI on GitHub | run 47668348995 on `1d3ca49` **red** (see §5.2), fixed in slice 3.11; run 47668979858 on `a766ecd` **green** (all jobs, incl. mutation ≥ 95 % and coverage) |
 
 ## 2. SLO measurements (D-21)
 
