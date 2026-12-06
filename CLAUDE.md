@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — planned (`docs/plans/phase-3.md`, D-36..D-41), branch `phase-3`; slice 3.1 (accounts + owner scoping) next. Phase 2 merged
-   to `main` (c55e1cf, D-32).
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1 done; 3.2 trails/maps/share link next. The user
+   asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -328,3 +328,23 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     `docs/plans/phase-3.md`: slices 3.1 accounts + owner scoping (forced RLS), 3.2 trails/maps/share link, 3.3 notes, 3.4 personal links/tags,
     3.5 Obsidian export, 3.6 GDPR export/delete, 3.7 NL questions, 3.8 AI consent, 3.9 Spotify export, 3.10 vault re-import, 3.11
     verification. User decisions D-36..D-41 (question round 2026-12-06).
+31. 2026-12-06 — **Slice 3.1 accounts + owner scoping (FR-090, NFR-05, NFR-06, D-36; ADR 0004 amendment).**
+    - Domain: `OwnerAccess.Allows` = rule `owner-access-v1` (signed in × caller × owner, MC/DC), `OidcIdentity` (issuer + subject, ≤ 255);
+      `User` keeps no display name or e-mail (with e-mail as the Keycloak user name the token's name *is* the address; Claude).
+    - **Found:** the API connects as the Postgres image's superuser, which bypasses even forced RLS. So `personal` is reached only through
+      `PersonalSession`: one transaction per unit of work, `set_config('app.user_id' | 'app.issuer'+'app.subject', …, true)` and
+      `SET LOCAL ROLE sonstellation_personal` (NOLOGIN, NOBYPASSRLS, owns nothing). Migration `InitialPersonal`: `personal.user_account`,
+      forced RLS, policy on `personal.current_user_id()`. `PersonalSessionGuard` (EF interceptor, API only) refuses any command outside a
+      unit of work. A least-privilege login for the whole API → BACKLOG (D-20).
+    - API: policy `SignedIn` on `/api/v1/me`; `GET /api/v1/me` creates the account on first call (`INSERT … ON CONFLICT DO NOTHING` + select).
+      Web: `GET /api/account` (session cookie only, `private, no-store`), `AccountMenu` in the header on every page (static landing stays
+      static), `ui_locales` en/nl on login, best-effort account creation in the OIDC callback. Realm: registration off, re-applied by
+      `provision-dev-users.sh`.
+    - Security review by a sub-agent: no High/Medium; four Lows fixed (comment overstated the role switch vs injected SQL; guard against
+      access outside the session; no UPDATE grant on accounts — an owner could otherwise rewrite issuer/subject and capture someone's first
+      sign-in; CHECK on empty identity + `nullif` in the policy). Local `personal` schema dropped and re-migrated (only e2e accounts).
+    - Verified: .NET Domain 344, Application 157, Architecture 8, Integration 265 (RLS on Testcontainers: no caller → no rows, other owner
+      invisible, cross-owner insert/update refused, concurrent first sign-in → one account, settings leave the pooled connection); coverage
+      gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change; Vitest 189; Playwright + axe full suite 54 passed, 5 skipped
+      (twice); account + admin journeys 15/15 in four of five runs (one unreproduced failure; a URL-state flake once in an earlier full run →
+      BACKLOG).

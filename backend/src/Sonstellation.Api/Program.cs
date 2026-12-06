@@ -102,6 +102,10 @@ var keyRingProtected = builder.Services.AddSonstellationAdmin(builder.Configurat
     persistKeyRing: !isOpenApiGeneration);
 builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 
+// FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
+Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
+
 // FR-052 / ADR 0007: narration (model adapters, cache, ledger) and the anonymous quota bucket key.
 builder.Services.AddSonstellationNarration(builder.Configuration);
 var narrationCallers = NarrationCallers.FromConfiguration(builder.Configuration["Narration:ClientBucketKey"],

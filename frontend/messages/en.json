@@ -407,5 +407,12 @@
     "retry": "Try again",
     "back": "Back to {name}",
     "missing": "This surprise link is not complete: it needs an artist to start from."
+  },
+  "account": {
+    "signIn": "Sign in",
+    "signedIn": "Signed in",
+    "signedInAs": "Signed in as {name}",
+    "admin": "Admin",
+    "signOut": "Sign out"
   }
 }

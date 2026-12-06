@@ -29,26 +29,28 @@ public sealed class AdminPolicyTests
     }
 
     [Fact]
-    public void The_current_user_adapter_maps_sub_name_and_role_only_when_authenticated()
+    public void The_current_user_adapter_maps_sub_iss_name_and_role_only_when_authenticated()
     {
         var context = new DefaultHttpContext
         {
-            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("preferred_username", "robert"), new Claim("roles", "sonstellation-admin")),
+            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+                new Claim("roles", "sonstellation-admin")),
         };
         var user = new ClaimsCurrentUser(new Accessor(context));
-        Assert.Equal((true, "s-1", "robert", true), (user.IsAuthenticated, user.Subject, user.Name, user.IsAdministrator));
+        Assert.Equal((true, "s-1", "https://kc.test/realms/s", "robert", true), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
 
-        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("preferred_username", "robert"), new Claim("roles", "sonstellation-admin"));
-        Assert.Equal((false, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Name, user.IsAdministrator));
+        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+            new Claim("roles", "sonstellation-admin"));
+        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
 
         context.User = TestTokens.Principal(true, new Claim("roles", "offline_access"));
-        Assert.Equal((true, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Name, user.IsAdministrator));
+        Assert.Equal((true, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
 
         context.User = new ClaimsPrincipal();
         Assert.False(user.IsAuthenticated);
 
         var none = new ClaimsCurrentUser(new Accessor(null));
-        Assert.Equal((false, (string?)null, (string?)null, false), (none.IsAuthenticated, none.Subject, none.Name, none.IsAdministrator));
+        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (none.IsAuthenticated, none.Subject, none.Issuer, none.Name, none.IsAdministrator));
     }
 
     [Theory]

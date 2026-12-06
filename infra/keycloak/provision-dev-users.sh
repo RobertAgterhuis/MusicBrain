@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Local development and e2e only (ADR 0004 §7): syncs the web client URLs and creates or updates two users in the local realm `sonstellation`.
+# Local development and e2e only (ADR 0004 §7): syncs the web client URLs and the realm's registration and language settings, and creates or
+# updates two users in the local realm `sonstellation`.
 #   E2E_ADMIN_USERNAME (default e2e-admin@example.invalid) with the realm role sonstellation-admin
 #   E2E_USER_USERNAME  (default e2e-user@example.invalid)  without any Sonstellation role
 # The realm uses the e-mail address as user name (registrationEmailAsUsername). Passwords come from the environment (E2E_ADMIN_PASSWORD, E2E_USER_PASSWORD, KEYCLOAK_ADMIN_PASSWORD; load .env first) and are passed
@@ -43,6 +44,10 @@ upsert() {
 client=$($kc get clients --config "$cfg" -r sonstellation -q clientId=sonstellation-web --fields id --format csv --noquotes | head -1)
 $kc update "clients/$client" --config "$cfg" -r sonstellation   -s 'redirectUris=["http://localhost:3000/api/auth/callback/keycloak","http://localhost:3100/api/auth/callback/keycloak"]'   -s 'webOrigins=["http://localhost:3000","http://localhost:3100"]'   -s 'attributes."post.logout.redirect.uris"=http://localhost:3000/*##http://localhost:3100/*'
 echo "updated sonstellation-web redirect URIs"
+
+# D-36: invite only while Sonstellation is not public; the admin creates accounts (Keycloak admin console or this script). Login pages en/nl (D-06).
+$kc update realms/sonstellation --config "$cfg" -s registrationAllowed=false -s internationalizationEnabled=true -s 'supportedLocales=["en","nl"]' -s defaultLocale=en
+echo "updated realm: registration off, login pages en/nl"
 
 upsert "$E2E_ADMIN_USERNAME" "$E2E_ADMIN_PASSWORD" sonstellation-admin
 upsert "$E2E_USER_USERNAME" "$E2E_USER_PASSWORD" ""

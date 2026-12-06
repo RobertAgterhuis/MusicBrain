@@ -8,6 +8,9 @@ public sealed record QueryRequest(string? Question, JsonElement? InterpretedQuer
 /// <summary>The interpreted query is always shown to the user (FR-080); it conforms to contracts/query-schema.json.</summary>
 public sealed record QueryResponse(JsonElement InterpretedQuery, IReadOnlyList<ArtistSummaryDto> Results, bool Truncated, string Model, string PromptVersion, string DataVersion);
 
+/// <summary>FR-090: the signed-in account. No name or e-mail: the personal layer stores neither (NFR-06).</summary>
+public sealed record MeResponse(Guid Id, DateTimeOffset CreatedAt, bool IsAdministrator);
+
 public sealed record MapSummaryDto(Guid Id, string Name, int NodeCount, string Visibility, DateTimeOffset UpdatedAt);
 
 public sealed record NoteDto(Guid Id, string TargetKind, Guid TargetId, string Markdown, int Version, DateTimeOffset UpdatedAt);

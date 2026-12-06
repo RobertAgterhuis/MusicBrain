@@ -145,3 +145,20 @@ The API runs the OIDC flow and issues its own cookie; Next.js forwards the cooki
   logout); a stolen session cookie stays usable until the Keycloak session ends (idle 30 min, at most 10 h), because the cookie session has
   no server-side revocation list; `AUTH_SECRET` has no key rotation yet (a rotation changes every session key and signs everyone out). These
   are on the BACKLOG for the hosting decision (D-20).
+
+## Amendment (2026-12-06, slice 3.1): accounts for every user (FR-090, D-36)
+
+- **Policy `SignedIn`** (validated token of any user) on the `/api/v1/me` group; the use case then resolves the account (`ICurrentUser` now
+  also carries `Issuer`). `GET /api/v1/me` answers `{ id, createdAt, isAdministrator }`; the first signed-in call creates the account in
+  `personal.user_account` from issuer and subject only (NFR-06: no name, no e-mail). The OIDC callback calls it once, best effort (3 s), so
+  the account exists from the first sign-in; a failure never blocks sign-in.
+- **Owner scoping in the database:** see the domain model (personal layer) — forced row-level security, reached only through
+  `PersonalSession` with `SET LOCAL ROLE sonstellation_personal`. Decision (Claude, 2026-12-06): the role switch per transaction rather than a
+  second login for the API now, because locally the API connects as the image's superuser and a second login means a new secret in every
+  environment; a least-privilege login for the whole API is on the BACKLOG for the hosting decision (D-20).
+- **Registration off (D-36):** `registrationAllowed: false` in the realm file; `provision-dev-users.sh` re-applies it (and the en/nl login
+  pages) to an existing local realm. The admin creates accounts in the Keycloak admin console.
+- **Login pages in the page's language (D-06):** the login request carries `ui_locales` (`nl` when sign-in starts on a `/nl` page, else `en`).
+- **Header:** every page shows sign in / signed in as … / Admin (admins only) / sign out. The status comes from `GET /api/account` in the web
+  tier (sealed cookie only, `private, no-store`, never a token), fetched by the browser so the static landing pages stay static.
+

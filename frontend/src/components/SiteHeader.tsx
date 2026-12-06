@@ -1,7 +1,8 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import { AccountMenu } from "@/components/AccountMenu";
 
-/** Top bar: logo, an optional centre slot (search, lens) and the language switch, which keeps the current page (`href`). */
+/** Top bar: logo, an optional centre slot (search, lens), the account menu (FR-090) and the language switch, which keeps the current page (`href`). */
 export async function SiteHeader({ href, locale, children }: { href: string; locale: string; children?: React.ReactNode }) {
   const t = await getTranslations("nav");
   return (
@@ -16,23 +17,23 @@ export async function SiteHeader({ href, locale, children }: { href: string; loc
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-3 max-md:order-last max-md:basis-full md:flex-nowrap md:gap-4">
         {children}
       </div>
-      <nav
-        aria-label={t("language")}
-        className="ml-auto flex shrink-0 items-center rounded-pill border border-glass-border px-1 py-1 text-small"
-      >
-        {(["en", "nl"] as const).map((l) => (
-          <Link
-            key={l}
-            href={href}
-            locale={l}
-            hrefLang={l === "en" ? "en-GB" : "nl-NL"}
-            aria-current={l === locale ? "true" : undefined}
-            className={`rounded-pill px-3 py-1 ${l === locale ? "bg-sky-700 text-text-primary" : "text-text-secondary hover:text-text-primary"}`}
-          >
-            {l.toUpperCase()}
-          </Link>
-        ))}
-      </nav>
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <AccountMenu />
+        <nav aria-label={t("language")} className="flex shrink-0 items-center rounded-pill border border-glass-border px-1 py-1 text-small">
+          {(["en", "nl"] as const).map((l) => (
+            <Link
+              key={l}
+              href={href}
+              locale={l}
+              hrefLang={l === "en" ? "en-GB" : "nl-NL"}
+              aria-current={l === locale ? "true" : undefined}
+              className={`rounded-pill px-3 py-1 ${l === locale ? "bg-sky-700 text-text-primary" : "text-text-secondary hover:text-text-primary"}`}
+            >
+              {l.toUpperCase()}
+            </Link>
+          ))}
+        </nav>
+      </div>
     </header>
   );
 }

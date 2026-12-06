@@ -20,6 +20,12 @@ public static class AdminPolicy
     }
 }
 
+/// <summary>ADR 0004 §5 / FR-090: personal endpoints need a validated token of any user; the use case then resolves the account (owner-access-v1).</summary>
+public static class SignedInPolicy
+{
+    public const string Name = "SignedIn";
+}
+
 /// <summary>ADR 0004 §3: the application layer sees <see cref="Application.Ports.ICurrentUser"/>, never a <see cref="ClaimsPrincipal"/>.</summary>
 internal sealed class ClaimsCurrentUser(IHttpContextAccessor accessor) : Application.Ports.ICurrentUser
 {
@@ -28,6 +34,8 @@ internal sealed class ClaimsCurrentUser(IHttpContextAccessor accessor) : Applica
     public bool IsAuthenticated => User?.Identity?.IsAuthenticated == true;
 
     public string? Subject => IsAuthenticated ? User!.FindFirst("sub")?.Value : null;
+
+    public string? Issuer => IsAuthenticated ? User!.FindFirst("iss")?.Value : null;
 
     public string? Name => IsAuthenticated ? User!.FindFirst("preferred_username")?.Value : null;
 

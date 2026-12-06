@@ -407,5 +407,12 @@
     "retry": "Opnieuw",
     "back": "Terug naar {name}",
     "missing": "Deze verrassingslink is niet compleet: er ontbreekt een artiest om vanaf te starten."
+  },
+  "account": {
+    "signIn": "Inloggen",
+    "signedIn": "Ingelogd",
+    "signedInAs": "Ingelogd als {name}",
+    "admin": "Beheer",
+    "signOut": "Uitloggen"
   }
 }

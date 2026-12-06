@@ -65,6 +65,8 @@ public sealed class NarrationCallersTests
     {
         public string? Name => null;
 
+        public string? Issuer => null;
+
         public bool IsAdministrator => false;
     }
 }

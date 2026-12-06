@@ -82,7 +82,7 @@ classDiagram
 
 | Type | Fields | Rules |
 |---|---|---|
-| `User` | `UserId Id` (internal GUID), `Issuer` + `Subject` (OIDC), `DisplayName`, `Locale`, `AiConsent?` (granted/revoked at), created | Data minimisation (NFR-06): no e-mail stored unless needed. Delete-my-account removes every owned row (hard delete). |
+| `User` | `UserId Id` (internal GUID), `OidcIdentity` (issuer + subject), created at, `AiConsent?` | Data minimisation (NFR-06, slice 3.1): no display name and no e-mail — with e-mail as the Keycloak user name, the token's user name *is* the address; the web tier shows what the session carries. First signed-in request creates the row (`personal.user_account`). Delete-my-account removes every owned row (hard delete). |
 | `Trail` | `TrailId`, owner, started at, `IReadOnlyList<TrailStep>` (ordinal, `EntityRef`, lens, year, at) | Saved automatically per session (FR-091); retention documented (NFR-06). |
 | `Map` | `MapId`, owner, name, description, `IReadOnlyList<MapNode>` (EntityRef, pinned position?), visibility (`Private`, `SharedLink`), share token | A trail can be kept as a map (FR-091). |
 | `Note` | `NoteId`, owner, `EntityRef Target` (artist, release, relation), Markdown body, version, created/updated | FR-092. History + audit (kit rule 11 principle). |
@@ -90,8 +90,12 @@ classDiagram
 | `Tag`, `Favorite` | owner, name / `EntityRef` | FR-094. |
 | `AiConsent` | granted at, revoked at, scope (`Notes`, `PersonalLinks`) | FR-111. |
 
-Owner scoping is enforced twice (brief §6.1): every repository method takes the caller's `UserId` and filters on it (domain/application layer),
-and PostgreSQL row-level security on `owner_id = current_setting('app.user_id')` (database). Critical tier, MC/DC tests.
+Owner scoping is enforced twice (brief §6.1): every use case checks rule `owner-access-v1` (`OwnerAccess.Allows`: signed in × caller id ×
+owner) and its repository takes the caller's `UserId` (domain/application layer), and PostgreSQL row-level security is **forced** on every
+personal table with a policy on `owner_id = personal.current_user_id()` (database). The API reaches the schema only through
+`PersonalSession`: one transaction per unit of work, `set_config('app.user_id', …, true)` and `SET LOCAL ROLE sonstellation_personal` — a
+non-login role that is no superuser, owns nothing and cannot bypass RLS (slice 3.1; the API's own login is the image superuser locally, which
+would bypass every policy). Critical tier, MC/DC tests; RLS proven on Testcontainers.
 
 ## Administration (schema `admin`)
 

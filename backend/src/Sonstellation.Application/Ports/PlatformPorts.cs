@@ -25,6 +25,9 @@ public interface ICurrentUser
 
     string? Subject { get; }
 
+    /// <summary>The token's issuer (<c>iss</c>); with <see cref="Subject"/> it identifies the person (FR-090).</summary>
+    string? Issuer { get; }
+
     /// <summary>The user name from the token (`preferred_username`); only stored for admins, as the "who" of the audit (FR-110).</summary>
     string? Name { get; }
 

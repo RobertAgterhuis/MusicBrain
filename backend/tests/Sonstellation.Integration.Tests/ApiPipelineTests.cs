@@ -40,6 +40,12 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
         if (json is not null) request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        // Personal endpoints need a signed-in user first (FR-090); behind that they still answer 501.
+        if (path.StartsWith("/api/v1/me", StringComparison.Ordinal))
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.User());
+        }
+
         var response = await _client.SendAsync(request);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 

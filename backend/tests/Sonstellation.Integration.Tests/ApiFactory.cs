@@ -28,6 +28,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Database.Services.GetRequiredService<Sonstellation.Infrastructure.Ingest.Discogs.DiscogsPipeline>().RunAsync(FixturePath.Discogs, CancellationToken.None);
         await using var scope = Database.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<AdminDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<Sonstellation.Infrastructure.Personal.PersonalDbContext>().Database.MigrateAsync();
     }
 
     public ConcurrentQueue<string> Logs { get; } = new();

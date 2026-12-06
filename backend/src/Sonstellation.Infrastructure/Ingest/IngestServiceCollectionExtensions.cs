@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
 using Sonstellation.Infrastructure.Persistence;
+using Sonstellation.Infrastructure.Personal;
 
 namespace Sonstellation.Infrastructure.Ingest;
 
@@ -19,6 +20,7 @@ public static class IngestServiceCollectionExtensions
             .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(),
                 n => n.MigrationsHistoryTable(Admin.AdminDbContext.MigrationsHistoryTable, Admin.AdminDbContext.Schema))
             .UseSnakeCaseNamingConvention());
+        services.AddPersonalDbContext();
         services.AddScoped<ImportRunLog>();
         services.AddSingleton<ImportRunLogFactory>();
         services.AddSingleton<MusicBrainzPipeline>();

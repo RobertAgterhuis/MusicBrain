@@ -213,6 +213,7 @@ public sealed class AdminServiceTests
     {
         public bool IsAuthenticated { get; set; }
         public string? Subject { get; set; }
+        public string? Issuer { get; set; }
         public string? Name { get; set; }
         public bool IsAdministrator { get; set; }
     }
