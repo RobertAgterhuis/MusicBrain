@@ -116,3 +116,4 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Vault import concurrency limit across API instances (now a per-instance semaphore of 2) | Slice 3.10 security review (M1) | Revisit with D-20 hosting |
 | A confirmation dialog on the admin screen linking to the provider's current data terms when the provider or model changes (ADR 0011 known limitations) | Slice 3.8 | The DPA checkbox and its hint for now |
 | Numbered stop badges on the route in the sky (design 04) | Slice 4.0c | The step strip and the panel carry the numbers; badges need projected positions from the renderer port |
+| Replay trail on the map page (design 08): animate the kept trail's steps in the sky | Slice 4.0f | The strip lists the steps; replay needs a timed focus walk through the renderer port |

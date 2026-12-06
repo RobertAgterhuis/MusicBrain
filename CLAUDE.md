@@ -591,4 +591,14 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Found: the page scrolled sideways on phones (scrollWidth 645 at 390): the relations table's `sr-only` spans are `absolute` and escaped
       the unpositioned `overflow-x-auto` wrapper — wrapper now `relative`; the mobile spec asserts no sideways scrolling.
     - Verified: Vitest 278; Playwright + axe 79 passed (twice); screenshot next to design 07 at 390×844.
+49. 2026-12-06 — **Slice 4.0f map page (D-47, design 08).** Header: "Your maps › name", private/shared chip, *Export to Obsidian* (the same
+    form post as the vault section). From `lg` the sky fills the screen between a left card (your maps, current one marked; legend with
+    counts of sourced connections, your links, notes) and a right panel (444 px; `MapContents` stacked); the trail kept as this map runs
+    along the bottom (`/me/trails`, `keptMapId`). Map tools (rename, share, vault, playlist) below. Port: `setViewInset(right, left)`, so a
+    map is centred between both panels. Maps list and trails are extras: if they fail, the page works without them. Replay trail → BACKLOG.
+    - Found: on desktop the hidden mobile focus card still sent `SKY_FOCUS`, which could pre-empt the keyboard's first focus (explore spec);
+      the sky now honours it only on phones. The map page re-render after share/revoke takes longer (four reads) → 15 s in `maps.spec`.
+    - The dev overlay's "1 Issue" was a hydration warning for `caret-color: transparent`, which Playwright injects when it takes a
+      screenshot — not an app bug.
+    - Verified: Vitest 279; Playwright + axe 79 passed (three runs in a row); screenshot next to design 08.
 

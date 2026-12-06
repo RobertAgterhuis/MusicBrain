@@ -630,7 +630,20 @@
         "signedOut": "Log opnieuw in om te importeren.",
         "failed": "Importeren is nu niet beschikbaar."
       }
-    }
+    },
+    "breadcrumbLabel": "Waar je bent",
+    "sharedByLink": "Gedeeld via link",
+    "privateOnlyYou": "Privé · alleen jij",
+    "exportToObsidian": "Exporteer naar Obsidian",
+    "startedOn": "Mijn kaart · begonnen {date}",
+    "yourMaps": "Je kaarten",
+    "onThisMap": "Op deze kaart",
+    "legendSourced": "Verbinding met bron",
+    "legendLink": "Jouw link",
+    "legendNote": "Heeft jouw notitie",
+    "panelLabel": "Notities, artiesten en feiten op deze kaart",
+    "trailStrip": "Je wandeling",
+    "toolsTitle": "Kaartgereedschap"
   },
   "notes": {
     "summaryAdd": "Voeg je notitie over {label} toe",

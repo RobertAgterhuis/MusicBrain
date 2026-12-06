@@ -74,8 +74,11 @@ export interface SkyRenderer {
   /** Glide towards a node before the page travels there; resolves at once in the static tier. */
   travelTo(nodeId: string): Promise<void>;
   setTier(tier: SkyTier): void;
-  /** CSS pixels on the right covered by a panel (D-47, design 03): the centre is drawn in the middle of what stays visible. */
-  setViewInset(right: number): void;
+  /**
+   * CSS pixels covered by panels on the right and (design 08) the left (D-47, design 03): the centre is drawn in the middle of what stays
+   * visible.
+   */
+  setViewInset(right: number, left?: number): void;
   on<K extends SkyEventName>(event: K, listener: SkyListener<K>): () => void;
   dispose(): void;
 }
@@ -133,11 +136,15 @@ export abstract class SkyRendererBase implements SkyRenderer {
   }
 
   protected viewInsetRight = 0;
+  protected viewInsetLeft = 0;
 
-  setViewInset(right: number): void {
-    const next = Number.isFinite(right) ? Math.max(0, Math.round(right)) : 0;
-    if (next === this.viewInsetRight) return;
-    this.viewInsetRight = next;
+  setViewInset(right: number, left = 0): void {
+    const clean = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
+    const r = clean(right);
+    const l = clean(left);
+    if (r === this.viewInsetRight && l === this.viewInsetLeft) return;
+    this.viewInsetRight = r;
+    this.viewInsetLeft = l;
     this.onViewInset();
   }
 

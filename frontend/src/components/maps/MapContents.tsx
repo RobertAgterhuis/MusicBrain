@@ -21,6 +21,7 @@ export async function MapContents({
   filter = null,
   filterHref,
   artistAction,
+  stacked = false,
 }: {
   artists: readonly ArtistSummary[];
   relations: readonly Relation[];
@@ -37,6 +38,8 @@ export async function MapContents({
   filterHref?: (filter: MarkFilter) => string;
   /** The owner's per-artist control (remove); absent on a shared map. */
   artistAction?: (artist: ArtistSummary) => ReactNode;
+  /** One column (the map page's side panel, design 08) instead of two. */
+  stacked?: boolean;
 }) {
   const t = await getTranslations("maps");
   const tr = await getTranslations("relations");
@@ -54,7 +57,7 @@ export async function MapContents({
   ];
   const current = !filter ? "all" : "only" in filter ? "fav" : `tag:${filter.tag.toLowerCase()}`;
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className={`grid gap-8 ${stacked ? "" : "md:grid-cols-2"}`}>
       <section aria-labelledby="map-artists">
         <h2 id="map-artists" className="font-display text-h3 text-text-primary">
           {t("artistsTitle", { count: artists.length })}

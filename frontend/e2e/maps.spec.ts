@@ -65,10 +65,13 @@ test("a trail is kept as a map, shared read-only without an account, revoked and
   await expect(page.getByTestId("map-name")).toHaveText(name);
   await expect(page.getByTestId("map-artists").getByRole("link", { name: "Nirvana" })).toBeVisible();
   await expect(page.getByTestId("map-relations").locator("li").first()).toBeVisible();
+  // Design 08: the trail kept as this map runs along the bottom; the map is current in "Your maps".
+  await expect(page.getByTestId("map-trail").getByRole("link", { name: "Nirvana" }).first()).toBeVisible();
+  await expect(page.getByTestId("map-sidebar").locator('[aria-current="page"]')).toHaveCount(1);
   await expectNoSeriousA11yViolations(page);
 
   await page.getByRole("button", { name: "Create a read-only link" }).click();
-  await expect(page.getByTestId("share-map")).toHaveAttribute("data-shared", "true");
+  await expect(page.getByTestId("share-map")).toHaveAttribute("data-shared", "true", { timeout: 15_000 });
   const shareUrl = await page.getByTestId("share-url").inputValue();
   expect(shareUrl).toMatch(/\/en\/shared\/[A-Za-z0-9_-]{22}$/);
 
@@ -83,7 +86,7 @@ test("a trail is kept as a map, shared read-only without an account, revoked and
   await expectNoSeriousA11yViolations(stranger);
 
   await page.getByRole("button", { name: "Revoke the link" }).click();
-  await expect(page.getByTestId("share-map")).toHaveAttribute("data-shared", "false");
+  await expect(page.getByTestId("share-map")).toHaveAttribute("data-shared", "false", { timeout: 15_000 });
   expect((await stranger.reload())?.status()).toBe(404);
 
   await page.getByTestId("delete-map").locator("summary").click();

@@ -37,6 +37,8 @@ export interface SkyHostProps {
   overlayEdges?: readonly SkyEdge[];
   /** CSS px of the sky covered by a side panel at the `lg` breakpoint and up (D-47); the centre is drawn left of it. */
   panelInset?: number;
+  /** Pixels covered by a panel on the left from `lg` (design 08). */
+  leftInset?: number;
 }
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
@@ -58,6 +60,7 @@ export function SkyHost({
   labelCentre = false,
   overlayEdges,
   panelInset,
+  leftInset,
 }: SkyHostProps) {
   const t = useTranslations("sky");
   const tr = useTranslations("relations");
@@ -135,7 +138,10 @@ export function SkyHost({
   // The mobile focus card names the artist it shows (design 07); remembered, so a renderer that starts later still rings it.
   const cardFocus = useRef<string | null>(null);
   useEffect(() => {
+    // Only on phones: from `md` the card is hidden and the keyboard owns the focus ring.
+    const phone = window.matchMedia(focusModeQuery);
     const onFocusCard = (e: Event) => {
+      if (!phone.matches) return;
       cardFocus.current = (e as CustomEvent<{ id: string | null }>).detail?.id ?? null;
       rendererRef.current?.focus(cardFocus.current);
     };
@@ -152,7 +158,8 @@ export function SkyHost({
     const mq = window.matchMedia(reducedMotionQuery);
     const tierNow = (): SkyTier => (mq.matches ? "static" : narrow ? "reduced" : "full");
     const wide = window.matchMedia(panelQuery);
-    const applyInset = () => rendererRef.current?.setViewInset(wide.matches && panelOpen.current ? (panelInset ?? 0) : 0);
+    const applyInset = () =>
+      rendererRef.current?.setViewInset(wide.matches && panelOpen.current ? (panelInset ?? 0) : 0, wide.matches ? (leftInset ?? 0) : 0);
     const onPanel = (e: Event) => {
       panelOpen.current = (e as CustomEvent<{ open: boolean }>).detail?.open !== false;
       applyInset();
@@ -213,7 +220,7 @@ export function SkyHost({
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [graph, layout, cameFrom, joinsWord, leavesWord, narrow, labelCentre, panelInset]);
+  }, [graph, layout, cameFrom, joinsWord, leavesWord, narrow, labelCentre, panelInset, leftInset]);
 
   // Personal links arrive after the page (they need the visitor's session): redraw without re-creating the renderer or the layout.
   useEffect(() => {

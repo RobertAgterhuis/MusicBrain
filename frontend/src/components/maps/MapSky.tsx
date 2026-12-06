@@ -6,7 +6,17 @@ import type { SkyGraph } from "@/sky/port";
 import { mapLayout } from "@/sky/map-layout";
 import { artistHref } from "@/state/url-state";
 
-export function MapSky({ graph, label }: { graph: SkyGraph; label: string }) {
+export function MapSky({
+  graph,
+  label,
+  panelInset,
+  leftInset,
+}: {
+  graph: SkyGraph;
+  label: string;
+  panelInset?: number;
+  leftInset?: number;
+}) {
   const order = useMemo(() => graph.nodes.map((n) => n.id), [graph]);
   const layout = useMemo(() => mapLayout(order), [order]);
   return (
@@ -21,6 +31,8 @@ export function MapSky({ graph, label }: { graph: SkyGraph; label: string }) {
       travelHref={(id) => artistHref(id)}
       label={label}
       labelCentre
+      panelInset={panelInset}
+      leftInset={leftInset}
     />
   );
 }

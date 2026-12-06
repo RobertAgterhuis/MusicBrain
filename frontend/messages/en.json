@@ -630,7 +630,20 @@
         "signedOut": "Sign in again to import.",
         "failed": "The import is not available right now."
       }
-    }
+    },
+    "breadcrumbLabel": "Where you are",
+    "sharedByLink": "Shared by link",
+    "privateOnlyYou": "Private · only you",
+    "exportToObsidian": "Export to Obsidian",
+    "startedOn": "My map · started {date}",
+    "yourMaps": "Your maps",
+    "onThisMap": "On this map",
+    "legendSourced": "Sourced connection",
+    "legendLink": "Your link",
+    "legendNote": "Has your note",
+    "panelLabel": "Notes, artists and facts on this map",
+    "trailStrip": "Your trail",
+    "toolsTitle": "Map tools"
   },
   "notes": {
     "summaryAdd": "Add your note on {label}",

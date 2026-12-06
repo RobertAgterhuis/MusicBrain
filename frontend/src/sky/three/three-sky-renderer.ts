@@ -749,8 +749,10 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.camera.aspect = w / h;
     // D-47: with a panel over the right edge, shift the view so the centre sits in the middle of the visible part. Projection, picking
     // and labels all go through the camera, so they follow.
-    const inset = Math.min(this.viewInsetRight, w * 0.6);
-    if (inset > 0) this.camera.setViewOffset(w, h, inset / 2, 0, w, h);
+    const right = Math.min(this.viewInsetRight, w * 0.6);
+    const left = Math.min(this.viewInsetLeft, w * 0.3);
+    const shift = (right - left) / 2;
+    if (shift !== 0) this.camera.setViewOffset(w, h, shift, 0, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
