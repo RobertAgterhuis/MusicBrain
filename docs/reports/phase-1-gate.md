@@ -66,7 +66,7 @@ User decisions in Phase 1: three.js (D-18), solo-project-v1 removed, Wikimedia U
    sparse for line-ups.
 4. Genre coverage 18.9 % of all artists (97.1 % of the top 10 k).
 5. Discography: first 100 release groups only, no covers (BACKLOG).
-6. **Not verified**: SonarQube/Sigrid (no tokens, OQ-14), real-laptop frame rates. CI on GitHub (incl. e2e) green since 2026-12-05.
+6. **Not verified**: SonarQube/Sigrid (no tokens, OQ-14), real-laptop frame rates. CI on GitHub green since 2026-12-05 (correction 2026-12-06: the e2e job was a placeholder; the journeys ran locally only — Phase 2 gate report §5.1).
 
 ## 6. Decisions for the user at this gate
 

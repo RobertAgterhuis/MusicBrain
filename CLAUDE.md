@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters), 2.7 (*Surprise me*) and 2.8 (Discogs credits; ListenBrainz deferred, D-31) done;
-   2.9 (verification + ⛔ Phase 2 gate report) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters), 2.7 (*Surprise me*), 2.8 (Discogs credits; ListenBrainz deferred, D-31) and 2.9 (verification) done;
+   ⛔ **Phase 2 gate** waiting for the user (`docs/reports/phase-2-gate.md`, G2-1..G2-4) on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -293,3 +293,13 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       Lesson: check free space on the Docker disk's drive before an import; never run two big imports back to back.
     - Verified: .NET Domain 324, Application 150, Architecture 8, Integration 243; Playwright + axe incl. new `credits.spec.ts` (en + nl)
       and the updated `path.spec.ts`; eval check exit 0; `dotnet format` and Prettier clean.
+28. 2026-12-06 — **Slice 2.9 verification + ⛔ Phase 2 gate report** `docs/reports/phase-2-gate.md` (decisions G2-1..G2-4 for the user).
+    - `e2e/phase-2-demo.spec.ts`: Bo Diddley → QOTSA over facts without credits (4 steps), narrated with the recorded Sonnet 5.5 answer of
+      eval scenario `bo-diddley-to-qotsa` streamed through `page.route` (D-28: no key in tests), Deep Purple 1968 → 1984 → 2002, both URLs
+      identical in a fresh context. The live route without credits is the same four relations as the scenario (checked).
+    - Connectivity on the 50 k6 pairs: with Discogs credits 46 connect within 6 hops (3 hops: 27, 2 hops: 9), without credits 13.
+    - **Found:** the CI `e2e + a11y` job is still the Phase 0 placeholder (`echo`); Playwright never ran in CI. The Phase 1 report said
+      otherwise and is corrected; decision G2-3 proposes a fixture-based subset in CI as the first Phase 3 slice. NFR-04: database calls
+      are not traced (no Npgsql instrumentation).
+    - Local `next start` needs `SONSTELLATION_TRUSTED_PROXY_HOPS=0` (missing from `.env`; the user was asked to add it).
+    - Verified: Playwright + axe full suite on the full dump incl. the demo; .NET 725 and Vitest 168 unchanged since slice 2.8.
