@@ -17,7 +17,11 @@ Branch `phase-4` (draft PR from the first commit, D-46). Decisions: D-45 (scope:
 | 4.0d | **Time** — done 2026-12-06 — time panel with play, event dots and swimlane; joins/leaves rings in the sky | screenshot next to 05 |
 | 4.0e | **Mobile** — done 2026-12-06 except the one-row header of design 07 (logo, search, lens and list icons; open for 4.0g) — sky on top, bottom sheet with the same tabs | screenshot next to 07 at 390×844 |
 | 4.0f | **Map** — done 2026-12-06 except Replay trail and the avatar menu (avatar initials were already out of scope) — three columns (your maps + legend, sky, notes and facts), trail strip, Export to Obsidian in the header, avatar menu | screenshot next to 08 |
-| 4.0g | **Verification** — all screens side by side for the user (⛔ check before 4.1) | user approves the look |
+| 4.0g | **Verification** — all screens side by side for the user (⛔ check before 4.1) — answered 2026-12-06: finish everything first (D-48, slices 4.0h–4.0k), then a last side-by-side check | user approves the look |
+| 4.0h | **List view** (06): overlay card with mini map, filter chips and key legend; focus ring on the row | screenshot next to 06 |
+| 4.0i | **Mobile header** (07): one row — logo mark, search, lens and list icons | screenshot next to 07 |
+| 4.0j | **Landing footer counts** (01): artists and connections from a new read-only catalogue stats endpoint | screenshot next to 01; contract additive |
+| 4.0k | **Other routes** (04): the path endpoint lists a few alternative routes; a card on the path page | screenshot next to 04; contract additive |
 | 4.1–4.7 | Ready for a public demo (gate report Phase 3 §6) | planned after 4.0g, first question: hosting target and region (D-20) |
 
 ## Assumptions

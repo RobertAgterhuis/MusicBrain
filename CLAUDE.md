@@ -83,6 +83,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-45 | Phase 4 scope (G3-3) | **Ready for a public demo** (gate report §6, slices 4.1–4.7): hosting, least-privilege DB login, SonarQube/Sigrid, data refresh + backups, legal | Claude recommended this; feature phase and stopping rejected |
 | D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
 | D-47 | Design fidelity (Phase 4.0) | **Fix the UI to match the design screens first** (user, 2026-12-06, after opening the app: no side panel, no landing sky), before hosting; gap list `docs/design/gap-2026-12-06.md`; a screenshot-vs-design comparison joins the definition of done for UI slices | Not caught at three gates: tests checked function and a11y, never the look |
+| D-48 | Phase 4.0 finish (gate 4.0g) | **Finish everything before 4.1** (user, 2026-12-06): list view 06 restyle, one-row mobile header, landing footer counts (new API read), "other routes" on the path page (the API lists alternatives) | Claude recommended 06 + header only, counts and other routes to the BACKLOG |
 
 ## Requirements added after the brief
 
