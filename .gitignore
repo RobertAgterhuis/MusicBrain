@@ -46,3 +46,6 @@ Thumbs.db
 # --- Local tooling ---
 .remember/
 # .superdesign/tmp holds the design prototypes and IS kept in git (docs/design references them).
+
+# Playwright MCP snapshots, console logs and screenshots (local review only)
+.playwright-mcp/

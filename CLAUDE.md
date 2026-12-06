@@ -601,4 +601,8 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - The dev overlay's "1 Issue" was a hydration warning for `caret-color: transparent`, which Playwright injects when it takes a
       screenshot — not an app bug.
     - Verified: Vitest 279; Playwright + axe 79 passed (three runs in a row); screenshot next to design 08.
+50. 2026-12-06 — **CI red since slice 4.0a, found at 4.0g:** `git add -A` had committed the Playwright MCP folder `.playwright-mcp/` (page
+    snapshots, console logs, screenshots of the local app, never signed in; checked: no personal data, gitleaks clean) and Prettier failed on
+    its YAML. Untracked and git-ignored; history left as is (nothing sensitive, public repo). Lesson: after each push check `gh pr checks`,
+    not only local tests; `npm run format:check` from the repo root is what CI runs.
 
