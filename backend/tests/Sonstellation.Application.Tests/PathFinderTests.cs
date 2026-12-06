@@ -229,6 +229,122 @@ public sealed class PathFinderTests
     }
 
     [Fact]
+    public async Task A_single_shortest_route_has_no_alternatives()
+    {
+        var result = await new Graph().Link(1, 2).Link(2, 3).FindAsync(1, 3);
+
+        Assert.Empty(result.Alternatives);
+    }
+
+    [Fact]
+    public async Task Alternatives_follow_the_chosen_route_in_rule_order_path_alternatives_v1()
+    {
+        // Five middles; via 2 is dearer than the rest, so it comes last; via 3..6 tie on cost and fall back to node ids.
+        var g = new Graph().Link(1, 2, 0.5).Link(2, 7).Link(1, 6).Link(6, 7).Link(1, 4).Link(4, 7).Link(1, 5).Link(5, 7).Link(1, 3).Link(3, 7);
+        var result = await g.FindAsync(1, 7);
+
+        Assert.Equal([N(1), N(3), N(7)], result.Nodes.Select(n => n.Id.Value));
+        Assert.Equal(4, result.AlternativeCount);
+        Assert.Equal(
+            [[N(1), N(4), N(7)], [N(1), N(5), N(7)], [N(1), N(6), N(7)]],
+            result.Alternatives.Select(a => a.Nodes.Select(n => n.Id.Value).ToList()));
+        Assert.All(result.Alternatives, a => Assert.Equal(2, a.Hops.Count));
+    }
+
+    [Fact]
+    public async Task Fewer_alternatives_than_the_maximum_are_all_returned()
+    {
+        var g = new Graph().Link(1, 2).Link(2, 4).Link(1, 3).Link(3, 4);
+        var result = await g.FindAsync(1, 4);
+
+        var only = Assert.Single(result.Alternatives);
+        Assert.Equal([N(1), N(3), N(4)], only.Nodes.Select(n => n.Id.Value));
+        Assert.Equal(result.AlternativeCount, result.Alternatives.Count);
+    }
+
+    [Fact]
+    public async Task Alternatives_on_both_halves_of_a_long_path_combine_prefixes_and_suffixes()
+    {
+        var g = new Graph().Link(1, 3).Link(1, 2).Link(2, 4).Link(3, 4).Link(4, 6).Link(4, 5).Link(5, 7).Link(6, 7);
+        var result = await g.FindAsync(1, 7);
+
+        Assert.Equal(
+            [[N(1), N(2), N(4), N(6), N(7)], [N(1), N(3), N(4), N(5), N(7)], [N(1), N(3), N(4), N(6), N(7)]],
+            result.Alternatives.Select(a => a.Nodes.Select(n => n.Id.Value).ToList()));
+    }
+
+    [Fact]
+    public async Task Parallel_relations_make_alternatives_ordered_by_relation_id()
+    {
+        var g = new Graph().Link(1, 2, relation: 900).Link(1, 2, relation: 500).Link(1, 2, relation: 700).Link(2, 3, relation: 300);
+        var result = await g.FindAsync(1, 3);
+
+        Assert.Equal([R(500), R(300)], result.Hops.Select(h => h.Id.Value));
+        Assert.Equal(
+            [[R(700), R(300)], [R(900), R(300)]],
+            result.Alternatives.Select(a => a.Hops.Select(h => h.Id.Value).ToList()));
+    }
+
+    [Fact]
+    public async Task Alternatives_hold_hops_in_walking_order_and_one_more_node()
+    {
+        var g = new Graph().Link(2, 1, relation: 21).Link(3, 2, relation: 32).Link(1, 4, relation: 14).Link(4, 3, relation: 43);
+        var result = await g.FindAsync(1, 3);
+
+        var alternative = Assert.Single(result.Alternatives);
+        Assert.Equal([R(14), R(43)], alternative.Hops.Select(h => h.Id.Value));
+        Assert.Equal([N(1), N(4), N(3)], alternative.Nodes.Select(n => n.Id.Value));
+    }
+
+    [Fact]
+    public async Task A_saturated_count_still_gives_the_next_three_routes_without_enumerating_them()
+    {
+        // 2,000^6 shortest routes: the k-best selection takes the smallest relation ids, varying the last hop first.
+        var g = new Graph();
+        var relation = 1_000_000;
+        for (var layer = 0; layer < 6; layer++)
+        {
+            for (var k = 0; k < 2000; k++) g.Link(layer + 1, layer + 2, relation: relation++);
+        }
+
+        var result = await g.FindAsync(1, 7);
+
+        Assert.Equal(long.MaxValue - 1, result.AlternativeCount);
+        Assert.Equal(3, result.Alternatives.Count);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(result.Hops.Take(5).Select(h => h.Id), result.Alternatives[i].Hops.Take(5).Select(h => h.Id));
+            Assert.Equal(R(1_010_000 + i + 1), result.Alternatives[i].Hops[5].Id.Value);
+        }
+    }
+
+    [Fact]
+    public async Task Running_out_of_the_alternatives_budget_keeps_the_route_without_alternatives()
+    {
+        var g = new Graph().Link(1, 2).Link(2, 4).Link(1, 3).Link(3, 4);
+
+        var result = await g.FindAsync(1, 4, budget: PathFinder.DefaultBudget with { AlternativeCandidates = 2 });
+
+        Assert.Equal(PathOutcome.Found, result.Outcome);
+        Assert.Equal([N(1), N(2), N(4)], result.Nodes.Select(n => n.Id.Value));
+        Assert.Equal(1, result.AlternativeCount);
+        Assert.Empty(result.Alternatives);
+    }
+
+    [Fact]
+    public async Task The_alternatives_budget_is_also_checked_while_combining_at_the_meeting_nodes()
+    {
+        // Two meeting nodes (2 and 3), each with one prefix, one suffix and one combination: six chains; the sixth is a combination.
+        var g = new Graph().Link(1, 2).Link(2, 4).Link(1, 3).Link(3, 4);
+
+        var tight = await g.FindAsync(1, 4, budget: PathFinder.DefaultBudget with { AlternativeCandidates = 5 });
+        var enough = await g.FindAsync(1, 4, budget: PathFinder.DefaultBudget with { AlternativeCandidates = 6 });
+
+        Assert.Empty(tight.Alternatives);
+        Assert.Single(enough.Alternatives);
+    }
+
+    [Fact]
     public async Task A_route_takes_a_discogs_writer_credit_only_when_asked_d33()
     {
         // 1 → 2 is a writer credit on a cover; the other way round is two real hops.

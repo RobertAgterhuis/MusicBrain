@@ -4862,7 +4862,9 @@
           "hops",
           "alternativeCount",
           "ruleVersion",
-          "dataVersion"
+          "dataVersion",
+          "alternatives",
+          "alternativesRule"
         ],
         "type": "object",
         "properties": {
@@ -4905,9 +4907,40 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathRouteDto"
+            }
+          },
+          "alternativesRule": {
+            "type": "string"
           }
         },
-        "description": "FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least)."
+        "description": "FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). alternatives: up to 3 of them after the chosen one, in order alternativesRule; fewer when the selection ran out of budget."
+      },
+      "PathRouteDto": {
+        "required": [
+          "nodes",
+          "hops"
+        ],
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummaryDto"
+            }
+          },
+          "hops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathHopDto"
+            }
+          }
+        },
+        "description": "FR-050: one further shortest route, in the shape of the chosen one (nodes in walking order, one more than hops)."
       },
       "PeriodDto": {
         "required": [

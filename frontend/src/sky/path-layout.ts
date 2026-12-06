@@ -6,11 +6,13 @@ import type { components } from "@sonstellation/api-client";
 
 type PathResponse = components["schemas"]["PathResponse"];
 
-export const PATH_LAYOUT_VERSION = "path-layout-v2";
+export const PATH_LAYOUT_VERSION = "path-layout-v3";
 // v2 (D-47, design 04): narrower and lower, so the whole route stays clear of the title (top left) and inside the view left of the panel.
+// v3 (slice 4.0k): a flatter zigzag on a higher baseline, so the start stays above the "other routes" card bottom left and the peaks
+// stay under the title.
 const SPAN = 1.6;
-const ZIGZAG = 0.3;
-const BASELINE = -0.2;
+const ZIGZAG = 0.18;
+const BASELINE = -0.02;
 
 export function pathLayout(ids: readonly string[]): SkyLayout {
   const xyz = new Float32Array(ids.length * 3);
@@ -23,8 +25,11 @@ export function pathLayout(ids: readonly string[]): SkyLayout {
   return { ids: [...ids], xyz, hash: `${PATH_LAYOUT_VERSION}:${fnv1a(ids.join("|")).toString(16)}` };
 }
 
-/** The route as a sky graph: the start is the centre (labelled on this page), every other artist a neighbour; every hop the golden route (design 04). */
-export function toPathSkyGraph(path: PathResponse): SkyGraph {
+/**
+ * A route as a sky graph: the start is the centre (labelled on this page), every other artist a neighbour; every hop the golden route
+ * (design 04). Any returned route works: the chosen one or one of its alternatives (path-alternatives-v1).
+ */
+export function toPathSkyGraph(path: Pick<PathResponse, "nodes" | "hops">): SkyGraph {
   const nodes: SkyNode[] = path.nodes.map((n, i) => ({
     id: n.mbid.toLowerCase(),
     label: n.name,

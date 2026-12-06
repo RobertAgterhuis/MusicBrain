@@ -20,7 +20,7 @@ test("the demo route runs from Bo Diddley to Queens of the Stone Age, step by st
   await expect(steps.last()).toContainText("Queens of the Stone Age");
   await expect(steps.first()).toContainText("MusicBrainz");
   await expect(page.getByTestId("route-summary")).toContainText("4 steps · 5 artists");
-  await expect(page.getByTestId("sky")).toHaveAttribute("data-layout-hash", /^path-layout-v2:/);
+  await expect(page.getByTestId("sky")).toHaveAttribute("data-layout-hash", /^path-layout-v3:/);
 });
 
 test("with Discogs credits on, the route is shorter and one step names Discogs as its source (D-27, FR-051)", async ({ page }) => {
@@ -146,4 +146,58 @@ test("a new route selection starts a new, idle narration (FR-052)", async ({ pag
   if ((await page.getByTestId("narration").count()) > 0) {
     await expect(page.getByTestId("narration")).toHaveAttribute("data-phase", "idle");
   }
+});
+
+test("other routes of equal length: the card lists them, route 2 is shown from the URL and route 1 comes back (design 04, FR-070)", async ({
+  page,
+}) => {
+  // Over facts only the demo pair has 8 routes of 4 steps; the API returns the chosen one and the next three (path-alternatives-v1).
+  await page.goto(demo);
+  const card = page.getByTestId("other-routes");
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("listitem")).toHaveCount(4);
+  await expect(card).toContainText("Other routes of equal length");
+  await expect(card).toContainText("4 steps each");
+  await expect(page.getByTestId("route-of")).toContainText("route 1 of 4");
+  await expect(page.getByTestId("other-route-1").locator('[aria-current="true"]')).toContainText("Showing");
+  await expect(page.getByTestId("other-route-2")).toContainText("Show");
+  await expect(page.getByTestId("other-route-2")).toContainText("… →");
+  await expect(page.getByTestId("other-route-2")).toContainText("Queens of the Stone Age");
+
+  const steps = page.getByTestId("route-steps").getByRole("listitem");
+  await expect(steps).toHaveCount(4);
+  const first = await page.getByTestId("route-steps").innerText();
+  const firstHash = await page.getByTestId("sky").getAttribute("data-layout-hash");
+  await expect(page.getByTestId("narration")).toHaveAttribute("data-phase", "idle");
+
+  await page.getByTestId("other-route-2").getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`via=${WITHOUT_CREDITS}&route=2$`), { timeout: 15_000 });
+  await expect(page.getByTestId("route-of")).toContainText("route 2 of 4");
+  await expect(page.getByTestId("other-route-2").locator('[aria-current="true"]')).toBeVisible();
+  await expect(steps).toHaveCount(4);
+  await expect(steps.first()).toContainText("Bo Diddley");
+  await expect(steps.last()).toContainText("Queens of the Stone Age");
+  expect(await page.getByTestId("route-steps").innerText()).not.toBe(first);
+  await expect(page.getByTestId("sky")).not.toHaveAttribute("data-layout-hash", firstHash!);
+  // The story is told for route 1 only: no narration starts here, a link leads back.
+  await expect(page.getByTestId("narration")).toHaveCount(0);
+  await expect(page.getByTestId("narration-other-route")).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByTestId("narration-route-one").click();
+  await expect(page).toHaveURL((url) => !url.search.includes("route="), { timeout: 15_000 });
+  await expect(page.getByTestId("route-of")).toContainText("route 1 of 4");
+  expect(await page.getByTestId("route-steps").innerText()).toBe(first);
+  await expect(page.getByTestId("narration")).toHaveAttribute("data-phase", "idle");
+});
+
+test("a route number that was not returned shows route 1, and changing the selection starts again at route 1 (FR-070)", async ({
+  page,
+}) => {
+  await page.goto(`${demo}&route=9`);
+  await expect(page.getByTestId("route-of")).toContainText("route 1 of 4");
+  await page.goto(`${demo}&route=3`);
+  await expect(page.getByTestId("route-of")).toContainText("route 3 of 4");
+  await expect(page.getByTestId("swap")).toHaveAttribute("href", /^(?!.*route=)/);
+  await expect(page.getByTestId("via-influenced_by")).toHaveAttribute("href", /^(?!.*route=)/);
 });

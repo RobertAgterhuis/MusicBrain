@@ -11,7 +11,8 @@
       "**/Narration/NarrationModel.cs",
       "**/Narration/ModelCallPolicy.cs",
       "**/Query/QueryReader.cs",
-      "**/Query/QueryRules.cs"
+      "**/Query/QueryRules.cs",
+      "**/Paths/PathAlternatives.cs"
     ],
     "reporters": [
       "progress",

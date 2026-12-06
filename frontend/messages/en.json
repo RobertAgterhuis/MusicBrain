@@ -292,9 +292,20 @@
         "path_not_found": "There is no route to tell.",
         "network": "The story stopped before it was finished."
       },
-      "personal": "Includes your own notes — kept for you only"
+      "personal": "Includes your own notes — kept for you only",
+      "routeOneOnly": "The story is told for route 1, the chosen route.",
+      "routeOneLink": "Show route 1"
     },
-    "panelLabel": "The story of this route and its steps"
+    "panelLabel": "The story of this route and its steps",
+    "routeOf": "route {index} of {count}",
+    "otherRoutes": {
+      "title": "Other routes of equal length",
+      "stepsEach": "{hops, plural, one {# step} other {# steps}} each",
+      "via": "Via {name}",
+      "direct": "Direct · {type}",
+      "showing": "Showing",
+      "show": "Show"
+    }
   },
   "admin": {
     "metaTitle": "Settings — Sonstellation",

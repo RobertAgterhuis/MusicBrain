@@ -84,7 +84,11 @@ internal static class DiscoveryEndpoints
             [.. result.Hops.Select((r, i) => new PathHopDto(i, CatalogMappers.Relation(r)))],
             (int)Math.Min(result.AlternativeCount, int.MaxValue),
             PathRules.Version,
-            result.DataVersion.Value));
+            result.DataVersion.Value,
+            [.. result.Alternatives.Select(a => new PathRouteDto(
+                [.. a.Nodes.Select(CatalogMappers.Summary)],
+                [.. a.Hops.Select((r, i) => new PathHopDto(i, CatalogMappers.Relation(r)))]))],
+            PathAlternatives.Version));
     }
 
     /// <summary>

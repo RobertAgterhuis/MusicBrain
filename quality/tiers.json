@@ -27,6 +27,7 @@
     { "pattern": "Sonstellation.Application.Personal.PersonalNarrationSource*", "why": "Reads personal content for a prompt only under rule personal-data-consent-v1 (FR-111, ADR 0011 §9); the predicate itself is Domain.Personal" },
     { "pattern": "Sonstellation.Domain.Common.Secret", "why": "Secret never rendered (ADR 0009 §3)" },
     { "pattern": "Sonstellation.Domain.Query.QueryReader*", "why": "Rule query-schema-v1: nothing but the published query shape reaches the executor (FR-080, AI-04)" },
+    { "pattern": "Sonstellation.Domain.Paths.PathAlternatives", "why": "Rule path-alternatives-v1: the k best shortest routes in path-rule-v2 order, bounded (FR-050, NFR-02)" },
     { "pattern": "Sonstellation.Domain.Query.QueryRules*", "why": "Rule query-validate-v1: semantic limits before a model-made query runs (FR-080, AI-04)" },
     { "pattern": "Sonstellation.Api.Authorization.*", "why": "AdminOnly / SignedIn policies (ADR 0004 §5)" }
   ]
