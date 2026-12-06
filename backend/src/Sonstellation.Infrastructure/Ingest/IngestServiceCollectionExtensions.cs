@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
 using Sonstellation.Infrastructure.Persistence;
+using Sonstellation.Infrastructure.Ops;
 using Sonstellation.Infrastructure.Personal;
 
 namespace Sonstellation.Infrastructure.Ingest;
@@ -21,6 +22,8 @@ public static class IngestServiceCollectionExtensions
                 n => n.MigrationsHistoryTable(Admin.AdminDbContext.MigrationsHistoryTable, Admin.AdminDbContext.Schema))
             .UseSnakeCaseNamingConvention());
         services.AddPersonalDbContext();
+        // ADR 0018: the worker's job queue in schema ops (applied by migrate; used by the worker host).
+        services.AddSonstellationOps();
         services.AddScoped<ImportRunLog>();
         services.AddSingleton<ImportRunLogFactory>();
         services.AddSingleton<MusicBrainzPipeline>();

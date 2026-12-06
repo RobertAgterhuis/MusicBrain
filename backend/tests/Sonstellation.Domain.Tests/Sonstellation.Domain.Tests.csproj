@@ -11,6 +11,10 @@
     <ProjectReference Include="..\..\src\Sonstellation.Domain\Sonstellation.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Real checksum lists as published by MusicBrainz and Discogs (ADR 0018), read from the output folder. -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

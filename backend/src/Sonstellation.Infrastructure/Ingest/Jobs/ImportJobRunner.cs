@@ -1,0 +1,150 @@
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Sonstellation.Application.Ops;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Ops;
+using Sonstellation.Infrastructure.Ingest.Discogs;
+using Sonstellation.Infrastructure.Ingest.MusicBrainz;
+using Sonstellation.Infrastructure.Ingest.Wikimedia;
+using Sonstellation.Infrastructure.Ops;
+
+namespace Sonstellation.Infrastructure.Ingest.Jobs;
+
+/// <summary>
+/// The <c>import</c> job (ADR 0018 §3): runs the existing pipeline of its source (ADR 0014; unchanged) on the files of the chain's download, or
+/// on the payload's path. The pipelines are idempotent, so a resumed import simply runs again. While it runs, the pipeline's own stage
+/// (<c>catalog.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
+/// </summary>
+public sealed partial class ImportJobRunner(
+    IJobQueue queue,
+    WorkerOptions options,
+    IDiskSpace disk,
+    NpgsqlDataSource dataSource,
+    MusicBrainzPipeline musicBrainz,
+    WikimediaPipeline wikimedia,
+    DiscogsPipeline discogs,
+    ILogger<ImportJobRunner> logger) : IJobRunner
+{
+    internal static TimeSpan StagePollInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    public JobKind Kind => JobKind.Import;
+
+    public async Task RunAsync(IJobLease lease, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        var job = lease.Job;
+        var source = job.Source ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "An import job needs a source.");
+        var input = DataPaths.Resolve(options.DataRoot, await InputAsync(job, cancellationToken).ConfigureAwait(false));
+        if (!File.Exists(input) && !Directory.Exists(input))
+        {
+            throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "The files to import are not in the data folder.");
+        }
+
+        if (options.DatabaseDiskPath is { } databaseDisk)
+        {
+            DataPaths.RequireSpace(disk, databaseDisk, DataPaths.SizeOf(input), 0, $"the {source.Name()} import (database disk)");
+        }
+        else
+        {
+            await lease.LogAsync(JobLogLevel.Warning, "Worker__DatabaseDiskPath is not set: the database disk was not checked before this import.",
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        await lease.ReportAsync(new JobProgress("import"), cancellationToken).ConfigureAwait(false);
+        await lease.LogAsync(JobLogLevel.Info, $"Importing {source.Name()}.", cancellationToken).ConfigureAwait(false);
+        using var polling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var stages = PollStagesAsync(lease, PipelineSource(source), polling.Token);
+        MusicBrainz.ImportResult result;
+        try
+        {
+            result = source switch
+            {
+                DataSource.MusicBrainz => await musicBrainz.RunAsync(input, cancellationToken).ConfigureAwait(false),
+                DataSource.Wikimedia => await wikimedia.RunAsync(input, cancellationToken).ConfigureAwait(false),
+                _ => await discogs.RunAsync(input, cancellationToken).ConfigureAwait(false),
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not JobFailedException and not LeaseLostException)
+        {
+            LogFailed(logger, ex, job.Id, source);
+            throw new JobFailedException(JobErrorCodes.ImportFailed, $"The {source.Name()} import failed ({ex.GetType().Name}); see the worker's log.");
+        }
+        finally
+        {
+            await polling.CancelAsync().ConfigureAwait(false);
+            await stages.ConfigureAwait(false);
+        }
+
+        var rows = result.Counts.Sum(c => c.Inserted + c.Updated + c.Deleted);
+        await lease.ReportAsync(new JobProgress("done", Rows: rows), cancellationToken).ConfigureAwait(false);
+        await lease.LogAsync(JobLogLevel.Info,
+            $"Import run {result.RunId} {result.State}, data version {result.DataVersion}: "
+            + string.Join("; ", result.Counts.Select(c => $"{c.Target}{(c.Scope is null ? "" : $"[{c.Scope}]")} +{c.Inserted} ~{c.Updated} -{c.Deleted}")),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The payload's path, else the path the chain's download of the same source stored.</summary>
+    private async Task<string> InputAsync(JobRecord job, CancellationToken cancellationToken)
+    {
+        if (JobPayload.FromJson(job.Payload).Path is { Length: > 0 } path) return path;
+        var chain = await queue.GetChainAsync(job.ChainId, cancellationToken).ConfigureAwait(false);
+        var download = chain.LastOrDefault(j => j.ChainOrder < job.ChainOrder && j.Kind == JobKind.Download && j.Source == job.Source
+                                                && j.State == JobState.Succeeded);
+        return DownloadResult.FromJson(download?.Result)?.Path
+            ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "No finished download of this source in the chain.");
+    }
+
+    private static string PipelineSource(DataSource source) => source switch
+    {
+        DataSource.MusicBrainz => MusicBrainzPipeline.SourceName,
+        DataSource.Wikimedia => WikimediaPipeline.SourceName,
+        _ => DiscogsPipeline.SourceName,
+    };
+
+    private async Task PollStagesAsync(IJobLease lease, string source, CancellationToken cancellationToken)
+    {
+        string? last = null;
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(StagePollInterval, cancellationToken).ConfigureAwait(false);
+                await using var command = dataSource.CreateCommand(
+                    "SELECT stage FROM catalog.import_run WHERE source = @s AND state = 'Processing' ORDER BY requested_at DESC LIMIT 1");
+                command.Parameters.AddWithValue("s", source);
+                if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string stage && stage != last)
+                {
+                    last = stage;
+                    await lease.ReportAsync(new JobProgress("import:" + stage), cancellationToken).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or LeaseLostException or NpgsqlException)
+        {
+            // Progress only; the import itself decides how the job ends.
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: the {Source} import failed")]
+    private static partial void LogFailed(ILogger logger, Exception exception, Guid jobId, DataSource source);
+}
+
+/// <summary>The <c>maintenance</c> job (D-54): delegates to <see cref="IDatabaseMaintenance"/>, which slice 4.4 fills.</summary>
+public sealed class MaintenanceJobRunner(IDatabaseMaintenance maintenance) : IJobRunner
+{
+    public JobKind Kind => JobKind.Maintenance;
+
+    public Task RunAsync(IJobLease lease, CancellationToken cancellationToken) => maintenance.RunAsync(lease, cancellationToken);
+}
+
+/// <summary>Slice 4.1 placeholder of <see cref="IDatabaseMaintenance"/>: records that maintenance follows in slice 4.4 and succeeds.</summary>
+public sealed class DeferredDatabaseMaintenance : IDatabaseMaintenance
+{
+    public async Task RunAsync(IJobLease lease, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        await lease.ReportAsync(new JobProgress("skipped"), cancellationToken).ConfigureAwait(false);
+        await lease.LogAsync(JobLogLevel.Info, "Database maintenance arrives in slice 4.4 (D-54); nothing was done.", cancellationToken)
+            .ConfigureAwait(false);
+    }
+}

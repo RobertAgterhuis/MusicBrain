@@ -24,7 +24,16 @@ public static class AdminServiceCollectionExtensions
         services.AddScoped<IAdminStore, PostgresAdminStore>();
         services.AddScoped<ICredentialStore, DataProtectionCredentialStore>();
         services.AddScoped<IAccountDeletionStore, PostgresAccountDeletionStore>();
+        return services.AddSonstellationDataProtection(configuration, requireProtectedKeyRing, persistKeyRing);
+    }
 
+    /// <summary>
+    /// Data Protection with the key ring in <c>admin.data_protection_key</c> (ADR 0009 §4); shared by the API and the worker (ADR 0018 §5), which
+    /// must read the same keys. Needs <see cref="AdminDbContext"/> registered. Returns whether the key ring is protected at rest.
+    /// </summary>
+    public static bool AddSonstellationDataProtection(this IServiceCollection services, IConfiguration configuration, bool requireProtectedKeyRing, bool persistKeyRing = true)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
         var dataProtection = services.AddDataProtection().SetApplicationName("Sonstellation");
         // The build-time OpenAPI generator starts the host without a database; it never protects anything.
         if (!persistKeyRing) return false;
