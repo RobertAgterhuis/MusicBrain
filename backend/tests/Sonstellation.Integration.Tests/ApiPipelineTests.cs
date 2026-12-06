@@ -70,7 +70,7 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         var body = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/v1/search?q=King%27s%20X", UriKind.Relative));
 
         Assert.Equal(KingsX, body.GetProperty("hits")[0].GetProperty("mbid").GetString());
-        Assert.StartsWith("mb-", body.GetProperty("dataVersion").GetString(), StringComparison.Ordinal);
+        Assert.Contains("mb-", body.GetProperty("dataVersion").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -248,6 +248,25 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     [Fact]
     public async Task A_surprise_from_an_unknown_artist_is_not_found() =>
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(new Uri($"/api/v1/surprise?from={Unknown}&seed=1", UriKind.Relative))).StatusCode);
+
+    [Fact]
+    public async Task Discogs_credits_appear_in_the_credits_lens_with_source_and_licence_d27()
+    {
+        const string nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
+        const string melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
+        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{nirvana}/neighborhood?lens=credits", UriKind.Relative));
+        var discogs = body.GetProperty("edges").EnumerateArray().Where(e => e.GetProperty("source").GetString() == "discogs").ToList();
+
+        Assert.Contains(discogs, e => e.GetProperty("from").GetString() == melvins && e.GetProperty("role").GetString() == "performer");
+        // Attribution per fact (FR-042): every Discogs edge names its source and licence; the web tier renders both on the row.
+        Assert.All(discogs, e =>
+        {
+            Assert.Equal("credit", e.GetProperty("type").GetString());
+            Assert.Equal("CC0-1.0", e.GetProperty("license").GetString());
+            Assert.Equal(0.8, e.GetProperty("confidence").GetDouble());
+            Assert.False(e.GetProperty("derived").GetBoolean());
+        });
+    }
 
     [Fact]
     public async Task An_unknown_group_has_no_lineup() =>

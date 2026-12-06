@@ -5,7 +5,10 @@ import { expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";
-const demo = `/en/path?from=${BO_DIDDLEY}&to=${QOTSA}`;
+// The demo story runs over MusicBrainz and Wikidata facts; Discogs credits (slice 2.8) give a shorter route, tested on its own below.
+const WITHOUT_CREDITS = "member_of,side_project,solo_project,collaboration,featured_on,influenced_by,similar_to";
+const demo = `/en/path?from=${BO_DIDDLEY}&to=${QOTSA}&via=${WITHOUT_CREDITS}`;
+const demoAllTypes = `/en/path?from=${BO_DIDDLEY}&to=${QOTSA}`;
 
 test("the demo route runs from Bo Diddley to Queens of the Stone Age, step by step with sources (FR-050, FR-051)", async ({ page }) => {
   await page.goto(demo);
@@ -18,6 +21,15 @@ test("the demo route runs from Bo Diddley to Queens of the Stone Age, step by st
   await expect(steps.first()).toContainText("MusicBrainz");
   await expect(page.getByTestId("route-summary")).toContainText("4 steps · 5 artists");
   await expect(page.getByTestId("sky")).toHaveAttribute("data-layout-hash", /^path-layout-v1:/);
+});
+
+test("with Discogs credits on, the route is shorter and one step names Discogs as its source (D-27, FR-051)", async ({ page }) => {
+  await page.goto(demoAllTypes);
+  const steps = page.getByTestId("route-steps").getByRole("listitem");
+  await expect(steps.first()).toBeVisible();
+  expect(await steps.count()).toBeLessThan(4);
+  await expect(steps.filter({ hasText: "Discogs" }).first()).toBeVisible();
+  await expect(page.getByTestId("via-credit")).toHaveAttribute("data-on", "true");
 });
 
 test("the same URL gives the same route in another browser context (FR-070, NFR-02)", async ({ page, browser }) => {

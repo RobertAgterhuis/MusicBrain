@@ -23,6 +23,7 @@ public static class IngestServiceCollectionExtensions
         services.AddSingleton<ImportRunLogFactory>();
         services.AddSingleton<MusicBrainzPipeline>();
         services.AddSingleton<Wikimedia.WikimediaPipeline>();
+        services.AddSingleton<Discogs.DiscogsPipeline>();
         return services;
     }
 }

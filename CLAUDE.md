@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters) and 2.7 (*Surprise me*) done;
-   2.8 (Discogs + ListenBrainz sources) next on branch `phase-2`. Still open: OQ-14
+1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters), 2.7 (*Surprise me*) and 2.8 (Discogs credits; ListenBrainz deferred, D-31) done;
+   2.9 (verification + ⛔ Phase 2 gate report) next on branch `phase-2`. Still open: OQ-14
    SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -65,6 +65,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
 | D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
 | D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
+| D-31 | ListenBrainz in Phase 2 | **Not now** (user, 2026-12-05): no downloadable similar-artists dataset exists (only the labs endpoint, not declared ready for external use); Discogs goes ahead alone in slice 2.8 | BACKLOG until MetaBrainz publishes a dump or a stable API; the Sound lens stays at Wikidata influences |
 
 ## Requirements added after the brief
 
@@ -273,6 +274,22 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 291, Application 150, Architecture 8, Integration 234; Vitest 168; Playwright + axe 45 passed, 5 skipped
       (surprise spec twice in a row); eval check exit 0; oasdiff exit 0.
     - Keep XML `<summary>` of contract records and endpoints on **one line**: a multi-line summary puts the platform's line endings into
-      `contracts/openapi.json` and CI fails on drift (hit in 2.5 and again here). Check: no `
-` in the generated file.
-
+      `contracts/openapi.json` and CI fails on drift (hit in 2.5 and again here). Check: no `\r\n` in the generated file.
+27. 2026-12-06 — **Slice 2.8 Discogs credits (D-27, D-31; ADR 0017).**
+    - Domain: `DiscogsCreditRole` = rule `discogs-credit-role-v1` (non-musical roles dropped; producer / engineer / writer / performer).
+      Infrastructure: `DiscogsReleaseReader` (streamed XML, track credits to the track's artists), `DiscogsPipeline` (prepare → binary COPY
+      → project → apply → finalise, staging dropped at the end), command `Ingest discogs <releases-dump>`. Resolution only through
+      MusicBrainz's own Discogs links (unique, no placeholders, no Various Artists). Filters `discogs-credit-filter-v1` (Claude, after the
+      first full run): no credit after the credited artist's end year, none between a pair already linked by `member_of`.
+    - Full dump (Discogs 2026-12-01, 10.6 GB): 12,385,481 credit relations (performer 5.39 M, writer 3.70 M, producer 1.91 M, engineer
+      1.39 M), 14 min; second run 10.7 min, +0 ~0 −0, same data version. k6: neighbourhood p95 23 ms, filtered 24, artist 16, search 78,
+      surprise 355, paths 215 ms. Contract unchanged.
+    - Routes get shorter: Bo Diddley → QOTSA is now 2 hops via a writer credit on a Dwarves cover. The e2e demo story pins the relation
+      types without credits; a new test checks the shorter route names Discogs. Cost model for covers → BACKLOG, question for the gate.
+    - **Disk incident:** the second v2 run filled C: (Docker's VHDX, 458 GB), Postgres and Docker died; moving the disk image was cut off by a
+      hard power-off, which corrupted Docker's network db. The user discarded the Docker disk (now `D:\DockerDisk`); Claude rebuilt the
+      stack: compose up, migrate, MusicBrainz (8.3 min, same `mb-5b87831217831ed6`), Wikimedia top 10 k (7,801 influences, 14,482 texts),
+      Discogs, Keycloak dev users. The admin settings and the encrypted Anthropic key are gone: re-enter the key on the admin screen.
+      Lesson: check free space on the Docker disk's drive before an import; never run two big imports back to back.
+    - Verified: .NET Domain 324, Application 150, Architecture 8, Integration 243; Playwright + axe incl. new `credits.spec.ts` (en + nl)
+      and the updated `path.spec.ts`; eval check exit 0; `dotnet format` and Prettier clean.

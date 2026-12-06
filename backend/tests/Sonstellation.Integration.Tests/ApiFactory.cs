@@ -13,7 +13,7 @@ using Sonstellation.Infrastructure.Ingest.Wikimedia;
 namespace Sonstellation.Integration.Tests;
 
 /// <summary>
-/// The real API on a throwaway Postgres (Testcontainers) with the MusicBrainz fixture and the synthetic Wikimedia snapshot imported, the admin
+/// The real API on a throwaway Postgres (Testcontainers) with the MusicBrainz fixture, the synthetic Wikimedia snapshot and the synthetic Discogs releases imported, the admin
 /// schema migrated, tokens validated against <see cref="TestTokens"/> and every log line captured (to prove secrets never reach a log).
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
@@ -25,6 +25,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await Database.InitializeAsync();
         await Database.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(FixturePath.MusicBrainz, CancellationToken.None);
         await Database.Services.GetRequiredService<WikimediaPipeline>().RunAsync(FixturePath.Wikimedia, CancellationToken.None);
+        await Database.Services.GetRequiredService<Sonstellation.Infrastructure.Ingest.Discogs.DiscogsPipeline>().RunAsync(FixturePath.Discogs, CancellationToken.None);
         await using var scope = Database.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<AdminDbContext>().Database.MigrateAsync();
     }

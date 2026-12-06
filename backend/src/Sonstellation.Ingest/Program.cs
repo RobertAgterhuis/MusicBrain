@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sonstellation.Application.Ports;
 using Sonstellation.Infrastructure.Ingest;
+using Sonstellation.Infrastructure.Ingest.Discogs;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
 using Sonstellation.Infrastructure.Ingest.Wikimedia;
 using Npgsql;
@@ -13,6 +14,7 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- musicbrainz <extracted-dump-dir>
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia-fetch <snapshot-dir> [--top N]   (network; needs Wikimedia__UserAgent)
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
+//   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
 // Scheduled runs (Quartz.NET) follow when replication packets are added; until then a dump import is an explicit act.
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
@@ -47,6 +49,9 @@ switch (command)
     case "wikimedia" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], CancellationToken.None));
         return 0;
+    case "discogs" when args.Length >= 2:
+        Print(await host.Services.GetRequiredService<DiscogsPipeline>().RunAsync(args[1], CancellationToken.None));
+        return 0;
     case "wikimedia-fetch" when args.Length >= 2:
         {
             var top = args.SkipWhile(a => a != "--top").Skip(1).Select(int.Parse).FirstOrDefault(2000);
@@ -67,7 +72,7 @@ switch (command)
         }
 
     default:
-        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir>");
+        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir> | discogs <releases-dump>");
         return 2;
 }
 

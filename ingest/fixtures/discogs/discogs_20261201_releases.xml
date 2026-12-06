@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture shaped like a Discogs monthly releases dump (ADR 0017). Not Discogs data: the releases are made up; the artist ids
+     are the real Discogs ids that the MusicBrainz fixture links to (Kyuss 105732, Brant Bjork 252691, Queens of the Stone Age 56168,
+     Mudhoney 83081, Nirvana 125246, Foo Fighters 198282, Melvins 87652). Expected credits after the pipeline:
+     Melvins → Nirvana performer 1989–1991 (two pressings of one master count once) and writer 1989; Mudhoney → QOTSA producer 2000
+     (a track credit on a compilation); Foo Fighters → Nirvana engineer, undated. Dropped: Brant Bjork → Kyuss (he is a member of Kyuss
+     in MusicBrainz), design (non-musical), an unknown Discogs id, a self-credit, Various as a main artist, and Nirvana → Foo Fighters on
+     a 2005 release (Nirvana ended in 1994). -->
+<releases>
+  <release id="9000001" status="Accepted">
+    <artists><artist><id>105732</id><name>Kyuss</name></artist></artists>
+    <title>Synthetic One</title>
+    <extraartists>
+      <artist><id>252691</id><name>Brant Bjork</name><role>Drums [Uncredited], Written-By</role></artist>
+      <artist><id>87652</id><name>Melvins</name><role>Design</role></artist>
+      <artist><id>999999999</id><name>Nobody</name><role>Producer</role></artist>
+    </extraartists>
+    <released>1992-00-00</released>
+    <master_id is_main_release="true">8000001</master_id>
+    <tracklist><track><position>1</position><title>A</title></track></tracklist>
+  </release>
+  <release id="9000002" status="Accepted">
+    <artists><artist><id>105732</id><name>Kyuss</name></artist></artists>
+    <title>Synthetic One (Reissue)</title>
+    <extraartists><artist><id>252691</id><name>Brant Bjork</name><role>Drums</role></artist></extraartists>
+    <released>1994-05-17</released>
+    <master_id is_main_release="false">8000001</master_id>
+  </release>
+  <release id="9000003" status="Accepted">
+    <artists><artist><id>194</id><name>Various</name></artist></artists>
+    <title>Synthetic Compilation</title>
+    <released>2000</released>
+    <tracklist>
+      <track>
+        <position>1</position><title>B</title>
+        <artists><artist><id>56168</id><name>Queens Of The Stone Age</name></artist></artists>
+        <extraartists><artist><id>83081</id><name>Mudhoney</name><role>Producer</role></artist></extraartists>
+      </track>
+      <track>
+        <position>2</position><title>C</title>
+        <extraartists><artist><id>252691</id><name>Brant Bjork</name><role>Producer</role></artist></extraartists>
+      </track>
+    </tracklist>
+  </release>
+  <release id="9000004" status="Accepted">
+    <artists><artist><id>125246</id><name>Nirvana</name></artist></artists>
+    <title>Synthetic Four</title>
+    <extraartists>
+      <artist><id>125246</id><name>Nirvana</name><role>Producer</role></artist>
+      <artist><id>198282</id><name>Foo Fighters</name><role>Mixed By</role></artist>
+    </extraartists>
+  </release>
+  <release id="9000005" status="Accepted">
+    <artists><artist><id>125246</id><name>Nirvana</name></artist></artists>
+    <title>Synthetic Five</title>
+    <extraartists><artist><id>87652</id><name>Melvins</name><role>Drums, Written-By</role></artist></extraartists>
+    <released>1989-06-00</released>
+    <master_id is_main_release="true">8000005</master_id>
+  </release>
+  <release id="9000006" status="Accepted">
+    <artists><artist><id>125246</id><name>Nirvana</name></artist></artists>
+    <title>Synthetic Five (Reissue)</title>
+    <extraartists><artist><id>87652</id><name>Melvins</name><role>Drums</role></artist></extraartists>
+    <released>1991</released>
+    <master_id is_main_release="false">8000005</master_id>
+  </release>
+  <release id="9000007" status="Accepted">
+    <artists><artist><id>198282</id><name>Foo Fighters</name></artist></artists>
+    <title>Synthetic Seven</title>
+    <extraartists><artist><id>125246</id><name>Nirvana</name><role>Producer</role></artist></extraartists>
+    <released>2005</released>
+  </release>
+</releases>

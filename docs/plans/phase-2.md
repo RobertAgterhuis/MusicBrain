@@ -44,7 +44,7 @@ sources last.
 | 2.5 | **Time slider + line-up** (FR-030, FR-031) | `at` already filters the neighbourhood; slider in the sky header (year range from the centre's dated relations), undated relations shown as "date unknown" rather than hidden; `GET /groups/{mbid}/lineup` (replaces the 501) and a swimlane chart in the side panel; year in the URL | lineup deterministic and ordered; undated-membership rule (MC/DC); Playwright: scrub Deep Purple 1968 → 1984 → 2022, axe on the chart; chart has a table alternative (list view) |
 | 2.6 | **Lenses + filters** (FR-020, FR-021) | lens = default relation-type set (People: `member_of`, `side_project`, `collaboration`; Sound: `influenced_by` (+ similarity if a source lands); Credits: `credit`), filters genre family / country / era / relation type applied in the query (label filter only once labels are ingested — see limitations); all of it in the URL | filter combinations on the fixture, same URL → same response, empty state ("no relations in this lens"), k6 scenario with filters |
 | 2.7 | ***Surprise me*** (FR-060) | seeded jump to a less-explored artist at distance 2–4 ("less explored" = lower prominence percentile among the candidates); seed in the URL | same seed → same target; distance always 2–4; no target when the centre is isolated |
-| 2.8 | **New sources** (D-26, D-27) | **Discogs** (D-27): licence ADR, then a snapshot pipeline of the CC0 dumps; release credits aggregated into artist-level `credit` edges. **ListenBrainz** (D-26 revised) similar-artists → `similar_to`, confidence capped at 0.8 (ADR 0008), attribution "ListenBrainz". Per source: licence ADR first, then a snapshot pipeline (ADR 0014 pattern), entity resolution through shared ids only (R-04: MB's own Discogs/ListenBrainz links) | idempotency (run twice → same hash), licence on every fact, attribution rendered |
+| 2.8 | **New sources** (D-26, D-27; **ListenBrainz deferred by D-31**, Discogs per ADR 0017) | **Discogs** (D-27): licence ADR, then a snapshot pipeline of the CC0 dumps; release credits aggregated into artist-level `credit` edges. **ListenBrainz** (D-26 revised) similar-artists → `similar_to`, confidence capped at 0.8 (ADR 0008), attribution "ListenBrainz". Per source: licence ADR first, then a snapshot pipeline (ADR 0014 pattern), entity resolution through shared ids only (R-04: MB's own Discogs/ListenBrainz links) | idempotency (run twice → same hash), licence on every fact, attribution rendered |
 | 2.9 | **Verification** | demo journey as a Playwright test on the full local dump (path + narration with a recorded model response + scrub three decades), SLO measurements, ⛔ gate report | — |
 
 ## Decisions by the user (2026-12-05)
@@ -115,6 +115,11 @@ sources last.
   redirects to the seeded URL, which redirects to the artist with the start on the trail and `surprise=<seed>` in the URL; the artist page
   then offers the seeded link as "Same jump (shareable link)". An isolated start shows a page that says so.
 
+- **Discogs credits** (2.8, Claude; ADR 0017): identifiers only (MusicBrainz's Discogs links), rule `discogs-credit-role-v1` (non-musical
+  roles dropped; producer / engineer / writer / performer), filter `discogs-credit-filter-v1` (no credits after the credited artist's end,
+  none between members and their band, no MusicBrainz placeholder artists), one `credit` relation per artist pair and category with the first–last release
+  year as its period, a work counted once over its pressings. Dumps only, no API (D-27).
+
 ## Assumptions (to verify in the slice that needs them)
 
 - Bidirectional BFS with SQL frontier batches meets p95 < 1.5 s on the full dump (ADR 0002 assumption; the derived-edge supernodes are the
@@ -139,7 +144,8 @@ sources last.
   one earlier band of Ritchie Blackmore's, plus 34 marked side projects.
 - **The graph is sparse at six hops** (found in slice 2.1): of 49 pairs drawn from the 10,000 most prominent artists, only 13 have a route
   of at most 6 hops over all relation types (independently confirmed with a SQL search); the rest answer `no_path` quickly. Whether to allow
-  more hops, or to add relation types (Discogs credits, D-27), is a question for the gate.
+  more hops, or to add relation types (Discogs credits, D-27), is a question for the gate. Since slice 2.8 the 12.4 M Discogs credits
+  make routes shorter (the demo pair is 2 hops, via a writer credit on a cover); the e2e demo story pins the types without credits.
 - Narration is in English only (D-06).
 - **Surprise starts a fresh trail:** the jump keeps only its start on the trail, not the trail that led there (the seeded link must not
   depend on history). Over popular artists the frontier cap is reached at distance 3–4, so the pool is drawn from the first 2,000 nodes by
