@@ -64,6 +64,10 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Separate daily/monthly AI budget for all anonymous callers together, so many buckets cannot spend the global cap in a day | Security review 2.3a (M1) | The global cap still holds; today everyone gets `global_cap_reached` once it is spent |
 | Keycloak: self-registration off, or e-mail verification plus a lower quota for new accounts, before user accounts open (Phase 3) | Security review 2.3a (M1) | `registrationAllowed: true` in the realm; only the admin role is used in Phase 2 |
 | Retention for `admin.ai_usage` (blank the bucket after two months) and an entry in the processing register (HMAC of IP = pseudonymous data) | Security review 2.3a | NFR-06 / AVG |
+| Own rate limit on `POST /me/export` (the ZIP is built in memory) | Security review 3.6 | NFR-05 |
+| Pseudonymise an administrator's name in `admin.audit` / `admin.credential` when they delete their account (now kept for accountability, processing register §4) | Security review 3.6 | NFR-06 |
+| Refuse sign-in (or show "account deleted") while an identity waits in the deletion queue, instead of the clean-up on resolve | Claude, slice 3.6 | NFR-06 / D-42 |
+| Usage bucket by issuer + subject once a second identity provider exists | Security review 3.6 | NFR-08 |
 | Concurrency limit on the narration endpoint (open SSE streams per bucket) | Security review 2.3a (M1, L2) | The 90 s call deadline and the rate limit bound it today |
 | NL→query eval scenarios (AI-06) once natural-language queries exist: accuracy against `contracts/query-schema.json` | Slice 2.4 | Narration evals only so far |
 | Detect invented facts beyond years (album titles, places) deterministically, e.g. capitalised phrases not in the bundle, report-only first | Slice 2.4 | Years only today |

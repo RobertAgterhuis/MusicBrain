@@ -1,8 +1,8 @@
 // Slice 3.5 journey: FR-096 — download a map as an Obsidian vault and check what is inside (names, frontmatter, note, wikilinks), the
 // reproducible variant byte for byte, and axe on the map page in en/nl. Needs the local Keycloak (skipped without it, D-34).
-import { inflateRawSync } from "node:zlib";
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+import { bytes, unzip } from "./zip";
 
 const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
 const port = Number(process.env.E2E_PORT ?? 3100);
@@ -25,33 +25,6 @@ async function signIn(page: Page, url: string) {
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
   await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
-}
-
-/** The entries of a ZIP (stored or deflated), read from its central directory: enough to check the vault without a dependency. */
-function unzip(zip: Buffer): Map<string, string> {
-  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  const count = zip.readUInt16LE(end + 10);
-  let at = zip.readUInt32LE(end + 16);
-  const files = new Map<string, string>();
-  for (let i = 0; i < count; i++) {
-    const method = zip.readUInt16LE(at + 10);
-    const size = zip.readUInt32LE(at + 20);
-    const nameLength = zip.readUInt16LE(at + 28);
-    const skip = nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
-    const name = zip.subarray(at + 46, at + 46 + nameLength).toString("utf8");
-    const local = zip.readUInt32LE(at + 42);
-    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const raw = zip.subarray(start, start + size);
-    files.set(name, (method === 8 ? inflateRawSync(raw) : raw).toString("utf8"));
-    at += 46 + skip;
-  }
-  return files;
-}
-
-async function bytes(download: Download): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of (await download.createReadStream())!) chunks.push(chunk as Buffer);
-  return Buffer.concat(chunks);
 }
 
 async function download(page: Page, reproducible: boolean): Promise<Download> {

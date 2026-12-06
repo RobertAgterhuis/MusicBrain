@@ -1,0 +1,59 @@
+# Processing register (AVG / GDPR art. 30)
+
+Sonstellation, local and invite-only while not public (D-36, D-20). Controller: the operator of the instance. This register covers what the
+code stores; it is reviewed at the hosting decision (D-20) and before any public launch. Requirement IDs: NFR-06, FR-090..FR-097, FR-110,
+FR-111. Last reviewed: 2026-12-06 (slice 3.6).
+
+## 1. Accounts and personal content (`personal` schema)
+
+| Item | Value |
+|---|---|
+| Purpose | Let a signed-in person keep their own journeys in the music map: maps, trails, notes, personal links, tags, favourites (FR-090..FR-095) |
+| Legal basis | Performance of the service the person asked for (art. 6(1)(b)) |
+| Data subjects | Invited users (D-36) |
+| Categories | Identity-provider issuer + subject (no name, no e-mail address: slice 3.1), creation time; content the person writes (map names and descriptions, notes with 50 versions of history, link labels, tags); browsing trail (artist, lens, year, time) |
+| Recipients | Nobody, except: a map's **read-only share link** shows that map, its artist notes and personal links between its artists to whoever has the link, until revoked (D-41) |
+| Storage | PostgreSQL, forced row-level security per owner; the API reaches the schema only as role `sonstellation_personal` (ADR 0004 amendment, slice 3.1) |
+| Retention | Until the person deletes it or their account. **Trails not kept as a map: 90 days after their last step** (D-38, daily job `TrailRetentionWorker`) |
+| Rights | **Access / portability:** "Download my data" on `/me/account` (`POST /api/v1/me/export`): a ZIP with every row of every personal table as JSON, the notes as Markdown and the person's AI usage. **Erasure:** "Delete my account" (`DELETE /api/v1/me`): every row of the person, in one statement through `ON DELETE CASCADE`, then sign-out. **Rectification:** the person edits their own content |
+
+## 2. Sign-in account (Keycloak)
+
+| Item | Value |
+|---|---|
+| Purpose | Authentication (ADR 0004) |
+| Categories | E-mail address as user name, password hash, sessions; Keycloak's own event logs |
+| Storage | Self-hosted Keycloak (D-03), its own database |
+| Retention | Until an administrator removes the user |
+| Erasure | **Manual step (D-42):** when a person deletes their account, the API records the issuer + subject in `admin.account_deletion` — it has no Keycloak admin rights. The admin screen lists these; the administrator removes the user in Keycloak (Users → search by id) and confirms. Confirming deletes any account the person started again in the meantime, makes their AI usage anonymous (§3) and removes the entry |
+
+## 3. AI usage ledger (`admin.ai_usage`)
+
+| Item | Value |
+|---|---|
+| Purpose | Enforce the monthly AI budget and per-user daily quotas (FR-110, D-07) |
+| Categories | Per call: a bucket (`user:<subject>` when signed in; an HMAC of the IP address, IPv6 per /64, when anonymous — pseudonymous data), model, tokens, cost, time |
+| Retention | Not yet limited (BACKLOG: blank the bucket after two months) |
+| Erasure | When the administrator confirms the account deletion (§2) the person's bucket is renamed `deleted`: the costs still count toward the monthly cap but no longer point at anyone. Until then the daily quota keeps counting, so deleting cannot reset it. Included in the data download |
+
+## 4. Admin audit (`admin.audit`)
+
+| Item | Value |
+|---|---|
+| Purpose | Accountability for admin changes (FR-110): who changed which setting or key, when, old → new (never secret values) |
+| Categories | The **administrator's** subject and display name (here and in `admin.credential.updated_by_*`); the display name may be the e-mail address |
+| Retention | Kept; an administrator's own account deletion does not remove their audit rows (legitimate interest, art. 6(1)(f), and art. 17(3)(b)/(e)). The entry for a handled account deletion names no user |
+
+## 5. Processors and transfers
+
+| Processor | What it receives | When |
+|---|---|---|
+| Anthropic (Claude API), or the OpenAI-compatible provider set on the admin screen (D-09) | Public catalogue facts of the route being narrated (D-13). **No personal content** until AI consent (FR-111, slice 3.8) adds an entry here | When someone asks for a narration |
+| Spotify | Only after the person connects Spotify for a playlist export (slice 3.9; entry added then) | — |
+
+A data processing agreement check for the AI provider is part of the hosting decision (D-20, ADR 0011).
+
+## 6. Not personal data
+
+The catalogue (MusicBrainz, Wikidata, Wikipedia, Discogs) and the narration cache `narration.narration_record` (keyed by route and prompt,
+holds no user). Telemetry (OpenTelemetry traces and logs) carries no user id or token; share tokens are redacted from spans (slice 3.2).

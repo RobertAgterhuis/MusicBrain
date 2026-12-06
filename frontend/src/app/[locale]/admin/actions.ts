@@ -135,3 +135,22 @@ export async function clearCredential(_previous: CredentialState, form: FormData
   if (response.status === 204) return { kind, status: "cleared" };
   return { kind, status: response.status === 401 ? "signedOut" : "error" };
 }
+
+export type DeletionState = { status: "idle" | "done" | "gone" | "signedOut" | "error" };
+
+/** NFR-06 / D-42: the admin confirms the deleted user's sign-in account is removed in Keycloak; the queue entry goes. */
+export async function resolveDeletion(_previous: DeletionState, form: FormData): Promise<DeletionState> {
+  const id = text(form, "id");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { status: "error" };
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const { response } = await (
+    await api(bearer)
+  ).DELETE("/api/v1/admin/account-deletions/{deletionId}", {
+    params: { path: { deletionId: id } },
+  });
+  revalidatePath("/[locale]/admin", "page");
+  if (response.status === 204) return { status: "done" };
+  if (response.status === 404) return { status: "gone" };
+  return { status: response.status === 401 ? "signedOut" : "error" };
+}

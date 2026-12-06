@@ -103,6 +103,18 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   — Claude's choice. The export is a plain form post (works without JavaScript); "leave out the export time" gives the same bytes for the
   same map. The API needs `Site__PublicUrl` outside Development. Golden files in `backend/tests/Sonstellation.Domain.Tests/Golden/obsidian`
   (`SONSTELLATION_UPDATE_GOLDEN=1` rewrites them).
+- **GDPR export and delete (slice 3.6, D-42):** the export is **generic**: it lists the tables of the `personal` schema from
+  `information_schema` and dumps each one under the owner's row-level security, so a table added later is in the download without code
+  (a Testcontainers test fails when any personal table is missing or has none of the test user's rows). The ZIP holds `README.md`,
+  `tables/{table}.json`, the notes as Markdown (`notes/{kind}--{id}.md`, latest version) and `ai-usage.json` — Claude's choice of layout.
+  Deleting is one `DELETE` of the account row; everything else cascades. It is idempotent and never creates an account. **Keycloak user
+  removal is manual (D-42, user's choice):** the API records issuer + subject in `admin.account_deletion` (it holds no Keycloak admin rights);
+  the admin screen lists them, the admin removes the user in Keycloak and confirms, and the audit entry names no user. The data goes first,
+  then the queue entry (both repeatable). Confirming also deletes an account the person started again in the meantime and only then renames
+  their AI usage bucket to `deleted`, so the costs keep counting toward the monthly cap and the daily quota cannot be reset by deleting
+  (security review; Claude chose this clean-up over refusing sign-in while queued). The README of the download warns that `map.json`
+  holds working share tokens. The admin audit keeps administrators' names for accountability. The web tier asks for a ticked confirmation box, deletes, then ends the session like sign-out and lands on `/goodbye`.
+  Processing register: `docs/privacy/processing-register.md`.
 - **Personal links, tags, favourites (slice 3.4):** a personal link joins **two artists** (rule `personal-link-v1`: label 1–60 characters,
   no control or invisible characters, at most 1,000 per user) and is **undirected** — the pair is stored in the canonical text order of the
   ids, so A–B and B–A are one link; it has **no map field**: it shows on every map that holds both artists (the brief's "optional map" is
@@ -124,7 +136,7 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   artist (e.g. the artist's top tracks); Spotify restricted several endpoints for new apps in 2024 — checked against the current docs in 3.9.
 - MusicBrainz external links give a Spotify artist id for enough artists to make playlists useful (coverage measured on the full dump in 3.9).
 - Obsidian opens the exported folder as a vault with resolved wikilinks and a graph view without plugins (checked by the user in 3.11).
-- Keycloak's admin REST API can delete a user from the API with a dedicated service account (decided in 3.6; otherwise a documented step).
+- ~~Keycloak's admin REST API can delete a user from the API~~ — not used: removal is a documented manual step (D-42, slice 3.6).
 
 ## Known limitations going in
 
@@ -137,3 +149,5 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
 - **Keycloak login pages** get basic en/nl texts, not the Sonstellation look (theming on the BACKLOG).
 - **Re-import imports notes only**; edits to frontmatter, relations or file names are reported as ignored.
 - Signed-in journeys are not tested in CI (D-34).
+- **After "delete my account" the Keycloak user stays until an administrator removes it (D-42)**; signing in again in that window starts a
+  new, empty account.

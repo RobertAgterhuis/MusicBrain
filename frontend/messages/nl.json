@@ -352,9 +352,23 @@
       "actions": {
         "setting_changed": "Instelling gewijzigd",
         "credential_set": "Sleutel ingesteld",
-        "credential_cleared": "Sleutel verwijderd"
+        "credential_cleared": "Sleutel verwijderd",
+        "account_deletion_handled": "Inlogaccount verwijderd"
       },
       "hidden": "waarde niet getoond"
+    },
+    "deletions": {
+      "title": "Verwijderde accounts om in Keycloak weg te halen",
+      "intro": "Deze mensen hebben hun account verwijderd: hun gegevens in Sonstellation zijn weg. Verwijder de gebruiker met dit id in Keycloak (Users → zoek op id) en bevestig het hier. Het wijzigingslog noemt hen niet.",
+      "none": "Niets te doen.",
+      "entry": "Verwijderd {when}",
+      "resolve": "Verwijderd in Keycloak",
+      "status": {
+        "done": "Gedaan.",
+        "gone": "Al afgehandeld.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat is niet gelukt. Probeer het opnieuw."
+      }
     }
   },
   "time": {
@@ -415,7 +429,29 @@
     "signedInAs": "Ingelogd als {name}",
     "admin": "Beheer",
     "signOut": "Uitloggen",
-    "myMaps": "Mijn kaarten"
+    "myMaps": "Mijn kaarten",
+    "myData": "Je gegevens",
+    "metaTitle": "Je gegevens en account · Sonstellation",
+    "title": "Je gegevens en account",
+    "signInFirst": "Log in om je gegevens te bekijken en te downloaden, of om je account te verwijderen.",
+    "since": "Je account bestaat sinds {date}.",
+    "keepsNoName": "Sonstellation bewaart geen naam of e-mailadres: alleen het kenmerk van de inlogdienst.",
+    "exportTitle": "Download je gegevens",
+    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik.",
+    "exportButton": "Mijn gegevens downloaden (.zip)",
+    "deleteTitle": "Verwijder je account",
+    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags en favorieten en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
+    "deleteOpen": "Mijn account verwijderen…",
+    "deleteConfirm": "Ik begrijp dat mijn kaarten, notities en al het andere dat ik hier bewaar definitief worden verwijderd.",
+    "deleteButton": "Ja, verwijder mijn account",
+    "outcome": {
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "unconfirmed": "Vink eerst het vakje aan om te bevestigen."
+    },
+    "goodbyeTitle": "Je account is verwijderd",
+    "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
+    "goodbyeHome": "Terug naar het begin"
   },
   "maps": {
     "metaTitle": "Mijn kaarten — Sonstellation",

@@ -12,3 +12,10 @@ export type ExportOutcome = "signedOut" | "notFound" | "failed";
 export function exportOutcome(value: string | undefined): ExportOutcome | null {
   return value === "signedOut" || value === "notFound" || value === "failed" ? value : null;
 }
+
+/** NFR-06: what the account page says after a download or deletion came back. */
+export type AccountOutcome = "signedOut" | "failed" | "unconfirmed";
+
+export function accountOutcome(value: string | undefined): AccountOutcome | null {
+  return value === "signedOut" || value === "failed" || value === "unconfirmed" ? value : null;
+}

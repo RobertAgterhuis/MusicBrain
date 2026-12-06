@@ -248,6 +248,9 @@ public enum AuditAction
     SettingChanged,
     CredentialSet,
     CredentialCleared,
+
+    /// <summary>NFR-06 / D-42: an administrator removed a deleted user's sign-in account in the identity provider; the user is not named.</summary>
+    AccountDeletionHandled,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -261,4 +264,7 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
 
     public static AuditEntry Credential(Guid id, DateTimeOffset at, Actor actor, CredentialKind kind, bool cleared) =>
         new(id, at, actor, cleared ? AuditAction.CredentialCleared : AuditAction.CredentialSet, kind.WireName(), null, null);
+
+    public static AuditEntry AccountDeletionHandled(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.AccountDeletionHandled, "identity-provider-account", null, null);
 }

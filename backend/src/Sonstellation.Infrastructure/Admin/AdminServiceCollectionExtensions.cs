@@ -23,6 +23,7 @@ public static class AdminServiceCollectionExtensions
             .UseSnakeCaseNamingConvention());
         services.AddScoped<IAdminStore, PostgresAdminStore>();
         services.AddScoped<ICredentialStore, DataProtectionCredentialStore>();
+        services.AddScoped<IAccountDeletionStore, PostgresAccountDeletionStore>();
 
         var dataProtection = services.AddDataProtection().SetApplicationName("Sonstellation");
         // The build-time OpenAPI generator starts the host without a database; it never protects anything.

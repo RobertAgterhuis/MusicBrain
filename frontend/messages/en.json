@@ -352,9 +352,23 @@
       "actions": {
         "setting_changed": "Setting changed",
         "credential_set": "Key set",
-        "credential_cleared": "Key removed"
+        "credential_cleared": "Key removed",
+        "account_deletion_handled": "Sign-in account removed"
       },
       "hidden": "value not shown"
+    },
+    "deletions": {
+      "title": "Deleted accounts to remove in Keycloak",
+      "intro": "These people deleted their account: their data in Sonstellation is gone. Remove the user with this id in Keycloak (Users → search by id), then confirm here. The change log does not name them.",
+      "none": "Nothing to do.",
+      "entry": "Deleted {when}",
+      "resolve": "Removed in Keycloak",
+      "status": {
+        "done": "Done.",
+        "gone": "Already handled.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      }
     }
   },
   "time": {
@@ -415,7 +429,29 @@
     "signedInAs": "Signed in as {name}",
     "admin": "Admin",
     "signOut": "Sign out",
-    "myMaps": "My maps"
+    "myMaps": "My maps",
+    "myData": "Your data",
+    "metaTitle": "Your data and account · Sonstellation",
+    "title": "Your data and account",
+    "signInFirst": "Sign in to see and download your data, or to delete your account.",
+    "since": "Your account exists since {date}.",
+    "keepsNoName": "Sonstellation keeps no name or e-mail address: only the sign-in service's identifier.",
+    "exportTitle": "Download your data",
+    "exportHint": "A ZIP with every row Sonstellation keeps for you (maps, trails, notes and their history, links, tags, favourites), your notes as Markdown and your AI usage.",
+    "exportButton": "Download my data (.zip)",
+    "deleteTitle": "Delete your account",
+    "deleteHint": "Removes your maps, trails, notes, links, tags and favourites at once and signs you out; shared links stop working. Your AI usage stays only as anonymous costs. An administrator then removes your sign-in.",
+    "deleteOpen": "Delete my account…",
+    "deleteConfirm": "I understand that my maps, notes and everything else I keep here are deleted for good.",
+    "deleteButton": "Yes, delete my account",
+    "outcome": {
+      "signedOut": "Your session ended. Sign in again and retry.",
+      "failed": "That did not work. Try again.",
+      "unconfirmed": "Tick the box to confirm first."
+    },
+    "goodbyeTitle": "Your account is deleted",
+    "goodbyeText": "Everything you kept in Sonstellation is gone and you are signed out. An administrator removes your sign-in shortly; if you sign in again before that, you start an empty account that is deleted with it.",
+    "goodbyeHome": "Back to the start"
   },
   "maps": {
     "metaTitle": "My maps — Sonstellation",

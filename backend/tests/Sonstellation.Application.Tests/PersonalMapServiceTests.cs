@@ -262,6 +262,8 @@ public sealed class PersonalMapServiceTests
 
     private sealed class Accounts : IPersonalAccountStore
     {
+        public Task<User?> FindAsync(OidcIdentity identity, CancellationToken cancellationToken) => Task.FromResult<User?>(null);
+
         public Task<User> EnsureAsync(OidcIdentity identity, Guid newId, DateTimeOffset now, CancellationToken cancellationToken) =>
             Task.FromResult(new User(new UserId(MyId), identity, now));
     }

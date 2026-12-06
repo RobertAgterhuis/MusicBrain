@@ -3,6 +3,8 @@
 # updates two users in the local realm `sonstellation`.
 #   E2E_ADMIN_USERNAME (default e2e-admin@example.invalid) with the realm role sonstellation-admin
 #   E2E_USER_USERNAME  (default e2e-user@example.invalid)  without any Sonstellation role
+#   E2E_LEAVER_USERNAME (default e2e-leaver@example.invalid) without a role, same password as the user; the NFR-06 journey deletes its
+#   Sonstellation account on every run (the Keycloak user stays, D-42), so no other journey may use it
 # The realm uses the e-mail address as user name (registrationEmailAsUsername). Passwords come from the environment (E2E_ADMIN_PASSWORD, E2E_USER_PASSWORD, KEYCLOAK_ADMIN_PASSWORD; load .env first) and are passed
 # to the container as environment variables, never as command-line arguments. Idempotent: run it as often as you like.
 set -euo pipefail
@@ -13,10 +15,11 @@ set -euo pipefail
 : "${E2E_USER_PASSWORD:?set E2E_USER_PASSWORD in .env}"
 export E2E_ADMIN_USERNAME="${E2E_ADMIN_USERNAME:-e2e-admin@example.invalid}"
 export E2E_USER_USERNAME="${E2E_USER_USERNAME:-e2e-user@example.invalid}"
+export E2E_LEAVER_USERNAME="${E2E_LEAVER_USERNAME:-e2e-leaver@example.invalid}"
 container="${KEYCLOAK_CONTAINER:-sonstellation-keycloak-1}"
 
 docker exec -i \
-  -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e E2E_ADMIN_USERNAME -e E2E_ADMIN_PASSWORD -e E2E_USER_USERNAME -e E2E_USER_PASSWORD \
+  -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e E2E_ADMIN_USERNAME -e E2E_ADMIN_PASSWORD -e E2E_USER_USERNAME -e E2E_USER_PASSWORD -e E2E_LEAVER_USERNAME \
   "$container" bash -s <<'INNER'
 set -euo pipefail
 kc=/opt/keycloak/bin/kcadm.sh
@@ -51,4 +54,5 @@ echo "updated realm: registration off, login pages en/nl"
 
 upsert "$E2E_ADMIN_USERNAME" "$E2E_ADMIN_PASSWORD" sonstellation-admin
 upsert "$E2E_USER_USERNAME" "$E2E_USER_PASSWORD" ""
+upsert "$E2E_LEAVER_USERNAME" "$E2E_USER_PASSWORD" ""
 INNER

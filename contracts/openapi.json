@@ -894,7 +894,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Delete your account and every row you own (NFR-06).",
+        "summary": "Delete your account and every row you own in one transaction (NFR-06); repeating it is harmless. Sign out afterwards.",
         "operationId": "deleteMyAccount",
         "responses": {
           "204": {
@@ -2532,7 +2532,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Export all your personal data (NFR-06).",
+        "summary": "Download all your personal data (NFR-06): every row you own in every personal table, your AI usage and your notes as Markdown.",
         "operationId": "exportMyData",
         "responses": {
           "200": {
@@ -3007,10 +3007,168 @@
           }
         }
       }
+    },
+    "/api/v1/admin/account-deletions": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Deleted users whose sign-in account is still to be removed in the identity provider, oldest first (NFR-06, D-42).",
+        "operationId": "listAccountDeletions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountDeletionDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/account-deletions/{deletionId}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Confirm the sign-in account is removed; the entry goes and the audit names no user (D-42).",
+        "operationId": "resolveAccountDeletion",
+        "parameters": [
+          {
+            "name": "deletionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccountDeletionDto": {
+        "required": [
+          "id",
+          "issuer",
+          "subject",
+          "deletedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "deletedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "NFR-06 / D-42: a deleted user to remove in the identity provider by hand (find them by issuer + subject: the Keycloak user id)."
+      },
       "AdminSettingsRequest": {
         "required": [
           "provider",

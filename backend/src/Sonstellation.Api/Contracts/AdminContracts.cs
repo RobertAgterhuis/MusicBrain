@@ -37,3 +37,6 @@ public sealed record CredentialRequest(string? Value);
 
 /// <summary>FR-110 audit: who, when, what, old → new. Credential rows never carry values.</summary>
 public sealed record AuditEntryDto(Guid Id, DateTimeOffset At, string Actor, string Action, string Target, string? OldValue, string? NewValue);
+
+/// <summary>NFR-06 / D-42: a deleted user to remove in the identity provider by hand (find them by issuer + subject: the Keycloak user id).</summary>
+public sealed record AccountDeletionDto(Guid Id, string Issuer, string Subject, DateTimeOffset DeletedAt);

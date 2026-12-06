@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.5 done; 3.6 GDPR export and delete next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.6 done; 3.7 NL questions next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -76,6 +76,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-39 | Vault re-import (FR-097) | **In Phase 3** (user, 2026-12-06), last feature slice | Claude recommended the BACKLOG |
 | D-40 | Phase 3 order | **Risk first** (as D-25) | |
 | D-41 | Sharing a map | **Read-only secret link**, revocable, no account needed to view | |
+| D-42 | Keycloak account after "delete my account" (NFR-06) | **Removed by hand by an admin** (user, 2026-12-06): the API gets no Keycloak admin rights; the admin screen lists deleted accounts (issuer + subject) to remove in Keycloak | Claude recommended this; `docs/privacy/processing-register.md` |
 
 ## Requirements added after the brief
 
@@ -425,3 +426,23 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 464, Application 229, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 %
       (one equivalent mutant ignored with its reason); oasdiff no breaking change; Vitest 240; Playwright + axe full suite 62 passed (three
       runs); no pending model changes.
+36. 2026-12-06 — **Slice 3.6 GDPR export and delete (NFR-06, D-42).**
+    - D-42 (user): the Keycloak user is removed **by hand** by an admin; the API has no Keycloak admin rights.
+    - Application `PersonalDataService`: export = ZIP (`README.md`, `tables/{table}.json` for **every** personal table read generically from
+      `information_schema` under the owner's RLS, `notes/{kind}--{id}.md`, `ai-usage.json`); delete = the account row (everything cascades),
+      then the queue entry `admin.account_deletion` (migration `AccountDeletionQueue`; local DB migrated). Repeatable, never creates an account.
+    - Admin: `GET/DELETE /admin/account-deletions` (audit `account_deletion_handled`, names no user). Resolving also deletes an account the
+      person started again meanwhile and only then renames their AI usage bucket to `deleted` (counts toward the cap, quota not resettable).
+    - API `POST /me/export` (no-store ZIP) and `DELETE /me` live (were 501). Web: `/[locale]/me/account` ("Your data" in the account menu;
+      download, delete with a required confirmation box), BFF routes `/api/me/export` and `/api/me/delete` (same origin, 4 KB cap, then the
+      RP-initiated sign-out now shared in `lib/auth/sign-out.ts`), `/[locale]/goodbye`, admin section "Deleted accounts to remove in
+      Keycloak"; en/nl. `docs/privacy/processing-register.md` added.
+    - e2e `data.spec.ts` uses its own Keycloak user `e2e-leaver@example.invalid` (password = `E2E_USER_PASSWORD`; added to
+      `provision-dev-users.sh`) because it deletes that account every run; the ZIP reader moved to `e2e/zip.ts`.
+    - Security review by a sub-agent: no High. Medium: a re-created account after deletion would survive, and deleting reset the daily AI
+      quota → fixed by the clean-up on resolve. Lows: data deleted before queueing with no cancellation after the first write; late usage
+      rows caught on resolve; the README warns about live share tokens; admin names in the audit kept and registered. Export rate limit,
+      admin pseudonymisation and a sign-in block while queued → BACKLOG.
+    - Verified: .NET Domain 464, Application 242, Architecture 10, Integration 310 (export holds every personal table; delete leaves no row
+      in any of them; resolve clean-up); coverage gate passed; Stryker 100 %; oasdiff no breaking change; Vitest 241; Playwright + axe full
+      suite 64 passed, 5 skipped (twice); no pending model changes for either context.

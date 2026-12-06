@@ -32,5 +32,17 @@ public sealed class PostgresPersonalAccountStore(PersonalSession session) : IPer
         }, cancellationToken);
     }
 
+    public Task<User?> FindAsync(OidcIdentity identity, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return session.AsIdentityAsync(identity, async (db, ct) =>
+        {
+            var rows = await db.Database.SqlQuery<AccountKey>($"""
+                SELECT id, created_at FROM personal.user_account WHERE issuer = {identity.Issuer} AND subject = {identity.Subject}
+                """).ToListAsync(ct).ConfigureAwait(false);
+            return rows.Count == 0 ? null : new User(new UserId(rows[0].Id), identity, rows[0].CreatedAt);
+        }, cancellationToken);
+    }
+
     private sealed record AccountKey(Guid Id, DateTimeOffset CreatedAt);
 }

@@ -21,6 +21,7 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<AiUsageRow> AiUsage => Set<AiUsageRow>();
     public DbSet<NarrationRecordRow> NarrationRecords => Set<NarrationRecordRow>();
+    public DbSet<AccountDeletionRow> AccountDeletions => Set<AccountDeletionRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,6 +70,17 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
             e.Property(x => x.CostEur).HasPrecision(12, 4);
             e.HasIndex(x => new { x.Bucket, x.Day, x.Kind }).HasDatabaseName("ix_ai_usage_bucket_day_kind");
             e.HasIndex(x => x.Month).HasDatabaseName("ix_ai_usage_month");
+        });
+
+        modelBuilder.Entity<AccountDeletionRow>(e =>
+        {
+            e.ToTable("account_deletion");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Issuer).HasMaxLength(255);
+            e.Property(x => x.Subject).HasMaxLength(255);
+            e.Property(x => x.UsageBucket).HasMaxLength(100);
+            e.HasIndex(x => new { x.Issuer, x.Subject }).IsUnique().HasDatabaseName("ux_account_deletion_identity");
         });
 
         modelBuilder.Entity<NarrationRecordRow>(e =>
@@ -174,4 +186,17 @@ internal sealed class AdminDbContextDesignFactory : IDesignTimeDbContextFactory<
     public AdminDbContext CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<AdminDbContext>()
         .UseNpgsql("Host=design-time-only", n => n.MigrationsHistoryTable(AdminDbContext.MigrationsHistoryTable, AdminDbContext.Schema))
         .UseSnakeCaseNamingConvention().Options);
+}
+
+/// <summary>NFR-06 / D-42: a deleted user whose sign-in account an administrator still removes by hand; the row goes when that is done.</summary>
+public sealed class AccountDeletionRow
+{
+    public Guid Id { get; set; }
+    public required string Issuer { get; set; }
+    public required string Subject { get; set; }
+
+    /// <summary>The user's AI usage bucket; renamed to <c>deleted</c> only on resolve, so the daily quota holds while the sign-in still works.</summary>
+    public required string UsageBucket { get; set; }
+
+    public DateTimeOffset DeletedAt { get; set; }
 }

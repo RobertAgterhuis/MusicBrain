@@ -57,6 +57,8 @@ public sealed class PersonalAccountServiceTests
 
     private sealed class Store : IPersonalAccountStore
     {
+        public Task<User?> FindAsync(OidcIdentity identity, CancellationToken cancellationToken) => Task.FromResult<User?>(null);
+
         public List<(OidcIdentity Identity, Guid NewId, DateTimeOffset Now)> Calls { get; } = [];
 
         public Task<User> EnsureAsync(OidcIdentity identity, Guid newId, DateTimeOffset now, CancellationToken cancellationToken)

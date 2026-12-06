@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Admin;
+using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Narration;
@@ -41,6 +42,10 @@ internal static class AdminEndpoints
             .WithSummary("Set a credential (write-only). An empty value keeps the stored one.");
         admin.MapDelete("/credentials/{kind}", ClearCredential).WithName("clearCredential").WithSummary("Remove a credential.");
         admin.MapGet("/audit", GetAudit).WithName("listAdminAudit").WithSummary("Audit trail of admin changes, newest first (FR-110).");
+        admin.MapGet("/account-deletions", ListAccountDeletions).WithName("listAccountDeletions")
+            .WithSummary("Deleted users whose sign-in account is still to be removed in the identity provider, oldest first (NFR-06, D-42).");
+        admin.MapDelete("/account-deletions/{deletionId:guid}", ResolveAccountDeletion).WithName("resolveAccountDeletion")
+            .WithSummary("Confirm the sign-in account is removed; the entry goes and the audit names no user (D-42).");
         return api;
     }
 
@@ -102,6 +107,12 @@ internal static class AdminEndpoints
             .Select(e => new AuditEntryDto(e.Id, e.At, e.Actor.Display, AuditActionName(e.Action), e.Target, e.OldValue, e.NewValue)).ToList());
     }
 
+    private static async Task<Ok<IReadOnlyList<AccountDeletionDto>>> ListAccountDeletions(PersonalDataService data, CancellationToken ct) =>
+        TypedResults.Ok<IReadOnlyList<AccountDeletionDto>>([.. (await data.PendingAsync(ct)).Select(d => new AccountDeletionDto(d.Id, d.Issuer, d.Subject, d.DeletedAt))]);
+
+    private static async Task<Results<NoContent, NotFound>> ResolveAccountDeletion(PersonalDataService data, Guid deletionId, CancellationToken ct) =>
+        await data.ResolveAsync(deletionId, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
+
     private static ProblemHttpResult UnknownKind(string kind) => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound,
         title: "Unknown credential kind.", detail: $"'{kind}' is not one of: {string.Join(", ", AdminWireNames.AllKinds.Select(k => k.WireName()))}.");
 
@@ -110,6 +121,7 @@ internal static class AdminEndpoints
         AuditAction.SettingChanged => "setting_changed",
         AuditAction.CredentialSet => "credential_set",
         AuditAction.CredentialCleared => "credential_cleared",
+        AuditAction.AccountDeletionHandled => "account_deletion_handled",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

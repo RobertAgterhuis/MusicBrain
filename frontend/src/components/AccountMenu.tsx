@@ -40,6 +40,13 @@ export function AccountMenu() {
       >
         {t("myMaps")}
       </a>
+      <a
+        href={`/${locale}/me/account`}
+        className="rounded-pill px-3 py-1 text-text-secondary hover:text-text-primary"
+        data-testid="account-data"
+      >
+        {t("myData")}
+      </a>
       {status.isAdmin ? (
         <a
           href={`/${locale}/admin`}

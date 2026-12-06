@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportOutcome, vaultFileName } from "@/lib/vault";
+import { accountOutcome, exportOutcome, vaultFileName } from "@/lib/vault";
 
 describe("vaultFileName (FR-096)", () => {
   it("keeps the API's slug name", () => {
@@ -32,5 +32,15 @@ describe("exportOutcome", () => {
     expect(exportOutcome("signedOut")).toBe("signedOut");
     expect(exportOutcome("done")).toBeNull();
     expect(exportOutcome(undefined)).toBeNull();
+  });
+});
+
+describe("accountOutcome (NFR-06)", () => {
+  it("knows the three messages and nothing else", () => {
+    expect(accountOutcome("signedOut")).toBe("signedOut");
+    expect(accountOutcome("failed")).toBe("failed");
+    expect(accountOutcome("unconfirmed")).toBe("unconfirmed");
+    expect(accountOutcome("<script>")).toBeNull();
+    expect(accountOutcome(undefined)).toBeNull();
   });
 });

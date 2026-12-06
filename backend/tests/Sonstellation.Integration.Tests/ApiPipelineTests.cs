@@ -31,8 +31,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     [Theory]
     [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
     [InlineData("GET", "/api/v1/me/notes", null, "FR-092")]
-    [InlineData("POST", "/api/v1/me/export", null, "NFR-06 export")]
-    [InlineData("DELETE", "/api/v1/me", null, "NFR-06 delete")]
     public async Task Later_phases_answer_501_with_the_requirement_and_phase(string method, string path, string? json, string requirement)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));

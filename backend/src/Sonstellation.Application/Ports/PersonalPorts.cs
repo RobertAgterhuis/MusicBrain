@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Personal;
 
@@ -14,6 +15,9 @@ public interface IPersonalAccountStore
     /// safe under concurrency: two first requests of the same person end with one account.
     /// </summary>
     Task<User> EnsureAsync(OidcIdentity identity, Guid newId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>The account of <paramref name="identity"/> without creating one (NFR-06: deleting must never create an account first).</summary>
+    Task<User?> FindAsync(OidcIdentity identity, CancellationToken cancellationToken);
 }
 
 /// <summary>A map as stored (FR-091): artists in the owner's order, a version for optimistic concurrency, the share token when shared (D-41).</summary>
@@ -148,4 +152,43 @@ public interface IPersonalMarkStore
     Task<IReadOnlyList<TagCount>> GetTagsAsync(UserId owner, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<Guid, ArtistMarks>> GetMarksAmongAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
+}
+
+/// <summary>NFR-06: one personal table as the owner's rows (a JSON array, rows in a fixed order), for the data export.</summary>
+public sealed record OwnedTable(string Name, string RowsJson);
+
+/// <summary>NFR-06: the owner's whole personal layer — every table of the personal schema, read under row-level security — and its deletion.</summary>
+public interface IPersonalDataStore
+{
+    /// <summary>Every table of the personal schema with the owner's rows, ordered by table name; a new table is included without code changes.</summary>
+    Task<IReadOnlyList<OwnedTable>> ExportAsync(UserId owner, CancellationToken cancellationToken);
+
+    /// <summary>Deletes the account and, by cascade, every row it owns in one transaction. False when there was no account (idempotent).</summary>
+    Task<bool> DeleteAccountAsync(UserId owner, CancellationToken cancellationToken);
+}
+
+/// <summary>NFR-06 / D-42: a deleted user whose sign-in account an administrator still has to remove in the identity provider.</summary>
+public sealed record PendingAccountDeletion(Guid Id, string Issuer, string Subject, DateTimeOffset DeletedAt);
+
+/// <summary>NFR-06 / D-42: the deletion queue for administrators and the pseudonymisation of a deleted user's AI usage.</summary>
+public interface IAccountDeletionStore
+{
+    /// <summary>Queues the identity (and its AI usage bucket) for removal in the identity provider; repeating is harmless.</summary>
+    Task RecordAsync(OidcIdentity identity, string usageBucket, Guid newId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>One queue entry, or null.</summary>
+    Task<PendingAccountDeletion?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Oldest first.</summary>
+    Task<IReadOnlyList<PendingAccountDeletion>> ListPendingAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// In one transaction: renames the entry's AI usage bucket to <c>deleted</c> (the costs still count against the monthly cap but no longer
+    /// name anyone; rows written after the account deletion are caught too), removes the entry and writes the audit row without the user's
+    /// identity. False when the entry was not there.
+    /// </summary>
+    Task<bool> ResolveAsync(Guid id, AuditEntry audit, CancellationToken cancellationToken);
+
+    /// <summary>The user's own AI usage rows as a JSON array (no other user's rows), for the data export.</summary>
+    Task<string> ExportUsageAsync(string usageBucket, CancellationToken cancellationToken);
 }

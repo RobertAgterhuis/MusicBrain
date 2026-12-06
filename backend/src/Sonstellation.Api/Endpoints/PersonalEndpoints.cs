@@ -64,9 +64,11 @@ internal static class PersonalEndpoints
         me.MapPost("/maps/{mapId:guid}/export/obsidian", ExportObsidian).WithName("exportObsidian")
             .WithSummary("Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
-        me.MapPost("/export", ExportMyData).WithName("exportMyData").WithSummary("Export all your personal data (NFR-06).")
+        me.MapPost("/export", ExportMyData).WithName("exportMyData")
+            .WithSummary("Download all your personal data (NFR-06): every row you own in every personal table, your AI usage and your notes as Markdown.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
-        me.MapDelete("", DeleteMyAccount).WithName("deleteMyAccount").WithSummary("Delete your account and every row you own (NFR-06).");
+        me.MapDelete("", DeleteMyAccount).WithName("deleteMyAccount")
+            .WithSummary("Delete your account and every row you own in one transaction (NFR-06); repeating it is harmless. Sign out afterwards.");
         return api;
     }
 
@@ -295,9 +297,20 @@ internal static class PersonalEndpoints
         return TypedResults.File(export.Content, "application/zip", export.FileName);
     }
 
-    private static ProblemHttpResult ExportMyData() => PhaseZero.NotYet("NFR-06 export", "Phase 3");
+    private static async Task<FileContentHttpResult> ExportMyData(
+        PersonalDataService data, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken ct)
+    {
+        var export = await data.ExportAsync(callers.For(user, context).Bucket, ct).ConfigureAwait(false);
+        context.Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.File(export.Content, "application/zip", export.FileName);
+    }
 
-    private static Results<NoContent, ProblemHttpResult> DeleteMyAccount() => PhaseZero.NotYet("NFR-06 delete", "Phase 3");
+    private static async Task<NoContent> DeleteMyAccount(
+        PersonalDataService data, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken ct)
+    {
+        await data.DeleteAsync(callers.For(user, context).Bucket, ct).ConfigureAwait(false);
+        return TypedResults.NoContent();
+    }
 }
 
 /// <summary>D-41: the rate-limit policy of the anonymous shared-map read (RateLimiting:SharedPermitPerMinutePerIp, default 60).</summary>
