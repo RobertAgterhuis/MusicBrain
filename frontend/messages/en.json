@@ -287,7 +287,8 @@
         "network": "The story stopped before it was finished."
       },
       "personal": "Includes your own notes — kept for you only"
-    }
+    },
+    "panelLabel": "The story of this route and its steps"
   },
   "admin": {
     "metaTitle": "Settings — Sonstellation",

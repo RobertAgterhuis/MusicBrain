@@ -6,22 +6,24 @@ import type { components } from "@sonstellation/api-client";
 
 type PathResponse = components["schemas"]["PathResponse"];
 
-export const PATH_LAYOUT_VERSION = "path-layout-v1";
-const SPAN = 2.4;
-const ZIGZAG = 0.4;
+export const PATH_LAYOUT_VERSION = "path-layout-v2";
+// v2 (D-47, design 04): narrower and lower, so the whole route stays clear of the title (top left) and inside the view left of the panel.
+const SPAN = 1.6;
+const ZIGZAG = 0.3;
+const BASELINE = -0.2;
 
 export function pathLayout(ids: readonly string[]): SkyLayout {
   const xyz = new Float32Array(ids.length * 3);
   ids.forEach((_, i) => {
     const t = ids.length === 1 ? 0.5 : i / (ids.length - 1);
     xyz[i * 3] = Math.round((t - 0.5) * SPAN * 1e4) / 1e4;
-    xyz[i * 3 + 1] = i === 0 || i === ids.length - 1 ? 0 : i % 2 === 1 ? ZIGZAG : -ZIGZAG;
+    xyz[i * 3 + 1] = BASELINE + (i === 0 || i === ids.length - 1 ? 0 : i % 2 === 1 ? ZIGZAG : -ZIGZAG);
     xyz[i * 3 + 2] = 0;
   });
   return { ids: [...ids], xyz, hash: `${PATH_LAYOUT_VERSION}:${fnv1a(ids.join("|")).toString(16)}` };
 }
 
-/** The route as a sky graph: the start is the centre (labelled on this page), every other artist a neighbour; every hop the golden trail. */
+/** The route as a sky graph: the start is the centre (labelled on this page), every other artist a neighbour; every hop the golden route (design 04). */
 export function toPathSkyGraph(path: PathResponse): SkyGraph {
   const nodes: SkyNode[] = path.nodes.map((n, i) => ({
     id: n.mbid.toLowerCase(),
@@ -40,7 +42,7 @@ export function toPathSkyGraph(path: PathResponse): SkyGraph {
       from: h.relation.from.toLowerCase(),
       to: h.relation.to.toLowerCase(),
       type: h.relation.type,
-      style: "trail",
+      style: "route",
       role: h.relation.role ?? null,
       period: h.relation.period,
       source: h.relation.source,

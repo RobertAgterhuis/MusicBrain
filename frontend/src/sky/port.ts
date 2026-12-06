@@ -7,7 +7,7 @@ export const SKY_TIERS: readonly SkyTier[] = ["full", "reduced", "flat", "static
 export type SkyNodeRole = "centre" | "previous" | "neighbour" | "cluster";
 
 /** Edge styles of FR-011 plus the golden "you came from here" trail (FR-010) and the user's own links (FR-093: aurora, dotted). */
-export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail" | "personal";
+export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail" | "personal" | "route";
 
 export interface SkyNode {
   id: string;

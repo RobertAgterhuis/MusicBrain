@@ -287,7 +287,8 @@
         "network": "Het verhaal stopte voordat het af was."
       },
       "personal": "Met je eigen notities — alleen voor jou bewaard"
-    }
+    },
+    "panelLabel": "Het verhaal van deze route en de stappen"
   },
   "admin": {
     "metaTitle": "Instellingen — Sonstellation",

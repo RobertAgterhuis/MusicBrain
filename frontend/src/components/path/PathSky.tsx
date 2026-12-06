@@ -8,7 +8,7 @@ import { pathLayout } from "@/sky/path-layout";
 import type { SkyGraph } from "@/sky/port";
 import { artistHref } from "@/state/url-state";
 
-export function PathSky({ graph, order, label }: { graph: SkyGraph; order: string[]; label: string }) {
+export function PathSky({ graph, order, label, panelInset }: { graph: SkyGraph; order: string[]; label: string; panelInset?: number }) {
   const layout = useMemo(() => pathLayout(order), [order]);
   return (
     <SkyHost
@@ -22,6 +22,7 @@ export function PathSky({ graph, order, label }: { graph: SkyGraph; order: strin
       travelHref={(id) => artistHref(id)}
       label={label}
       labelCentre
+      panelInset={panelInset}
     />
   );
 }

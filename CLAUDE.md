@@ -568,3 +568,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     the footer (need a new API read) — question for 4.0g. Filter panel on the artist page widened to 560 px.
     - e2e `landing.spec.ts`; URL and vault-import checks get 15 s under the full suite, and the vault upload waits for hydration.
     - Verified: Vitest 274; Playwright + axe 77 passed, 8 skipped, twice in a row; screenshot next to design 01.
+46. 2026-12-06 — **Slice 4.0c path page (D-47, design 04).** Pickers in the header; the route fills the screen under it; travel-via chips,
+    title and summary over the sky top left; a right-hand panel (same inset as the artist panel) holds the narration and the sourced steps
+    with notes; a step strip along the bottom. Renderer: edge style **`route`** (gold core line + a wide gold band + photons) and soft bands
+    under the centre's rays on the artist page (ribbons got a per-band tint/width; the aurora keeps its shimmer) — this closes the "thick
+    rays" BACKLOG item of 4.0a. **`path-layout-v2`**: narrower (span 1.6) and on a baseline at −0.2, so the route stays clear of the title.
+    Not done: the "other routes" card (the API only counts alternatives) and numbered badges in the sky (BACKLOG).
+    - Verified: Vitest 274; Playwright + axe 77 passed; screenshot next to design 04.
+

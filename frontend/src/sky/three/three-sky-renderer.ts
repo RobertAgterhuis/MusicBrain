@@ -37,6 +37,11 @@ const PICK_EDGE_PX = 6;
 const STARLIGHT = tokens.color.accent.starlight;
 /** FR-093: user-made content only (design system: aurora pink, dotted). */
 const AURORA = tokens.color.personal.aurora;
+/** Half-width of the soft band under the centre's rays and under a route (world units; the sky spans about ±1). */
+const RAY_WIDTH = 0.016;
+const ROUTE_WIDTH = 0.05;
+
+type Ribbon = { a: number[]; b: number[]; col: THREE.Color; tint?: number; width?: number };
 const SKY_950 = tokens.color.sky["950"];
 
 const easeOutExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
@@ -378,7 +383,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       bucket.p.push(...a, ...b);
       bucket.c.push(col.r, col.g, col.b, col.r, col.g, col.b);
     };
-    const ribbons: { a: number[]; b: number[]; col: THREE.Color }[] = [];
+    const ribbons: Ribbon[] = [];
     const factual: { a: number[]; b: number[] }[] = [];
 
     for (const edge of graph.edges) {
@@ -397,7 +402,11 @@ class ThreeSkyRenderer extends SkyRendererBase {
       switch (edge.style) {
         case "solid":
           push("solid", a, b, col);
-          if (touchesCentre) factual.push({ a, b });
+          if (touchesCentre) {
+            factual.push({ a, b });
+            // D-47, design 02: the centre's rays have body — a soft band under the line.
+            ribbons.push({ a, b, col: col.clone().multiplyScalar(0.55), tint: 0, width: RAY_WIDTH });
+          }
           break;
         case "branching": {
           // Solid stem that forks into two tines near the target: "grew out of" (design system §6).
@@ -406,7 +415,10 @@ class ThreeSkyRenderer extends SkyRendererBase {
           push("branch", a, fork, col);
           push("branch", fork, [b[0] - uy * off, b[1] + ux * off, b[2]], col);
           push("branch", fork, [b[0] + uy * off, b[1] - ux * off, b[2]], col);
-          if (touchesCentre) factual.push({ a, b });
+          if (touchesCentre) {
+            factual.push({ a, b });
+            ribbons.push({ a, b: fork, col: col.clone().multiplyScalar(0.4), tint: 0, width: RAY_WIDTH * 0.8 });
+          }
           break;
         }
         case "dashed":
@@ -437,6 +449,14 @@ class ThreeSkyRenderer extends SkyRendererBase {
         case "trail":
           push("trail", a, b, new THREE.Color(STARLIGHT));
           break;
+        case "route": {
+          // D-47, design 04: the route is a glowing golden band with a bright core and photons walking it.
+          const gold = new THREE.Color(STARLIGHT);
+          push("solid", a, b, gold);
+          ribbons.push({ a, b, col: gold.clone().multiplyScalar(2.4), tint: 0, width: ROUTE_WIDTH });
+          factual.push({ a, b });
+          break;
+        }
         case "personal":
           push("personal", a, b, new THREE.Color(AURORA));
           break;
@@ -501,16 +521,18 @@ class ThreeSkyRenderer extends SkyRendererBase {
   }
 
   /** similar_to as an aurora ribbon (FR-011): soft gaussian across, shimmering along — an opinion, never a hard line. */
-  private buildRibbons(ribbons: { a: number[]; b: number[]; col: THREE.Color }[]): void {
+  private buildRibbons(ribbons: Ribbon[]): void {
     const pos = new Float32Array(ribbons.length * 12);
     const uv = new Float32Array(ribbons.length * 8);
     const col = new Float32Array(ribbons.length * 12);
+    const tints = new Float32Array(ribbons.length * 4);
     const idx: number[] = [];
-    ribbons.forEach(({ a, b, col: c }, k) => {
+    ribbons.forEach(({ a, b, col: c, tint = 1, width = 0.03 }, k) => {
       const dx = b[0]! - a[0]!;
       const dy = b[1]! - a[1]!;
       const l = Math.hypot(dx, dy) || 1;
-      const w = 0.03;
+      const w = width;
+      tints.fill(tint, k * 4, k * 4 + 4);
       const nx = (-dy / l) * w;
       const ny = (dx / l) * w;
       pos.set(
@@ -526,6 +548,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("a_tint", new THREE.BufferAttribute(tints, 1));
     geo.setIndex(idx);
     this.ribbonMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -533,12 +556,14 @@ class ThreeSkyRenderer extends SkyRendererBase {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: { u_time: { value: 0 }, u_shimmer: { value: 1 }, u_fade: { value: 1 } },
-      vertexShader: /* glsl */ `attribute vec3 color; varying vec2 v_uv; varying vec3 v_color;
-        void main(){ v_uv = uv; v_color = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      vertexShader: /* glsl */ `attribute vec3 color; attribute float a_tint; varying vec2 v_uv; varying vec3 v_color; varying float v_tint;
+        void main(){ v_uv = uv; v_color = color; v_tint = a_tint; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      // a_tint 1: the aurora of "sounds like" (shimmers, drifts to cyan); 0: a ray or the route (steady, keeps its colour).
       fragmentShader: /* glsl */ `uniform float u_time; uniform float u_shimmer; uniform float u_fade; varying vec2 v_uv; varying vec3 v_color;
-        void main(){ float s = mix(1.0, 0.65 + 0.35 * sin(v_uv.x * 18.0 - u_time * 1.6), u_shimmer);
+        varying float v_tint;
+        void main(){ float s = mix(1.0, 0.65 + 0.35 * sin(v_uv.x * 18.0 - u_time * 1.6), u_shimmer * v_tint);
           float a = exp(-v_uv.y * v_uv.y * 3.0) * 0.26 * s * u_fade;
-          vec3 c = mix(v_color, vec3(0.36, 0.88, 0.9), v_uv.x * 0.5); gl_FragColor = vec4(c * a, a); }`,
+          vec3 c = mix(v_color, vec3(0.36, 0.88, 0.9), v_uv.x * 0.5 * v_tint); gl_FragColor = vec4(c * a, a); }`,
     });
     const mesh = new THREE.Mesh(geo, this.ribbonMat);
     mesh.renderOrder = 0;

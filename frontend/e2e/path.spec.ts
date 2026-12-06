@@ -20,7 +20,7 @@ test("the demo route runs from Bo Diddley to Queens of the Stone Age, step by st
   await expect(steps.last()).toContainText("Queens of the Stone Age");
   await expect(steps.first()).toContainText("MusicBrainz");
   await expect(page.getByTestId("route-summary")).toContainText("4 steps · 5 artists");
-  await expect(page.getByTestId("sky")).toHaveAttribute("data-layout-hash", /^path-layout-v1:/);
+  await expect(page.getByTestId("sky")).toHaveAttribute("data-layout-hash", /^path-layout-v2:/);
 });
 
 test("with Discogs credits on, the route is shorter and one step names Discogs as its source (D-27, FR-051)", async ({ page }) => {

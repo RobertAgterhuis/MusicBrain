@@ -51,15 +51,16 @@ describe("path url state", () => {
 describe("path layout", () => {
   const ids = [KINGS_X, TY, DOUG];
 
-  it("runs left to right in walking order with the ends on the axis", () => {
+  it("runs left to right in walking order with the ends on one baseline below the title (path-layout-v2)", () => {
     const layout = pathLayout(ids);
     expect(layout.ids).toEqual(ids);
     const x = [0, 1, 2].map((i) => layout.xyz[i * 3]!);
     expect(x[0]).toBeLessThan(x[1]!);
     expect(x[1]).toBeLessThan(x[2]!);
-    expect(layout.xyz[1]).toBe(0);
-    expect(layout.xyz[7]).toBe(0);
-    expect(layout.xyz[4]).not.toBe(0);
+    expect(layout.xyz[1]).toBeLessThan(0);
+    expect(layout.xyz[7]).toBe(layout.xyz[1]);
+    expect(layout.xyz[4]).not.toBe(layout.xyz[1]);
+    expect(Math.max(...x.map(Math.abs))).toBeCloseTo(0.8, 5);
   });
 
   it("is a pure function of the ids (NFR-02)", () => {
@@ -68,7 +69,7 @@ describe("path layout", () => {
     expect(Array.from(pathLayout(ids).xyz)).toEqual(Array.from(pathLayout(ids).xyz));
   });
 
-  it("draws the start as the centre, the others as neighbours and every hop as the trail", () => {
+  it("draws the start as the centre, the others as neighbours and every hop as the golden route (design 04)", () => {
     const node = (mbid: string, name: string) => ({
       mbid,
       name,
@@ -108,7 +109,7 @@ describe("path layout", () => {
     });
     expect(graph.centre).toBe(KINGS_X);
     expect(graph.nodes.map((n) => n.role)).toEqual(["centre", "neighbour", "neighbour"]);
-    expect(graph.edges.every((e) => e.style === "trail" && e.confidence === 1)).toBe(true);
+    expect(graph.edges.every((e) => e.style === "route" && e.confidence === 1)).toBe(true);
     expect(graph.nodes[1]!.prominence).toBe(0.5);
   });
 });
