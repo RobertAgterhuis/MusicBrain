@@ -34,8 +34,11 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource, CatalogD
         "((@families::text[] IS NULL OR COALESCE(a.primary_genre_family = ANY(@families), false)) AND (@countries::text[] IS NULL OR COALESCE(a.country_code = ANY(@countries), false)) "
         + "AND (@era_from::smallint IS NULL OR ((a.begin_year IS NULL OR a.begin_year <= @era_to::smallint) AND (a.end_year IS NULL OR a.end_year >= @era_from::smallint))))";
 
-    // Shared by the statements of one neighbourhood read; each statement is self-contained and they run in one snapshot.
-    private static readonly string NodesCte = $"""
+    // Slice 4.0l: the node set (rings, ranking, cap) is computed once. Round trip 1 returns the node ids, the clusters and the facets as arrays of
+    // one row from one statement (PostgreSQL materialises a CTE that is referenced more than once), plus the year range; round trip 2 reads the
+    // nodes' artists and the relations among them by id. Both run in one RepeatableRead snapshot, so they see the same catalogue. Each array
+    // keeps the order the earlier per-statement reads had (clusters by type; facets by dimension, count descending, value).
+    private static readonly string PlanSql = $"""
         WITH prio(type, p) AS (SELECT * FROM unnest(@types::text[], @prios::int[])),
         edges AS (
             SELECT CASE WHEN r.from_id = @center THEN r.to_id ELSE r.from_id END AS other, r.type, prio.p
@@ -63,30 +66,33 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource, CatalogD
             FROM ring2 r2 JOIN catalog.artist a ON a.mbid = r2.other
             WHERE r2.other <> @center AND r2.other NOT IN (SELECT other FROM kept1) AND {KeepsNeighbour}
         ),
-        nodes AS (SELECT @center AS mbid UNION SELECT other FROM kept1 UNION SELECT other FROM ranked2 WHERE rn <= @limit)
-        """;
-
-    private static readonly string NeighborhoodSql = $"""
-        {NodesCte}
-        SELECT {ArtistColumns} FROM nodes n JOIN catalog.artist a ON a.mbid = n.mbid ORDER BY a.mbid;
-        {NodesCte}
-        SELECT best_type, count(*) FROM ranked WHERE rn > @limit GROUP BY best_type ORDER BY best_type;
-        {NodesCte}
-        SELECT {RelationColumns}
-        FROM catalog.relation r JOIN prio ON prio.type = r.type
-        WHERE r.from_id IN (SELECT mbid FROM nodes) AND r.to_id IN (SELECT mbid FROM nodes) AND {NotInactive}
-        ORDER BY r.id;
+        nodes AS (SELECT @center AS mbid UNION SELECT other FROM kept1 UNION SELECT other FROM ranked2 WHERE rn <= @limit),
+        clusters AS (SELECT best_type, count(*) AS n FROM ranked WHERE rn > @limit GROUP BY best_type),
+        facets AS (
+            SELECT 'genre' AS dimension, a.primary_genre_family AS value, count(*) AS n FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+            WHERE a.primary_genre_family IS NOT NULL GROUP BY a.primary_genre_family
+            UNION ALL
+            SELECT 'country', a.country_code, count(*) FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
+            WHERE a.country_code IS NOT NULL GROUP BY a.country_code
+        )
+        SELECT (SELECT array_agg(mbid) FROM nodes),
+               (SELECT array_agg(best_type ORDER BY best_type) FROM clusters), (SELECT array_agg(n ORDER BY best_type) FROM clusters),
+               (SELECT array_agg(dimension ORDER BY dimension, n DESC, value) FROM facets),
+               (SELECT array_agg(value ORDER BY dimension, n DESC, value) FROM facets),
+               (SELECT array_agg(n ORDER BY dimension, n DESC, value) FROM facets);
         SELECT min(r.begin_year), max(GREATEST(r.begin_year, r.end_year)), bool_or(r.begin_year IS NOT NULL AND r.end_year IS NULL AND NOT r.ended)
         FROM catalog.relation r
         WHERE (r.from_id = @center OR r.to_id = @center) AND r.type = ANY(@types) AND (r.begin_year IS NOT NULL OR r.end_year IS NOT NULL);
-        {NodesCte}
-        SELECT 'genre', a.primary_genre_family, count(*) FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
-        WHERE a.primary_genre_family IS NOT NULL GROUP BY a.primary_genre_family
-        UNION ALL
-        SELECT 'country', a.country_code, count(*) FROM ring1 r1 JOIN catalog.artist a ON a.mbid = r1.other
-        WHERE a.country_code IS NOT NULL GROUP BY a.country_code
-        ORDER BY 1, 3 DESC, 2;
         """;
+
+    private static readonly string NodesSql = $"""
+        SELECT {ArtistColumns} FROM catalog.artist a WHERE a.mbid = ANY(@nodes) ORDER BY a.mbid;
+        SELECT {RelationColumns}
+        FROM catalog.relation r
+        WHERE r.from_id = ANY(@nodes) AND r.to_id = ANY(@nodes) AND r.type = ANY(@types) AND {NotInactive}
+        ORDER BY r.id;
+        """;
+
 
     /// <summary>Through <see cref="CatalogDataVersion"/> when registered (the API), so a request costs at most one version read; directly otherwise.</summary>
     public Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken) =>
@@ -115,7 +121,7 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource, CatalogD
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(NeighborhoodSql, connection, transaction);
+        await using var command = new NpgsqlCommand(PlanSql, connection, transaction);
         command.Parameters.Add(new NpgsqlParameter("center", NpgsqlDbType.Uuid) { Value = query.Center.Value });
         command.Parameters.Add(new NpgsqlParameter("types", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = types.Select(t => t.WireName()).ToArray() });
         command.Parameters.Add(new NpgsqlParameter("prios", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = types.Select(Lenses.CapPriority).ToArray() });
@@ -134,33 +140,47 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource, CatalogD
         command.Parameters.Add(new NpgsqlParameter("era_from", NpgsqlDbType.Smallint) { Value = filter.Era is { } e1 ? (short)e1.From : DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("era_to", NpgsqlDbType.Smallint) { Value = filter.Era is { } e2 ? (short)e2.To : DBNull.Value });
 
-        var nodes = new List<Artist>();
+        Guid[] nodeIds;
         var clusters = new List<NeighborhoodCluster>();
-        var edges = new List<Relation>();
         YearRange? years = null;
         var facets = new List<NeighborhoodFacet>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) nodes.Add(CatalogMapping.Artist(reader, 0));
-            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            nodeIds = reader.GetFieldValue<Guid[]>(0);
+            if (!reader.IsDBNull(1))
             {
-                clusters.Add(new NeighborhoodCluster(RelationTypeOf(reader.GetString(0)), (int)reader.GetInt64(1)));
+                var clusterTypes = reader.GetFieldValue<string[]>(1);
+                var clusterCounts = reader.GetFieldValue<long[]>(2);
+                for (var i = 0; i < clusterTypes.Length; i++) clusters.Add(new NeighborhoodCluster(RelationTypeOf(clusterTypes[i]), (int)clusterCounts[i]));
             }
 
-            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) edges.Add(CatalogMapping.Relation(reader, 0));
+            if (!reader.IsDBNull(3))
+            {
+                var dimensions = reader.GetFieldValue<string[]>(3);
+                var values = reader.GetFieldValue<string[]>(4);
+                var counts = reader.GetFieldValue<long[]>(5);
+                for (var i = 0; i < dimensions.Length; i++) facets.Add(new NeighborhoodFacet(dimensions[i], values[i], (int)counts[i]));
+            }
+
             await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
             if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && !reader.IsDBNull(0))
             {
                 years = new YearRange(reader.GetInt16(0), reader.GetInt16(1), !reader.IsDBNull(2) && reader.GetBoolean(2));
             }
+        }
 
+        var nodes = new List<Artist>();
+        var edges = new List<Relation>();
+        await using (var read = new NpgsqlCommand(NodesSql, connection, transaction))
+        {
+            read.Parameters.Add(new NpgsqlParameter("nodes", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = nodeIds });
+            read.Parameters.Add(new NpgsqlParameter("types", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = types.Select(t => t.WireName()).ToArray() });
+            read.Parameters.Add(new NpgsqlParameter("at", NpgsqlDbType.Smallint) { Value = query.At is { } year ? (short)year : DBNull.Value });
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) nodes.Add(CatalogMapping.Artist(reader, 0));
             await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                facets.Add(new NeighborhoodFacet(reader.GetString(0), reader.GetString(1), (int)reader.GetInt64(2)));
-            }
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) edges.Add(CatalogMapping.Relation(reader, 0));
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
