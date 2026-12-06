@@ -4,6 +4,7 @@ using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Common;
+using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Api.Endpoints;
 
@@ -51,7 +52,15 @@ internal static class PersonalEndpoints
         me.MapPut("/maps/{mapId:guid}/share", ShareMap).WithName("shareMap").WithSummary("Turn on the map's read-only share link (D-41); sharing again keeps the same link.");
         me.MapDelete("/maps/{mapId:guid}/share", RevokeShare).WithName("revokeMapShare").WithSummary("Revoke the share link at once (D-41).");
         me.MapGet("/notes", ListNotes).WithName("listNotes").WithSummary("Your notes (FR-092).");
-        me.MapGet("/links", ListLinks).WithName("listPersonalLinks").WithSummary("Your personal links (FR-093).");
+        me.MapGet("/links", ListLinks).WithName("listPersonalLinks").WithSummary("Your personal links that touch an artist, with the other artist (FR-093).");
+        me.MapPost("/links", CreateLink).WithName("createPersonalLink")
+            .WithSummary("Link two artists with your own label (FR-093, personal-link-v1); an existing link between them answers 409.");
+        me.MapPut("/links/{linkId:guid}", UpdateLink).WithName("updatePersonalLink").WithSummary("Change a personal link's label (FR-093).");
+        me.MapDelete("/links/{linkId:guid}", DeleteLink).WithName("deletePersonalLink").WithSummary("Delete a personal link (FR-093).");
+        me.MapGet("/artists/{mbid:guid}/marks", GetMarks).WithName("getArtistMarks").WithSummary("Your favourite flag and tags on an artist (FR-094).");
+        me.MapPut("/artists/{mbid:guid}/marks", SetMarks).WithName("setArtistMarks")
+            .WithSummary("Replace your favourite flag and tags on an artist (FR-094, tag-v1); tags left without artists are removed.");
+        me.MapGet("/tags", ListTags).WithName("listTags").WithSummary("Your tags with the number of artists carrying each (FR-094).");
         me.MapPost("/maps/{mapId:guid}/export/obsidian", ExportObsidian).WithName("exportObsidian")
             .WithSummary("Export a map as an Obsidian vault ZIP (FR-096): deterministic file names and content.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
@@ -140,7 +149,7 @@ internal static class PersonalEndpoints
         if (await maps.GetSharedMapAsync(token, ct) is not { } view) return TypedResults.NotFound();
         return TypedResults.Ok(new SharedMapResponse(view.Map.Name, view.Map.Description, view.Map.UpdatedAt,
             [.. view.Artists.Select(CatalogMappers.Summary)], [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete,
-            view.DataVersion.Value, Notes(view)));
+            view.DataVersion.Value, Notes(view), [.. view.PersonalLinks.Select(l => new SharedPersonalLinkDto(l.Low, l.High, l.Label))]));
     }
 
     private static readonly Dictionary<string, EntityKind> NoteKinds = new(StringComparer.Ordinal)
@@ -201,7 +210,11 @@ internal static class PersonalEndpoints
     private static MapResponse ToResponse(MapView view) => new(
         view.Map.Id, view.Map.Name, view.Map.Description, view.Map.Version, view.Map.ShareToken is null ? "private" : "shared_link",
         view.Map.ShareToken, view.Map.CreatedAt, view.Map.UpdatedAt, [.. view.Artists.Select(CatalogMappers.Summary)],
-        [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete, view.DataVersion.Value, Notes(view));
+        [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete, view.DataVersion.Value, Notes(view),
+        [.. view.PersonalLinks.Select(l => new PersonalLinkDto(l.Id, l.Low, l.High, l.Label))],
+        [.. view.Artists.Select(a => a.Id.Value).Where(id => view.Marks.TryGetValue(id, out var m) && m.Favourite)],
+        [.. view.Artists.Where(a => view.Marks.TryGetValue(a.Id.Value, out var m) && m.Tags.Count > 0)
+            .Select(a => new ArtistTagsDto(a.Id.Value, view.Marks[a.Id.Value].Tags))]);
 
     private static Results<Created<MapCreatedResponse>, ValidationProblem, NotFound> Created(MapChange change) => change switch
     {
@@ -215,7 +228,59 @@ internal static class PersonalEndpoints
 
     private static Results<Ok<IReadOnlyList<NoteDto>>, ProblemHttpResult> ListNotes() => PhaseZero.NotYet("FR-092", "Phase 3");
 
-    private static Results<Ok<IReadOnlyList<PersonalLinkDto>>, ProblemHttpResult> ListLinks() => PhaseZero.NotYet("FR-093", "Phase 3");
+    private static async Task<Results<Ok<IReadOnlyList<ArtistPersonalLinkDto>>, ValidationProblem>> ListLinks(
+        PersonalMarkService marks, Guid? artist, CancellationToken ct)
+    {
+        if (artist is not { } a) return PhaseZero.Invalid("artist", "The artist is required.");
+        var links = await marks.LinksAsync(a, ct) ?? [];
+        return TypedResults.Ok<IReadOnlyList<ArtistPersonalLinkDto>>([.. links.Select(l => new ArtistPersonalLinkDto(l.Id, CatalogMappers.Summary(l.Other), l.Label))]);
+    }
+
+    private static async Task<Results<Created<PersonalLinkCreatedResponse>, ValidationProblem, NotFound, ProblemHttpResult>> CreateLink(
+        PersonalMarkService marks, PersonalLinkRequest request, CancellationToken ct) =>
+        await marks.CreateLinkAsync(request.From, request.To, request.Label, ct) switch
+        {
+            MarkChange.Done { Id: { } id } => TypedResults.Created($"/api/v1/me/links/{id}", new PersonalLinkCreatedResponse(id)),
+            MarkChange.Invalid invalid => Invalid(invalid.Errors),
+            MarkChange.Duplicate => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "You already linked these artists.",
+                detail: "Change the label of the existing link instead."),
+            MarkChange.LimitReached => PhaseZero.Invalid("to", $"At most {PersonalLinkRules.MaxPerUser} personal links."),
+            _ => TypedResults.NotFound(),
+        };
+
+    private static async Task<Results<NoContent, ValidationProblem, NotFound>> UpdateLink(
+        PersonalMarkService marks, Guid linkId, PersonalLinkLabelRequest request, CancellationToken ct) =>
+        await marks.UpdateLinkAsync(linkId, request.Label, ct) switch
+        {
+            MarkChange.Done => TypedResults.NoContent(),
+            MarkChange.Invalid invalid => Invalid(invalid.Errors),
+            _ => TypedResults.NotFound(),
+        };
+
+    private static async Task<Results<NoContent, NotFound>> DeleteLink(PersonalMarkService marks, Guid linkId, CancellationToken ct) =>
+        await marks.DeleteLinkAsync(linkId, ct) is MarkChange.Done ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<ArtistMarksDto>, NotFound>> GetMarks(PersonalMarkService marks, Guid mbid, CancellationToken ct) =>
+        await marks.MarksAsync(mbid, ct) is { } m ? TypedResults.Ok(new ArtistMarksDto(m.Favourite, [.. m.Tags])) : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<ArtistMarksDto>, ValidationProblem, NotFound>> SetMarks(
+        PersonalMarkService marks, Guid mbid, ArtistMarksDto request, CancellationToken ct)
+    {
+        var change = await marks.SetMarksAsync(mbid, request.Favourite, request.Tags, ct);
+        return change switch
+        {
+            MarkChange.Done when await marks.MarksAsync(mbid, ct) is { } m => TypedResults.Ok(new ArtistMarksDto(m.Favourite, [.. m.Tags])),
+            MarkChange.Invalid invalid => Invalid(invalid.Errors),
+            MarkChange.LimitReached => PhaseZero.Invalid("tags", $"At most {TagRules.MaxPerUser} tags, {TagRules.MaxTaggedArtists} tagged artists and {TagRules.MaxFavourites} favourites."),
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static async Task<Ok<IReadOnlyList<TagCountDto>>> ListTags(PersonalMarkService marks, CancellationToken ct) =>
+        TypedResults.Ok<IReadOnlyList<TagCountDto>>([.. (await marks.TagsAsync(ct)).Select(t => new TagCountDto(t.Name, t.Count))]);
+
+    private static ValidationProblem Invalid(IReadOnlyList<(string Field, string Message)> errors) => TypedResults.ValidationProblem(
+        errors.GroupBy(e => e.Field).ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray()));
 
     private static ProblemHttpResult ExportObsidian(Guid mapId)
     {

@@ -21,6 +21,10 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
     public DbSet<MapNodeRow> MapNodes => Set<MapNodeRow>();
     public DbSet<NoteRow> Notes => Set<NoteRow>();
     public DbSet<NoteVersionRow> NoteVersions => Set<NoteVersionRow>();
+    public DbSet<PersonalLinkRow> PersonalLinks => Set<PersonalLinkRow>();
+    public DbSet<TagRow> Tags => Set<TagRow>();
+    public DbSet<ArtistTagRow> ArtistTags => Set<ArtistTagRow>();
+    public DbSet<FavouriteRow> Favourites => Set<FavouriteRow>();
 
     /// <summary>True while <see cref="PersonalSession"/> runs a unit of work; <see cref="PersonalSessionGuard"/> refuses commands otherwise.</summary>
     internal bool InSession { get; set; }
@@ -110,6 +114,45 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
             e.Property(x => x.Body).HasMaxLength(Domain.Personal.NoteRules.MaxBody);
             e.HasOne<NoteRow>().WithMany().HasForeignKey(x => new { x.NoteId, x.OwnerId }).HasPrincipalKey(n => new { n.Id, n.OwnerId })
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PersonalLinkRow>(e =>
+        {
+            e.ToTable("personal_link");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Label).HasMaxLength(Domain.Personal.PersonalLinkRules.MaxLabel);
+            e.HasIndex(x => new { x.OwnerId, x.ArtistLow, x.ArtistHigh }).IsUnique().HasDatabaseName("ux_personal_link_pair");
+            e.HasIndex(x => new { x.OwnerId, x.ArtistHigh }).HasDatabaseName("ix_personal_link_owner_high");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TagRow>(e =>
+        {
+            e.ToTable("tag");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasAlternateKey(x => new { x.Id, x.OwnerId }).HasName("ak_tag_id_owner");
+            e.Property(x => x.Name).HasMaxLength(Domain.Personal.TagRules.MaxName);
+            e.Property(x => x.Key).HasMaxLength(Domain.Personal.TagRules.MaxName);
+            e.HasIndex(x => new { x.OwnerId, x.Key }).IsUnique().HasDatabaseName("ux_tag_owner_key");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ArtistTagRow>(e =>
+        {
+            e.ToTable("artist_tag");
+            e.HasKey(x => new { x.TagId, x.ArtistId });
+            e.HasIndex(x => new { x.OwnerId, x.ArtistId }).HasDatabaseName("ix_artist_tag_owner_artist");
+            e.HasOne<TagRow>().WithMany().HasForeignKey(x => new { x.TagId, x.OwnerId }).HasPrincipalKey(t => new { t.Id, t.OwnerId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FavouriteRow>(e =>
+        {
+            e.ToTable("favourite");
+            e.HasKey(x => new { x.OwnerId, x.ArtistId });
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -208,4 +251,39 @@ public sealed class NoteVersionRow
     public Guid OwnerId { get; set; }
     public required string Body { get; set; }
     public DateTimeOffset ChangedAt { get; set; }
+}
+
+/// <summary>FR-093: a personal link (personal-link-v1) — its own table in <c>personal</c>, never in <c>catalog</c>.</summary>
+public sealed class PersonalLinkRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public Guid ArtistLow { get; set; }
+    public Guid ArtistHigh { get; set; }
+    public string Label { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>FR-094: an owner's tag (tag-v1); <see cref="Key"/> is the case-insensitive identity.</summary>
+public sealed class TagRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public string Name { get; set; } = "";
+    public string Key { get; set; } = "";
+}
+
+public sealed class ArtistTagRow
+{
+    public Guid TagId { get; set; }
+    public Guid ArtistId { get; set; }
+    public Guid OwnerId { get; set; }
+}
+
+public sealed class FavouriteRow
+{
+    public Guid OwnerId { get; set; }
+    public Guid ArtistId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

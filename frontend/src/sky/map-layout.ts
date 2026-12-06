@@ -3,6 +3,7 @@
 import type { SkyGraph, SkyLayout, SkyNode } from "./port";
 import { edgeStyle } from "./graph-model";
 import { fnv1a } from "./prng";
+import { personalEdges, type PersonalLinkEnds } from "@/lib/personal-edges";
 import type { components } from "@sonstellation/api-client";
 
 type ArtistSummary = components["schemas"]["ArtistSummaryDto"];
@@ -26,7 +27,12 @@ export function mapLayout(ids: readonly string[]): SkyLayout {
 }
 
 /** The map as a sky graph: the first artist is the centre, every relation among the map's artists an edge in its usual style. */
-export function toMapSkyGraph(artists: readonly ArtistSummary[], relations: readonly Relation[]): SkyGraph {
+/** FR-091 + FR-093: the map's artists in map order, the sourced relations among them and the owner's own links (dotted, aurora). */
+export function toMapSkyGraph(
+  artists: readonly ArtistSummary[],
+  relations: readonly Relation[],
+  personalLinks: readonly PersonalLinkEnds[] = [],
+): SkyGraph {
   const nodes: SkyNode[] = artists.map((a, i) => ({
     id: a.mbid.toLowerCase(),
     label: a.name,
@@ -54,6 +60,7 @@ export function toMapSkyGraph(artists: readonly ArtistSummary[], relations: read
         license: r.license,
         confidence: Number(r.confidence),
         derived: r.derived,
-      })),
+      }))
+      .concat(personalEdges(personalLinks, on)),
   };
 }

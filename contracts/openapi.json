@@ -1968,8 +1968,18 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Your personal links (FR-093).",
+        "summary": "Your personal links that touch an artist, with the other artist (FR-093).",
         "operationId": "listPersonalLinks",
+        "parameters": [
+          {
+            "name": "artist",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1978,7 +1988,425 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PersonalLinkDto"
+                    "$ref": "#/components/schemas/ArtistPersonalLinkDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Link two artists with your own label (FR-093, personal-link-v1); an existing link between them answers 409.",
+        "operationId": "createPersonalLink",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalLinkCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/links/{linkId}": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Change a personal link's label (FR-093).",
+        "operationId": "updatePersonalLink",
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalLinkLabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Delete a personal link (FR-093).",
+        "operationId": "deletePersonalLink",
+        "parameters": [
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/artists/{mbid}/marks": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your favourite flag and tags on an artist (FR-094).",
+        "operationId": "getArtistMarks",
+        "parameters": [
+          {
+            "name": "mbid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistMarksDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Replace your favourite flag and tags on an artist (FR-094, tag-v1); tags left without artists are removed.",
+        "operationId": "setArtistMarks",
+        "parameters": [
+          {
+            "name": "mbid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtistMarksDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistMarksDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/tags": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your tags with the number of artists carrying each (FR-094).",
+        "operationId": "listTags",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagCountDto"
                   }
                 }
               }
@@ -2772,6 +3200,49 @@
         },
         "description": "FR-003 / FR-040: everything the artist page and the side panel need."
       },
+      "ArtistMarksDto": {
+        "required": [
+          "favourite",
+          "tags"
+        ],
+        "type": "object",
+        "properties": {
+          "favourite": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-094: your favourite flag and tags on an artist (the request replaces both; tags without artists are removed)."
+      },
+      "ArtistPersonalLinkDto": {
+        "required": [
+          "id",
+          "other",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "other": {
+            "$ref": "#/components/schemas/ArtistSummaryDto"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "description": "FR-093: a personal link as the artist page lists it, with the other artist."
+      },
       "ArtistSummaryDto": {
         "required": [
           "mbid",
@@ -2825,6 +3296,26 @@
             "format": "double"
           }
         }
+      },
+      "ArtistTagsDto": {
+        "required": [
+          "artist",
+          "names"
+        ],
+        "type": "object",
+        "properties": {
+          "artist": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "FR-094: the owner's tags on one artist of the map."
       },
       "AttributionDto": {
         "required": [
@@ -3237,7 +3728,10 @@
           "relations",
           "relationsComplete",
           "dataVersion",
-          "notes"
+          "notes",
+          "personalLinks",
+          "favourites",
+          "tags"
         ],
         "type": "object",
         "properties": {
@@ -3301,6 +3795,25 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MapNoteDto"
+            }
+          },
+          "personalLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalLinkDto"
+            }
+          },
+          "favourites": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistTagsDto"
             }
           }
         },
@@ -3715,13 +4228,25 @@
         },
         "description": "A partial date as text: \"1979\", \"1979-06\" or \"1979-06-21\"."
       },
+      "PersonalLinkCreatedResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "FR-093: the id of a new personal link."
+      },
       "PersonalLinkDto": {
         "required": [
           "id",
           "from",
           "to",
-          "label",
-          "mapId"
+          "label"
         ],
         "type": "object",
         "properties": {
@@ -3739,15 +4264,49 @@
           },
           "label": {
             "type": "string"
-          },
-          "mapId": {
+          }
+        },
+        "description": "FR-093: the owner's own link between two artists (undirected, personal-link-v1) — never a catalogue relation."
+      },
+      "PersonalLinkLabelRequest": {
+        "required": [
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
             "type": [
               "null",
               "string"
-            ],
-            "format": "uuid"
+            ]
           }
-        }
+        },
+        "description": "FR-093: change a link's label."
+      },
+      "PersonalLinkRequest": {
+        "required": [
+          "from",
+          "to",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-093: create a link between two artists with your own label (1–60 characters)."
       },
       "ProblemDetails": {
         "type": "object",
@@ -4044,7 +4603,8 @@
           "relations",
           "relationsComplete",
           "dataVersion",
-          "notes"
+          "notes",
+          "personalLinks"
         ],
         "type": "object",
         "properties": {
@@ -4084,9 +4644,37 @@
             "items": {
               "$ref": "#/components/schemas/MapNoteDto"
             }
+          },
+          "personalLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedPersonalLinkDto"
+            }
           }
         },
         "description": "D-41: a shared map as anyone with the link sees it: read-only, nothing about the owner."
+      },
+      "SharedPersonalLinkDto": {
+        "required": [
+          "from",
+          "to",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "description": "FR-093 / D-41: a personal link on a shared map, as anyone with the link sees it."
       },
       "SurpriseResponse": {
         "required": [
@@ -4151,6 +4739,27 @@
           }
         },
         "description": "FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded."
+      },
+      "TagCountDto": {
+        "required": [
+          "name",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "FR-094: one of your tags and how many artists carry it."
       },
       "TextDto": {
         "required": [

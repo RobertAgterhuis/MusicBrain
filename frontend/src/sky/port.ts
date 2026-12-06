@@ -6,8 +6,8 @@ export const SKY_TIERS: readonly SkyTier[] = ["full", "reduced", "flat", "static
 
 export type SkyNodeRole = "centre" | "previous" | "neighbour" | "cluster";
 
-/** Edge styles of FR-011 plus the golden "you came from here" trail (FR-010). */
-export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail";
+/** Edge styles of FR-011 plus the golden "you came from here" trail (FR-010) and the user's own links (FR-093: aurora, dotted). */
+export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail" | "personal";
 
 export interface SkyNode {
   id: string;
@@ -33,6 +33,8 @@ export interface SkyEdge {
   license: string;
   confidence: number;
   derived: boolean;
+  /** FR-093: a personal link (type "personal", `role` holds the owner's label) — never a sourced relation. */
+  personal?: boolean;
   /** FR-030: kept under the time slider although its dates cannot prove the year (time-filter-v1): drawn dimmed. */
   dateUnknown?: boolean;
 }

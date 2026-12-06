@@ -33,15 +33,42 @@ public sealed record MapCreatedResponse(Guid Id);
 public sealed record MapResponse(
     Guid Id, string Name, string? Description, int Version, string Visibility, string? ShareToken, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
     IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations, bool RelationsComplete, string DataVersion,
-    IReadOnlyList<MapNoteDto> Notes);
+    IReadOnlyList<MapNoteDto> Notes, IReadOnlyList<PersonalLinkDto> PersonalLinks, IReadOnlyList<Guid> Favourites, IReadOnlyList<ArtistTagsDto> Tags);
 
 /// <summary>D-41: a shared map as anyone with the link sees it: read-only, nothing about the owner.</summary>
 public sealed record SharedMapResponse(
     string Name, string? Description, DateTimeOffset UpdatedAt, IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations,
-    bool RelationsComplete, string DataVersion, IReadOnlyList<MapNoteDto> Notes);
+    bool RelationsComplete, string DataVersion, IReadOnlyList<MapNoteDto> Notes, IReadOnlyList<SharedPersonalLinkDto> PersonalLinks);
 
 /// <summary>FR-092: the map owner's note on one of the map's artists (Markdown as written; render it sanitised).</summary>
 public sealed record MapNoteDto(Guid Artist, string Body);
+
+/// <summary>FR-093: the owner's own link between two artists (undirected, personal-link-v1) — never a catalogue relation.</summary>
+public sealed record PersonalLinkDto(Guid Id, Guid From, Guid To, string Label);
+
+/// <summary>FR-093 / D-41: a personal link on a shared map, as anyone with the link sees it.</summary>
+public sealed record SharedPersonalLinkDto(Guid From, Guid To, string Label);
+
+/// <summary>FR-094: the owner's tags on one artist of the map.</summary>
+public sealed record ArtistTagsDto(Guid Artist, IReadOnlyList<string> Names);
+
+/// <summary>FR-093: a personal link as the artist page lists it, with the other artist.</summary>
+public sealed record ArtistPersonalLinkDto(Guid Id, ArtistSummaryDto Other, string Label);
+
+/// <summary>FR-093: create a link between two artists with your own label (1–60 characters).</summary>
+public sealed record PersonalLinkRequest(Guid From, Guid To, string? Label);
+
+/// <summary>FR-093: the id of a new personal link.</summary>
+public sealed record PersonalLinkCreatedResponse(Guid Id);
+
+/// <summary>FR-093: change a link's label.</summary>
+public sealed record PersonalLinkLabelRequest(string? Label);
+
+/// <summary>FR-094: your favourite flag and tags on an artist (the request replaces both; tags without artists are removed).</summary>
+public sealed record ArtistMarksDto(bool Favourite, IReadOnlyList<string?>? Tags);
+
+/// <summary>FR-094: one of your tags and how many artists carry it.</summary>
+public sealed record TagCountDto(string Name, int Count);
 
 /// <summary>FR-092: a note on a catalogue target. Kind: artist, release-group or relation. Body: Markdown as written (render it sanitised).</summary>
 public sealed record NoteResponse(string Kind, Guid Target, string Body, int Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
@@ -56,4 +83,3 @@ public sealed record ShareResponse(string Token);
 
 public sealed record NoteDto(Guid Id, string TargetKind, Guid TargetId, string Markdown, int Version, DateTimeOffset UpdatedAt);
 
-public sealed record PersonalLinkDto(Guid Id, Guid From, Guid To, string Label, Guid? MapId);

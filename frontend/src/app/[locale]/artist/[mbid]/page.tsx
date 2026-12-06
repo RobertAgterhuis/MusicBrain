@@ -14,10 +14,12 @@ import { RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
 import { TrailRecorder } from "@/components/artist/TrailRecorder";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
+import { ArtistMarks } from "@/components/marks/ArtistMarks";
+import { PersonalLinks } from "@/components/marks/PersonalLinks";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SkyHost } from "@/components/sky/SkyHost";
+import { PersonalSky } from "@/components/sky/PersonalSky";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getArtist, getLineup, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
@@ -168,7 +170,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
       <main id="main">
         <TrailRecorder artist={mbid} lens={lens} year={at} />
         <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
-          <SkyHost graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} />
+          <PersonalSky graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} />
           <div className="pointer-events-none absolute left-6 top-6 max-w-[560px] lg:left-8">
             <p className="eyebrow text-text-secondary tabular">
               {kind}
@@ -273,7 +275,9 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           <div className="flex flex-col gap-6">
             <About detail={detail} />
             <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />
+            <ArtistMarks mbid={mbid} name={a.name} />
             <NoteEditor kind="artist" target={mbid} label={a.name} />
+            <PersonalLinks mbid={mbid} name={a.name} />
             <Discography discography={detail.discography} />
             <Sources detail={detail} />
           </div>

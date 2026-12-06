@@ -12,9 +12,13 @@ import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { authEnv } from "@/lib/auth/session";
 import { MAP_ID, meApi, pageToken, type MapDetail } from "@/lib/me-server";
+import { markFilter, type MarkFilter } from "@/lib/marks";
 import { toMapSkyGraph } from "@/sky/map-layout";
 
 type Params = Promise<{ locale: string; id: string }>;
+type Search = Promise<{ only?: string | string[]; tag?: string | string[] }>;
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export const dynamic = "force-dynamic";
 
@@ -38,8 +42,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: t("mapMetaTitle"), robots: { index: false, follow: false } };
 }
 
-export default async function MapPage({ params }: { params: Params }) {
+export default async function MapPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { locale, id } = await resolve(params);
+  const search = await searchParams;
+  const filter = markFilter(one(search.only), one(search.tag));
   setRequestLocale(locale);
   const t = await getTranslations("maps");
   const view = await load(id);
@@ -64,7 +70,9 @@ export default async function MapPage({ params }: { params: Params }) {
   }
 
   const map = view.map;
-  const graph = toMapSkyGraph(map.artists, map.relations);
+  const graph = toMapSkyGraph(map.artists, map.relations, map.personalLinks);
+  const filterHref = (f: MarkFilter) =>
+    !f ? `/map/${id}` : "only" in f ? `/map/${id}?only=favourites` : `/map/${id}?tag=${encodeURIComponent(f.tag)}`;
   const version = Number(map.version);
   const shareUrl = map.shareToken && publicUrl ? new URL(`/${locale}/shared/${map.shareToken}`, publicUrl).toString() : null;
 
@@ -97,6 +105,10 @@ export default async function MapPage({ params }: { params: Params }) {
             relations={map.relations}
             complete={map.relationsComplete}
             notes={map.notes}
+            personalLinks={map.personalLinks}
+            marks={{ favourites: map.favourites, tags: map.tags }}
+            filter={filter}
+            filterHref={filterHref}
             artistAction={(a) => (
               <RemoveArtist mapId={id} locale={locale} version={version} artist={a.mbid.toLowerCase()} artistName={a.name} />
             )}

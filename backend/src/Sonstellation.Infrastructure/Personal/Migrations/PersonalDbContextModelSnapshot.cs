@@ -16,7 +16,7 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206102707_Notes";
+    public override string LastMigrationId => "20261206105156_LinksTagsFavourites";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,52 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.ArtistTagRow", b =>
+            {
+                b.Property<Guid>("TagId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tag_id");
+
+                b.Property<Guid>("ArtistId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("artist_id");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.HasKey("TagId", "ArtistId")
+                    .HasName("pk_artist_tag");
+
+                b.HasIndex("OwnerId", "ArtistId")
+                    .HasDatabaseName("ix_artist_tag_owner_artist");
+
+                b.HasIndex("TagId", "OwnerId")
+                    .HasDatabaseName("ix_artist_tag_tag_id_owner_id");
+
+                b.ToTable("artist_tag", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.FavouriteRow", b =>
+            {
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<Guid>("ArtistId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("artist_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("OwnerId", "ArtistId")
+                    .HasName("pk_favourite");
+
+                b.ToTable("favourite", "personal");
+            });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapNodeRow", b =>
             {
@@ -209,6 +255,86 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("note_version", "personal");
             });
 
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.PersonalLinkRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ArtistHigh")
+                    .HasColumnType("uuid")
+                    .HasColumnName("artist_high");
+
+                b.Property<Guid>("ArtistLow")
+                    .HasColumnType("uuid")
+                    .HasColumnName("artist_low");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Label")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("label");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_personal_link");
+
+                b.HasIndex("OwnerId", "ArtistHigh")
+                    .HasDatabaseName("ix_personal_link_owner_high");
+
+                b.HasIndex("OwnerId", "ArtistLow", "ArtistHigh")
+                    .IsUnique()
+                    .HasDatabaseName("ux_personal_link_pair");
+
+                b.ToTable("personal_link", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TagRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("key");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_tag");
+
+                b.HasAlternateKey("Id", "OwnerId")
+                    .HasName("ak_tag_id_owner");
+
+                b.HasIndex("OwnerId", "Key")
+                    .IsUnique()
+                    .HasDatabaseName("ux_tag_owner_key");
+
+                b.ToTable("tag", "personal");
+            });
+
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>
             {
                 b.Property<Guid>("Id")
@@ -343,6 +469,27 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("user_account", "personal");
             });
 
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.ArtistTagRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.TagRow", null)
+                    .WithMany()
+                    .HasForeignKey("TagId", "OwnerId")
+                    .HasPrincipalKey("Id", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_artist_tag_tag_tag_id_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.FavouriteRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_favourite_user_account_owner_id");
+            });
+
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapNodeRow", b =>
             {
                 b.HasOne("Sonstellation.Infrastructure.Personal.MapRow", null)
@@ -383,6 +530,26 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_note_version_note_note_id_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.PersonalLinkRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_personal_link_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TagRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_tag_user_account_owner_id");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>

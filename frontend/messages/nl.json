@@ -152,7 +152,8 @@
     "focusCluster": "{label}",
     "listView": "Lijstweergave",
     "breadcrumbs": "Jouw spoor",
-    "current": "huidige artiest"
+    "current": "huidige artiest",
+    "personalLink": "Je eigen link"
   },
   "edge": {
     "title": "{type}",
@@ -478,7 +479,17 @@
       "notFound": "Deze kaart bestaat niet meer.",
       "error": "Er ging iets mis. Probeer het opnieuw."
     },
-    "noteOn": "Notitie over {name}"
+    "noteOn": "Notitie over {name}",
+    "yourLinks": "Je eigen links",
+    "sharedLinks": "Eigen links van de eigenaar",
+    "linkBetween": "{a} — {b}",
+    "favouriteMark": "Favoriet",
+    "filterLabel": "Toon",
+    "filterAll": "Alle artiesten",
+    "filterFavourites": "Alleen favorieten",
+    "filterTag": "Tag #{tag}",
+    "filtered": "{shown} van {total} artiesten getoond",
+    "tagsOn": "Je tags bij {name}"
   },
   "notes": {
     "summaryAdd": "Voeg je notitie over {label} toe",
@@ -502,6 +513,49 @@
       "deleted": "Notitie verwijderd.",
       "conflict": "De notitie is elders gewijzigd. Kopieer je tekst, herlaad de pagina en voeg hem opnieuw toe.",
       "invalid": "De notitie heeft tekst nodig, hoogstens 10.000 tekens, zonder stuur- of tekstrichtingtekens.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "marks": {
+    "title": "Van jou",
+    "favourite": "Favoriet",
+    "tagsOf": "Je tags bij {name}",
+    "removeTag": "Tag {tag} verwijderen",
+    "noTags": "Nog geen tags.",
+    "addTag": "Tag toevoegen",
+    "add": "Toevoegen",
+    "status": {
+      "saved": "Opgeslagen.",
+      "invalid": "Een tag heeft 1–40 letters, cijfers, spaties, streepjes, liggende streepjes of schuine strepen; hoogstens 20 per artiest.",
+      "limit": "Je zit aan het maximum van 200 tags, 5.000 getagde artiesten of 1.000 favorieten.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "personalLinks": {
+    "title": "Je eigen links",
+    "hint": "Je eigen verbanden, roze gestippeld. Het zijn geen bronnen; alleen jij ziet ze, tenzij beide artiesten op een kaart staan die je deelt.",
+    "none": "Je hebt {name} nog met niemand verbonden.",
+    "labelFor": "Label van je link met {other}",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "rename": "Hernoemen",
+    "renameFor": "Je link met {other} hernoemen",
+    "delete": "Verwijderen",
+    "deleteFor": "Je link met {other} verwijderen",
+    "deleteConfirm": "Ja, verwijderen",
+    "addTitle": "Verbind {name} met een andere artiest",
+    "otherArtist": "Andere artiest",
+    "otherPlaceholder": "Zoek een artiest…",
+    "label": "Je label",
+    "labelPlaceholder": "doet me denken aan…",
+    "add": "Link toevoegen",
+    "addWith": "Verbind met {other}",
+    "status": {
+      "added": "Link toegevoegd.",
+      "renamed": "Link hernoemd.",
+      "deleted": "Link verwijderd.",
+      "duplicate": "Je hebt deze artiesten al verbonden; hernoem die link.",
+      "invalid": "Een link heeft twee verschillende artiesten en een label van hoogstens 60 tekens nodig, zonder stuurtekens.",
       "error": "Er ging iets mis. Probeer het opnieuw."
     }
   }

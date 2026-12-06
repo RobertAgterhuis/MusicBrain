@@ -337,8 +337,62 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your personal links (FR-093). */
+        /** Your personal links that touch an artist, with the other artist (FR-093). */
         get: operations["listPersonalLinks"];
+        put?: never;
+        /** Link two artists with your own label (FR-093, personal-link-v1); an existing link between them answers 409. */
+        post: operations["createPersonalLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a personal link's label (FR-093). */
+        put: operations["updatePersonalLink"];
+        post?: never;
+        /** Delete a personal link (FR-093). */
+        delete: operations["deletePersonalLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/artists/{mbid}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your favourite flag and tags on an artist (FR-094). */
+        get: operations["getArtistMarks"];
+        /** Replace your favourite flag and tags on an artist (FR-094, tag-v1); tags left without artists are removed. */
+        put: operations["setArtistMarks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your tags with the number of artists carrying each (FR-094). */
+        get: operations["listTags"];
         put?: never;
         post?: never;
         delete?: never;
@@ -501,6 +555,18 @@ export interface components {
             dataVersion: string;
             discography: components["schemas"]["DiscographyDto"];
         };
+        /** @description FR-094: your favourite flag and tags on an artist (the request replaces both; tags without artists are removed). */
+        ArtistMarksDto: {
+            favourite: boolean;
+            tags: null | string[];
+        };
+        /** @description FR-093: a personal link as the artist page lists it, with the other artist. */
+        ArtistPersonalLinkDto: {
+            /** Format: uuid */
+            id: string;
+            other: components["schemas"]["ArtistSummaryDto"];
+            label: string;
+        };
         ArtistSummaryDto: {
             /** Format: uuid */
             mbid: string;
@@ -512,6 +578,12 @@ export interface components {
             genreFamily: null | string;
             /** Format: double */
             prominence: number | string;
+        };
+        /** @description FR-094: the owner's tags on one artist of the map. */
+        ArtistTagsDto: {
+            /** Format: uuid */
+            artist: string;
+            names: string[];
         };
         /** @description Attribution for one fact category (FR-042, NFR-07). */
         AttributionDto: {
@@ -634,6 +706,9 @@ export interface components {
             relationsComplete: boolean;
             dataVersion: string;
             notes: components["schemas"]["MapNoteDto"][];
+            personalLinks: components["schemas"]["PersonalLinkDto"][];
+            favourites: string[];
+            tags: components["schemas"]["ArtistTagsDto"][];
         };
         /** @description FR-091: a map in the owner's list. Visibility: private or shared_link (D-41). */
         MapSummaryDto: {
@@ -744,6 +819,12 @@ export interface components {
             end: null | string;
             ended: boolean;
         };
+        /** @description FR-093: the id of a new personal link. */
+        PersonalLinkCreatedResponse: {
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description FR-093: the owner's own link between two artists (undirected, personal-link-v1) — never a catalogue relation. */
         PersonalLinkDto: {
             /** Format: uuid */
             id: string;
@@ -752,8 +833,18 @@ export interface components {
             /** Format: uuid */
             to: string;
             label: string;
+        };
+        /** @description FR-093: change a link's label. */
+        PersonalLinkLabelRequest: {
+            label: null | string;
+        };
+        /** @description FR-093: create a link between two artists with your own label (1–60 characters). */
+        PersonalLinkRequest: {
             /** Format: uuid */
-            mapId: null | string;
+            from: string;
+            /** Format: uuid */
+            to: string;
+            label: null | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -836,6 +927,15 @@ export interface components {
             relationsComplete: boolean;
             dataVersion: string;
             notes: components["schemas"]["MapNoteDto"][];
+            personalLinks: components["schemas"]["SharedPersonalLinkDto"][];
+        };
+        /** @description FR-093 / D-41: a personal link on a shared map, as anyone with the link sees it. */
+        SharedPersonalLinkDto: {
+            /** Format: uuid */
+            from: string;
+            /** Format: uuid */
+            to: string;
+            label: string;
         };
         /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded. */
         SurpriseResponse: {
@@ -851,6 +951,12 @@ export interface components {
             candidates: number | string;
             ruleVersion: string;
             dataVersion: string;
+        };
+        /** @description FR-094: one of your tags and how many artists carry it. */
+        TagCountDto: {
+            name: string;
+            /** Format: int32 */
+            count: number | string;
         };
         TextDto: {
             text: string;
@@ -2443,6 +2549,377 @@ export interface operations {
     };
     listPersonalLinks: {
         parameters: {
+            query?: {
+                artist?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistPersonalLinkDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createPersonalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalLinkCreatedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updatePersonalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonalLinkLabelRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    deletePersonalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getArtistMarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mbid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistMarksDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setArtistMarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mbid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtistMarksDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtistMarksDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listTags: {
+        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -2456,7 +2933,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonalLinkDto"][];
+                    "application/json": components["schemas"]["TagCountDto"][];
                 };
             };
             /** @description Unauthorized */

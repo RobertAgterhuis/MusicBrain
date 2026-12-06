@@ -56,6 +56,8 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
     private const string Melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
     private const string Nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
     private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46";
+    private static readonly string[] ThreeTags = ["Sludge", "sludge", "live"];
+    private static readonly string[] BadTags = ["#bad"];
     private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
 
     [Fact]
@@ -198,6 +200,58 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         var other = TestTokens.User("note-other-" + Guid.NewGuid());
         Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "GET", path)).StatusCode);
         Assert.Equal(0, (await JsonAsync(other, "GET", path + "/history")).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Personal_links_tags_and_favourites_round_trip_and_show_on_maps_fr093_fr094()
+    {
+        var token = TestTokens.User("marks-" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "GET", "/api/v1/me/links")).StatusCode);
+        using var created = await Send(token, "POST", "/api/v1/me/links", new { from = Nirvana, to = Melvins, label = "  roots  " });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var linkId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(token, "POST", "/api/v1/me/links", new { from = Melvins, to = Nirvana, label = "again" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "POST", "/api/v1/me/links", new { from = Melvins, to = Melvins, label = "self" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "POST", "/api/v1/me/links", new { from = Melvins, to = Unknown, label = "x" })).StatusCode);
+
+        var list = await JsonAsync(token, "GET", $"/api/v1/me/links?artist={Melvins}");
+        var only = Assert.Single(list.EnumerateArray());
+        Assert.Equal(("roots", Nirvana), (only.GetProperty("label").GetString(), only.GetProperty("other").GetProperty("mbid").GetString()));
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(token, "PUT", $"/api/v1/me/links/{linkId}", new { label = "kin" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "PUT", $"/api/v1/me/links/{linkId}", new { label = "" })).StatusCode);
+
+        var marks = await JsonBodyAsync(token, "PUT", $"/api/v1/me/artists/{Melvins}/marks", new { favourite = true, tags = ThreeTags });
+        Assert.True(marks.GetProperty("favourite").GetBoolean());
+        Assert.Equal(["live", "Sludge"], marks.GetProperty("tags").EnumerateArray().Select(t => t.GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "PUT", $"/api/v1/me/artists/{Melvins}/marks", new { favourite = true, tags = BadTags })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "PUT", $"/api/v1/me/artists/{Unknown}/marks", new { favourite = true, tags = Array.Empty<string>() })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "GET", $"/api/v1/me/artists/{Unknown}/marks")).StatusCode);
+        Assert.Equal(2, (await JsonAsync(token, "GET", "/api/v1/me/tags")).GetArrayLength());
+
+        using var map = await Send(token, "POST", "/api/v1/me/maps", new { name = "Marked", artists = new[] { Melvins, Nirvana } });
+        var mapId = (await map.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var view = await JsonAsync(token, "GET", $"/api/v1/me/maps/{mapId}");
+        Assert.Equal("kin", Assert.Single(view.GetProperty("personalLinks").EnumerateArray()).GetProperty("label").GetString());
+        Assert.Equal(Melvins, Assert.Single(view.GetProperty("favourites").EnumerateArray()).GetString());
+        Assert.Equal(2, Assert.Single(view.GetProperty("tags").EnumerateArray()).GetProperty("names").GetArrayLength());
+
+        var share = (await JsonAsync(token, "PUT", $"/api/v1/me/maps/{mapId}/share")).GetProperty("token").GetString();
+        using (var shared = await Send(null, "GET", $"/api/v1/shared/maps/{share}"))
+        {
+            var body = await shared.Content.ReadFromJsonAsync<JsonElement>();
+            var link = Assert.Single(body.GetProperty("personalLinks").EnumerateArray());
+            Assert.Equal("kin", link.GetProperty("label").GetString());
+            Assert.False(link.TryGetProperty("id", out _));
+            Assert.False(body.TryGetProperty("favourites", out _));
+            Assert.False(body.TryGetProperty("tags", out _));
+        }
+
+        var other = TestTokens.User("marks-other-" + Guid.NewGuid());
+        Assert.Equal(0, (await JsonAsync(other, "GET", $"/api/v1/me/links?artist={Melvins}")).GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "DELETE", $"/api/v1/me/links/{linkId}")).StatusCode);
+        Assert.False((await JsonAsync(other, "GET", $"/api/v1/me/artists/{Melvins}/marks")).GetProperty("favourite").GetBoolean());
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(token, "DELETE", $"/api/v1/me/links/{linkId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "DELETE", $"/api/v1/me/links/{linkId}")).StatusCode);
     }
 
     private async Task<JsonElement> JsonBodyAsync(string token, string method, string path, object body)

@@ -6,11 +6,13 @@ using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Application.Personal;
 
-/// <summary>A map with what the page draws (FR-091, FR-100): its artists from the catalog and the catalog relations among them.</summary>
-/// <summary>A map as shown: its artists in map order, the relations among them, and the owner's notes on those artists (FR-092; on a shared map too).</summary>
+/// <summary>
+/// A map as shown: its artists in map order, the catalog relations among them, the owner's notes on those artists (FR-092) and personal links
+/// among them (FR-093) — both on a shared map too — and the owner's favourites and tags (FR-094; never on a shared map).
+/// </summary>
 public sealed record MapView(
     MapRecord Map, IReadOnlyList<Artist> Artists, IReadOnlyList<Relation> Relations, bool RelationsComplete, DataVersion DataVersion,
-    IReadOnlyDictionary<Guid, string> Notes);
+    IReadOnlyDictionary<Guid, string> Notes, IReadOnlyList<PersonalLinkRecord> PersonalLinks, IReadOnlyDictionary<Guid, ArtistMarks> Marks);
 
 public sealed record TrailView(TrailRecord Trail, IReadOnlyList<Artist> Artists);
 
@@ -34,7 +36,7 @@ public abstract record MapChange
 /// </summary>
 public sealed class PersonalMapService(
     PersonalAccountService accounts, IPersonalMapStore store, IPathGraph graph, IGraphReadModel catalog, TimeProvider time, IIdGenerator ids,
-    ISecretGenerator secrets, IPersonalNoteStore notes)
+    ISecretGenerator secrets, IPersonalNoteStore notes, IPersonalMarkStore marks)
 {
     public static readonly IReadOnlySet<string> Lenses = new HashSet<string>(StringComparer.Ordinal) { "people", "sound", "credits" };
     public const int MinYear = 1000;
@@ -105,7 +107,12 @@ public sealed class PersonalMapService(
         var map = await store.GetMapAsync(me.Id, id, cancellationToken).ConfigureAwait(false);
         if (map is null || !OwnerAccess.Allows(true, me.Id, map.Owner)) return null;
         var view = await ViewAsync(map, cancellationToken).ConfigureAwait(false);
-        return view with { Notes = await notes.GetArtistNotesAsync(me.Id, map.Artists, cancellationToken).ConfigureAwait(false) };
+        return view with
+        {
+            Notes = await notes.GetArtistNotesAsync(me.Id, map.Artists, cancellationToken).ConfigureAwait(false),
+            PersonalLinks = await marks.GetLinksAmongAsync(me.Id, map.Artists, cancellationToken).ConfigureAwait(false),
+            Marks = await marks.GetMarksAmongAsync(me.Id, map.Artists, cancellationToken).ConfigureAwait(false),
+        };
     }
 
     public async Task<MapChange> UpdateMapAsync(
@@ -154,7 +161,11 @@ public sealed class PersonalMapService(
         var map = await store.GetSharedMapAsync(token!, cancellationToken).ConfigureAwait(false);
         if (map is null || !string.Equals(map.ShareToken, token, StringComparison.Ordinal)) return null;
         var view = await ViewAsync(map, cancellationToken).ConfigureAwait(false);
-        return view with { Notes = await notes.GetSharedArtistNotesAsync(token!, cancellationToken).ConfigureAwait(false) };
+        return view with
+        {
+            Notes = await notes.GetSharedArtistNotesAsync(token!, cancellationToken).ConfigureAwait(false),
+            PersonalLinks = await marks.GetSharedLinksAsync(token!, cancellationToken).ConfigureAwait(false),
+        };
     }
 
     private async Task<IReadOnlyList<(string Field, string Message)>> ValidateAsync(MapDraft draft, CancellationToken cancellationToken)
@@ -182,7 +193,7 @@ public sealed class PersonalMapService(
         }
 
         var version = await catalog.GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
-        return new MapView(map, Ordered(map.Artists, artists), relations, complete, version, new Dictionary<Guid, string>());
+        return new MapView(map, Ordered(map.Artists, artists), relations, complete, version, new Dictionary<Guid, string>(), [], new Dictionary<Guid, ArtistMarks>());
     }
 
     private async Task<IReadOnlyDictionary<Guid, Artist>> ArtistsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)

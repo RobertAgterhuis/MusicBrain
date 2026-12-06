@@ -100,3 +100,52 @@ public interface IPersonalNoteStore
     /// <summary>D-41: the map owner's notes on the artists of the map shared with this token.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetSharedArtistNotesAsync(string token, CancellationToken cancellationToken);
 }
+
+/// <summary>FR-093: a personal link as stored — the pair in canonical order (personal-link-v1), never a catalog relation.</summary>
+public sealed record PersonalLinkRecord(Guid Id, UserId Owner, Guid Low, Guid High, string Label, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+/// <summary>FR-094: the owner's marks on one artist.</summary>
+public sealed record ArtistMarks(bool Favourite, IReadOnlyList<string> Tags);
+
+public sealed record TagCount(string Name, int Count);
+
+public enum MarkWriteOutcome
+{
+    Done,
+    NotFound,
+
+    /// <summary>The owner already has a link between these two artists.</summary>
+    Duplicate,
+
+    /// <summary>A per-user bound of personal-link-v1 or tag-v1 would be exceeded; nothing written.</summary>
+    LimitReached,
+}
+
+/// <summary>Owner-scoped personal links, tags and favourites (FR-093, FR-094). Every call takes the caller's user id; RLS enforces it again.</summary>
+public interface IPersonalMarkStore
+{
+    Task<IReadOnlyList<PersonalLinkRecord>> GetLinksAsync(UserId owner, Guid artist, CancellationToken cancellationToken);
+
+    Task<(MarkWriteOutcome Outcome, PersonalLinkRecord? Link)> CreateLinkAsync(
+        UserId owner, Guid id, Guid low, Guid high, string label, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<MarkWriteOutcome> UpdateLinkAsync(UserId owner, Guid id, string label, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<MarkWriteOutcome> DeleteLinkAsync(UserId owner, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The owner's links with both ends among the given artists (a map).</summary>
+    Task<IReadOnlyList<PersonalLinkRecord>> GetLinksAmongAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
+
+    /// <summary>D-41: the map owner's links with both ends on the shared map, read as the share viewer.</summary>
+    Task<IReadOnlyList<PersonalLinkRecord>> GetSharedLinksAsync(string token, CancellationToken cancellationToken);
+
+    Task<ArtistMarks> GetMarksAsync(UserId owner, Guid artist, CancellationToken cancellationToken);
+
+    /// <summary>Replaces the owner's favourite flag and tag set on one artist; tags left without artists are removed.</summary>
+    Task<MarkWriteOutcome> SetMarksAsync(
+        UserId owner, Guid artist, bool favourite, IReadOnlyList<string> tags, Func<Guid> newId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TagCount>> GetTagsAsync(UserId owner, CancellationToken cancellationToken);
+
+    Task<IReadOnlyDictionary<Guid, ArtistMarks>> GetMarksAmongAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
+}

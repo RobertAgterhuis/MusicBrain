@@ -108,7 +108,7 @@ test("add to map from an artist page, rename and remove an artist, in Dutch too 
   await add.getByRole("combobox", { name: "Kaart" }).selectOption({ label: `${name} (1)` });
   await add.getByRole("button", { name: "Toevoegen" }).click();
   await add.getByTestId("add-to-map-status").getByRole("link").click();
-  await expect(page.getByTestId("map-artists").locator("li")).toHaveCount(2);
+  await expect(page.getByTestId("map-artists").locator(":scope > li")).toHaveCount(2);
 
   const renamed = `${name} hernoemd`;
   await page.getByTestId("rename-map").getByLabel("Naam").fill(renamed);
@@ -117,7 +117,7 @@ test("add to map from an artist page, rename and remove an artist, in Dutch too 
   await expect(page.getByTestId("map-name")).toHaveText(renamed);
 
   await page.getByRole("button", { name: "Verwijder Nirvana van deze kaart" }).click();
-  await expect(page.getByTestId("map-artists").locator("li")).toHaveCount(1);
+  await expect(page.getByTestId("map-artists").locator(":scope > li")).toHaveCount(1);
 
   await page.getByTestId("delete-map").locator("summary").click();
   await page.getByRole("button", { name: "Ja, verwijder de kaart" }).click();

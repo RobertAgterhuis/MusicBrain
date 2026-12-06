@@ -19,6 +19,7 @@ public sealed class PersonalMapServiceTests
     private readonly Store _store = new();
     private readonly Graph _graph = new();
     private readonly PersonalNoteServiceTests.FakeNoteStore _notes = new();
+    private readonly PersonalMarkServiceTests.FakeMarkStore _marks = new();
 
     [Theory]
     [InlineData("people", null, true)]
@@ -156,6 +157,26 @@ public sealed class PersonalMapServiceTests
     }
 
     [Fact]
+    public async Task The_owner_sees_links_and_marks_and_a_share_viewer_only_the_links()
+    {
+        _store.Map = Map(artists: [A, B]);
+        var link = new PersonalLinkRecord(Guid.NewGuid(), new UserId(MyId), A, B, "twins", Now, Now);
+        _marks.Links.Add(link);
+        _marks.Marks[A] = new ArtistMarks(true, ["desert"]);
+        var mine = (await Service().GetMapAsync(_store.Map.Id, default))!;
+        Assert.Equal([link], mine.PersonalLinks);
+        Assert.Equal(new ArtistMarks(true, ["desert"]).Favourite, mine.Marks[A].Favourite);
+        Assert.Equal(["desert"], mine.Marks[A].Tags);
+
+        var token = ShareToken.From(new byte[16]);
+        _store.Map = _store.Map with { ShareToken = token };
+        _marks.SharedLinks.Add(link);
+        var shared = (await Service().GetSharedMapAsync(token, default))!;
+        Assert.Equal([link], shared.PersonalLinks);
+        Assert.Empty(shared.Marks);
+    }
+
+    [Fact]
     public async Task Keeping_a_trail_turns_its_artists_into_a_map_and_an_unknown_trail_is_not_found()
     {
         Assert.IsType<MapChange.NotFound>(await Service().KeepTrailAsync(Guid.NewGuid(), "Trip", null, default));
@@ -195,7 +216,7 @@ public sealed class PersonalMapServiceTests
     private PersonalMapService Service(bool signedIn = true)
     {
         var accounts = new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids());
-        return new PersonalMapService(accounts, _store, _graph, _graph, new FixedTime(Now), new Ids(), new ZeroSecrets(), _notes);
+        return new PersonalMapService(accounts, _store, _graph, _graph, new FixedTime(Now), new Ids(), new ZeroSecrets(), _notes, _marks);
     }
 
     private sealed record Caller(bool IsAuthenticated) : ICurrentUser
@@ -227,7 +248,7 @@ public sealed class PersonalMapServiceTests
         public byte[] NewBytes(int count) => new byte[count];
     }
 
-    private sealed class Graph : IPathGraph, IGraphReadModel
+    internal sealed class Graph : IPathGraph, IGraphReadModel
     {
         private static readonly Dictionary<Guid, Artist> Known = new() { [A] = Artist(A, "Alpha"), [B] = Artist(B, "Beta"), [C] = Artist(C, "Gamma"), [D] = Artist(D, "Delta") };
         public List<Relation> Links { get; } = [];

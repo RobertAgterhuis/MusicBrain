@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.3 done; 3.4 personal links, tags and favourites next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.4 done; 3.5 Obsidian export next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -386,3 +386,23 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       invisible format characters refused); a per-user note cap and an editor badge → BACKLOG.
     - Verified: .NET Domain 412, Application 206, Architecture 8, Integration 300; coverage gate passed (Critical 100 %); Stryker 100 %;
       Vitest 232; Playwright + axe full suite 59 passed (three runs); no pending model changes; local DB migrated.
+34. 2026-12-06 — **Slice 3.4 personal links, tags, favourites (FR-093, FR-094).**
+    - Domain `MarkRules.cs`: `personal-link-v1` (two different artists, label 1–60, ≤ 1,000 per user, undirected: canonical pair order by the
+      ids' text) and `tag-v1` (1–40 letters/digits/space/-/_//, case-insensitive key, 20 per artist, 200 tags, 5,000 tagged artists,
+      1,000 favourites; unused tags removed). Artists only in Phase 3 (Claude; links to release groups/relations → BACKLOG).
+    - Application `PersonalMarkService`; map views carry links (also shared) and marks (owner only). Infrastructure: migration
+      `LinksTagsFavourites` (`personal_link`, `tag`, `artist_tag`, `favourite`; forced RLS; `personal_link_shared_read` needs both ends on the
+      shared map), `PostgresPersonalMarkStore` (per-user advisory lock before every bound). Architecture rules 4b/4c: the personal and
+      catalog adapters never reference each other.
+    - API: `/me/links` (GET ?artist=, POST, PUT/DELETE `{linkId}`; was a 501 placeholder, oasdiff ignore added), `/me/artists/{mbid}/marks`
+      (GET/PUT), `/me/tags`; `personalLinks`, `favourites`, `tags` on map responses, `personalLinks` (no ids) on shared maps.
+    - Web: "Yours" (favourite + tags) and "Your links" (typeahead picker via the new `SearchBox.onChoose`, rename, delete) on the artist page;
+      personal links drawn dotted in aurora pink (`personal` edge style) as an overlay that is not part of the layout (NFR-02); map page lists
+      links, favourites and tags and filters the list (`?only=favourites`, `?tag=`); shared map shows the links only; BFF helper `lib/me-bff.ts`.
+    - e2e: two hydration races fixed (gate demo typed before hydration; Phase 2 demo moved the slider before hydration) by waiting for the
+      account menu to leave "loading"; nested tag chips made `li` counts ambiguous (`:scope > li`).
+    - Security review by a sub-agent: no High/Medium; two Lows fixed (tagged-artist bound; links cleared from the sky when signed out); the
+      missing-`Sec-Fetch-Site` hardening → BACKLOG. CI on `phase-3` through slice 3.3 green (run 47640323879).
+    - Verified: .NET Domain 427, Application 225, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 % (one
+      equivalent mutant ignored with its reason); Vitest 237; Playwright + axe full suite 61 passed (five runs after the fixes); no pending
+      model changes; local DB migrated.

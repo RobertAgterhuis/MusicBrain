@@ -93,3 +93,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Per-user cap on the number of notes | Slice 3.3 security review (Low) | History is capped at 50 versions per note; the number of notes is bounded only by the rate limit and the catalogue size |
 | "Visible on shared map" badge in the note editor | Slice 3.3 security review (Low) | The share hint says notes on the map's artists are shown; the editor itself does not show whether its artist is on a shared map |
 | Note editor on the map page and for personal links | Slice 3.3 | Notes are edited on the artist page, per release group and per route step; the map page shows them read-only |
+| Personal links to release groups and relations; links and tags on a map's own items | Slice 3.4 | Claude kept Phase 3 personal links, tags and favourites to artists (maps hold artists only) |
+| Dim, rather than keep, artists outside the map filter in the map sky | Slice 3.4 | The filter narrows the list; the sky keeps every artist so the fixed layout stays the same |
+| Refuse state-changing BFF requests without `Sec-Fetch-Site` | Slice 3.4 security review (Low, pre-existing) | `isSameSiteRequest` accepts a missing header; the session cookie's `SameSite=Lax` is the real CSRF defence — keep it |

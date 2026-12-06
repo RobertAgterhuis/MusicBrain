@@ -94,6 +94,8 @@ test("Phase 2 demo: a narrated route from Bo Diddley to QOTSA, then Deep Purple 
   const members = page.locator(`tbody[data-group="member_of_in"]`);
   const slider = page.getByRole("slider", { name: "Year" });
   await expect(members.getByRole("link", { name: "Rod Evans", exact: true }).first()).toBeVisible();
+  // The slider only writes the URL once the page is hydrated; the account menu leaving "loading" is the first client-side sign of that.
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   await slider.fill("1984");
   await expect(page).toHaveURL(/[?&]at=1984/);
   await expect(members.getByRole("link", { name: "Ian Gillan", exact: true }).first()).toBeVisible();

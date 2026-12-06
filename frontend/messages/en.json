@@ -152,7 +152,8 @@
     "focusCluster": "{label}",
     "listView": "List view",
     "breadcrumbs": "Your trail",
-    "current": "current artist"
+    "current": "current artist",
+    "personalLink": "Your link"
   },
   "edge": {
     "title": "{type}",
@@ -478,7 +479,17 @@
       "notFound": "This map no longer exists.",
       "error": "Something went wrong. Try again."
     },
-    "noteOn": "Note on {name}"
+    "noteOn": "Note on {name}",
+    "yourLinks": "Your links",
+    "sharedLinks": "The owner's own links",
+    "linkBetween": "{a} — {b}",
+    "favouriteMark": "Favourite",
+    "filterLabel": "Show",
+    "filterAll": "All artists",
+    "filterFavourites": "Favourites only",
+    "filterTag": "Tag #{tag}",
+    "filtered": "{shown} of {total} artists shown",
+    "tagsOn": "Your tags on {name}"
   },
   "notes": {
     "summaryAdd": "Add your note on {label}",
@@ -502,6 +513,49 @@
       "deleted": "Note deleted.",
       "conflict": "The note changed elsewhere. Copy your text, reload the page and apply it again.",
       "invalid": "The note needs text, at most 10,000 characters, without control or text-direction characters.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "marks": {
+    "title": "Yours",
+    "favourite": "Favourite",
+    "tagsOf": "Your tags on {name}",
+    "removeTag": "Remove tag {tag}",
+    "noTags": "No tags yet.",
+    "addTag": "Add a tag",
+    "add": "Add",
+    "status": {
+      "saved": "Saved.",
+      "invalid": "A tag has 1–40 letters, digits, spaces, hyphens, underscores or slashes; at most 20 on an artist.",
+      "limit": "You have reached the maximum of 200 tags, 5,000 tagged artists or 1,000 favourites.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "personalLinks": {
+    "title": "Your links",
+    "hint": "Your own connections, drawn dotted in pink. They are not sources; only you see them, unless both artists are on a map you share.",
+    "none": "You have not linked {name} to anyone yet.",
+    "labelFor": "Label of your link with {other}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "rename": "Rename",
+    "renameFor": "Rename your link with {other}",
+    "delete": "Delete",
+    "deleteFor": "Delete your link with {other}",
+    "deleteConfirm": "Yes, delete",
+    "addTitle": "Link {name} to another artist",
+    "otherArtist": "Other artist",
+    "otherPlaceholder": "Search an artist…",
+    "label": "Your label",
+    "labelPlaceholder": "reminds me of…",
+    "add": "Add link",
+    "addWith": "Link with {other}",
+    "status": {
+      "added": "Link added.",
+      "renamed": "Link renamed.",
+      "deleted": "Link deleted.",
+      "duplicate": "You already linked these artists; rename that link instead.",
+      "invalid": "A link needs two different artists and a label of at most 60 characters, without control characters.",
       "error": "Something went wrong. Try again."
     }
   }
