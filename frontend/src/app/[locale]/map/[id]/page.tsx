@@ -9,6 +9,7 @@ import { DeleteMap, RemoveArtist, RenameForm, ShareControls } from "@/components
 import { MapSky } from "@/components/maps/MapSky";
 import { MapPlaylist, type PlaylistData } from "@/components/maps/MapPlaylist";
 import { VaultExport } from "@/components/maps/VaultExport";
+import { VaultImport } from "@/components/maps/VaultImport";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -153,6 +154,14 @@ export default async function MapPage({ params, searchParams }: { params: Params
               </h2>
               <div className="mt-3">
                 <VaultExport mapId={id} locale={locale} outcome={exportOutcome(one(search.export))} />
+              </div>
+            </section>
+            <section aria-labelledby="map-vault-import" className="rounded-card glass p-4">
+              <h2 id="map-vault-import" className="font-display text-h3 text-text-primary">
+                {t("vaultImportTitle")}
+              </h2>
+              <div className="mt-3">
+                <VaultImport locale={locale} />
               </div>
             </section>
             <section aria-labelledby="map-playlist-title" className="rounded-card glass p-4 md:col-span-2">

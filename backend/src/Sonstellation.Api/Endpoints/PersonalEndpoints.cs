@@ -1,5 +1,6 @@
 using Sonstellation.Domain.Admin;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Personal;
@@ -65,8 +66,14 @@ internal static class PersonalEndpoints
         me.MapGet("/maps/{mapId:guid}/playlist", GetMapPlaylist).WithName("getMapPlaylist")
             .WithSummary("Your map as a playlist (FR-095, playlist-v1): per service, in map order, the artist pages it has and the artists it lacks.");
         me.MapPost("/maps/{mapId:guid}/export/obsidian", ExportObsidian).WithName("exportObsidian")
-            .WithSummary("Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.")
+            .WithSummary("Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v2); exportedAt=false gives the same bytes for the same map.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
+        me.MapPost("/vault/import", ImportVault).WithName("importVault")
+            .WithSummary("Bring notes back from an exported Obsidian vault ZIP (FR-097, vault-import-v1): only notes the vault alone changed are applied; conflicts and ignored files are reported.")
+            // Bearer-token API: no cookie, so no cross-site form post can carry the caller's identity (antiforgery is for cookie auth).
+            .DisableAntiforgery()
+            .RequireRateLimiting(VaultImportRateLimit.Policy)
+            .WithMetadata(new RequestSizeLimitAttribute(VaultArchive.MaxUploadBytes + 64 * 1024));
         me.MapPost("/export", ExportMyData).WithName("exportMyData")
             .WithSummary("Download all your personal data (NFR-06): every row you own in every personal table, your AI usage and your notes as Markdown.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
@@ -331,6 +338,47 @@ internal static class PersonalEndpoints
         return TypedResults.File(export.Content, "application/zip", export.FileName);
     }
 
+    private static async Task<Results<Ok<VaultImportResponse>, ProblemHttpResult>> ImportVault(
+        VaultImportService vaults, IFormFile vault, CancellationToken ct)
+    {
+        if (vault.Length > VaultArchive.MaxUploadBytes) return Refused(StatusCodes.Status413PayloadTooLarge, "tooLarge");
+        // Security review 3.10 (M1): an import holds the archive and its report in memory, so only a few run at once on this instance.
+        if (!await VaultImportRateLimit.Running.WaitAsync(0, ct).ConfigureAwait(false)) return Refused(StatusCodes.Status429TooManyRequests, "busy");
+        try
+        {
+            var bytes = new byte[vault.Length];
+            await using (var upload = vault.OpenReadStream())
+            {
+                await upload.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
+            }
+
+            var report = await vaults.ImportAsync(bytes, ct).ConfigureAwait(false);
+            return TypedResults.Ok(new VaultImportResponse(VaultImport.RuleVersion, [.. report.Items.Select(i => new VaultImportItemDto(
+                i.Path, Wire(i.Outcome), i.Artist, i.Reason, i.VaultText, i.CurrentText, i.CurrentVersion))]));
+        }
+        catch (VaultArchiveException e)
+        {
+            return Refused(StatusCodes.Status400BadRequest, e.Code);
+        }
+        finally
+        {
+            VaultImportRateLimit.Running.Release();
+        }
+    }
+
+    private static ProblemHttpResult Refused(int status, string code) => TypedResults.Problem(
+        statusCode: status, title: "The vault was not imported.", extensions: new Dictionary<string, object?> { ["code"] = code });
+
+    private static string Wire(VaultItemOutcome outcome) => outcome switch
+    {
+        VaultItemOutcome.Applied => "applied",
+        VaultItemOutcome.Deleted => "deleted",
+        VaultItemOutcome.Unchanged => "unchanged",
+        VaultItemOutcome.Conflict => "conflict",
+        VaultItemOutcome.Invalid => "invalid",
+        _ => "ignored",
+    };
+
     private static async Task<FileContentHttpResult> ExportMyData(
         PersonalDataService data, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken ct)
     {
@@ -351,6 +399,25 @@ internal static class PersonalEndpoints
 public static class SharedRateLimit
 {
     public const string Policy = "shared";
+}
+
+/// <summary>FR-097: vault imports get their own window per signed-in user, and at most <see cref="Concurrent"/> run at once (security review 3.10, M1).</summary>
+public static class VaultImportRateLimit
+{
+    public const string Policy = "vault-import";
+    public const int Concurrent = 2;
+
+    internal static readonly SemaphoreSlim Running = new(Concurrent, Concurrent);
+
+    /// <summary>The partition: the token's issuer and subject when signed in, otherwise the network (the endpoint refuses anonymous callers anyway).</summary>
+    public static string Partition(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var subject = context.User.FindFirst("sub")?.Value ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return subject is null
+            ? "ip:" + NarrationCallers.Network(context.Connection.RemoteIpAddress)
+            : "user:" + context.User.FindFirst("iss")?.Value + " " + subject;
+    }
 }
 
 /// <summary>FR-096: the public address of the web tier, for links back from exported notes (Site__PublicUrl).</summary>

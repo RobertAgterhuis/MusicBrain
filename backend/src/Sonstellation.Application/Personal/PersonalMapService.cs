@@ -162,19 +162,22 @@ public sealed class PersonalMapService(
 
     /// <summary>D-41: a shared map for anyone with the link (no account). A malformed token never reaches the store.</summary>
     /// <summary>
-    /// FR-096: one of the caller's maps as an Obsidian vault ZIP (rule obsidian-export-v1), or null when the map is not theirs. Without
-    /// <see cref="VaultOptions.IncludeExportedAt"/> the same map and data give the same bytes.
+    /// FR-096: one of the caller's maps as an Obsidian vault ZIP (rule obsidian-export-v2), or null when the map is not theirs. Without
+    /// <see cref="VaultOptions.IncludeExportedAt"/> the same map and data give the same bytes. Each note's text and version come from one
+    /// read, so the <c>note_version</c> a re-import compares against always belongs to the text in the file (FR-097).
     /// </summary>
     public async Task<VaultExport?> ExportObsidianAsync(Guid id, VaultOptions options, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
         var view = await GetMapAsync(id, cancellationToken).ConfigureAwait(false);
         if (view is null) return null;
+        var noted = await notes.GetArtistNoteRecordsAsync(view.Map.Owner, view.Map.Artists, cancellationToken).ConfigureAwait(false);
         var input = new VaultInput(
             view.Map.Name,
             view.Map.Description,
-            [.. view.Artists.Select(a => new VaultArtist(a.Id.Value, a.Name, a.Kind, a.LifeSpan, a.PrimaryGenreFamily, view.Notes.GetValueOrDefault(a.Id.Value),
-                view.Marks.TryGetValue(a.Id.Value, out var m) && m.Favourite, view.Marks.TryGetValue(a.Id.Value, out var t) ? t.Tags : []))],
+            [.. view.Artists.Select(a => new VaultArtist(a.Id.Value, a.Name, a.Kind, a.LifeSpan, a.PrimaryGenreFamily, noted.GetValueOrDefault(a.Id.Value)?.Body,
+                view.Marks.TryGetValue(a.Id.Value, out var m) && m.Favourite, view.Marks.TryGetValue(a.Id.Value, out var t) ? t.Tags : [],
+                noted.GetValueOrDefault(a.Id.Value)?.Version, noted.GetValueOrDefault(a.Id.Value)?.Id))],
             [.. view.Relations.Select(r => new VaultRelation(r.Id.Value, r.Type, r.Role, r.From.Id, r.To.Id, r.Period, r.Source, r.License))],
             [.. view.PersonalLinks.Select(l => new VaultLink(l.Low, l.High, l.Label))],
             options.SiteUrl,

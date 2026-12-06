@@ -547,6 +547,55 @@
       "open": "{artist} op {provider} (opent in een nieuw tabblad)",
       "missing": "{count, plural, one {# artiest op deze kaart heeft} other {# artiesten op deze kaart hebben}} geen {provider}-pagina in MusicBrainz.",
       "unavailable": "De luisterlijst is nu niet beschikbaar."
+    },
+    "vaultImportTitle": "Notities terughalen uit Obsidian",
+    "vaultImport": {
+      "hint": "Upload een vault die je uit Sonstellation hebt geëxporteerd. Alleen je notities komen terug, gekoppeld via het artiest-id in elk bestand: een notitie die je in Obsidian hebt aangepast wordt hier opgeslagen, tenzij die sinds de export ook hier is veranderd — dan kies jij. Feiten, relaties, bestandsnamen en nieuwe bestanden blijven buiten beschouwing.",
+      "fileLabel": "Vault (ZIP)",
+      "submit": "Notities importeren",
+      "busy": "Bezig met importeren…",
+      "summary": "{applied, plural, one {# notitie bijgewerkt} other {# notities bijgewerkt}} · {conflicts, plural, one {# conflict} other {# conflicten}} · {unchanged} ongewijzigd · {skipped, plural, one {# bestand overgeslagen} other {# bestanden overgeslagen}}",
+      "appliedTitle": "Bijgewerkt vanuit de vault",
+      "outcome": {
+        "applied": "notitie opgeslagen",
+        "deleted": "notitie verwijderd (leeggemaakt in de vault)"
+      },
+      "conflictTitle": "Op beide plekken gewijzigd",
+      "conflictHint": "Deze notities zijn sinds de export zowel in Obsidian als hier veranderd. Kies één versie; er is niets overschreven.",
+      "vaultVersion": "In de vault",
+      "currentVersion": "Nu in Sonstellation",
+      "empty": "(leeg)",
+      "keepVault": "Versie uit de vault houden",
+      "keepCurrent": "Versie van Sonstellation houden",
+      "choice": {
+        "vault": "De versie uit de vault is opgeslagen.",
+        "kept": "De versie van Sonstellation blijft.",
+        "stale": "De notitie is intussen opnieuw gewijzigd; er is niets opgeslagen. Importeer de vault opnieuw om te vergelijken.",
+        "failed": "Opslaan is niet gelukt. Probeer het later opnieuw."
+      },
+      "skippedTitle": "Niet geïmporteerde bestanden",
+      "reason": {
+        "notANote": "geen artiestnotitie",
+        "noArtistId": "geen artiest-id in de frontmatter",
+        "badNoteVersion": "note_version onleesbaar",
+        "badNoteId": "onleesbare note_id",
+        "noNoteMarkers": "de notitiemarkeringen ontbreken of zijn gewijzigd",
+        "unsafePath": "onveilig bestandspad",
+        "tooLarge": "bestand te groot",
+        "notText": "geen tekst",
+        "duplicateArtist": "een tweede bestand voor dezelfde artiest",
+        "unknownArtist": "artiest niet in de catalogus",
+        "tooMany": "te veel notities in één upload",
+        "other": "niet opgeslagen: {detail}"
+      },
+      "error": {
+        "notAZip": "Dat bestand is geen ZIP. Upload de vault zoals hij is geëxporteerd.",
+        "tooLarge": "Die vault is te groot (maximaal 8 MB).",
+        "tooManyFiles": "Die ZIP bevat te veel bestanden (maximaal 1.000).",
+        "busy": "Er lopen al imports of je importeerde meerdere keren binnen een minuut. Probeer het zo opnieuw.",
+        "signedOut": "Log opnieuw in om te importeren.",
+        "failed": "Importeren is nu niet beschikbaar."
+      }
     }
   },
   "notes": {

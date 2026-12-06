@@ -71,6 +71,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var permitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinutePerIp", 300);
 var sharedPermitPerMinute = builder.Configuration.GetValue("RateLimiting:SharedPermitPerMinutePerIp", 60);
 var queryPermitPerMinute = builder.Configuration.GetValue("RateLimiting:QueryPermitPerMinutePerIp", 20);
+var vaultImportPermitPerMinute = builder.Configuration.GetValue("RateLimiting:VaultImportPermitPerMinutePerUser", 5);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -85,6 +86,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(QueryRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         NarrationCallers.Network(ctx.Connection.RemoteIpAddress),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = queryPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // FR-097: a vault import unpacks and compares up to 250 notes; per signed-in user (security review 3.10, M1).
+    o.AddPolicy(VaultImportRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        VaultImportRateLimit.Partition(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = vaultImportPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // NFR-04: liveness = the process runs; readiness = dependencies (database checks are added with the Postgres adapter in Phase 1).
@@ -123,6 +128,7 @@ Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSon
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PlaylistService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.VaultImportService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalConsentService>();
@@ -174,8 +180,9 @@ app.Use(async (ctx, next) =>
     h.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
     await next(ctx);
 });
-app.UseRateLimiter();
+// Authentication first, so a policy can partition per signed-in user (vault import); authentication never refuses a request itself.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });

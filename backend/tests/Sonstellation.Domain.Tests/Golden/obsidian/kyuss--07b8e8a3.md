@@ -1,5 +1,7 @@
 ---
 mbid: "07b8e8a3-3d0c-4b63-9a13-e5a10a6a6b0f"
+note_version: 7
+note_id: "0193c4b2-0000-7000-8000-0000000000c1"
 type: "group"
 years: "1987–1995"
 genres: ["rock"]

@@ -112,3 +112,11 @@ public sealed record ProviderPlaylistDto([property: Description("youtube, spotif
 
 /// <summary>An artist's page on one service, rebuilt from the parsed id.</summary>
 public sealed record PlaylistEntryDto(Guid Artist, string Name, string Url);
+
+/// <summary>FR-097: the re-import report, one item per file of the uploaded vault (rule vault-import-v1).</summary>
+public sealed record VaultImportResponse(string Rule, IReadOnlyList<VaultImportItemDto> Items);
+
+/// <summary>One file: applied, deleted, unchanged, conflict (both texts and Sonstellation's version, for the person to choose), invalid or ignored (with a reason code).</summary>
+public sealed record VaultImportItemDto(
+    string Path, [property: Description("applied, deleted, unchanged, conflict, invalid or ignored.")] string Outcome, Guid? Artist, string? Reason,
+    string? VaultText, string? CurrentText, int? CurrentVersion);

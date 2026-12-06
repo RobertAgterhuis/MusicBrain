@@ -78,6 +78,9 @@ public sealed record NoteRecord(Guid Id, UserId Owner, EntityRef Target, string 
 /// <summary>FR-092: one saved version of a note (history row).</summary>
 public sealed record NoteVersion(int Version, string Body, DateTimeOffset ChangedAt);
 
+/// <summary>An artist note's text and version (FR-096 export, FR-097 re-import).</summary>
+public sealed record ArtistNote(Guid Id, string Body, int Version);
+
 public enum NoteWriteOutcome
 {
     Done,
@@ -101,6 +104,9 @@ public interface IPersonalNoteStore
 
     /// <summary>The owner's notes on these artists (artist id → text).</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetArtistNotesAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
+
+    /// <summary>FR-096 / FR-097: the owner's notes on these artists with their versions, read in one statement (the export writes both).</summary>
+    Task<IReadOnlyDictionary<Guid, ArtistNote>> GetArtistNoteRecordsAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
 
     /// <summary>D-41: the map owner's notes on the artists of the map shared with this token.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetSharedArtistNotesAsync(string token, CancellationToken cancellationToken);

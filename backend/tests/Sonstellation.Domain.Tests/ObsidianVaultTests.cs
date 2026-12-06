@@ -6,7 +6,7 @@ using Sonstellation.Domain.Personal;
 namespace Sonstellation.Domain.Tests;
 
 /// <summary>
-/// Critical tier (FR-096, NFR-02, R-05): rule obsidian-export-v1 — golden files, deterministic names and collisions, every wikilink resolves,
+/// Critical tier (FR-096, NFR-02, R-05): rule obsidian-export-v2 — golden files, deterministic names and collisions, every wikilink resolves,
 /// every fact carries its attribution, the licence policy filters the export channel. Set SONSTELLATION_UPDATE_GOLDEN=1 to rewrite the
 /// golden files after a deliberate change, then review the diff.
 /// </summary>
@@ -32,9 +32,9 @@ public sealed partial class ObsidianVaultTests
         "Desert rock: the [Palm Desert] scene",
         "Generator parties,\nand what came after.",
         [
-            new(Kyuss, "Kyuss", ArtistKind.Group, Years(1987, 1995), GenreFamily.Rock, "First heard *Blues for the Red Sun* in 1993.\n\n- loud", true, ["desert rock", "stoner"]),
+            new(Kyuss, "Kyuss", ArtistKind.Group, Years(1987, 1995), GenreFamily.Rock, "First heard *Blues for the Red Sun* in 1993.\n\n- loud", true, ["desert rock", "stoner"], NoteVersion: 7, NoteId: Guid.Parse("0193c4b2-0000-7000-8000-0000000000c1")),
             new(Qotsa, "Queens of the Stone Age", ArtistKind.Group, Years(1996, null), GenreFamily.Rock, null, false, []),
-            new(Homme, "Josh Homme", ArtistKind.Person, Years(1973, null), GenreFamily.Rock, "  ", false, []),
+            new(Homme, "Josh Homme", ArtistKind.Person, Years(1973, null), GenreFamily.Rock, "  ", false, [], NoteVersion: 2),
             new(Sigur, "Sigur Rós", ArtistKind.Group, Years(1994, null), GenreFamily.Other, null, false, []),
             new(MonoA, "Mono", ArtistKind.Group, Years(null, null, ended: true), null, null, false, []),
             new(MonoB, "Mono", ArtistKind.Group, Period.Unknown, GenreFamily.HipHop, null, false, []),
@@ -213,7 +213,7 @@ public sealed partial class ObsidianVaultTests
         Assert.Equal(new string('a', 60), ObsidianVault.Slug(new string('a', 80)));
         Assert.Equal(new string('a', 59), ObsidianVault.Slug(new string('a', 59) + " b"));
         Assert.Equal(60, ObsidianVault.MaxSlug);
-        Assert.Equal(("obsidian-export-v1", "index.md"), (ObsidianVault.Version, ObsidianVault.IndexFile));
+        Assert.Equal(("obsidian-export-v2", "index.md"), (ObsidianVault.Version, ObsidianVault.IndexFile));
     }
 
     [Fact]

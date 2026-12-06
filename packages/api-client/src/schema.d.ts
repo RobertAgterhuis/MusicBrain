@@ -427,8 +427,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map. */
+        /** Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v2); exportedAt=false gives the same bytes for the same map. */
         post: operations["exportObsidian"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/vault/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring notes back from an exported Obsidian vault ZIP (FR-097, vault-import-v1): only notes the vault alone changed are applied; conflicts and ignored files are reported. */
+        post: operations["importVault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -776,6 +793,8 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** Format: binary */
+        IFormFile: string;
         JsonElement: unknown;
         KeepTrailRequest: {
             name: null | string;
@@ -1140,6 +1159,24 @@ export interface components {
             trailId: string;
             /** Format: int32 */
             stepCount: number | string;
+        };
+        /** @description One file: applied, deleted, unchanged, conflict (both texts and Sonstellation's version, for the person to choose), invalid or ignored (with a reason code). */
+        VaultImportItemDto: {
+            path: string;
+            /** @description applied, deleted, unchanged, conflict, invalid or ignored. */
+            outcome: string;
+            /** Format: uuid */
+            artist: null | string;
+            reason: null | string;
+            vaultText: null | string;
+            currentText: null | string;
+            /** Format: int32 */
+            currentVersion: null | number | string;
+        };
+        /** @description FR-097: the re-import report, one item per file of the uploaded vault (rule vault-import-v1). */
+        VaultImportResponse: {
+            rule: string;
+            items: components["schemas"]["VaultImportItemDto"][];
         };
         /** @description FR-030: the years the centre's dated relations span; `StillGoing` when one of them has not ended. */
         YearRangeDto: {
@@ -3224,6 +3261,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    importVault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    vault: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultImportResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {

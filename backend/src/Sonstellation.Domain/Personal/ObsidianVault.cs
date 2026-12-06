@@ -6,9 +6,13 @@ using Sonstellation.Domain.Licensing;
 
 namespace Sonstellation.Domain.Personal;
 
-/// <summary>An artist of the map as the vault needs it, with the owner's note, favourite flag and tags.</summary>
+/// <summary>
+/// An artist of the map as the vault needs it, with the owner's note, favourite flag and tags. <see cref="NoteId"/> and <see cref="NoteVersion"/>
+/// identify the note at export, written as <c>note_id</c> and <c>note_version</c> so a re-import can tell whether the note changed in
+/// Sonstellation since (FR-097).
+/// </summary>
 public sealed record VaultArtist(Guid Mbid, string Name, ArtistKind Kind, Period LifeSpan, GenreFamily? GenreFamily, string? Note, bool Favourite,
-    IReadOnlyList<string> Tags);
+    IReadOnlyList<string> Tags, int? NoteVersion = null, Guid? NoteId = null);
 
 /// <summary>A sourced relation between two artists of the map.</summary>
 public sealed record VaultRelation(Guid Id, RelationType Type, string? Role, Guid From, Guid To, Period Period, SourceId Source, LicenseId License);
@@ -24,7 +28,7 @@ public sealed record VaultInput(
 public sealed record VaultFile(string Path, string Content);
 
 /// <summary>
-/// FR-096, rule <c>obsidian-export-v1</c> (Critical tier, NFR-02): a map as an Obsidian vault — one Markdown note per artist named
+/// FR-096, rule <c>obsidian-export-v2</c> (Critical tier, NFR-02; v2 adds <c>note_version</c> and <c>note_id</c> to the frontmatter for FR-097): a map as an Obsidian vault — one Markdown note per artist named
 /// <c>{slug}--{short-mbid}.md</c> (slug: NFKD, ASCII letters and digits, lower case, hyphens, at most 60; short MBID: the first 8 hex digits,
 /// the full 32 when two artists would share a name), YAML frontmatter, the owner's note, sourced facts with attribution, relations as
 /// wikilinks grouped by type, the owner's links in their own section, and an index note. Only artists on the map get a file and every
@@ -32,7 +36,7 @@ public sealed record VaultFile(string Path, string Content);
 /// </summary>
 public static class ObsidianVault
 {
-    public const string Version = "obsidian-export-v1";
+    public const string Version = "obsidian-export-v2";
     public const int MaxSlug = 60;
     public const string IndexFile = "index.md";
 
@@ -155,6 +159,12 @@ public static class ObsidianVault
         var md = new StringBuilder();
         md.Append("---\n");
         md.Append(CultureInfo.InvariantCulture, $"mbid: {Yaml(artist.Mbid.ToString())}\n");
+        if (artist.NoteVersion is { } noteVersion && !string.IsNullOrWhiteSpace(artist.Note))
+        {
+            md.Append(CultureInfo.InvariantCulture, $"note_version: {noteVersion}\n");
+            if (artist.NoteId is { } noteId) md.Append(CultureInfo.InvariantCulture, $"note_id: {Yaml(noteId.ToString())}\n");
+        }
+
         md.Append(CultureInfo.InvariantCulture, $"type: {Yaml(Kind(artist.Kind))}\n");
         if (years is not null) md.Append(CultureInfo.InvariantCulture, $"years: {Yaml(years)}\n");
         md.Append(showGenre ? $"genres: [{Yaml(Genre(artist.GenreFamily!.Value))}]\n" : "genres: []\n");

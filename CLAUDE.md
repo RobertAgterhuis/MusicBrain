@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.9 done (3.9 = playlist builder only, D-43); 3.10 vault re-import next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.10 done (3.9 = playlist builder only, D-43); 3.11 verification + ⛔ Phase 3 gate next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -501,3 +501,25 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       "links from MusicBrainz" in the intro); the double map read per page view → BACKLOG.
     - Verified: .NET Domain 590, Application 272, Architecture 10, Integration 371; coverage gate passed; Stryker 100 % (PlaylistRules);
       oasdiff no breaking change; Vitest 259; Playwright + axe full suite 72 passed, 5 skipped (three runs); no migrations.
+40. 2026-12-06 — **Slice 3.10 vault re-import (FR-097, D-39).**
+    - Export rule **`obsidian-export-v2`**: `note_version` and `note_id` in a note's frontmatter (text, version and identity from one read,
+      `IPersonalNoteStore.GetArtistNoteRecordsAsync`); golden files updated.
+    - Domain `VaultImport` = rule `vault-import-v1` (Critical): a file is matched by its frontmatter `mbid`, never its name; only the text
+      between the note markers is read; three-way `Decide` in the exported form — unchanged / apply (only when the very exported note, identity
+      and version, is still current) / conflict. An emptied note deletes; a pruned version, a deleted or re-created note, or a vault from
+      before v2 is a conflict.
+    - Application: `VaultArchive.Read` (8 MB upload, 1,000 entries, 256 KB per file, 32 MB counted while unpacking, unsafe paths incl.
+      text-direction characters reported, strict UTF-8; nothing written out), `VaultImportService` (≤ 250 notes, note-v1 checked before the
+      decision, compare-and-set on the version read; a lost race is a conflict). API `POST /me/vault/import` (multipart `vault`, contract
+      additive), own rate-limit window per signed-in user (5/min) and at most 2 imports at once per instance (429 `busy`); `UseRateLimiter`
+      now runs after `UseAuthentication`.
+    - Web: "Bring notes back from Obsidian" on the map page (Claude: not tied to the map — notes are per artist, nothing is added to a map);
+      BFF `/api/me/vault/import` (raw ZIP body, capped, forwarded as multipart); report with applied, conflicts (both texts, "keep the vault's
+      version" = an ordinary note save against the version shown, so a third change is refused) and skipped files; en/nl. e2e
+      `vault-import.spec.ts` builds the edited ZIP with a small writer in `e2e/zip.ts` (Black Sabbath + Ozzy Osbourne, used by no other spec).
+    - Security review by a sub-agent: no High. M1 (small upload → huge report and memory) and M2 (a note deleted and written again restarts at
+      version 1 and could be overwritten) fixed as above; Lows fixed (archive errors → `notAZip`, bidi/invisible characters in paths, report
+      keyed by position, upload length checked first and read once); central-directory pre-check and a cross-instance limit → BACKLOG.
+    - Verified: .NET Domain 628, Application 298, Architecture 10, Integration 375; coverage gate passed (Critical 100 %); Stryker 100 %
+      (VaultImport, ObsidianVault); oasdiff no breaking change; Vitest 270; Playwright + axe full suite 74 passed, 5 skipped; vault specs twice
+      in a row (sequential); no migrations.

@@ -2525,7 +2525,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.",
+        "summary": "Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v2); exportedAt=false gives the same bytes for the same map.",
         "operationId": "exportObsidian",
         "parameters": [
           {
@@ -2578,6 +2578,75 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/vault/import": {
+      "post": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Bring notes back from an exported Obsidian vault ZIP (FR-097, vault-import-v1): only notes the vault alone changed are applied; conflicts and ignored files are reported.",
+        "operationId": "importVault",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "vault"
+                ],
+                "type": "object",
+                "properties": {
+                  "vault": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultImportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "429": {
             "description": "Too Many Requests",
@@ -4106,6 +4175,10 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "JsonElement": { },
       "KeepTrailRequest": {
         "required": [
@@ -5521,6 +5594,81 @@
             "format": "int32"
           }
         }
+      },
+      "VaultImportItemDto": {
+        "required": [
+          "path",
+          "outcome",
+          "artist",
+          "reason",
+          "vaultText",
+          "currentText",
+          "currentVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "applied, deleted, unchanged, conflict, invalid or ignored."
+          },
+          "artist": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "vaultText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentVersion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "One file: applied, deleted, unchanged, conflict (both texts and Sonstellation's version, for the person to choose), invalid or ignored (with a reason code)."
+      },
+      "VaultImportResponse": {
+        "required": [
+          "rule",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VaultImportItemDto"
+            }
+          }
+        },
+        "description": "FR-097: the re-import report, one item per file of the uploaded vault (rule vault-import-v1)."
       },
       "YearRangeDto": {
         "required": [

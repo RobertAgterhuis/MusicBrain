@@ -15,7 +15,7 @@ FR-111. Last reviewed: 2026-12-06 (slice 3.8).
 | Recipients | Nobody, except: a map's **read-only share link** shows that map, its artist notes and personal links between its artists to whoever has the link, until revoked (D-41) |
 | Storage | PostgreSQL, forced row-level security per owner; the API reaches the schema only as role `sonstellation_personal` (ADR 0004 amendment, slice 3.1) |
 | Retention | Until the person deletes it or their account. **Trails not kept as a map: 90 days after their last step** (D-38, daily job `TrailRetentionWorker`) |
-| Rights | **Access / portability:** "Download my data" on `/me/account` (`POST /api/v1/me/export`): a ZIP with every row of every personal table as JSON, the notes as Markdown and the person's AI usage. **Erasure:** "Delete my account" (`DELETE /api/v1/me`): every row of the person, in one statement through `ON DELETE CASCADE`, then sign-out. **Rectification:** the person edits their own content |
+| Rights | **Access / portability:** "Download my data" on `/me/account` (`POST /api/v1/me/export`): a ZIP with every row of every personal table as JSON, the notes as Markdown and the person's AI usage. **Erasure:** "Delete my account" (`DELETE /api/v1/me`): every row of the person, in one statement through `ON DELETE CASCADE`, then sign-out. **Rectification:** the person edits their own content, also by re-importing an exported Obsidian vault (FR-097: only their own notes, nothing stored from the upload itself) |
 
 ## 2. Sign-in account (Keycloak)
 

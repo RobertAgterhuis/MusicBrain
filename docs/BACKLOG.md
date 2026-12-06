@@ -112,4 +112,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Playlist builder from a trail directly (now: keep the trail as a map first) and on the shared map view | Slice 3.9 (Claude) | Keeps the shared view minimal |
 | ⛔ Before a public launch: zero data retention with Anthropic for the organisation, and refuse models with 30-day retention for personal-data narrations (ADR 0011 §7) | Slice 3.8 | The admin's DPA confirmation gates personal content now |
 | Eval scenarios with `yourNotes` / `yourLinks` (incl. an instruction inside a note) recorded live, so the "your note says" framing is graded | Security review 3.8 (L4) | Output goes to the owner only; URLs and UUIDs are refused already |
+| Vault import: check the ZIP's entry count from the end-of-central-directory record before `ZipArchive` parses the directory (now bounded by the 8 MB upload and the per-user rate limit) | Slice 3.10 security review (L1) | Accepted for now |
+| Vault import concurrency limit across API instances (now a per-instance semaphore of 2) | Slice 3.10 security review (M1) | Revisit with D-20 hosting |
 | A confirmation dialog on the admin screen linking to the provider's current data terms when the provider or model changes (ADR 0011 known limitations) | Slice 3.8 | The DPA checkbox and its hint for now |

@@ -42,8 +42,8 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
 | 3.6 | **GDPR: export and delete** (NFR-06) | `POST /me/export` → ZIP (JSON of every owned row + the notes as Markdown); `DELETE /me` → hard delete of every owned row (one transaction) and sign-out; Keycloak account removal through the admin API (or documented manual step if the admin API is not used — decided in the slice); `docs/privacy/processing-register.md` (purposes, categories, retention, processors); retention documented | export contains every owned table (a test fails when a new personal table is not covered); after delete no row with the user's id exists in any schema; delete is idempotent |
 | 3.7 | **Natural-language questions** (FR-080, AI-04, AI-06, NFR-08) | `IQueryInterpreter` port (adapters from slice 2.3), prompt `nl-query-v1`; the model's output validated against `query-schema.json` + semantic checks (depth, predicate count, value ranges) before a deterministic executor runs it with a result cap and time-out; the interpreted query shown as editable chips before and after running; quota kind `query` (D-07: 20/user/day); NL→query eval scenarios with recorded outputs (CI) and a live run locally; model chosen by the evals (Haiku 5.5 per D-09 unless it fails, as in 2.4) | schema + semantic validator MC/DC; executor deterministic and capped; injection scenarios (instructions inside the question) produce a valid query or a refusal, never a free query; eval check in CI |
 | 3.8 | **AI consent** (FR-111, ADR 0011) | Settings page: consent per scope (`Notes`, `PersonalLinks`) with plain explanation, timestamps, instant revocation; `MayIncludePersonalData` (Critical); the one consumer in Phase 3: a route narration may include the signed-in user's own notes on the route's artists — such narrations are stored owner-scoped, never in the shared cache, deleted on revocation or account deletion; `providerDpaConfirmed` admin flag | Critical: predicate MC/DC + mutation; property test with unique markers in personal fields: none reaches a bundle without consent; revocation takes effect on the next request; personal narrations absent from the shared cache |
-| 3.9 | **Playlists + Spotify export** (FR-095, D-37) | playlist builder from a map or trail (ordered artists → a track list per provider, shown with links); Spotify OAuth (authorization code + PKCE, user-authorised, scopes `playlist-modify-private` only), Spotify client id/secret entered on the admin screen (write-only, D-08), user tokens encrypted and owner-scoped, revocable; export creates a private playlist; one player/queue rule of RK-18 unchanged | token never reaches the browser; export idempotent per (map, version); revoke removes the stored token; adapter tests on an HTTP stub (no network in CI); one live export locally |
-| 3.10 | **Vault re-import** (FR-097, D-39) | upload an exported vault ZIP; notes matched by the MBID in the frontmatter (never by file name); changed notes applied when the note has not changed in Sonstellation since the export, otherwise listed as a conflict (both versions shown, user chooses); a report of applied / conflicting / ignored files; nothing else is imported (no new nodes, no relations) | zip-slip and zip-bomb guards (size, entry count, path); round trip export → edit → import applies exactly the edits; conflict detection by note version; foreign files ignored and reported |
+| 3.9 | **Playlists + Spotify export** (FR-095, D-37) — done 2026-12-06 as the playlist builder only (D-43) | playlist builder from a map or trail (ordered artists → a track list per provider, shown with links); Spotify OAuth (authorization code + PKCE, user-authorised, scopes `playlist-modify-private` only), Spotify client id/secret entered on the admin screen (write-only, D-08), user tokens encrypted and owner-scoped, revocable; export creates a private playlist; one player/queue rule of RK-18 unchanged | token never reaches the browser; export idempotent per (map, version); revoke removes the stored token; adapter tests on an HTTP stub (no network in CI); one live export locally |
+| 3.10 | **Vault re-import** (FR-097, D-39) — done 2026-12-06 | upload an exported vault ZIP; notes matched by the MBID in the frontmatter (never by file name); changed notes applied when the note has not changed in Sonstellation since the export, otherwise listed as a conflict (both versions shown, user chooses); a report of applied / conflicting / ignored files; nothing else is imported (no new nodes, no relations) | zip-slip and zip-bomb guards (size, entry count, path); round trip export → edit → import applies exactly the edits; conflict detection by note version; foreign files ignored and reported |
 | 3.11 | **Verification** | demo journey as a Playwright test (sign in, build a map, notes, personal links, export, check the vault's files and links), the vault opened in Obsidian by the user, SLO measurements, ⛔ gate report | — |
 
 ## Decisions by the user (2026-12-06)
@@ -152,6 +152,23 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   the admin's agreement confirmation instead of being refused while consents exist (ADR 0011 amendment 3.8). Stored personal narrations go
   with a withdrawal, with any change to a note or personal link, and with the account. Zero data retention and model retention checks are a
   gate before a public launch (BACKLOG).
+- **Vault re-import (slice 3.10, rule `vault-import-v1`):** the export gains `note_version` and `note_id` in each note's frontmatter when
+  the artist has a note (rule `obsidian-export-v2`; text, version and identity come from one read). The identity is needed because a note
+  deleted and written again starts at version 1 again (security review, M2): only the very note the export wrote, at that version, is
+  overwritten or deleted. A file is matched by its `mbid`, never by its name; only the text
+  between the note markers is read. The decision is three-way against the export: the vault's note equal to Sonstellation's → unchanged;
+  Sonstellation's version still the exported one → the vault's note is written with compare-and-set on that version (an emptied note
+  deletes it); Sonstellation changed it and the vault did not → unchanged; both changed, or the exported version is no longer among the 50
+  kept → a **conflict** with both texts, and the person keeps one (keeping the vault's text is an ordinary note save against the version
+  shown, so a third change in between is refused, not overwritten). Comparison is in the exported form (marker text defused, LF line
+  endings), so an untouched round trip is always "unchanged". The import is not tied to a map (Claude): notes are per artist, the upload
+  is offered on the map page next to the export, and nothing is added to any map. Upload guards: 8 MB, 1,000 entries, 256 KB per file and
+  32 MB in total counted while unpacking, unsafe paths (also text-direction and invisible characters) reported and never opened, strict
+  UTF-8, at most 250 notes per upload, a vault note over note-v1's 10,000 characters is `invalid` and not echoed, reported paths cut to
+  512 characters (security review, M1). Rate limit per signed-in user (`RateLimiting__VaultImportPermitPerMinutePerUser`, 5 a minute) and
+  at most 2 imports at once per API instance (`busy`, 429); the rate limiter now runs after authentication so a policy can partition per
+  user. The browser sends the ZIP as the raw body to the BFF, which forwards it as multipart (`vault`) to the API; the report UI keys items
+  by position, as a ZIP may repeat a name.
 - **Signed-in e2e journeys run locally only** (D-34; CI has no Keycloak); owner scoping and RLS stay covered in CI by Testcontainers tests.
 
 ## Assumptions (to verify in the slice that needs them)
@@ -170,7 +187,12 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   label, plus relation predicates); `label` has no data yet (FR-021 limitation). Other questions get a polite "cannot express this"
   instead of a guess.
 - **Keycloak login pages** get basic en/nl texts, not the Sonstellation look (theming on the BACKLOG).
-- **Re-import imports notes only**; edits to frontmatter, relations or file names are reported as ignored.
+- **Re-import imports notes only**; edits to frontmatter, facts, relations or file names are not read. A note deleted in Sonstellation
+  after the export comes back as a conflict (its history is gone with it). Vaults exported before slice 3.10 have no `note_version` /
+  `note_id`: a note that exists in Sonstellation then always compares as a conflict unless the texts are equal. ASP.NET Core spools a
+  multipart upload over 64 KB to a temporary file while reading it (the archive's content is never written out). The import concurrency
+  limit is per API instance. Text a person typed as
+  `sonstellation&#58;note` in a note is read back as `sonstellation:note` when that note is edited in the vault.
 - Signed-in journeys are not tested in CI (D-34).
 - **After "delete my account" the Keycloak user stays until an administrator removes it (D-42)**; signing in again in that window starts a
   new, empty account.

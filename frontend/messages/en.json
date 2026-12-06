@@ -547,6 +547,55 @@
       "open": "{artist} on {provider} (opens in a new tab)",
       "missing": "{count, plural, one {# artist on this map has} other {# artists on this map have}} no {provider} page in MusicBrainz.",
       "unavailable": "The listening list is not available right now."
+    },
+    "vaultImportTitle": "Bring notes back from Obsidian",
+    "vaultImport": {
+      "hint": "Upload a vault you exported from Sonstellation. Only your notes come back, matched by the artist id in each file: a note you changed in Obsidian is saved here, unless it also changed here since the export — then you choose. Facts, relations, file names and new files are left alone.",
+      "fileLabel": "Vault (ZIP)",
+      "submit": "Import notes",
+      "busy": "Importing…",
+      "summary": "{applied, plural, one {# note updated} other {# notes updated}} · {conflicts, plural, one {# conflict} other {# conflicts}} · {unchanged} unchanged · {skipped, plural, one {# file skipped} other {# files skipped}}",
+      "appliedTitle": "Updated from the vault",
+      "outcome": {
+        "applied": "note saved",
+        "deleted": "note removed (emptied in the vault)"
+      },
+      "conflictTitle": "Changed in both places",
+      "conflictHint": "These notes changed in Obsidian and here since the export. Keep one version; nothing has been overwritten.",
+      "vaultVersion": "In the vault",
+      "currentVersion": "In Sonstellation now",
+      "empty": "(empty)",
+      "keepVault": "Keep the vault’s version",
+      "keepCurrent": "Keep Sonstellation’s version",
+      "choice": {
+        "vault": "The vault’s version is saved.",
+        "kept": "Sonstellation’s version stays.",
+        "stale": "The note changed again meanwhile; nothing was saved. Import the vault again to compare.",
+        "failed": "Saving did not work. Try again later."
+      },
+      "skippedTitle": "Files not imported",
+      "reason": {
+        "notANote": "not an artist note",
+        "noArtistId": "no artist id in the frontmatter",
+        "badNoteVersion": "unreadable note_version",
+        "badNoteId": "unreadable note_id",
+        "noNoteMarkers": "the note markers are missing or changed",
+        "unsafePath": "unsafe file path",
+        "tooLarge": "file too large",
+        "notText": "not text",
+        "duplicateArtist": "a second file for the same artist",
+        "unknownArtist": "artist not in the catalogue",
+        "tooMany": "too many notes in one upload",
+        "other": "not saved: {detail}"
+      },
+      "error": {
+        "notAZip": "That file is not a ZIP. Upload the vault as exported.",
+        "tooLarge": "That vault is too large (at most 8 MB).",
+        "tooManyFiles": "That ZIP has too many files (at most 1,000).",
+        "busy": "Imports are busy or you imported several times in a minute. Try again shortly.",
+        "signedOut": "Sign in again to import.",
+        "failed": "The import is not available right now."
+      }
     }
   },
   "notes": {

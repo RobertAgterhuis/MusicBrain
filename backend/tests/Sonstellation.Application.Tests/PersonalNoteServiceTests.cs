@@ -148,6 +148,9 @@ public sealed class PersonalNoteServiceTests
         public Task<IReadOnlyDictionary<Guid, string>> GetArtistNotesAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(ArtistNotes.Where(n => artists.Contains(n.Key)).ToDictionary());
 
+        public Task<IReadOnlyDictionary<Guid, ArtistNote>> GetArtistNoteRecordsAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, ArtistNote>>(ArtistNotes.Where(n => artists.Contains(n.Key)).ToDictionary(n => n.Key, n => new ArtistNote(Guid.Empty, n.Value, 1)));
+
         public Task<IReadOnlyDictionary<Guid, string>> GetSharedArtistNotesAsync(string token, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(SharedNotes);
     }

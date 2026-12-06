@@ -49,9 +49,20 @@ export function forwardHeaders(request: Request): Record<string, string> {
  * the server buffer more). Null when too large or not valid UTF-8.
  */
 export async function readBodyCapped(request: Request, max: number): Promise<string | null> {
+  const bytes = await readBytesCapped(request, max);
+  if (bytes === null) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** The request body as bytes, read as a stream and given up as soon as it passes `max` bytes. Null when too large. */
+export async function readBytesCapped(request: Request, max: number): Promise<Uint8Array | null> {
   const declared = request.headers.get("content-length");
   if (declared !== null && !(Number(declared) <= max)) return null;
-  if (!request.body) return "";
+  if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -71,9 +82,5 @@ export async function readBodyCapped(request: Request, max: number): Promise<str
     bytes.set(c, offset);
     offset += c.byteLength;
   }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    return null;
-  }
+  return bytes;
 }

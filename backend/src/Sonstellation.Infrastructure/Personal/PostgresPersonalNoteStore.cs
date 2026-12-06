@@ -85,6 +85,15 @@ public sealed class PostgresPersonalNoteStore(PersonalSession session) : IPerson
             .ToDictionaryAsync(n => n.TargetId, n => n.Body, ct).ConfigureAwait(false), cancellationToken);
     }
 
+    public Task<IReadOnlyDictionary<Guid, ArtistNote>> GetArtistNoteRecordsAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(artists);
+        var ids = artists.ToList();
+        return session.AsOwnerAsync(owner, async (db, ct) => (IReadOnlyDictionary<Guid, ArtistNote>)await db.Notes
+            .Where(n => n.TargetKind == ArtistKind && ids.Contains(n.TargetId))
+            .ToDictionaryAsync(n => n.TargetId, n => new ArtistNote(n.Id, n.Body, n.Version), ct).ConfigureAwait(false), cancellationToken);
+    }
+
     public Task<IReadOnlyDictionary<Guid, string>> GetSharedArtistNotesAsync(string token, CancellationToken cancellationToken) =>
         // The policy note_shared_read lets a share viewer see only the map owner's notes on that map's artists.
         session.AsShareViewerAsync(token, async (db, ct) => (IReadOnlyDictionary<Guid, string>)await db.Notes

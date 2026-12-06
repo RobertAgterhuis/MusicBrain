@@ -1,7 +1,7 @@
 ---
 map: "Desert rock: the [Palm Desert] scene"
 artists: 6
-export_rule: "obsidian-export-v1"
+export_rule: "obsidian-export-v2"
 license_policy: "license-policy-v1"
 data_version: "mb-5b87831217831ed6"
 ---
