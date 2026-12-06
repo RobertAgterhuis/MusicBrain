@@ -26,7 +26,6 @@ public static class CatalogServiceCollectionExtensions
         services.AddSingleton<IPathGraph, PostgresPathGraph>();
         services.AddSingleton<ICatalogLookup, PostgresCatalogLookup>();
         services.AddSingleton<ICatalogStatistics, PostgresCatalogStatistics>();
-        services.AddSingleton<ICatalogStatistics, PostgresCatalogStatistics>();
         services.AddSingleton(new QueryOptions());
         services.AddSingleton<IQueryExecutor, PostgresQueryExecutor>();
         services.AddHealthChecks().AddCheck<CatalogHealthCheck>("catalog", tags: ["ready"]);
