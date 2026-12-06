@@ -62,7 +62,55 @@
 - The data volume needs room for the dumps: about 10 GB compressed for MusicBrainz plus 11 GB for Discogs, more while extracting. The
   setup screen states the estimate before anything starts.
 
-## Open points (to settle in slice 4.1)
+## Open points (settled in slice 4.1)
 
-- Exact checksum files per source, and whether MusicBrainz `LATEST` and the Discogs listing give stable sizes for the estimate.
-- The bloat estimate query (pgstattuple is not in the default image; an estimate from `pg_stats` may be enough).
+- **Checksums and sizes per source** (checked 2026-12-06):
+  - MusicBrainz: `https://data.metabrainz.org/pub/musicbrainz/data/fullexport/LATEST` holds the folder name (`20261205-002220
+`). Each
+    folder has `SHA256SUMS` (`hash *name`, binary mode), `MD5SUMS` and a GPG `.asc` per file. The HTML listing rounds sizes ("7G"); a
+    `HEAD` gives the exact `Content-Length` (`mbdump.tar.bz2` 7,813,886,183 bytes, `Accept-Ranges: bytes`, an `ETag`). The worker uses
+    SHA-256 only (MD5 is refused by `checksum-file-v1`); the GPG signature is not checked (BACKLOG: needs the MetaBrainz key pinned).
+  - Discogs: `https://data.discogs.com/?prefix=data%2F2026%2F` lists the files (no sizes); a file is fetched with
+    `?download=data%2F2026%2F<name>`. Each month has `discogs_YYYYMMDD_CHECKSUM.txt` (`hash name`, SHA-256). Served by Cloudflare without a
+    redirect; ranges work (206); `HEAD` gives the exact size (releases 11,416,941,228 bytes). The S3 bucket answers 403 directly.
+  - So the estimate for rule `disk-check-v1` is the sum of the `HEAD` sizes, exact. Real samples of both checksum files are test fixtures.
+- **Bloat estimate:** left to slice 4.4 (maintenance), which owns the query; 4.1 ships the `maintenance` job kind with a stub
+  (`IDatabaseMaintenance`, logs "arrives in slice 4.4").
+
+## Implementation in slice 4.1 (Claude's choices, to review at the gate)
+
+- **Own EF context** `OpsDbContext` (schema `ops`, history `ops.__ef_migrations_history`), applied by `Ingest migrate` and at worker
+  start. Extra columns beyond §2: `lease_owner`, `completed_steps text[]` (resume), `result jsonb` (resolved release, so a resume never
+  re-resolves a newer `LATEST`), `cancel_requested_at`, `chain_id` + `chain_order`, `attempt`, `payload jsonb` (never secrets) and
+  `encrypted_payload bytea` (wiped when the job ends, in the same transaction).
+- **Rules (Domain, Critical tier, Stryker):** `job-state-v1` (queued→running|cancelled; running→running (takeover), queued (release),
+  succeeded, failed, cancelled; final states final), `job-chain-v1` (download + import per source in the order MusicBrainz → Wikimedia →
+  Discogs, then maintenance; a job starts only when every earlier one succeeded; a failed or cancelled one cancels the rest),
+  `disk-check-v1` (required = ⌈estimate × 2.5⌉, overflow refused), `checksum-file-v1` (strict parser, a bad or duplicate line rejects
+  the whole file), `installation-v1` (forward only).
+- **Claim and lease:** `FOR UPDATE SKIP LOCKED`, lease 60 s from the database clock (`now()`), heartbeat every 20 s. A second fence: the
+  claimer takes a session advisory lock on the job and holds it for the whole run, so a worker that is frozen but alive keeps the job
+  even if its lease ran out; another worker cannot take it over until the connection dies (safety over liveness: a side effect never
+  runs twice at once). Every write is fenced by `lease_owner` + `attempt` + `running`; a lost lease ends the run without writing.
+- **Cancel** is a request (`cancel_requested_at`); only the worker moves a job (queued jobs at its next poll, a running one at its next
+  heartbeat). The API role has `UPDATE(cancel_requested_at)` only.
+- **One chain at a time:** enqueue takes a transaction advisory lock and returns nothing while a chain is queued or running (409 for 4.2).
+- **Download:** allow-list `data.metabrainz.org`, `data.discogs.com` (https only; exact host; no user info); redirects followed by hand
+  (≤ 5), each checked against the list; size cap per file (32 GiB) before the first byte; resume from `<file>.part` with `Range` +
+  `If-Range` (ETag kept next to it), a 206 must start where asked, a 200 restarts; 3 attempts on network errors; a 2 min idle timeout
+  per read and 1 min for listings. A file already there is verified instead of fetched (an update re-run downloads nothing).
+- **MusicBrainz extraction:** the worker streams `mbdump.tar.bz2` and `mbdump-derived.tar.bz2` and writes only the markers and the
+  tables the pipeline loads (taken from `mb_raw.sql`): regular files only, no links, no `..`, no absolute names, per-file and total caps;
+  into a staging folder that is renamed when complete. New dependency **SharpZipLib 1.4.2 (MIT)** for bzip2 (.NET has none); it is
+  single-threaded, so extraction of the full dump takes a while (to measure in 4.2).
+- **Wikimedia** "download" is the existing API fetch (`WikimediaFetcher`) for the top 10 k artists, after the MusicBrainz import; without
+  `Wikimedia__UserAgent` the job fails with `configuration_missing`.
+- **Import** wraps the existing pipelines unchanged and reports the stage from `catalog.import_run` every 5 s. Before it, `disk-check-v1`
+  on the database disk when `Worker__DatabaseDiskPath` is set (compose mounts the Postgres volume read-only for that), otherwise a warning.
+- **Errors:** jobs end with a stable code (`JobErrorCodes`); an unknown exception logs only its type, never its message (paths, hosts).
+- **Roles:** `sonstellation_ops_api` (SELECT on job/log/installation, INSERT job, UPDATE(cancel_requested_at)) and
+  `sonstellation_ops_worker` (job and log read/write, installation SELECT/UPDATE), NOLOGIN, ready for the least-privilege logins of the
+  hosting slice. The connection strings are unchanged in 4.1: both still connect as the owner.
+- **Installation:** the row is seeded `not_started`; a trigger refuses any move backwards, a delete or a truncate. An existing,
+  populated installation also starts as `not_started`: slice 4.2 must mark it completed when the catalogue is already there.
+- **Not used:** Quartz (no time-based job yet; the daily update check in 4.3 decides).
