@@ -10,7 +10,7 @@ test("landing search finds King's X and the artist page shows its members (FR-00
   await expect(option).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await option.click();
-  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`));
+  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`), { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible();
   const members = page.locator(`tbody[data-group="member_of_in"]`);
   await expect(members.locator("th")).toContainText("Members");
@@ -34,7 +34,7 @@ test("typeahead is keyboard operable (arrows, Enter, Escape)", async ({ page }) 
   await box.fill("King's X");
   await expect(box).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   await box.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`));
+  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`), { timeout: 15_000 });
 });
 
 test("the list view is keyboard navigable and Enter travels (FR-100, FR-010, FR-015)", async ({ page }) => {

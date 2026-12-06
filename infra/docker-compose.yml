@@ -23,7 +23,24 @@ services:
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     # The full MusicBrainz dump (D-11) needs room to sort and build indexes.
     shm_size: 1g
-    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "maintenance_work_mem=1GB", "-c", "max_wal_size=8GB"]
+    # Slice 4.0l: JIT off (catalogue queries pass the JIT cost threshold and pay compile time on every request), SSD page costs, a planner
+    # hint for the OS cache (no memory is reserved by it) and more room per sort/hash. Raise effective_cache_size on a machine with more RAM.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - max_wal_size=8GB
+      - -c
+      - jit=off
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

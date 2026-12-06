@@ -633,3 +633,15 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - The running API locks `bin/Release`: stop it before `dotnet build`, restart after.
     - User request (2026-12-06): adopt FabricSuite SQL patterns for speed. Research found GeoFabric's version-keyed cache with single-flight,
       a dedicated size-limited cache and one-round-trip reads; slice **4.0l** runs in lane `lane-perf` (see the plan).
+52. 2026-12-06 — **Slices 4.0l backend speed and 4.0m external links (user requests), two more lanes merged into `phase-4`.**
+    - 4.0l (`docs/reports/perf-4.0l.md`): `CatalogDataVersion` (5 s, single-flight), artist detail in one batch, neighbourhood node set once
+      (old SQL kept in the tests as an oracle; full responses compared), search and `PersonalSession` round trips trimmed (`set_config('role',
+      …, true)` = `SET LOCAL ROLE`), `ResultCache` in the Api (64 MB, 10 min sliding, single-flight; never personal, narration, query,
+      search, 404 or `budget_exceeded`; `Caching__Enabled`, `Caching__SizeLimitMegabytes`); Postgres `jit=off`, `random_page_cost=1.1`,
+      `effective_cache_size=4GB`, `work_mem=16MB` in compose. Cache off: artist p95 19.6 → 11.4 ms, neighbourhood 29.5 → 23.4; cache on:
+      artist 4.9, neighbourhood 7.1, repeated paths 1.7. The Postgres settings gave little (kept). Measure old code from a worktree under
+      the same conditions — the first baseline, taken while lanes built, was ~2× too high. A cached k6 run needs the rate limit at 10^8/min.
+    - 4.0m: `ExternalLink` / `ExternalAnchor` (`target="_blank"`, `rel="noopener noreferrer"`, hidden "(opens in a new tab)", G201) on every
+      link to another website (sources, licences, MusicBrainz, listen links, external-link chips, note Markdown; mailto stays); e2e guard
+      `external-links.spec.ts` over landing, artist tabs and path page, incl. a popup click without `window.opener`.
+    - Verified: .NET Domain 636, Application 319, Architecture 10, Integration 409; Vitest 328; Playwright + axe 93 passed twice in a row.
