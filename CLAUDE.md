@@ -11,12 +11,12 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, gap list `docs/design/gap-2026-12-06.md`),
-   then ready for a public demo (D-45), starting with the hosting decision (D-20, open topic 3).
+1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, D-48: slices 4.0h–4.0k in lanes),
+   then the **self-hosted Docker variant** (D-49): docs/how-to, first-run setup with data download, data updates, maintenance, first admin.
    Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
-3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
+3. Public hosting target and region → **BACKLOG** (D-49); revisit before any public demo (D-20). At that decision also SonarQube/Sigrid
    tokens (OQ-14, D-35).
 
 ## Relation to the FabricSuite kit
@@ -28,7 +28,7 @@ de code patterns … de frontend en database zullen naar alle waarschijnlijkheid
   `G:/PERSONAL/REPOS/ClaudePersonalSkillKit/plugins/fabricsuite/kit` (`S:\fabric-suite` does not exist on this machine).
 - Which kit rules apply, which are adapted and which do not apply: **`docs/fabricsuite-kit-summary.md`**. Where this file or an ADR says
   otherwise, this file / the ADR wins.
-- No FabricSuite branding, introduction, help system, manuals, workspaces or shared Entra app.
+- No FabricSuite branding, introduction, workspaces or shared Entra app. The help system and manuals **do** apply since D-55 (adapted).
 
 ## Phase 0 decisions (2026-12-04, question round with the user)
 
@@ -84,6 +84,13 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
 | D-47 | Design fidelity (Phase 4.0) | **Fix the UI to match the design screens first** (user, 2026-12-06, after opening the app: no side panel, no landing sky), before hosting; gap list `docs/design/gap-2026-12-06.md`; a screenshot-vs-design comparison joins the definition of done for UI slices | Not caught at three gates: tests checked function and a11y, never the look |
 | D-48 | Phase 4.0 finish (gate 4.0g) | **Finish everything before 4.1** (user, 2026-12-06): list view 06 restyle, one-row mobile header, landing footer counts (new API read), "other routes" on the path page (the API lists alternatives) | Claude recommended 06 + header only, counts and other routes to the BACKLOG |
+| D-49 | Phase 4 scope (revises D-45) | **Self-hosted Docker variant first; public hosting → BACKLOG** (user, 2026-12-06): full how-to and documentation as the FabricSuite kit prescribes (rules 09/12, adapted), a first-run setup screen before the app (download and import the full databases with visible progress, external-service keys explained with what is missing without them, skippable), a check for new source data with local updates, database maintenance, and the first admin account with a password set at first run (`e2e-admin` stays as the break-glass account) | Revises the kit summary for rules 09 and 12 (help system and manuals now apply, adapted); details per question round |
+| D-50 | Setup engine (D-49) | **Worker container**: `Sonstellation.Ingest` becomes a long-running worker with a job queue in Postgres; the API enqueues jobs and reads progress; the setup and admin screens show steps, speed, ETA and log lines | Claude recommended this; ADR in slice 4.1 |
+| D-51 | First admin account (D-49) | **The setup worker creates it in Keycloak** with the bootstrap Keycloak admin from `.env`, only during setup; afterwards setup is locked. The API keeps no Keycloak rights (D-42 stands). `e2e-admin` stays as the break-glass account (password only in `.env`) | Claude recommended this |
+| D-52 | Setup access (D-49) | **Localhost only**: setup is served only to a loopback client (checked on the vouched client IP, not only the port binding); docs warn against exposing the port before setup is done | Claude recommended a one-time setup code from the log as well; the user chose localhost only |
+| D-53 | Data updates (D-49) | **Notify, the admin clicks**: the worker checks daily for new MusicBrainz / Discogs / Wikimedia data; the admin screen shows "new data available" and an "Update now" button; free-disk check before every download | Claude recommended automatic updates in a night window |
+| D-54 | Database maintenance (D-49) | **Automatic after every import/update + admin card**: ANALYZE, REINDEX of indexes above a bloat threshold; the admin card shows database size, free disk, last run and "Run maintenance now" | Claude recommended this |
+| D-55 | Documentation (D-49) | **In-app help per kit rule 09 (adapted) + `release.md` en/nl; PDF manuals (kit rule 12) at the first version bump**: `/help` with How-to (Playwright screenshots, dark theme only), a guide per function, Your account, Administration (setup, keys, updates, maintenance, break-glass), Architecture, Glossary (from `docs/Terminology.md`), Release notes, search, print; en/nl | Claude recommended this; revises the kit summary rows 09 and 12 |
 
 ## Requirements added after the brief
 

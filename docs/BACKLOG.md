@@ -117,3 +117,4 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | A confirmation dialog on the admin screen linking to the provider's current data terms when the provider or model changes (ADR 0011 known limitations) | Slice 3.8 | The DPA checkbox and its hint for now |
 | Numbered stop badges on the route in the sky (design 04) | Slice 4.0c | The step strip and the panel carry the numbers; badges need projected positions from the renderer port |
 | Replay trail on the map page (design 08): animate the kept trail's steps in the sky | Slice 4.0f | The strip lists the steps; replay needs a timed focus walk through the renderer port |
+| Public hosting (former Phase 4.1–4.7 of D-45): hosting target and region, least-privilege DB login, SonarQube/Sigrid tokens, backups, legal | D-49 | The user chose the self-hosted Docker variant first (2026-12-06) |

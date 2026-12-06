@@ -22,7 +22,12 @@ Branch `phase-4` (draft PR from the first commit, D-46). Decisions: D-45 (scope:
 | 4.0i | **Mobile header** (07): one row — logo mark, search, lens and list icons | screenshot next to 07 |
 | 4.0j | **Landing footer counts** (01): artists and connections from a new read-only catalogue stats endpoint | screenshot next to 01; contract additive |
 | 4.0k | **Other routes** (04): the path endpoint lists a few alternative routes; a card on the path page | screenshot next to 04; contract additive |
-| 4.1–4.7 | Ready for a public demo (gate report Phase 3 §6) | planned after 4.0g, first question: hosting target and region (D-20) |
+| 4.1 | **Worker and job queue** (D-50, ADR): `Sonstellation.Ingest` as a long-running worker container; jobs in Postgres (queued / running / done / failed, progress, log lines); downloads with resume and checksums; free-disk check before each download; compose service | job lifecycle tests on Testcontainers; a killed worker resumes |
+| 4.2 | **First-run setup** (D-49, D-51, D-52): until setup is done every page goes to `/setup` (loopback only): welcome → disk check → download + import of MusicBrainz, Wikimedia, Discogs with progress → external-service keys with what is missing without each (skippable) → your admin account (worker creates it in Keycloak) → done (locked) | e2e of the setup on fixtures; loopback guard tests |
+| 4.3 | **Data updates** (D-53): daily check, "new data available" on the admin screen, "Update now" | job tests; admin e2e |
+| 4.4 | **Maintenance** (D-54): ANALYZE + REINDEX above a bloat threshold after every import; admin card | integration tests |
+| 4.5 | **Help system** (D-55): `/help` per kit rule 09 adapted; `release.md` en/nl | axe on every help page; screenshots generated |
+| 4.6 | **Verification** ⛔ — clean install from an empty Docker volume following the how-to | user runs the setup once |
 
 ## Assumptions
 - The design prototypes are references, not code (docs/design/README.md); data in them is illustrative.
