@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`); follow-up `path-rule-v2` (D-33) done. Next: merge
-   `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
+1. **Phase 3** — planned (`docs/plans/phase-3.md`, D-36..D-41), branch `phase-3`; slice 3.1 (accounts + owner scoping) next. Phase 2 merged
+   to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -70,6 +70,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
 | D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
 | D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
+| D-36 | Registration (Phase 3) | **Invite only** while not public (user, 2026-12-06): realm registration off, the admin creates accounts | Claude recommended open registration locally; revisit with D-20 |
+| D-37 | Spotify playlist export | **In Phase 3** (user, 2026-12-06): the user registers a Spotify app, credentials on the admin screen | Claude recommended the BACKLOG; dev mode ≤ 25 users |
+| D-38 | Trail retention (NFR-06) | **90 days** for trails not kept as a map | |
+| D-39 | Vault re-import (FR-097) | **In Phase 3** (user, 2026-12-06), last feature slice | Claude recommended the BACKLOG |
+| D-40 | Phase 3 order | **Risk first** (as D-25) | |
+| D-41 | Sharing a map | **Read-only secret link**, revocable, no account needed to view | |
 
 ## Requirements added after the brief
 
@@ -318,3 +324,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       50 pairs: 46 connect either way; hops 2/3/4 = 8/21/14 (was 9/27/7 with writers). k6 paths p95 201 ms.
     - Verified: .NET Domain 332, Application 151, Architecture 8, Integration 245; Vitest 171; Playwright + axe 50 passed, 5 skipped.
       Note: with the key set locally, the path spec's narration test makes one live call per new route (then cached).
+30. 2026-12-06 — Phase 2 merged to `main` (PR #10, merge commit c55e1cf, CI green); branch `phase-2` deleted. **Phase 3 plan**
+    `docs/plans/phase-3.md`: slices 3.1 accounts + owner scoping (forced RLS), 3.2 trails/maps/share link, 3.3 notes, 3.4 personal links/tags,
+    3.5 Obsidian export, 3.6 GDPR export/delete, 3.7 NL questions, 3.8 AI consent, 3.9 Spotify export, 3.10 vault re-import, 3.11
+    verification. User decisions D-36..D-41 (question round 2026-12-06).
