@@ -90,3 +90,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Saving a map drops artists that have left the catalogue | Slice 3.2 | The view no longer lists them, so a save sends the list without them; keep unknown ids if catalogue removals become common |
 | Per-user daily cap on trail steps | Slice 3.2 security review (Low) | Within the per-address rate limit a script can still write many 500-step trails, kept 90 days; add a cap or quota if abuse appears |
 | Cache the shared-map view per (map, version, data version) | Slice 3.2 security review (Low) | Each anonymous read expands up to 20,000 adjacency rows; a tighter rate limit is in place |
+| Per-user cap on the number of notes | Slice 3.3 security review (Low) | History is capped at 50 versions per note; the number of notes is bounded only by the rate limit and the catalogue size |
+| "Visible on shared map" badge in the note editor | Slice 3.3 security review (Low) | The share hint says notes on the map's artists are shown; the editor itself does not show whether its artist is on a shared map |
+| Note editor on the map page and for personal links | Slice 3.3 | Notes are edited on the artist page, per release group and per route step; the map page shows them read-only |

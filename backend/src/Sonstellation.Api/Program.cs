@@ -111,6 +111,7 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.TrailRetentionJob>();
 builder.Services.AddSingleton<Sonstellation.Application.Ports.ISecretGenerator, Sonstellation.Infrastructure.Platform.CryptoSecretGenerator>();
 // NFR-06 / D-38: daily trail retention (not while the build-time OpenAPI generator starts the host).

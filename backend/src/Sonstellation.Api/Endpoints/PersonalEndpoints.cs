@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Personal;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Common;
 
 namespace Sonstellation.Api.Endpoints;
 
@@ -38,6 +40,14 @@ internal static class PersonalEndpoints
         me.MapGet("/maps/{mapId:guid}", GetMap).WithName("getMap").WithSummary("One of your maps with its artists and the relations among them (FR-091).");
         me.MapPut("/maps/{mapId:guid}", UpdateMap).WithName("updateMap").WithSummary("Change a map's name, description or artists; a stale version answers 409.");
         me.MapDelete("/maps/{mapId:guid}", DeleteMap).WithName("deleteMap").WithSummary("Delete a map (its share link stops working).");
+        me.MapGet("/notes/{kind}/{target:guid}", GetNote).WithName("getNote")
+            .WithSummary("Your note on an artist, release group or relation (FR-092); kind: artist, release-group or relation.");
+        me.MapPut("/notes/{kind}/{target:guid}", SaveNote).WithName("saveNote")
+            .WithSummary("Create your note (no version) or change it (the version you loaded; a stale one answers 409) (FR-092).");
+        me.MapDelete("/notes/{kind}/{target:guid}", DeleteNote).WithName("deleteNote")
+            .WithSummary("Delete your note with the version you loaded (FR-092); its history goes with it.");
+        me.MapGet("/notes/{kind}/{target:guid}/history", NoteHistory).WithName("getNoteHistory")
+            .WithSummary("The saved versions of your note, newest first, at most 50 (FR-092).");
         me.MapPut("/maps/{mapId:guid}/share", ShareMap).WithName("shareMap").WithSummary("Turn on the map's read-only share link (D-41); sharing again keeps the same link.");
         me.MapDelete("/maps/{mapId:guid}/share", RevokeShare).WithName("revokeMapShare").WithSummary("Revoke the share link at once (D-41).");
         me.MapGet("/notes", ListNotes).WithName("listNotes").WithSummary("Your notes (FR-092).");
@@ -130,13 +140,68 @@ internal static class PersonalEndpoints
         if (await maps.GetSharedMapAsync(token, ct) is not { } view) return TypedResults.NotFound();
         return TypedResults.Ok(new SharedMapResponse(view.Map.Name, view.Map.Description, view.Map.UpdatedAt,
             [.. view.Artists.Select(CatalogMappers.Summary)], [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete,
-            view.DataVersion.Value));
+            view.DataVersion.Value, Notes(view)));
     }
+
+    private static readonly Dictionary<string, EntityKind> NoteKinds = new(StringComparer.Ordinal)
+    {
+        ["artist"] = EntityKind.Artist,
+        ["release-group"] = EntityKind.ReleaseGroup,
+        ["relation"] = EntityKind.Relation,
+    };
+
+    private static EntityRef? NoteTarget(string kind, Guid target) => NoteKinds.TryGetValue(kind, out var k) ? new EntityRef(k, target) : null;
+
+    private static NoteResponse ToResponse(NoteRecord note) => new(
+        NoteKinds.First(p => p.Value == note.Target.Kind).Key, note.Target.Id, note.Body, note.Version, note.CreatedAt, note.UpdatedAt);
+
+    private static async Task<Results<Ok<NoteResponse>, NotFound>> GetNote(PersonalNoteService notes, string kind, Guid target, CancellationToken ct) =>
+        NoteTarget(kind, target) is { } t && await notes.GetAsync(t, ct) is { } note ? TypedResults.Ok(ToResponse(note)) : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<NoteResponse>, ValidationProblem, NotFound, ProblemHttpResult>> SaveNote(
+        PersonalNoteService notes, string kind, Guid target, NoteRequest request, CancellationToken ct)
+    {
+        if (NoteTarget(kind, target) is not { } t) return TypedResults.NotFound();
+        return await notes.SaveAsync(t, request.Body, request.Version, ct) switch
+        {
+            NoteChange.Saved saved => TypedResults.Ok(ToResponse(saved.Note)),
+            NoteChange.Invalid invalid => TypedResults.ValidationProblem(
+                invalid.Errors.GroupBy(e => e.Field).ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray())),
+            NoteChange.Conflict => NoteConflict(),
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, NotFound, ProblemHttpResult>> DeleteNote(
+        PersonalNoteService notes, string kind, Guid target, int? version, CancellationToken ct)
+    {
+        if (NoteTarget(kind, target) is not { } t) return TypedResults.NotFound();
+        if (version is not { } v) return PhaseZero.Invalid("version", "The version you loaded is required.");
+        return await notes.DeleteAsync(t, v, ct) switch
+        {
+            NoteChange.Deleted => TypedResults.NoContent(),
+            NoteChange.Conflict => NoteConflict(),
+            _ => TypedResults.NotFound(),
+        };
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<NoteVersionDto>>, NotFound>> NoteHistory(
+        PersonalNoteService notes, string kind, Guid target, CancellationToken ct)
+    {
+        if (NoteTarget(kind, target) is not { } t) return TypedResults.NotFound();
+        return TypedResults.Ok<IReadOnlyList<NoteVersionDto>>([.. (await notes.HistoryAsync(t, ct)).Select(v => new NoteVersionDto(v.Version, v.Body, v.ChangedAt))]);
+    }
+
+    private static ProblemHttpResult NoteConflict() => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "The note changed meanwhile.",
+        detail: "It was saved elsewhere after you loaded it. Reload it and apply your change again.");
+
+    private static List<MapNoteDto> Notes(MapView view) =>
+        [.. view.Artists.Where(a => view.Notes.ContainsKey(a.Id.Value)).Select(a => new MapNoteDto(a.Id.Value, view.Notes[a.Id.Value]))];
 
     private static MapResponse ToResponse(MapView view) => new(
         view.Map.Id, view.Map.Name, view.Map.Description, view.Map.Version, view.Map.ShareToken is null ? "private" : "shared_link",
         view.Map.ShareToken, view.Map.CreatedAt, view.Map.UpdatedAt, [.. view.Artists.Select(CatalogMappers.Summary)],
-        [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete, view.DataVersion.Value);
+        [.. view.Relations.Select(CatalogMappers.Relation)], view.RelationsComplete, view.DataVersion.Value, Notes(view));
 
     private static Results<Created<MapCreatedResponse>, ValidationProblem, NotFound> Created(MapChange change) => change switch
     {

@@ -32,12 +32,25 @@ public sealed record MapCreatedResponse(Guid Id);
 /// <summary>FR-091 / FR-100: a map with its artists and the catalog relations among them; shareToken only for the owner (D-41).</summary>
 public sealed record MapResponse(
     Guid Id, string Name, string? Description, int Version, string Visibility, string? ShareToken, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
-    IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations, bool RelationsComplete, string DataVersion);
+    IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations, bool RelationsComplete, string DataVersion,
+    IReadOnlyList<MapNoteDto> Notes);
 
 /// <summary>D-41: a shared map as anyone with the link sees it: read-only, nothing about the owner.</summary>
 public sealed record SharedMapResponse(
     string Name, string? Description, DateTimeOffset UpdatedAt, IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations,
-    bool RelationsComplete, string DataVersion);
+    bool RelationsComplete, string DataVersion, IReadOnlyList<MapNoteDto> Notes);
+
+/// <summary>FR-092: the map owner's note on one of the map's artists (Markdown as written; render it sanitised).</summary>
+public sealed record MapNoteDto(Guid Artist, string Body);
+
+/// <summary>FR-092: a note on a catalogue target. Kind: artist, release-group or relation. Body: Markdown as written (render it sanitised).</summary>
+public sealed record NoteResponse(string Kind, Guid Target, string Body, int Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+/// <summary>FR-092: create a note (no version) or change it (the version you loaded; a stale one answers 409).</summary>
+public sealed record NoteRequest(string? Body, int? Version);
+
+/// <summary>FR-092: one saved version of a note, newest first.</summary>
+public sealed record NoteVersionDto(int Version, string Body, DateTimeOffset ChangedAt);
 
 public sealed record ShareResponse(string Token);
 

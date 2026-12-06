@@ -96,6 +96,7 @@ export default async function MapPage({ params }: { params: Params }) {
             artists={map.artists}
             relations={map.relations}
             complete={map.relationsComplete}
+            notes={map.notes}
             artistAction={(a) => (
               <RemoveArtist mapId={id} locale={locale} version={version} artist={a.mbid.toLowerCase()} artistName={a.name} />
             )}

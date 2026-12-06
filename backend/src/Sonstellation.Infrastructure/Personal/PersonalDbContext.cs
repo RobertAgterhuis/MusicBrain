@@ -19,6 +19,8 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
     public DbSet<TrailStepRow> TrailSteps => Set<TrailStepRow>();
     public DbSet<MapRow> Maps => Set<MapRow>();
     public DbSet<MapNodeRow> MapNodes => Set<MapNodeRow>();
+    public DbSet<NoteRow> Notes => Set<NoteRow>();
+    public DbSet<NoteVersionRow> NoteVersions => Set<NoteVersionRow>();
 
     /// <summary>True while <see cref="PersonalSession"/> runs a unit of work; <see cref="PersonalSessionGuard"/> refuses commands otherwise.</summary>
     internal bool InSession { get; set; }
@@ -86,6 +88,27 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
             e.Property(x => x.EntityKind).HasMaxLength(20);
             e.HasIndex(x => new { x.MapId, x.EntityId }).IsUnique().HasDatabaseName("ux_map_node_map_entity");
             e.HasOne<MapRow>().WithMany().HasForeignKey(x => new { x.MapId, x.OwnerId }).HasPrincipalKey(m => new { m.Id, m.OwnerId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NoteRow>(e =>
+        {
+            e.ToTable("note");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasAlternateKey(x => new { x.Id, x.OwnerId }).HasName("ak_note_id_owner");
+            e.Property(x => x.TargetKind).HasMaxLength(20);
+            e.Property(x => x.Body).HasMaxLength(Domain.Personal.NoteRules.MaxBody);
+            e.HasIndex(x => new { x.OwnerId, x.TargetKind, x.TargetId }).IsUnique().HasDatabaseName("ux_note_owner_target");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NoteVersionRow>(e =>
+        {
+            e.ToTable("note_version");
+            e.HasKey(x => new { x.NoteId, x.Version });
+            e.Property(x => x.Body).HasMaxLength(Domain.Personal.NoteRules.MaxBody);
+            e.HasOne<NoteRow>().WithMany().HasForeignKey(x => new { x.NoteId, x.OwnerId }).HasPrincipalKey(n => new { n.Id, n.OwnerId })
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
@@ -162,4 +185,27 @@ internal sealed class PersonalDbContextDesignFactory : IDesignTimeDbContextFacto
         PersonalDbContext.Configure(builder, null);
         return new PersonalDbContext(builder.Options);
     }
+}
+
+/// <summary>FR-092: one note per owner and target (rule note-v1); <see cref="Version"/> counts saves from 1.</summary>
+public sealed class NoteRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public required string TargetKind { get; set; }
+    public Guid TargetId { get; set; }
+    public required string Body { get; set; }
+    public int Version { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>FR-092: the text of every saved version (history); deleted with the note.</summary>
+public sealed class NoteVersionRow
+{
+    public Guid NoteId { get; set; }
+    public int Version { get; set; }
+    public Guid OwnerId { get; set; }
+    public required string Body { get; set; }
+    public DateTimeOffset ChangedAt { get; set; }
 }

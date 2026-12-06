@@ -62,7 +62,7 @@ export default async function SharedMapPage({ params }: { params: Params }) {
           </div>
         </section>
         <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-6 md:px-6 lg:px-8">
-          <MapContents artists={map.artists} relations={map.relations} complete={map.relationsComplete} />
+          <MapContents artists={map.artists} relations={map.relations} complete={map.relationsComplete} notes={map.notes} />
         </div>
       </main>
     </div>

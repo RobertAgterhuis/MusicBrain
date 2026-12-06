@@ -56,6 +56,7 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
     private const string Melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
     private const string Nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
     private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46";
+    private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
 
     [Fact]
     public async Task A_trail_is_recorded_kept_as_a_map_shared_read_only_and_revoked_fr091_d41()
@@ -139,6 +140,71 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         using var response = await factory.CreateClient().SendAsync(request);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty(field, out _));
+    }
+
+    [Fact]
+    public async Task A_note_is_created_changed_listed_in_history_shown_on_a_shared_map_and_deleted_fr092()
+    {
+        var token = TestTokens.User("note-" + Guid.NewGuid());
+        var path = $"/api/v1/me/notes/artist/{Melvins}";
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "GET", path)).StatusCode);
+
+        var created = await JsonBodyAsync(token, "PUT", path, new { body = "Seen live, *1994*", version = (int?)null });
+        Assert.Equal(("artist", 1), (created.GetProperty("kind").GetString(), created.GetProperty("version").GetInt32()));
+        var changed = await JsonBodyAsync(token, "PUT", path, new { body = "Seen live twice", version = 1 });
+        Assert.Equal(2, changed.GetProperty("version").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(token, "PUT", path, new { body = "stale", version = 1 })).StatusCode);
+        Assert.Equal(2, (await JsonAsync(token, "GET", path + "/history")).GetArrayLength());
+
+        using var map = await Send(token, "POST", "/api/v1/me/maps", new { name = "Noted", artists = new[] { Melvins, Nirvana } });
+        var mapId = (await map.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var notes = (await JsonAsync(token, "GET", $"/api/v1/me/maps/{mapId}")).GetProperty("notes");
+        Assert.Equal("Seen live twice", Assert.Single(notes.EnumerateArray()).GetProperty("body").GetString());
+        var share = (await JsonAsync(token, "PUT", $"/api/v1/me/maps/{mapId}/share")).GetProperty("token").GetString();
+        using (var shared = await Send(null, "GET", $"/api/v1/shared/maps/{share}"))
+        {
+            var body = await shared.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("Seen live twice", Assert.Single(body.GetProperty("notes").EnumerateArray()).GetProperty("body").GetString());
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "DELETE", path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(token, "DELETE", path + "?version=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(token, "DELETE", path + "?version=2")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(token, "GET", path)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("artist", Unknown, "{\"body\":\"x\"}", HttpStatusCode.NotFound)]
+    [InlineData("label", KingsX, "{\"body\":\"x\"}", HttpStatusCode.NotFound)]
+    [InlineData("artist", KingsX, "{\"body\":\" \"}", HttpStatusCode.BadRequest)]
+    [InlineData("artist", KingsX, "{\"body\":\"bell\\u0007\"}", HttpStatusCode.BadRequest)]
+    public async Task Notes_on_unknown_targets_or_with_invalid_text_are_refused(string kind, string target, string json, HttpStatusCode expected)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri($"/api/v1/me/notes/{kind}/{target}", UriKind.Relative))
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.User("note-bad-" + Guid.NewGuid()));
+        using var response = await factory.CreateClient().SendAsync(request);
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Someone_elses_note_is_not_found()
+    {
+        var owner = TestTokens.User("note-owner-" + Guid.NewGuid());
+        var path = $"/api/v1/me/notes/artist/{KingsX}";
+        Assert.Equal(HttpStatusCode.OK, (await Send(owner, "PUT", path, new { body = "mine" })).StatusCode);
+        var other = TestTokens.User("note-other-" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "GET", path)).StatusCode);
+        Assert.Equal(0, (await JsonAsync(other, "GET", path + "/history")).GetArrayLength());
+    }
+
+    private async Task<JsonElement> JsonBodyAsync(string token, string method, string path, object body)
+    {
+        using var response = await Send(token, method, path, body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
     [Theory]

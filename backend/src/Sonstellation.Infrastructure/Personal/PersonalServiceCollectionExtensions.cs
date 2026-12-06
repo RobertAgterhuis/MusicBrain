@@ -24,6 +24,7 @@ public static class PersonalServiceCollectionExtensions
         services.AddScoped<PersonalSession>();
         services.AddScoped<IPersonalAccountStore, PostgresPersonalAccountStore>();
         services.AddScoped<IPersonalMapStore, PostgresPersonalMapStore>();
+        services.AddScoped<IPersonalNoteStore, PostgresPersonalNoteStore>();
         return services;
     }
 }

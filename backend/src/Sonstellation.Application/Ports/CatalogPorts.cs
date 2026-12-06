@@ -66,3 +66,9 @@ public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres
 }
 
 public sealed record GenreVote(string Name, GenreFamily Family, int Votes, LicenseId License);
+
+/// <summary>FR-092: whether a catalogue entity exists (artist, release group or relation), so personal data only attaches to real targets.</summary>
+public interface ICatalogLookup
+{
+    Task<bool> ExistsAsync(EntityRef entity, CancellationToken cancellationToken);
+}

@@ -18,6 +18,7 @@ public sealed class PersonalMapServiceTests
     private static readonly Guid MyId = Guid.Parse("0193c4b2-0000-7000-8000-0000000000aa");
     private readonly Store _store = new();
     private readonly Graph _graph = new();
+    private readonly PersonalNoteServiceTests.FakeNoteStore _notes = new();
 
     [Theory]
     [InlineData("people", null, true)]
@@ -141,6 +142,20 @@ public sealed class PersonalMapServiceTests
     }
 
     [Fact]
+    public async Task The_owner_sees_their_notes_and_a_share_viewer_the_notes_the_database_allows()
+    {
+        _store.Map = Map(artists: [A, B]);
+        _notes.ArtistNotes[A] = "mine";
+        _notes.ArtistNotes[C] = "not on this map";
+        Assert.Equal(new Dictionary<Guid, string> { [A] = "mine" }, (await Service().GetMapAsync(_store.Map.Id, default))!.Notes);
+
+        var token = ShareToken.From(new byte[16]);
+        _store.Map = _store.Map with { ShareToken = token };
+        _notes.SharedNotes[B] = "shared";
+        Assert.Equal(new Dictionary<Guid, string> { [B] = "shared" }, (await Service().GetSharedMapAsync(token, default))!.Notes);
+    }
+
+    [Fact]
     public async Task Keeping_a_trail_turns_its_artists_into_a_map_and_an_unknown_trail_is_not_found()
     {
         Assert.IsType<MapChange.NotFound>(await Service().KeepTrailAsync(Guid.NewGuid(), "Trip", null, default));
@@ -180,7 +195,7 @@ public sealed class PersonalMapServiceTests
     private PersonalMapService Service(bool signedIn = true)
     {
         var accounts = new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids());
-        return new PersonalMapService(accounts, _store, _graph, _graph, new FixedTime(Now), new Ids(), new ZeroSecrets());
+        return new PersonalMapService(accounts, _store, _graph, _graph, new FixedTime(Now), new Ids(), new ZeroSecrets(), _notes);
     }
 
     private sealed record Caller(bool IsAuthenticated) : ICurrentUser

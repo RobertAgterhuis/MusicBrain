@@ -457,7 +457,7 @@
     "privateHint": "Only you can see this map.",
     "share": "Create a read-only link",
     "shareLink": "Read-only link",
-    "shareHint": "Anyone with this link can see the map, without an account. They cannot change it or see who you are.",
+    "shareHint": "Anyone with this link can see the map and your notes on its artists, without an account. They cannot change it or see who you are.",
     "revoke": "Revoke the link",
     "sharedEyebrow": "A shared map · read-only",
     "addToMap": "Add to map",
@@ -476,6 +476,32 @@
       "conflict": "The map changed meanwhile. Reload the page and try again.",
       "signedOut": "Your session ended. Sign in again.",
       "notFound": "This map no longer exists.",
+      "error": "Something went wrong. Try again."
+    },
+    "noteOn": "Note on {name}"
+  },
+  "notes": {
+    "summaryAdd": "Add your note on {label}",
+    "summaryEdit": "Your note on {label}",
+    "loading": "Loading your note…",
+    "unavailable": "Your note is unavailable right now. Try again in a moment.",
+    "mode": "Note view",
+    "write": "Write",
+    "preview": "Preview",
+    "textLabel": "Note on {label} (Markdown)",
+    "hint": "Markdown: *italic*, **bold**, lists, > quotes, [links](https://…). No images or HTML. Only you see it, unless you share a map with this artist.",
+    "empty": "Nothing to preview yet.",
+    "save": "Save note",
+    "delete": "Delete note",
+    "deleteConfirm": "Yes, delete the note and its history",
+    "savedAt": "Saved {when}",
+    "history": "{count, plural, one {# version} other {# versions}}",
+    "version": "Version {version} · {when}",
+    "status": {
+      "saved": "Note saved.",
+      "deleted": "Note deleted.",
+      "conflict": "The note changed elsewhere. Copy your text, reload the page and apply it again.",
+      "invalid": "The note needs text, at most 10,000 characters, without control or text-direction characters.",
       "error": "Something went wrong. Try again."
     }
   }

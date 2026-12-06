@@ -7,7 +7,10 @@ using Sonstellation.Domain.Personal;
 namespace Sonstellation.Application.Personal;
 
 /// <summary>A map with what the page draws (FR-091, FR-100): its artists from the catalog and the catalog relations among them.</summary>
-public sealed record MapView(MapRecord Map, IReadOnlyList<Artist> Artists, IReadOnlyList<Relation> Relations, bool RelationsComplete, DataVersion DataVersion);
+/// <summary>A map as shown: its artists in map order, the relations among them, and the owner's notes on those artists (FR-092; on a shared map too).</summary>
+public sealed record MapView(
+    MapRecord Map, IReadOnlyList<Artist> Artists, IReadOnlyList<Relation> Relations, bool RelationsComplete, DataVersion DataVersion,
+    IReadOnlyDictionary<Guid, string> Notes);
 
 public sealed record TrailView(TrailRecord Trail, IReadOnlyList<Artist> Artists);
 
@@ -31,7 +34,7 @@ public abstract record MapChange
 /// </summary>
 public sealed class PersonalMapService(
     PersonalAccountService accounts, IPersonalMapStore store, IPathGraph graph, IGraphReadModel catalog, TimeProvider time, IIdGenerator ids,
-    ISecretGenerator secrets)
+    ISecretGenerator secrets, IPersonalNoteStore notes)
 {
     public static readonly IReadOnlySet<string> Lenses = new HashSet<string>(StringComparer.Ordinal) { "people", "sound", "credits" };
     public const int MinYear = 1000;
@@ -100,7 +103,9 @@ public sealed class PersonalMapService(
     {
         var me = await accounts.RequireAccountAsync(cancellationToken).ConfigureAwait(false);
         var map = await store.GetMapAsync(me.Id, id, cancellationToken).ConfigureAwait(false);
-        return map is not null && OwnerAccess.Allows(true, me.Id, map.Owner) ? await ViewAsync(map, cancellationToken).ConfigureAwait(false) : null;
+        if (map is null || !OwnerAccess.Allows(true, me.Id, map.Owner)) return null;
+        var view = await ViewAsync(map, cancellationToken).ConfigureAwait(false);
+        return view with { Notes = await notes.GetArtistNotesAsync(me.Id, map.Artists, cancellationToken).ConfigureAwait(false) };
     }
 
     public async Task<MapChange> UpdateMapAsync(
@@ -147,9 +152,9 @@ public sealed class PersonalMapService(
     {
         if (!ShareToken.IsWellFormed(token)) return null;
         var map = await store.GetSharedMapAsync(token!, cancellationToken).ConfigureAwait(false);
-        return map is not null && string.Equals(map.ShareToken, token, StringComparison.Ordinal)
-            ? await ViewAsync(map, cancellationToken).ConfigureAwait(false)
-            : null;
+        if (map is null || !string.Equals(map.ShareToken, token, StringComparison.Ordinal)) return null;
+        var view = await ViewAsync(map, cancellationToken).ConfigureAwait(false);
+        return view with { Notes = await notes.GetSharedArtistNotesAsync(token!, cancellationToken).ConfigureAwait(false) };
     }
 
     private async Task<IReadOnlyList<(string Field, string Message)>> ValidateAsync(MapDraft draft, CancellationToken cancellationToken)
@@ -177,7 +182,7 @@ public sealed class PersonalMapService(
         }
 
         var version = await catalog.GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
-        return new MapView(map, Ordered(map.Artists, artists), relations, complete, version);
+        return new MapView(map, Ordered(map.Artists, artists), relations, complete, version, new Dictionary<Guid, string>());
     }
 
     private async Task<IReadOnlyDictionary<Guid, Artist>> ArtistsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)

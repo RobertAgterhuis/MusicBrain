@@ -457,7 +457,7 @@
     "privateHint": "Alleen jij ziet deze kaart.",
     "share": "Maak een alleen-lezen link",
     "shareLink": "Alleen-lezen link",
-    "shareHint": "Iedereen met deze link ziet de kaart, zonder account. Ze kunnen hem niet wijzigen en zien niet wie je bent.",
+    "shareHint": "Iedereen met deze link ziet de kaart en je notities over de artiesten erop, zonder account. Ze kunnen hem niet wijzigen en zien niet wie je bent.",
     "revoke": "Link intrekken",
     "sharedEyebrow": "Een gedeelde kaart · alleen lezen",
     "addToMap": "Aan kaart toevoegen",
@@ -476,6 +476,32 @@
       "conflict": "De kaart is intussen gewijzigd. Herlaad de pagina en probeer het opnieuw.",
       "signedOut": "Je sessie is verlopen. Log opnieuw in.",
       "notFound": "Deze kaart bestaat niet meer.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "noteOn": "Notitie over {name}"
+  },
+  "notes": {
+    "summaryAdd": "Voeg je notitie over {label} toe",
+    "summaryEdit": "Je notitie over {label}",
+    "loading": "Je notitie laden…",
+    "unavailable": "Je notitie is nu niet beschikbaar. Probeer het zo opnieuw.",
+    "mode": "Notitieweergave",
+    "write": "Schrijven",
+    "preview": "Voorbeeld",
+    "textLabel": "Notitie over {label} (Markdown)",
+    "hint": "Markdown: *cursief*, **vet**, lijsten, > citaten, [links](https://…). Geen afbeeldingen of HTML. Alleen jij ziet hem, tenzij je een kaart met deze artiest deelt.",
+    "empty": "Nog niets om te tonen.",
+    "save": "Notitie opslaan",
+    "delete": "Notitie verwijderen",
+    "deleteConfirm": "Ja, verwijder de notitie en de geschiedenis",
+    "savedAt": "Opgeslagen {when}",
+    "history": "{count, plural, one {# versie} other {# versies}}",
+    "version": "Versie {version} · {when}",
+    "status": {
+      "saved": "Notitie opgeslagen.",
+      "deleted": "Notitie verwijderd.",
+      "conflict": "De notitie is elders gewijzigd. Kopieer je tekst, herlaad de pagina en voeg hem opnieuw toe.",
+      "invalid": "De notitie heeft tekst nodig, hoogstens 10.000 tekens, zonder stuur- of tekstrichtingtekens.",
       "error": "Er ging iets mis. Probeer het opnieuw."
     }
   }

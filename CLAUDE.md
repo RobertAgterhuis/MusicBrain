@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1 and 3.2 done; 3.3 notes next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.3 done; 3.4 personal links, tags and favourites next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -369,4 +369,20 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 381, Application 191, Architecture 8, Integration 288; coverage gate passed (Critical 100 %); Stryker 100 %;
       oasdiff no breaking change; Vitest 209; Playwright + axe full suite 57 passed, 5 skipped (three runs after the fixes); no pending model
       changes; local DB migrated.
-
+33. 2026-12-06 — **Slice 3.3 notes (FR-092).**
+    - Domain `NoteRules.cs`: rule `note-v1` (artist / release group / relation, text required, ≤ 10,000 characters, 50 versions kept) and
+      `PersonalText` (shared with map names: no control, text-direction or invisible format characters; ZWJ/ZWNJ and soft hyphen allowed).
+    - Application `PersonalNoteService` (catalogue existence via the new `ICatalogLookup`, owner-access-v1 on what the store returns);
+      map views carry the owner's artist notes. Infrastructure: migration `Notes` (`note`, `note_version`, forced RLS, policy
+      `note_shared_read`: a share viewer reads only the map owner's artist notes on that map's artists, never history), `PostgresPersonalNoteStore`
+      (insert `ON CONFLICT DO NOTHING` → 409, compare-and-set on version, history pruned in the same transaction).
+    - API `GET/PUT/DELETE /me/notes/{kind}/{target}` (`DELETE ?version=`), `GET …/history`; `notes` on map and shared-map responses
+      (additive; oasdiff no breaking change).
+    - Web: `NoteEditor` (disclosure, Markdown with sanitised preview, versions, delete with confirmation) on the artist page, per release
+      group in the discography and per route step; `NoteMarkdown` (react-markdown 10.1.0, no raw HTML, element allow-list, safe links only);
+      BFF `/api/me/notes/[kind]/[target]`; notes on the map and shared-map pages; `useAccount` (one account request per page); en/nl.
+      fast-check 4.11.0 property test for the sanitiser (Vitest now also runs `.test.tsx`).
+    - Security review by a sub-agent: no High/Medium; three Lows fixed (share hint now names the notes, history capped at 50 versions,
+      invisible format characters refused); a per-user note cap and an editor badge → BACKLOG.
+    - Verified: .NET Domain 412, Application 206, Architecture 8, Integration 300; coverage gate passed (Critical 100 %); Stryker 100 %;
+      Vitest 232; Playwright + axe full suite 59 passed (three runs); no pending model changes; local DB migrated.

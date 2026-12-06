@@ -14,6 +14,7 @@ import { RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
 import { TrailRecorder } from "@/components/artist/TrailRecorder";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
+import { NoteEditor } from "@/components/notes/NoteEditor";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SkyHost } from "@/components/sky/SkyHost";
@@ -272,6 +273,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           <div className="flex flex-col gap-6">
             <About detail={detail} />
             <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />
+            <NoteEditor kind="artist" target={mbid} label={a.name} />
             <Discography discography={detail.discography} />
             <Sources detail={detail} />
           </div>

@@ -38,10 +38,7 @@ public static class MapRules
     public const int MaxName = 100;
     public const int MaxDescription = 1000;
     public const int MaxNodes = 200;
-    public const string UnsafeText = "No control or text-direction characters.";
-
-    /// <summary>Bidirectional embedding, override and isolate controls (U+202A–U+202E, U+2066–U+2069): they can make a shared map's text read differently.</summary>
-    public static bool IsDirectionControl(char c) => c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
+    public const string UnsafeText = PersonalText.UnsafeMessage;
 
     public static IReadOnlyList<(string Field, string Message)> Validate(string? name, string? description, IReadOnlyList<Guid> artists)
     {
@@ -50,12 +47,9 @@ public static class MapRules
         var trimmed = name?.Trim() ?? "";
         if (trimmed.Length == 0) errors.Add(("name", "A map needs a name."));
         else if (trimmed.Length > MaxName) errors.Add(("name", $"At most {MaxName} characters."));
-        else if (trimmed.Any(c => char.IsControl(c) || IsDirectionControl(c))) errors.Add(("name", UnsafeText));
+        else if (PersonalText.HasUnsafeCharacters(trimmed, multiline: false)) errors.Add(("name", UnsafeText));
         if ((description?.Trim().Length ?? 0) > MaxDescription) errors.Add(("description", $"At most {MaxDescription} characters."));
-        else if (description is not null && description.Any(c => (char.IsControl(c) && c is not '\n' and not '\r' and not '\t') || IsDirectionControl(c)))
-        {
-            errors.Add(("description", UnsafeText));
-        }
+        else if (description is not null && PersonalText.HasUnsafeCharacters(description, multiline: true)) errors.Add(("description", UnsafeText));
 
         if (artists.Count > MaxNodes) errors.Add(("artists", $"At most {MaxNodes} artists on a map."));
         if (artists.Distinct().Count() != artists.Count) errors.Add(("artists", "An artist can be on a map only once."));

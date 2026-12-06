@@ -116,6 +116,9 @@ public sealed class MapRulesTests
     [InlineData("Seattle", "\u202A", "description")]
     [InlineData("Seattle", "\u2069", "description")]
     [InlineData("\u202E", null, "name")]
+    [InlineData("Seat\ntle", null, "name")]
+    [InlineData("Seat\u200Btle", null, "name")]
+    [InlineData("Seattle", "zero\u200Fwidth", "description")]
     public void Control_and_direction_characters_are_refused(string name, string? description, string field) =>
         Assert.Equal([(field, MapRules.UnsafeText)], MapRules.Validate(name, description, []));
 
@@ -129,7 +132,7 @@ public sealed class MapRulesTests
     [InlineData('\u2069', true)]
     [InlineData('\u206A', false)]
     public void Direction_controls_are_exactly_the_embedding_override_and_isolate_ranges(char c, bool expected) =>
-        Assert.Equal(expected, MapRules.IsDirectionControl(c));
+        Assert.Equal(expected, PersonalText.IsDirectionControl(c));
 
     [Fact]
     public void Line_breaks_and_tabs_stay_allowed_in_a_description() =>

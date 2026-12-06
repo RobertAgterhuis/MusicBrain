@@ -16,7 +16,7 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206101645_KeptTrailFollowsMap";
+    public override string LastMigrationId => "20261206102707_Notes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -123,6 +123,90 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_map_owner_updated");
 
                 b.ToTable("map", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.NoteRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(10000)
+                    .HasColumnType("character varying(10000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<Guid>("TargetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("target_id");
+
+                b.Property<string>("TargetKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("target_kind");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_note");
+
+                b.HasAlternateKey("Id", "OwnerId")
+                    .HasName("ak_note_id_owner");
+
+                b.HasIndex("OwnerId", "TargetKind", "TargetId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_note_owner_target");
+
+                b.ToTable("note", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.NoteVersionRow", b =>
+            {
+                b.Property<Guid>("NoteId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("note_id");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(10000)
+                    .HasColumnType("character varying(10000)")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.HasKey("NoteId", "Version")
+                    .HasName("pk_note_version");
+
+                b.HasIndex("NoteId", "OwnerId")
+                    .HasDatabaseName("ix_note_version_note_id_owner_id");
+
+                b.ToTable("note_version", "personal");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>
@@ -278,6 +362,27 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_map_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.NoteRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.NoteVersionRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.NoteRow", null)
+                    .WithMany()
+                    .HasForeignKey("NoteId", "OwnerId")
+                    .HasPrincipalKey("Id", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_version_note_note_id_owner_id");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>

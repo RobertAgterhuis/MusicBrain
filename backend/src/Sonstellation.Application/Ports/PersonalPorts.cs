@@ -66,3 +66,37 @@ public interface IPersonalMapStore
     /// <summary>Deletes every trail not kept as a map whose last step is before <paramref name="cutoff"/>; returns how many.</summary>
     Task<int> DeleteExpiredTrailsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }
+
+/// <summary>FR-092: a person's note on one catalogue target (rule note-v1).</summary>
+public sealed record NoteRecord(Guid Id, UserId Owner, EntityRef Target, string Body, int Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+/// <summary>FR-092: one saved version of a note (history row).</summary>
+public sealed record NoteVersion(int Version, string Body, DateTimeOffset ChangedAt);
+
+public enum NoteWriteOutcome
+{
+    Done,
+    NotFound,
+    Conflict,
+}
+
+/// <summary>The result of saving a note: the note as stored when <see cref="NoteWriteOutcome.Done"/>.</summary>
+public sealed record NoteWrite(NoteWriteOutcome Outcome, NoteRecord? Note);
+
+/// <summary>FR-092: notes, owner-scoped. Saving without an expected version creates the note (conflict when one exists already).</summary>
+public interface IPersonalNoteStore
+{
+    Task<NoteRecord?> GetNoteAsync(UserId owner, EntityRef target, CancellationToken cancellationToken);
+
+    Task<NoteWrite> SaveNoteAsync(UserId owner, EntityRef target, string body, int? expectedVersion, Guid newId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<NoteWriteOutcome> DeleteNoteAsync(UserId owner, EntityRef target, int expectedVersion, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<NoteVersion>> GetHistoryAsync(UserId owner, EntityRef target, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The owner's notes on these artists (artist id → text).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetArtistNotesAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken);
+
+    /// <summary>D-41: the map owner's notes on the artists of the map shared with this token.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetSharedArtistNotesAsync(string token, CancellationToken cancellationToken);
+}

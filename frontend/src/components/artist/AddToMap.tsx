@@ -1,8 +1,9 @@
 "use client";
 // FR-091 "Add to map": for a signed-in visitor, a small disclosure on the artist page to put this artist on one of their maps or on a new
-// one. Signed out it renders nothing (the maps request answers 401). Native controls only (WCAG 2.1 AA); the result is announced politely.
+// one. Signed out (or until the account status is known) it renders nothing. Native controls only (WCAG 2.1 AA); the result is announced politely.
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useAccount } from "@/lib/use-account";
 import { MAX_MAP_NAME } from "@/lib/maps";
 
 type MapChoice = { id: string; name: string; nodeCount: number };
@@ -58,7 +59,8 @@ export function AddToMap({ artist, artistName }: { artist: string; artistName: s
     }
   };
 
-  if (state === "signedOut") return null;
+  const account = useAccount();
+  if (!account?.signedIn || state === "signedOut") return null;
 
   return (
     <details

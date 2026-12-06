@@ -1,31 +1,18 @@
 "use client";
 // FR-090: sign in / signed in as … / admin / sign out, in the site header on every page. The status comes from GET /api/account after the
 // page has loaded, so static pages stay static; until it arrives the slot stays empty (no wrong state flashes).
-import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { isAccountStatus, type AccountStatus } from "@/lib/auth/account";
+import { useAccount } from "@/lib/use-account";
 
 export function AccountMenu() {
   const t = useTranslations("account");
   const locale = useLocale();
-  // The page to return to after sign-in is read together with the status, once the page runs in the browser.
-  const [state, setState] = useState<{ status: AccountStatus; here: string } | null>(null);
+  const status = useAccount();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const settle = (status: AccountStatus) => setState({ status, here: window.location.pathname + window.location.search });
-    fetch("/api/account", { cache: "no-store", signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((body: unknown) => settle(isAccountStatus(body) ? body : { signedIn: false }))
-      .catch(() => {
-        if (!controller.signal.aborted) settle({ signedIn: false });
-      });
-    return () => controller.abort();
-  }, []);
+  if (!status) return <div className="min-w-[72px]" data-testid="account" data-state="loading" aria-hidden="true" />;
 
-  if (!state) return <div className="min-w-[72px]" data-testid="account" data-state="loading" aria-hidden="true" />;
-
-  const { status, here } = state;
+  // The page to return to after sign-in; only read in the browser (the status is never known during the server render).
+  const here = window.location.pathname + window.location.search;
   if (!status.signedIn) {
     return (
       <div data-testid="account" data-state="signedOut" className="shrink-0">
