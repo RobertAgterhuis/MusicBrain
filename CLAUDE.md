@@ -11,9 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — all slices done on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-43); ⛔ **gate report**
-   `docs/reports/phase-3-gate.md` waits for the user (G3-1 approve, G3-2 Obsidian check of `artifacts/phase-3-demo-vault/`, G3-3 Phase 4
-   scope, G3-4 merge). Phase 2 merged to `main` (c55e1cf, D-32).
+1. **Phase 4** — ready for a public demo (D-45): write `docs/plans/phase-4.md`, starting with the hosting decision (D-20, open topic 3).
+   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -79,6 +78,9 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-41 | Sharing a map | **Read-only secret link**, revocable, no account needed to view | |
 | D-42 | Keycloak account after "delete my account" (NFR-06) | **Removed by hand by an admin** (user, 2026-12-06): the API gets no Keycloak admin rights; the admin screen lists deleted accounts (issuer + subject) to remove in Keycloak | Claude recommended this; `docs/privacy/processing-register.md` |
 | D-43 | Spotify export (revises D-37) | **Playlist builder only** (user, 2026-12-06): per map a listening list per service with links to each service's artist page; no Spotify OAuth or export | Spotify's 2026 development-mode rules: 5 users, owner needs Premium, artist top tracks removed, extended quota only for organisations with ≥ 250 k MAU; export → BACKLOG |
+| D-44 | Phase 3 gate (G3-1, G3-2) | **Approved** (user, 2026-12-06); the user checked the demo vault in Obsidian: wikilinks resolve, graph view shows the five notes connected | `docs/reports/phase-3-gate.md` |
+| D-45 | Phase 4 scope (G3-3) | **Ready for a public demo** (gate report §6, slices 4.1–4.7): hosting, least-privilege DB login, SonarQube/Sigrid, data refresh + backups, legal | Claude recommended this; feature phase and stopping rejected |
+| D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
 
 ## Requirements added after the brief
 
@@ -540,3 +542,5 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       `ArtistSearchTests`). Locally with `CI=true`: Domain 628/628, Stryker whole Critical scope 100 %. Never use `CallerFilePath` for paths.
     - Verified: .NET 1,311 (628 + 298 + 10 + 375), coverage gate passed, Vitest 270, evals `check` and `query-check` exit 0; CI run
       47668979858 on `a766ecd` green.
+42. 2026-12-06 — Phase 3 gate answered by the user: approved (D-44), Obsidian check passed, Phase 4 = ready for a public demo (D-45), merge
+    via PR and a draft PR per phase branch from now on (D-46).

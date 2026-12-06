@@ -4,7 +4,8 @@ Date: 2026-12-06. Branch `phase-3`. Plan: `docs/plans/phase-3.md`.
 Data: full MusicBrainz dump of 2026-12-02, Wikimedia top-10 k snapshot, Discogs releases dump of 2026-12-01; data version
 `dc-20261201-7e3325632e7b4ca0.cadee196+mb-5b87831217831ed6+wm-ca1233f43829d0d3.c8d94d1d` (unchanged since the Phase 2 gate).
 
-⛔ **Waiting for the user's decisions G3-1..G3-4 (§7).**
+✅ **Approved by the user on 2026-12-06** (D-44..D-46): G3-1 approve, G3-2 Obsidian check passed, G3-3 (a) Phase 4 = ready for a
+public demo, G3-4 merge via PR now and a draft PR per phase branch from its first slice.
 
 ## 1. Requirements — what Phase 3 delivers
 
@@ -123,3 +124,7 @@ language), keeping Sonstellation local; (c) stop here and keep it as a local per
 | G3-2 | **Obsidian check** (brief §8 demo) | open `artifacts/phase-3-demo-vault/sonstellation-dio-…` as a vault in Obsidian and confirm: wikilinks resolve, the graph view shows the five notes connected | Do it before approving; a 2-minute check Claude cannot do (no Obsidian here) |
 | G3-3 | **Phase 4 scope** | (a) ready for a public demo as in §6 / (b) a feature phase from the BACKLOG / (c) stop here | (a): the features of the brief are in; the remaining risk is operational (hosting, least privilege, CI gates, data freshness, legal) |
 | G3-4 | **Merge `phase-3` into `main`**, and CI per phase branch | PR now (CI must be green) / later; from Phase 4 on a draft PR per phase branch from its first slice | PR now, as with Phase 2, after G3-1; and the draft PR per phase branch, so every push runs CI |
+
+**Answers (user, 2026-12-06):** G3-1 approved (D-44); G3-2 checked in Obsidian — wikilinks resolve and the graph view shows the five
+notes connected; G3-3 (a) ready for a public demo (D-45); G3-4 PR now, merged by Claude once CI is green, and a draft PR per phase branch
+from its first slice (D-46).
