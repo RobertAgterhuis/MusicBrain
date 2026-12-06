@@ -11,6 +11,7 @@ import { getCatalogStats } from "@/lib/api-server";
 import { genreColour } from "@/lib/genre";
 import { TRY_ARTISTS } from "@/lib/landing-stars";
 import { artistHref, pathHref } from "@/state/url-state";
+import { ExternalLink } from "@/components/ExternalLink";
 
 // The footer counts change only with a new data version (D-48): the static landing is regenerated at most once an hour (ISR). Next needs a
 // literal here; keep it equal to CATALOG_STATS_REVALIDATE_SECONDS.
@@ -107,27 +108,27 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <p className="mt-3 max-w-[720px] text-body text-text-secondary">{t("sourcesBody")}</p>
           <ul className="mt-6 grid gap-3 text-small text-text-secondary md:grid-cols-2">
             <li className="rounded-card glass px-4 py-3">
-              <a className="text-text-primary underline" href="https://musicbrainz.org/" rel="noopener">
+              <ExternalLink className="text-text-primary underline" href="https://musicbrainz.org/">
                 MusicBrainz
-              </a>{" "}
+              </ExternalLink>{" "}
               — {t("source.musicbrainz")} · CC0
             </li>
             <li className="rounded-card glass px-4 py-3">
-              <a className="text-text-primary underline" href="https://www.wikidata.org/" rel="noopener">
+              <ExternalLink className="text-text-primary underline" href="https://www.wikidata.org/">
                 Wikidata
-              </a>{" "}
+              </ExternalLink>{" "}
               — {t("source.wikidata")} · CC0
             </li>
             <li className="rounded-card glass px-4 py-3">
-              <a className="text-text-primary underline" href="https://www.wikipedia.org/" rel="noopener">
+              <ExternalLink className="text-text-primary underline" href="https://www.wikipedia.org/">
                 Wikipedia
-              </a>{" "}
+              </ExternalLink>{" "}
               — {t("source.wikipedia")} · CC BY-SA 4.0
             </li>
             <li className="rounded-card glass px-4 py-3">
-              <a className="text-text-primary underline" href="https://www.discogs.com/data/" rel="noopener">
+              <ExternalLink className="text-text-primary underline" href="https://www.discogs.com/data/">
                 Discogs
-              </a>{" "}
+              </ExternalLink>{" "}
               — {t("source.discogs")} · CC0
             </li>
           </ul>
@@ -136,21 +137,21 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <footer className="flex flex-wrap items-center justify-between gap-2 px-8 py-5 text-caption text-text-muted">
         <p>
           {t("factsFrom")}{" "}
-          <a className="underline hover:text-text-secondary" href="https://musicbrainz.org/" rel="noopener">
+          <ExternalLink className="underline hover:text-text-secondary" href="https://musicbrainz.org/">
             MusicBrainz
-          </a>{" "}
+          </ExternalLink>{" "}
           (CC0) ·{" "}
-          <a className="underline hover:text-text-secondary" href="https://www.wikidata.org/" rel="noopener">
+          <ExternalLink className="underline hover:text-text-secondary" href="https://www.wikidata.org/">
             Wikidata
-          </a>{" "}
+          </ExternalLink>{" "}
           (CC0) ·{" "}
-          <a className="underline hover:text-text-secondary" href="https://www.wikipedia.org/" rel="noopener">
+          <ExternalLink className="underline hover:text-text-secondary" href="https://www.wikipedia.org/">
             Wikipedia
-          </a>{" "}
+          </ExternalLink>{" "}
           (CC BY-SA 4.0) ·{" "}
-          <a className="underline hover:text-text-secondary" href="https://www.discogs.com/data/" rel="noopener">
+          <ExternalLink className="underline hover:text-text-secondary" href="https://www.discogs.com/data/">
             Discogs
-          </a>{" "}
+          </ExternalLink>{" "}
           (CC0) · {t("aiNote")}
         </p>
         {stats && (

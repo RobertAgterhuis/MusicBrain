@@ -3,6 +3,7 @@
 // the server and in the client dialog alike; ↑/↓/Home/End move between the row links (ArrowKeyList), Enter follows the link.
 import { ArrowKeyList } from "@/components/ArrowKeyList";
 import { Dots } from "@/components/Dots";
+import { ExternalAnchor } from "@/components/ExternalLink";
 import { Link } from "@/i18n/navigation";
 
 export interface ConnectionRowModel {
@@ -39,6 +40,8 @@ export interface ConnectionsLabels {
   confidence: string;
   dateUnknown: string;
   termsOfUse: string;
+  /** Visually hidden suffix of a link that opens another website in a new tab (4.0m). */
+  newTab: string;
 }
 
 export interface ConnectionsModel {
@@ -186,9 +189,14 @@ export function ConnectionsTable({
                 <td className={`${cell} text-caption text-text-muted ${overlay ? "whitespace-nowrap" : ""}`}>
                   {row.source} ·{" "}
                   {row.licence ? (
-                    <a href={row.licence.url} rel="license noopener" className="underline hover:text-text-secondary">
+                    <ExternalAnchor
+                      href={row.licence.url}
+                      rel="license"
+                      newTabLabel={labels.newTab}
+                      className="underline hover:text-text-secondary"
+                    >
                       {row.licence.label}
-                    </a>
+                    </ExternalAnchor>
                   ) : (
                     labels.termsOfUse
                   )}

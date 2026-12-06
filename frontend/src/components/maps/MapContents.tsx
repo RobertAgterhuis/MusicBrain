@@ -42,6 +42,7 @@ export async function MapContents({
   stacked?: boolean;
 }) {
   const t = await getTranslations("maps");
+  const tc = await getTranslations("common");
   const tr = await getTranslations("relations");
   const tp = await getTranslations("period");
   const names = new Map(artists.map((a) => [a.mbid.toLowerCase(), a.name]));
@@ -119,7 +120,7 @@ export async function MapContents({
                   role="note"
                   aria-label={t("noteOn", { name: a.name })}
                 >
-                  <NoteMarkdown body={noteOf.get(a.mbid.toLowerCase())!} />
+                  <NoteMarkdown body={noteOf.get(a.mbid.toLowerCase())!} newTabLabel={tc("newTab")} />
                 </div>
               ) : null}
             </li>
