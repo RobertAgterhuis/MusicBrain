@@ -178,6 +178,30 @@ public sealed class PersonalRowLevelSecurityTests(PersonalDatabase database) : I
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
     }
 
+    // Slice 4.0l: the settings and the role switch are one statement; inside the unit of work both hold.
+    [Fact]
+    public async Task Inside_a_unit_of_work_the_role_and_every_setting_are_in_place()
+    {
+        var a = await EnsureAsync(Identity("inside-" + Guid.NewGuid()), Guid.NewGuid());
+        await using var scope = database.Services.CreateAsyncScope();
+        var session = scope.ServiceProvider.GetRequiredService<PersonalSession>();
+
+        var asOwner = await session.AsOwnerAsync(a.Id, (db, ct) => ScalarAsync(db, "SELECT current_user || '|' || current_setting('app.user_id')", ct), default);
+        var asRetention = await session.AsTrailRetentionAsync(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+            (db, ct) => ScalarAsync(db, "SELECT current_user || '|' || current_setting('app.purpose') || '|' || current_setting('app.retention_cutoff')", ct), default);
+
+        Assert.Equal($"{PersonalSession.Role}|{a.Id.Value:D}", asOwner);
+        Assert.Equal($"{PersonalSession.Role}|trail-retention|2026-01-02T03:04:05.0000000Z", asRetention);
+    }
+
+    private static async Task<string> ScalarAsync(PersonalDbContext db, string sql, CancellationToken cancellationToken)
+    {
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(db.Database.CurrentTransaction!);
+        command.CommandText = sql;
+        return (string)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
     [Fact]
     public async Task A_unit_of_work_leaves_neither_the_role_nor_the_caller_on_the_connection()
     {

@@ -117,6 +117,11 @@ builder.Services.AddSingleton<IRandomSource, SplitMixRandomSource>();
 builder.Services.AddSingleton<Sonstellation.Application.Paths.PathFinder>();
 builder.Services.AddSingleton<Sonstellation.Application.Exploration.SurpriseFinder>();
 builder.Services.AddSingleton<Sonstellation.Application.Exploration.CatalogStatsReader>();
+// Slice 4.0l: answers of the deterministic catalogue reads, per data version; Caching__Enabled=false measures cold (k6).
+var cacheSizeMegabytes = builder.Configuration.GetValue("Caching:SizeLimitMegabytes", 64);
+if (cacheSizeMegabytes is < 1 or > 4096) throw new InvalidOperationException("Caching__SizeLimitMegabytes must be between 1 and 4096.");
+builder.Services.AddSingleton(new Sonstellation.Api.Caching.ResultCacheOptions(builder.Configuration.GetValue("Caching:Enabled", true), cacheSizeMegabytes));
+builder.Services.AddSingleton<Sonstellation.Api.Caching.ResultCache>();
 
 // ADR 0004: resource server for Keycloak (or any OIDC provider) access tokens; FR-110 admin settings behind the AdminOnly policy.
 var authorityConfigured = builder.Services.AddSonstellationAuthentication(builder.Configuration, builder.Environment.IsDevelopment());
