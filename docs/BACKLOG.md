@@ -115,3 +115,4 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Vault import: check the ZIP's entry count from the end-of-central-directory record before `ZipArchive` parses the directory (now bounded by the 8 MB upload and the per-user rate limit) | Slice 3.10 security review (L1) | Accepted for now |
 | Vault import concurrency limit across API instances (now a per-instance semaphore of 2) | Slice 3.10 security review (M1) | Revisit with D-20 hosting |
 | A confirmation dialog on the admin screen linking to the provider's current data terms when the provider or model changes (ADR 0011 known limitations) | Slice 3.8 | The DPA checkbox and its hint for now |
+| Thick glowing rays from the centre (design 02): WebGL lines are 1 px; needs three.js fat lines (`Line2`) or quads | Slice 4.0a | The centre glow and radial layout are in; ray thickness is the remaining visual gap on screen 02 |

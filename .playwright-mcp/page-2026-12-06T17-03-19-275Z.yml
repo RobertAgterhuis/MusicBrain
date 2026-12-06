@@ -1,0 +1,40 @@
+- generic [active] [ref=f1e1]:
+  - link "Skip to content" [ref=f1e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=f1e3]:
+    - banner [ref=f1e4]:
+      - link "Sonstellation home" [ref=f1e5] [cursor=pointer]:
+        - /url: /en
+        - generic [ref=f1e8]: Sonstellation
+      - navigation "Language" [ref=f1e10]:
+        - link "EN" [ref=f1e11] [cursor=pointer]:
+          - /url: /en
+        - link "NL" [ref=f1e12] [cursor=pointer]:
+          - /url: /nl
+    - main [ref=f1e13]:
+      - paragraph [ref=f1e14]: Every artist is a star · every connection a story
+      - heading "Sonstellation" [level=1] [ref=f1e15]
+      - paragraph [ref=f1e16]: Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.
+      - generic [ref=f1e18]:
+        - generic [ref=f1e19]: Search an artist or band
+        - combobox "Search an artist or band" [ref=f1e24]
+        - paragraph [ref=f1e25]: ↑↓ to choose · Enter to travel · Esc to close
+        - status [ref=f1e26]
+      - link "Or ask a question in plain language" [ref=f1e27] [cursor=pointer]:
+        - /url: /en/ask
+    - contentinfo [ref=f1e28]:
+      - paragraph [ref=f1e29]:
+        - text: Facts from
+        - link "MusicBrainz" [ref=f1e30] [cursor=pointer]:
+          - /url: https://musicbrainz.org/
+        - text: (CC0) ·
+        - link "Wikidata" [ref=f1e31] [cursor=pointer]:
+          - /url: https://www.wikidata.org/
+        - text: (CC0) ·
+        - link "Wikipedia" [ref=f1e32] [cursor=pointer]:
+          - /url: https://www.wikipedia.org/
+        - text: (CC BY-SA 4.0) · AI explains, never invents.
+  - generic [ref=f1e35]:
+    - generic [ref=f1e36]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - button "Open Next.js Dev Tools" [ref=f1e39]
+  - alert [ref=f1e43]

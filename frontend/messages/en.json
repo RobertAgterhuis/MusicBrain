@@ -816,5 +816,30 @@
       "signedOut": "Your session ended. Sign in again and retry."
     },
     "back": "Your data and account"
+  },
+  "panel": {
+    "label": "Artist details",
+    "tabs": "Artist details sections",
+    "close": "Close the panel",
+    "open": "Show details",
+    "tab": {
+      "listen": "Listen",
+      "about": "About",
+      "facts": "Facts",
+      "lineup": "Line-up",
+      "discography": "Discography",
+      "links": "Links"
+    }
+  },
+  "facts": {
+    "title": "Facts",
+    "yearsActive": "Years active",
+    "lived": "Lived",
+    "origin": "Origin",
+    "type": "Type",
+    "genres": "Genres",
+    "prominence": "Prominence",
+    "prominenceHint": "How widely this artist is connected and listed, from 0 to 1 (metric v1).",
+    "externalLinks": "Elsewhere"
   }
 }

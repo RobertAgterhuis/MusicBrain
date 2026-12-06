@@ -72,6 +72,8 @@ export interface SkyRenderer {
   /** Glide towards a node before the page travels there; resolves at once in the static tier. */
   travelTo(nodeId: string): Promise<void>;
   setTier(tier: SkyTier): void;
+  /** CSS pixels on the right covered by a panel (D-47, design 03): the centre is drawn in the middle of what stays visible. */
+  setViewInset(right: number): void;
   on<K extends SkyEventName>(event: K, listener: SkyListener<K>): () => void;
   dispose(): void;
 }
@@ -127,6 +129,18 @@ export abstract class SkyRendererBase implements SkyRenderer {
   getTier(): SkyTier {
     return this.tier;
   }
+
+  protected viewInsetRight = 0;
+
+  setViewInset(right: number): void {
+    const next = Number.isFinite(right) ? Math.max(0, Math.round(right)) : 0;
+    if (next === this.viewInsetRight) return;
+    this.viewInsetRight = next;
+    this.onViewInset();
+  }
+
+  /** Renderers that draw re-project here; the default does nothing. */
+  protected onViewInset(): void {}
 
   on<K extends SkyEventName>(event: K, listener: SkyListener<K>): () => void {
     const set = this.listeners[event] as Set<SkyListener<K>>;

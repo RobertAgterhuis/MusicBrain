@@ -816,5 +816,30 @@
       "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
     },
     "back": "Je gegevens en account"
+  },
+  "panel": {
+    "label": "Artiestgegevens",
+    "tabs": "Onderdelen van de artiestgegevens",
+    "close": "Paneel sluiten",
+    "open": "Details tonen",
+    "tab": {
+      "listen": "Luisteren",
+      "about": "Over",
+      "facts": "Feiten",
+      "lineup": "Bezetting",
+      "discography": "Discografie",
+      "links": "Links"
+    }
+  },
+  "facts": {
+    "title": "Feiten",
+    "yearsActive": "Actief",
+    "lived": "Leefde",
+    "origin": "Herkomst",
+    "type": "Soort",
+    "genres": "Genres",
+    "prominence": "Bekendheid",
+    "prominenceHint": "Hoe breed deze artiest verbonden en vermeld is, van 0 tot 1 (maat v1).",
+    "externalLinks": "Elders"
   }
 }

@@ -1,6 +1,6 @@
 // Slice 2.5 journeys: FR-030 (time slider), FR-031 (line-up), FR-070 (year in the URL), FR-100 (table alternative), WCAG 2.1 AA.
 import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+import { artistUrl, expectNoSeriousA11yViolations, openPanelTab } from "./fixtures";
 
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 
@@ -57,6 +57,7 @@ test("relations without a provable date stay, marked as date unknown (time-filte
 
 test("the line-up chart has a table alternative and passes axe, in Dutch too (FR-031, FR-100)", async ({ page }) => {
   await page.goto(artistUrl(DEEP_PURPLE, "?at=1984"));
+  await openPanelTab(page, "lineup");
   const lineup = page.getByTestId("lineup");
   await expect(lineup.getByRole("img")).toBeVisible();
   await lineup.getByText("Show as a table").click();
@@ -65,7 +66,8 @@ test("the line-up chart has a table alternative and passes axe, in Dutch too (FR
   await expect(table).toContainText("1968");
   await expectNoSeriousA11yViolations(page);
 
-  await page.goto(artistUrl(DEEP_PURPLE, "?at=1984", "nl"));
+  // The tab is in the URL (D-47): a Dutch link with ?tab=lineup opens on the line-up.
+  await page.goto(artistUrl(DEEP_PURPLE, "?at=1984&tab=lineup", "nl"));
   await expect(page.getByRole("heading", { name: "Bezetting door de jaren" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Jaar" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);

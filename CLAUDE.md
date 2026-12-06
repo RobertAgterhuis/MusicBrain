@@ -11,7 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 4** — ready for a public demo (D-45): write `docs/plans/phase-4.md`, starting with the hosting decision (D-20, open topic 3).
+1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, gap list `docs/design/gap-2026-12-06.md`),
+   then ready for a public demo (D-45), starting with the hosting decision (D-20, open topic 3).
    Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -81,6 +82,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-44 | Phase 3 gate (G3-1, G3-2) | **Approved** (user, 2026-12-06); the user checked the demo vault in Obsidian: wikilinks resolve, graph view shows the five notes connected | `docs/reports/phase-3-gate.md` |
 | D-45 | Phase 4 scope (G3-3) | **Ready for a public demo** (gate report §6, slices 4.1–4.7): hosting, least-privilege DB login, SonarQube/Sigrid, data refresh + backups, legal | Claude recommended this; feature phase and stopping rejected |
 | D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
+| D-47 | Design fidelity (Phase 4.0) | **Fix the UI to match the design screens first** (user, 2026-12-06, after opening the app: no side panel, no landing sky), before hosting; gap list `docs/design/gap-2026-12-06.md`; a screenshot-vs-design comparison joins the definition of done for UI slices | Not caught at three gates: tests checked function and a11y, never the look |
 
 ## Requirements added after the brief
 
@@ -97,7 +99,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 - Never print secrets; never commit them. Commit only when asked; branch first when on `main`.
 - Tests and checks run on throwaway databases (Testcontainers / local Docker), never on a shared or remote database unless asked.
 - Definition of done (per slice): builds; tests pass (new behaviour has a test, tier rules of brief §7); browser check (Playwright + axe) where
-  UI changed; no pending migrations; this file has a numbered working note.
+  UI changed; **side-by-side screenshot against `docs/design/screenshots` for every design screen touched (D-47)**; no pending migrations; this file has a numbered working note.
 
 ## Working notes
 
@@ -544,3 +546,17 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       47668979858 on `a766ecd` green.
 42. 2026-12-06 — Phase 3 gate answered by the user: approved (D-44), Obsidian check passed, Phase 4 = ready for a public demo (D-45), merge
     via PR and a draft PR per phase branch from now on (D-46).
+43. 2026-12-06 — PR #11 merged (`edf6bd1`), `phase-3` deleted, branch `phase-4`. The user opened the app and found the UI far from the design
+    (stacked artist page instead of the side panel, landing without sky): **D-47**, Phase 4.0 design fidelity first. `e2e/design-gap.spec.ts`
+    (`DESIGN_GAP=1`) photographs every design screen into `artifacts/design-gap/`; gap list `docs/design/gap-2026-12-06.md`.
+44. 2026-12-06 — **Slice 4.0a artist page: side panel + sky (D-47, design 02/03).**
+    - `ArtistPanel` (client): right-hand glass panel from `lg` (480 px) over a full-height sky, tabs Listen · About · Facts · Line-up ·
+      Discography · Links (WAI-ARIA tabs, `?tab=` via `history.replaceState`, every tab server-rendered), close/open; below `lg` an ordinary
+      block under the sky. `ArtistSections`: About, **Facts** with a source chip per fact (from the API's attributions) and a prominence bar,
+      Sources, external links. Surprise me moved to the header; filters under the title; breadcrumbs and time slider at the bottom of the sky.
+    - Sky: port `setViewInset(right)` (camera view offset, so the centre sits left of the panel; `PANEL_TOGGLED` re-centres when closed);
+      **`sky-layout-v2`**: ForceAtlas2 gives only the angle, the ring radius comes from the relation type (members inner); larger centre
+      sun with a wide glow (sprite windowed so no square shows); edges between neighbours at 14 % instead of 30 %. Thick rays → BACKLOG.
+    - e2e: `openPanelTab` fixture; discography, listen, line-up and personal-link journeys open their tab. **`.env` sets
+      `SONSTELLATION_API_URL=` empty, which beats the Playwright default** — export `SONSTELLATION_API_URL=http://127.0.0.1:8080` before e2e.
+    - Verified: Vitest 274; Playwright + axe 75 passed, 8 skipped (opt-in); screenshot next to design 02/03 (`artifacts/design-gap/`).

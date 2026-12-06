@@ -5,6 +5,8 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AddToMap } from "@/components/artist/AddToMap";
+import { ArtistPanel } from "@/components/artist/ArtistPanel";
+import { About, ExternalLinks, Facts, Sources } from "@/components/artist/ArtistSections";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
@@ -22,9 +24,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { PersonalSky } from "@/components/sky/PersonalSky";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { getArtist, getLineup, getNeighborhood, type ArtistDetail, type Neighborhood } from "@/lib/api-server";
+import { getArtist, getLineup, getNeighborhood, type Neighborhood } from "@/lib/api-server";
 import { embedsFor } from "@/lib/embeds";
-import { formatPeriodYears, licence, localeTag, sourceName, toNumber } from "@/lib/format";
+import { PANEL_INSET_PX, parsePanelTab } from "@/lib/panel";
+import { formatPeriodYears, localeTag, toNumber } from "@/lib/format";
 import { changesIn, lineupChart } from "@/lib/lineup";
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
@@ -161,17 +164,68 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
     href: artistHref(row.other.mbid, { lens, trail: trailAfterTravel(trail, mbid, row.other.mbid) }),
   }));
 
+  const tabParam = parsePanelTab((await searchParams).tab);
+  const hasLineup = lineup !== null && lineup.members.length > 0;
+  const initialTab = tabParam ?? "about";
+
+  const panelHeader = (
+    <div className="pr-10" data-testid="panel-header">
+      <p className="eyebrow text-text-muted tabular">
+        {kind}
+        {years ? ` · ${years}` : ""}
+      </p>
+      <p aria-hidden="true" className="mt-1 font-display text-[40px] leading-[1.05] text-text-primary">
+        {a.name}
+      </p>
+      <p className="mt-1 text-small text-text-secondary">
+        {detail.origin ? <span>{detail.origin} · </span> : null}
+        <span style={{ color: colour }}>{tg(family)}</span>
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Link
+          href={pathHref({ from: mbid })}
+          className="inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
+          data-testid="path-from-here"
+        >
+          {tpath("fromHere")}
+        </Link>
+      </div>
+      <AddToMap artist={mbid} artistName={a.name} />
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-sky-950">
       <SiteHeader href={currentHref} locale={locale}>
         <SearchBox variant="bar" />
         <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} />
+        <Link
+          href={surpriseHref({ from: mbid, lens })}
+          prefetch={false}
+          title={tsur("buttonHint")}
+          className="hidden items-center gap-2 rounded-pill glass px-4 py-2 text-small text-text-secondary hover:text-text-primary xl:inline-flex"
+          data-testid="surprise-me"
+        >
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="M8 1.5l1.6 4.1 4.4.3-3.4 2.8 1.1 4.3L8 10.6 4.3 13l1.1-4.3L2 5.9l4.4-.3z" />
+          </svg>
+          {tsur("button")}
+        </Link>
       </SiteHeader>
       <main id="main">
         <TrailRecorder artist={mbid} lens={lens} year={at} />
-        <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
-          <PersonalSky graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} />
-          <div className="pointer-events-none absolute left-6 top-6 max-w-[560px] lg:left-8">
+        {/* Design 03 (D-47): from `lg` the sky fills the screen under the header and the panel lies over its right side. */}
+        <section aria-labelledby="artist-name" className="relative lg:h-[calc(100vh-64px)] lg:min-h-[680px] lg:overflow-hidden">
+          <div className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+            <PersonalSky graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} panelInset={PANEL_INSET_PX} />
+            <div className="absolute inset-x-4 bottom-4 md:hidden">
+              <FocusMode items={focusItems} centreName={a.name} />
+            </div>
+            <div className="pointer-events-none absolute bottom-4 right-6 max-md:hidden lg:bottom-auto lg:right-[528px] lg:top-6">
+              <EdgeLegend />
+            </div>
+          </div>
+          <div className="pointer-events-none absolute left-6 top-6 max-w-[520px] lg:left-8">
             <p className="eyebrow text-text-secondary tabular">
               {kind}
               {years ? ` · ${years}` : ""}
@@ -191,29 +245,10 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             <p className="mt-1 text-small text-text-muted tabular">{t("connectionsCount", { count: connectedCount(groups) })}</p>
             <a
               href="#connections"
-              className="pointer-events-auto mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
+              className="pointer-events-auto sr-only inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary focus:not-sr-only"
             >
               {ts("skipToConnections")}
             </a>
-            <Link
-              href={pathHref({ from: mbid })}
-              className="pointer-events-auto ml-2 mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
-              data-testid="path-from-here"
-            >
-              {tpath("fromHere")}
-            </Link>
-            <Link
-              href={surpriseHref({ from: mbid, lens })}
-              prefetch={false}
-              title={tsur("buttonHint")}
-              className="pointer-events-auto ml-2 mt-3 inline-block rounded-pill glass px-3 py-1 text-caption text-text-secondary hover:text-text-primary"
-              data-testid="surprise-me"
-            >
-              {tsur("button")}
-            </Link>
-            <div className="block">
-              <AddToMap artist={mbid} artistName={a.name} />
-            </div>
             {surpriseFrom && surpriseFromName ? (
               <p className="pointer-events-auto mt-3 text-caption text-text-muted tabular" data-testid="surprise-landed">
                 {tsur("landed", { from: surpriseFromName, seed: String(surprise) })}
@@ -228,59 +263,68 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
                 </Link>
               </p>
             ) : null}
-          </div>
-          <div className="absolute inset-x-4 bottom-4 md:hidden">
-            <FocusMode items={focusItems} centreName={a.name} />
-          </div>
-          <div className="pointer-events-none absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4 max-md:hidden lg:left-8 lg:right-8">
-            <Breadcrumbs crumbs={crumbs} current={a.name} lens={lens} />
-            <div className="ml-auto">
-              <EdgeLegend />
+            <div className="pointer-events-auto mt-4 max-w-[420px]">
+              <FilterPanel
+                mbid={mbid}
+                lens={lens}
+                trail={trail}
+                at={at}
+                filters={filters}
+                appliedTypes={hood.types}
+                facets={hood.facets.map((f) => ({ dimension: f.dimension, value: f.code, count: toNumber(f.count) }))}
+              />
             </div>
           </div>
+          <div className="flex flex-col gap-3 px-4 pt-6 md:px-6 lg:pointer-events-none lg:absolute lg:bottom-6 lg:left-8 lg:right-[528px] lg:px-0 lg:pt-0">
+            <div className="max-md:hidden">
+              <Breadcrumbs crumbs={crumbs} current={a.name} lens={lens} />
+            </div>
+            {range && range.first < range.last ? (
+              <div className="lg:pointer-events-auto">
+                <TimeSlider
+                  mbid={mbid}
+                  lens={lens}
+                  trail={trail}
+                  at={at}
+                  first={range.first}
+                  last={range.last}
+                  caption={caption}
+                  filters={filters}
+                />
+              </div>
+            ) : null}
+          </div>
+          <ArtistPanel
+            initial={initialTab}
+            header={panelHeader}
+            tabs={{
+              listen: <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />,
+              about: (
+                <>
+                  <About detail={detail} />
+                  <ArtistMarks mbid={mbid} name={a.name} />
+                  <NoteEditor kind="artist" target={mbid} label={a.name} />
+                </>
+              ),
+              facts: (
+                <>
+                  <Facts detail={detail} kind={kind} />
+                  <Sources detail={detail} />
+                </>
+              ),
+              ...(hasLineup ? { lineup: <Lineup lineup={lineup} at={at} now={now} lens={lens} /> } : {}),
+              discography: <Discography discography={detail.discography} />,
+              links: (
+                <>
+                  <PersonalLinks mbid={mbid} name={a.name} />
+                  <ExternalLinks detail={detail} />
+                </>
+              ),
+            }}
+          />
         </section>
 
-        <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
-          <FilterPanel
-            mbid={mbid}
-            lens={lens}
-            trail={trail}
-            at={at}
-            filters={filters}
-            appliedTypes={hood.types}
-            facets={hood.facets.map((f) => ({ dimension: f.dimension, value: f.code, count: toNumber(f.count) }))}
-          />
-        </div>
-        {range && range.first < range.last ? (
-          <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
-            <TimeSlider
-              mbid={mbid}
-              lens={lens}
-              trail={trail}
-              at={at}
-              first={range.first}
-              last={range.last}
-              caption={caption}
-              filters={filters}
-            />
-          </div>
-        ) : null}
-        {lineup && lineup.members.length > 0 ? (
-          <div className="mx-auto max-w-[1400px] px-4 pt-6 md:px-6 lg:px-8">
-            <Lineup lineup={lineup} at={at} now={now} lens={lens} />
-          </div>
-        ) : null}
-
-        <div className="mx-auto grid max-w-[1400px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-10 md:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:px-8">
-          <div className="flex flex-col gap-6">
-            <About detail={detail} />
-            <ListenPanel embeds={embedsFor(detail.links)} artistName={a.name} />
-            <ArtistMarks mbid={mbid} name={a.name} />
-            <NoteEditor kind="artist" target={mbid} label={a.name} />
-            <PersonalLinks mbid={mbid} name={a.name} />
-            <Discography discography={detail.discography} />
-            <Sources detail={detail} />
-          </div>
+        <div className="mx-auto max-w-[1400px] px-4 py-10 md:px-6 lg:px-8">
           <RelationsTable
             groups={groups}
             hidden={hidden}
@@ -294,128 +338,4 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
       </main>
     </div>
   );
-}
-
-async function About({ detail }: { detail: ArtistDetail }) {
-  const t = await getTranslations("artist");
-  const bio = detail.bio;
-  const lic = bio ? licence(bio.attribution.license) : null;
-  return (
-    <section aria-labelledby="about-title" className="rounded-panel glass p-6 lg:p-8">
-      <h2 id="about-title" className="eyebrow text-text-muted">
-        {t("about")}
-      </h2>
-      {bio ? (
-        <>
-          <p
-            className="mt-3 text-[17px] leading-relaxed text-text-primary"
-            lang={bio.language === "nl" ? "nl-NL" : bio.language === "en" ? "en" : bio.language}
-          >
-            {bio.text}
-          </p>
-          <p className="mt-3 text-caption text-text-muted">
-            {t("bioAttribution", {
-              source: sourceName(bio.attribution.source) ?? bio.attribution.source,
-              licence: lic?.label ?? bio.attribution.license,
-              revision: bio.revisionId,
-            })}
-            {bio.attribution.url ? (
-              <>
-                {" · "}
-                <a href={bio.attribution.url} rel="noopener" className="underline hover:text-text-secondary">
-                  {t("revisionLink")}
-                </a>
-              </>
-            ) : null}
-            {lic ? (
-              <>
-                {" · "}
-                <a href={lic.url} rel="license noopener" className="underline hover:text-text-secondary">
-                  {t("licenceLink")}
-                </a>
-              </>
-            ) : null}
-          </p>
-        </>
-      ) : (
-        <p className="mt-3 text-body text-text-secondary">{t("noBio")}</p>
-      )}
-      {detail.genres.length > 0 ? (
-        <>
-          <h3 className="eyebrow mt-6 text-text-muted">{t("genres")}</h3>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {detail.genres.map((g) => (
-              <li key={g} className="rounded-chip border border-glass-border px-2 py-0.5 text-caption text-text-secondary">
-                {g}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-/** Attribution per fact category (FR-042, NFR-07), exactly as the API's licence policy returns it. */
-async function Sources({ detail }: { detail: ArtistDetail }) {
-  const t = await getTranslations("artist");
-  return (
-    <section aria-labelledby="sources-title" className="rounded-panel glass p-6 lg:p-8">
-      <h2 id="sources-title" className="eyebrow text-text-muted">
-        {t("sources")}
-      </h2>
-      <p className="mt-2 text-small text-text-secondary">{t("sourcesIntro")}</p>
-      <ul className="mt-3 flex flex-col gap-2 text-small">
-        {detail.attributions.map((attr) => {
-          const lic = licence(attr.license);
-          return (
-            <li key={`${attr.source}-${attr.license}-${attr.url ?? ""}`} className="text-text-secondary">
-              {attr.url ? (
-                <a href={attr.url} rel="noopener" className="underline hover:text-text-primary">
-                  {attr.text}
-                </a>
-              ) : (
-                attr.text
-              )}
-              {lic ? (
-                <>
-                  {" "}
-                  <a href={lic.url} rel="license noopener" className="text-caption text-text-muted underline">
-                    {lic.label}
-                  </a>
-                </>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {detail.links.length > 0 ? (
-        <>
-          <h3 className="eyebrow mt-6 text-text-muted">{t("links")}</h3>
-          <ul className="mt-2 flex flex-wrap gap-2 text-caption">
-            {detail.links.map((l) => (
-              <li key={l.url}>
-                <a
-                  href={l.url}
-                  rel="noopener nofollow"
-                  className="rounded-chip border border-glass-border px-2 py-0.5 text-text-secondary hover:text-text-primary"
-                >
-                  {hostOf(l.url)}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      <p className="mt-4 text-caption text-text-muted">{t("dataVersion", { version: detail.dataVersion })}</p>
-    </section>
-  );
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }
