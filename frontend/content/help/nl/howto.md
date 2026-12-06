@@ -177,7 +177,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 1. Verken terwijl je bent ingelogd: elke artiestpagina die je opent wordt een stap van je spoor.
 2. Open **Mijn kaarten** in het accountmenu.
-3. Geef onder **Recente routes** een spoor een **Naam van de kaart** en druk op **Bewaar als kaart**.
+3. Geef onder **Recente sporen** een spoor een **Naam van de kaart** en druk op **Bewaar als kaart**.
 
 **Meer:** [Kaarten, sporen en delen](/help/maps#trails).
 
@@ -247,7 +247,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 **Wie:** ingelogde gebruikers.
 
 1. Open **Je gegevens** en kies **AI en je notities**.
-2. Druk per soort inhoud (**Je notities**, **Je eigen koppelingen**) op **Toestaan** of **Uitzetten**.
+2. Druk per soort inhoud (**Je notities**, **Je eigen links**) op **Toestaan** of **Uitzetten**.
 
 **Meer:** [AI en je notities](/help/ai#consent).
 

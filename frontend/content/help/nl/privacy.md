@@ -8,7 +8,7 @@ summary: Wat Sonstellation over je bewaart, hoe je alles downloadt, hoe je je ac
 Verkennen kan zonder account en bewaart niets over jou. Met een account bewaart Sonstellation:
 
 - Je **account**: alleen de identificatie van de inlogdienst — geen naam en geen e-mailadres.
-- Wat je maakt: **kaarten**, **sporen**, **notities** en hun geschiedenis, **eigen verbindingen**, **tags** en **favorieten**.
+- Wat je maakt: **kaarten**, **sporen**, **notities** en hun geschiedenis, **eigen links**, **tags** en **favorieten**.
 - Je keuzes over [AI-gebruik van je notities](/help/ai#consent), met de datum.
 - Je **AI-gebruik**: hoeveel verhalen en vragen je hebt gevraagd en wat ze kostten, voor de daglimieten en het budget.
 

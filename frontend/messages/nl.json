@@ -366,7 +366,7 @@
         "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
       },
       "dpaLabel": "Er is een verwerkersovereenkomst met deze aanbieder bevestigd",
-      "dpaHint": "Nodig voordat notities of koppelingsnamen van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
+      "dpaHint": "Nodig voordat notities of namen van eigen links van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
     },
     "credentials": {
       "title": "Sleutels van externe diensten",
@@ -517,16 +517,16 @@
     "signIn": "Inloggen",
     "unavailable": "Je kaarten zijn nu niet beschikbaar. Probeer het zo opnieuw.",
     "mapsTitle": "Kaarten",
-    "noMaps": "Nog geen kaarten. Bewaar hieronder een route, of gebruik ‘Aan kaart toevoegen’ op een artiestpagina.",
+    "noMaps": "Nog geen kaarten. Bewaar hieronder een spoor, of gebruik ‘Aan kaart toevoegen’ op een artiestpagina.",
     "mapMeta": "{count, plural, one {# artiest} other {# artiesten}} · gewijzigd {updated}",
     "shared": "gedeeld via link",
     "private": "privé",
-    "trailsTitle": "Recente routes",
-    "trailsHint": "Elke artiestpagina die je ingelogd opent, wordt een stap. Na 30 minuten pauze begint een nieuwe route. Routes die je niet bewaart, worden na 90 dagen verwijderd.",
-    "noTrails": "Nog geen routes. Open ingelogd een artiestpagina.",
+    "trailsTitle": "Recente sporen",
+    "trailsHint": "Elke artiestpagina die je ingelogd opent, wordt een stap. Na 30 minuten pauze begint een nieuw spoor. Sporen die je niet bewaart, worden na 90 dagen verwijderd.",
+    "noTrails": "Nog geen sporen. Open ingelogd een artiestpagina.",
     "trailMeta": "{steps, plural, one {# stap} other {# stappen}} · begonnen {started}",
     "keptAs": "Bewaard als kaart — open hem",
-    "trailDefaultName": "Route van {date}",
+    "trailDefaultName": "Spoor van {date}",
     "mapName": "Naam van de kaart",
     "keep": "Bewaar als kaart",
     "artistsTitle": "{count, plural, one {# artiest} other {# artiesten}}",
@@ -657,7 +657,7 @@
     "legendLink": "Jouw link",
     "legendNote": "Heeft jouw notitie",
     "panelLabel": "Notities, artiesten en feiten op deze kaart",
-    "trailStrip": "Je wandeling",
+    "trailStrip": "Je spoor",
     "toolsTitle": "Kaartgereedschap"
   },
   "notes": {
@@ -845,7 +845,7 @@
     "metaTitle": "AI en je notities · Sonstellation",
     "title": "AI en je notities",
     "intro": "Als je om het verhaal van een route vraagt, kan Sonstellation de AI laten gebruiken wat je zelf schreef. Dit staat uit tenzij je het aanzet, per soort inhoud, en je zet het op elk moment weer uit.",
-    "signInFirst": "Log in om te kiezen of de AI je notities en koppelingen mag gebruiken.",
+    "signInFirst": "Log in om te kiezen of de AI je notities en eigen links mag gebruiken.",
     "signIn": "Inloggen",
     "unavailable": "Je keuzes zijn nu niet beschikbaar. Probeer het zo opnieuw.",
     "provider": "Je inhoud zou gaan naar: {provider}.",
@@ -860,8 +860,8 @@
         "what": "De laatste tekst van je notities over de artiesten van een route waarvan je het verhaal vraagt (hoogstens 2.000 tekens per notitie)."
       },
       "personalLinks": {
-        "title": "Je eigen koppelingen",
-        "what": "De namen die je je eigen koppelingen tussen twee artiesten van die route gaf."
+        "title": "Je eigen links",
+        "what": "De namen die je je eigen links tussen twee artiesten van die route gaf."
       }
     },
     "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",

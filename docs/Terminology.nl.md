@@ -55,7 +55,7 @@ UI staat in de kolom *UI (nl)* van `docs/Terminology.md`; dit bestand voegt alle
 | `trail` | Spoor | Een automatisch bewaarde verkenning (FR-091). |
 | `map` | Kaart | Een benoemde, bewaarde verzameling artiesten, notities en eigen verbindingen (FR-091). |
 | `note` | Notitie | Je eigen Markdown-tekst bij een artiest, release of verbinding (FR-092). |
-| `personalLink` | Eigen verbinding | Een verbinding die je zelf tussen twee artiesten legt, met je eigen label; nooit deel van de brongegevens (FR-093). |
+| `personalLink` | Eigen link | Een verbinding die je zelf tussen twee artiesten legt, met je eigen label; nooit deel van de brongegevens (FR-093). |
 | `tag` | Tag | Je eigen label op een artiest (FR-094). |
 | `favorite` | Favoriet | Een artiest met een ster (FR-094). |
 | `aiConsent` | Mijn notities gebruiken voor AI | Toestemming om je notities en eigen verbindingen in AI-opdrachten mee te sturen (FR-111). |

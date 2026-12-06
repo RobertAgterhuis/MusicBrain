@@ -21,7 +21,7 @@ geweigerd: kopieer je tekst, laad de pagina opnieuw en breng je wijziging nog ee
 
 ## Je eigen links {#personal-links}
 
-Een eigen verbinding is een verbinding die je zelf legt tussen twee artiesten, met je eigen label — *doet me denken aan …*. Hij hoort nooit
+Een eigen link is een verbinding die je zelf legt tussen twee artiesten, met je eigen label — *doet me denken aan …*. Hij hoort nooit
 bij de bronnen.
 
 1. Open op een artiestpagina het tabblad **Links** en zoek **Verbind … met een andere artiest**.

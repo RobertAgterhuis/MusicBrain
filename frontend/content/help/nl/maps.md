@@ -9,14 +9,14 @@ Terwijl je bent ingelogd, wordt elke artiestpagina die je opent een stap van een
 na een pauze van 30 minuten, na 500 stappen of als je het bewaart (regel `trail-session-v1`). Twee keer achter elkaar dezelfde artiest
 openen is één stap.
 
-**Mijn kaarten** (in het accountmenu) toont je sporen onder **Recente routes**, met hun stappen en starttijd. Sporen die je niet bewaart,
+**Mijn kaarten** (in het accountmenu) toont je sporen onder **Recente sporen**, met hun stappen en starttijd. Sporen die je niet bewaart,
 worden na 90 dagen verwijderd (regel `trail-retention-v1`).
 
 ## Kaarten {#maps}
 
 Een **kaart** is een verzameling artiesten met een naam, met je notities, links, tags en favorieten erop. Je maakt er een op twee manieren:
 
-- Geef onder **Recente routes** een spoor een **Naam van de kaart** en druk op **Bewaar als kaart**. Het spoor blijft bewaard zolang de kaart
+- Geef onder **Recente sporen** een spoor een **Naam van de kaart** en druk op **Bewaar als kaart**. Het spoor blijft bewaard zolang de kaart
   bestaat.
 - Druk op een artiestpagina op **Aan kaart toevoegen** en kies **Een nieuwe kaart…**.
 
@@ -37,7 +37,7 @@ Open een kaart via **Mijn kaarten**. Op een breed scherm vullen de artiesten van
   links** en artiesten die **Heeft jouw notitie** hebben.
 - Rechts: de artiesten, de verbindingen tussen hen uit de bronnen, je notities, links, tags en favorieten. **Toon** beperkt de lijst tot
   **Alleen favorieten** of één tag.
-- Onderaan: **Je wandeling**, als de kaart uit een spoor is bewaard.
+- Onderaan: **Je spoor**, als de kaart uit een spoor is bewaard.
 - Onder **Kaartgereedschap**: **Naam en beschrijving**, **Delen**, **Obsidian-vault**, **Notities terughalen uit Obsidian**,
   **Meeluisteren** en **Deze kaart verwijderen**.
 

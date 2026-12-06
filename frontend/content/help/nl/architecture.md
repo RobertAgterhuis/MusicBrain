@@ -53,7 +53,7 @@ catalogusadapters uit elkaar.
 |---|---|
 | `catalog` | Artiesten, verbindingen, releases, bronnen en licenties, imports en dataversies. |
 | `narration` | Eerder vertelde verhalen, per route en dataversie, zodat ze direct terugkomen. |
-| `personal` | Accounts, sporen, kaarten, notities en hun geschiedenis, eigen verbindingen, tags, favorieten en AI-toestemming. |
+| `personal` | Accounts, sporen, kaarten, notities en hun geschiedenis, eigen links, tags, favorieten en AI-toestemming. |
 | `admin` | Instellingen, versleutelde sleutels, het wijzigingslog, AI-gebruik en de wachtrij van verwijderde accounts. |
 
 ## Beveiliging {#security}

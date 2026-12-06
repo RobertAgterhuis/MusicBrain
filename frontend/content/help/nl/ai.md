@@ -1,6 +1,6 @@
 ---
 title: AI en je notities
-summary: Kies of het verhaal van een route je eigen notities en eigen verbindingen mag gebruiken, wat er wordt verstuurd, naar wie, en hoe je het uitzet.
+summary: Kies of het verhaal van een route je eigen notities en eigen links mag gebruiken, wat er wordt verstuurd, naar wie, en hoe je het uitzet.
 ---
 
 ## Wat het doet {#what-it-does}
@@ -16,7 +16,7 @@ Open **Je gegevens** in het accountmenu en kies **AI en je notities** (of de lin
 | Soort inhoud | Wat er wordt verstuurd als het mag |
 |---|---|
 | **Je notities** | De laatste tekst van je notities over de artiesten van een route waarvan je het verhaal vraagt, maximaal 2.000 tekens per notitie. |
-| **Je eigen koppelingen** | De labels van je eigen links tussen twee artiesten van die route. |
+| **Je eigen links** | De labels van je eigen links tussen twee artiesten van die route. |
 
 **Toestaan** zet een soort aan; de pagina zegt dan **Aan sinds** en de datum. **Uitzetten** stopt het. Je keuzes volgen regel
 `personal-data-consent-v1`: er wordt niets persoonlijks verstuurd, tenzij je bent ingelogd, het je eigen inhoud is, die soort aan staat en de
