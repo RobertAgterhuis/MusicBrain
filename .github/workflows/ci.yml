@@ -40,6 +40,15 @@ jobs:
         run: dotnet format backend/Sonstellation.slnx --verify-no-changes --no-restore
       - name: Unit and architecture tests
         run: dotnet test backend/Sonstellation.slnx -c Release --no-build --filter "Category!=Docker"
+      # AI-06 / D-28: recorded model outputs replayed through the deterministic gates (no API key in CI); the report is kept per run.
+      - name: AI evals on recorded outputs
+        run: dotnet run --project backend/tools/Sonstellation.Evals -c Release --no-build -- check --evals evals --report artifacts/eval-report.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eval-report
+          path: artifacts/eval-report.md
+          if-no-files-found: ignore
       - name: Vulnerable packages (incl. transitive)
         run: |
           dotnet list backend/Sonstellation.slnx package --vulnerable --include-transitive | tee vuln.txt
@@ -105,7 +114,7 @@ jobs:
           if ! git cat-file -e origin/main:contracts/openapi.json 2>/dev/null; then
             echo "::notice::No contract on main yet — breaking-change check skipped."; exit 0; fi
           git show origin/main:contracts/openapi.json > /tmp/base.json
-          docker run --rm -v /tmp:/base -v "$PWD/contracts":/rev tufin/oasdiff:v1.41.0@sha256:cb7cd2acde680a724c9d08c27bc687c83628c02c5869ead033b857935fb4e9f4 breaking /base/base.json /rev/openapi.json --fail-on ERR
+          docker run --rm -v /tmp:/base -v "$PWD/contracts":/rev tufin/oasdiff:v1.41.0@sha256:cb7cd2acde680a724c9d08c27bc687c83628c02c5869ead033b857935fb4e9f4 breaking /base/base.json /rev/openapi.json --fail-on ERR --err-ignore /rev/oasdiff-err-ignore.txt
       - name: Schemathesis (Phase 1)
         run: echo "::notice::Schemathesis against the API on fixture data starts in Phase 1 (endpoints return 501 in Phase 0)."
 

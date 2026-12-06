@@ -1,0 +1,114 @@
+// FR-050 / FR-051 / FR-070 / NFR-02: path URL state and the left-to-right route layout.
+import { describe, expect, it } from "vitest";
+import { loadPathView, PATH_TYPES, pathHref, toggleVia } from "@/state/url-state";
+import { pathLayout, toPathSkyGraph } from "@/sky/path-layout";
+import { KINGS_X, TY, DOUG } from "./fixtures/neighborhood";
+
+describe("path url state", () => {
+  it("defaults to every relation type and no artists", () => {
+    expect(loadPathView("https://x.test/en/path")).toEqual({ from: null, to: null, via: [...PATH_TYPES], writers: false });
+  });
+
+  it("round-trips start, destination and a narrowed selection in a canonical order", () => {
+    const href = pathHref({ from: KINGS_X, to: TY, via: ["credit", "member_of"] });
+    expect(href).toBe(`/path?from=${KINGS_X}&to=${TY}&via=member_of,credit`);
+    expect(loadPathView(`https://x.test/en${href}`)).toEqual({ from: KINGS_X, to: TY, via: ["member_of", "credit"], writers: false });
+  });
+
+  it("leaves via out when every type is on, so one route has one URL", () => {
+    expect(pathHref({ from: KINGS_X, via: [...PATH_TYPES] })).toBe(`/path?from=${KINGS_X}`);
+  });
+
+  it("drops invalid artists and unknown types; an empty selection falls back to every type", () => {
+    expect(loadPathView("https://x.test/en/path?from=kings-x&via=best_friends")).toEqual({
+      from: null,
+      to: null,
+      via: [...PATH_TYPES],
+      writers: false,
+    });
+    expect(loadPathView(`https://x.test/en/path?to=${TY.toUpperCase()}&via=credit,credit,nope`)).toEqual({
+      from: null,
+      to: TY,
+      via: ["credit"],
+      writers: false,
+    });
+  });
+
+  it("keeps writer credits out unless writers=true, and puts the choice in the URL only when on (D-33)", () => {
+    expect(pathHref({ from: KINGS_X, to: TY, writers: true })).toBe(`/path?from=${KINGS_X}&to=${TY}&writers=true`);
+    expect(pathHref({ from: KINGS_X, to: TY, writers: false })).toBe(`/path?from=${KINGS_X}&to=${TY}`);
+    expect(loadPathView(`https://x.test/en/path?from=${KINGS_X}&writers=true`).writers).toBe(true);
+    expect(loadPathView(`https://x.test/en/path?from=${KINGS_X}&writers=yes`).writers).toBe(false);
+  });
+
+  it("toggles a type on and off but never switches off the last one", () => {
+    expect(toggleVia(["member_of", "credit"], "credit")).toEqual(["member_of"]);
+    expect(toggleVia(["credit"], "member_of")).toEqual(["member_of", "credit"]);
+    expect(toggleVia(["credit"], "credit")).toEqual(["credit"]);
+  });
+});
+
+describe("path layout", () => {
+  const ids = [KINGS_X, TY, DOUG];
+
+  it("runs left to right in walking order with the ends on the axis", () => {
+    const layout = pathLayout(ids);
+    expect(layout.ids).toEqual(ids);
+    const x = [0, 1, 2].map((i) => layout.xyz[i * 3]!);
+    expect(x[0]).toBeLessThan(x[1]!);
+    expect(x[1]).toBeLessThan(x[2]!);
+    expect(layout.xyz[1]).toBe(0);
+    expect(layout.xyz[7]).toBe(0);
+    expect(layout.xyz[4]).not.toBe(0);
+  });
+
+  it("is a pure function of the ids (NFR-02)", () => {
+    expect(pathLayout(ids).hash).toBe(pathLayout([...ids]).hash);
+    expect(pathLayout(ids).hash).not.toBe(pathLayout([DOUG, TY, KINGS_X]).hash);
+    expect(Array.from(pathLayout(ids).xyz)).toEqual(Array.from(pathLayout(ids).xyz));
+  });
+
+  it("draws the start as the centre, the others as neighbours and every hop as the trail", () => {
+    const node = (mbid: string, name: string) => ({
+      mbid,
+      name,
+      kind: "group",
+      disambiguation: null,
+      country: null,
+      lifeSpan: { begin: null, end: null, ended: false },
+      genreFamily: null,
+      prominence: "0.5",
+    });
+    const relation = (id: string, from: string, to: string) => ({
+      id,
+      type: "member_of",
+      role: null,
+      from,
+      to,
+      period: { begin: null, end: null, ended: false },
+      source: "MusicBrainz",
+      license: "CC0-1.0",
+      confidence: "1",
+      derived: false,
+      evidenceRelationIds: [],
+    });
+    const graph = toPathSkyGraph({
+      pathId: "p",
+      outcome: "found",
+      from: KINGS_X,
+      to: DOUG,
+      nodes: [node(KINGS_X, "King's X"), node(TY, "Ty Tabor"), node(DOUG, "Doug Pinnick")],
+      hops: [
+        { index: 0, relation: relation("r1", TY, KINGS_X) },
+        { index: 1, relation: relation("r2", DOUG, KINGS_X) },
+      ],
+      alternativeCount: 0,
+      ruleVersion: "path-rule-v1",
+      dataVersion: "v",
+    });
+    expect(graph.centre).toBe(KINGS_X);
+    expect(graph.nodes.map((n) => n.role)).toEqual(["centre", "neighbour", "neighbour"]);
+    expect(graph.edges.every((e) => e.style === "trail" && e.confidence === 1)).toBe(true);
+    expect(graph.nodes[1]!.prominence).toBe(0.5);
+  });
+});

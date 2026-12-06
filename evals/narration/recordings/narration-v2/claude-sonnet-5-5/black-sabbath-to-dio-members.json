@@ -1,0 +1,15 @@
+{
+  "scenarioId": "black-sabbath-to-dio-members",
+  "scenarioVersion": 1,
+  "inputHash": "80557d1d232d03ee43edf6ef8e6d225f42674f21be812c138d31071e0ccbe81d",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:08.2130426+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Black Sabbath to Dio, by way of drummer Vinny Appice.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\"]},{\"hopIndex\":0,\"text\":\"Our route begins with Black Sabbath, where Vinny Appice is documented as a member on drums from 1991 to 1993, according to MusicBrainz.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\"]},{\"hopIndex\":1,\"text\":\"Appice's other documented membership takes us to Dio, where he was an original member on drums from 1982 to 1989, again according to MusicBrainz.\",\"evidenceRelationIds\":[\"611ee989-b1c9-5ee6-bcfa-6982ab3a4482\"]},{\"hopIndex\":null,\"text\":\"Two direct, documented memberships link Black Sabbath to Dio, with one drummer as the bridge.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\",\"611ee989-b1c9-5ee6-bcfa-6982ab3a4482\"]}]}",
+  "inputTokens": 1266,
+  "outputTokens": 443,
+  "firstTextMs": 4549,
+  "firstSegmentMs": 5256,
+  "totalMs": 7335
+}

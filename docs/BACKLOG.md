@@ -21,6 +21,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
 | Trademark check (EUIPO / BOIP) and domain registration for *Sonstellation* | D-04 | Before any public launch |
 | Full text that behaves like fuzzy search without holding everything in memory | Kit rule 19 (open topic) | Relevant if trigram search misses NFR-01 |
+| Web session hardening before hosting: `AUTH_SECRET` rotation (list of candidate keys), server-side session revocation (back-channel logout or a session id list) | Slice 2.2b security review (ADR 0004) | Today a stolen cookie works until the Keycloak session ends (≤ 10 h) |
 
 ## Data (found during Phase 1)
 
@@ -49,3 +50,36 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Batch artist-summary endpoint (`GET /artists?ids=…`, max 8) so breadcrumb names cost one API call instead of up to 8 | Slice 1.7 security follow-up | Today bounded by MAX_TRAIL and charged to the visitor's rate-limit partition |
 | Run Schemathesis (`contracts/tests/schemathesis.sh`) in CI against a fixture-backed API, and widen it to each operation as its phase lands | ADR 0013, slice 1.7 | Runs locally against the full-dump API today (256 cases, 0 failures) |
 | Run the e2e job in CI against a fixture-backed API | ADR 0013 | Playwright journeys need the API with data; CI has no dump (D-11) |
+
+## AI narration (found during slice 2.3a)
+
+| Item | Origin | Note |
+|---|---|---|
+| Server-side refusal fallback (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`) for `claude-sonnet-5-5` | ADR 0007 amendment, claude-api guidance | Needs the beta Messages namespace in the adapter; a refusal now ends as `validation_failed` |
+| Resolve the openai-compatible host and refuse private / link-local addresses unless loopback (DNS-rebinding guard) | ADR 0009 SSRF follow-up | Today the exact host must be on `Ai__OpenAiCompatibleAllowedHosts`; its DNS is trusted |
+| OTel span and metric per model call (decision 8) next to the structured log line | ADR 0007 amendment | Kept/dropped, tokens, latency, cost as metrics for the AI dashboard |
+| Lower daily quota for anonymous callers than for signed-in users | ADR 0007 §7 | One number per day for both until there is traffic |
+| Prompt version as an admin setting (select among `Prompts/*.md`) | ADR 0007 §3 | A constant (`narration-v1`) until a second version exists |
+| Clean up `reserved` ledger rows left by a crashed process (they count against the cap until the month ends) | Slice 2.3a | Settlement runs in `finally`; only a process crash mid-call leaves one |
+| Separate daily/monthly AI budget for all anonymous callers together, so many buckets cannot spend the global cap in a day | Security review 2.3a (M1) | The global cap still holds; today everyone gets `global_cap_reached` once it is spent |
+| Keycloak: self-registration off, or e-mail verification plus a lower quota for new accounts, before user accounts open (Phase 3) | Security review 2.3a (M1) | `registrationAllowed: true` in the realm; only the admin role is used in Phase 2 |
+| Retention for `admin.ai_usage` (blank the bucket after two months) and an entry in the processing register (HMAC of IP = pseudonymous data) | Security review 2.3a | NFR-06 / AVG |
+| Concurrency limit on the narration endpoint (open SSE streams per bucket) | Security review 2.3a (M1, L2) | The 90 s call deadline and the rate limit bound it today |
+| NL→query eval scenarios (AI-06) once natural-language queries exist: accuracy against `contracts/query-schema.json` | Slice 2.4 | Narration evals only so far |
+| Detect invented facts beyond years (album titles, places) deterministically, e.g. capitalised phrases not in the bundle, report-only first | Slice 2.4 | Years only today |
+| A narration prompt that keeps Haiku 5.5 from citing ids in text, if a cheaper narration model is wanted | Slice 2.4 | Haiku fails 15/15 on `narration-v2` |
+| "Play through time" (design 05): step the time slider a year at a time, paused by any input, off with reduced motion | Slice 2.5 | Slider and URL year are in place |
+| Line-up chart: colour bars by role (vocals, guitar, …) with a legend; keep the shape the carrier (WCAG 1.4.1) | Slice 2.5 | Bars are one colour today |
+| Date more derived side projects: a period from MusicBrainz group life spans where member dates are missing, report-only first | Slice 2.5 | 8.5 % of side projects dated (RK-17) |
+| Keep the neighbour filters while travelling (opt-in "keep filters" toggle) | Slice 2.6 | Travel resets filters today (Claude) |
+| Era filter on a person's active years (first release / first membership) instead of their life span | Slice 2.6 | Life span starts at birth |
+| Label filter (FR-021) once release-group → label is ingested (Discogs, slice 2.8, or MusicBrainz labels) | Slice 2.6 | No label data in the read model |
+| Surprise from a filtered view (carry genre / country / era into the jump) | Slice 2.7 | The jump uses the lens types only (Claude) |
+| Surprise pool uniform over the whole distance-4 ring (random-but-seeded frontier sample instead of the first 2,000 by MBID) | Slice 2.7 | Deterministic cap today |
+| PathFinder on `ExpandBoundedAsync` too (one hub batch can exceed its row budget before the check) | Slice 2.7 security review | Same fix as SurpriseFinder |
+| ListenBrainz similar artists → `similar_to` (Sound lens), once MetaBrainz publishes a dump or a stable API (D-26 allows the data) | Slice 2.8, D-31 | Only the labs endpoint exists today |
+| Discogs labels (label filter FR-021) from `discogs_*_labels.xml.gz` + release labels | Slice 2.8 | ADR 0017 known limitation |
+
+| e2e journeys in CI on the fixture (tagged subset, Compose stack in the job) | Phase 2 gate G2-3 | User chose local only (D-34); revisit when the UI gets contributors or hosting |
+| Translated labels for Discogs credit roles (`performer`, `writer`, `producer`, `engineer`) in the relations table | Slice 2.8 | Shown as the raw category today, like MusicBrainz roles |
+| MusicBrainz and Wikimedia pipelines drop their staging schema after finalise, as Discogs does (3.5 GB `ingest_stage` stays until the next run) | Slice 2.8 disk incident | Kept today for debugging the last run |

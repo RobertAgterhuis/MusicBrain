@@ -1,0 +1,15 @@
+{
+  "scenarioId": "qotsa-to-yes",
+  "scenarioVersion": 1,
+  "inputHash": "ce10645c5939130f5563ef2f13e3239645c41ddddeb30425630785c5fae3f0f1",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:51:02.7157923+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Queens of the Stone Age to Yes, through Nighttime Boogie Association and Anyone (hop 0 is relation 7f80fb89-7793-5ab6-8ded-98df90bc5bc6).\",\"evidenceRelationIds\":[\"7f80fb89-7793-5ab6-8ded-98df90bc5bc6\"]},{\"hopIndex\":0,\"text\":\"The first hop links Queens of the Stone Age to Nighttime Boogie Association as a side project. This relation is derived rather than documented directly, so it is inferred from shared membership. The dates are not known.\",\"evidenceRelationIds\":[\"7f80fb89-7793-5ab6-8ded-98df90bc5bc6\"]},{\"hopIndex\":1,\"text\":\"The second hop connects Nighttime Boogie Association to Anyone, again as a side project. The relation is inferred from shared membership rather than documented directly, and the period is not known.\",\"evidenceRelationIds\":[\"4b264209-0b7c-589f-9c3c-3af4bf1e6e01\"]},{\"hopIndex\":2,\"text\":\"The final hop links Anyone to Yes as a side project. It is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"07d3ffd1-cb11-5305-87fc-c64acea824b9\"]},{\"hopIndex\":null,\"text\":\"The route therefore moves through three inferred side-project links, none with known dates.\",\"evidenceRelationIds\":[\"7f80fb89-7793-5ab6-8ded-98df90bc5bc6\",\"4b264209-0b7c-589f-9c3c-3af4bf1e6e01\",\"07d3ffd1-cb11-5305-87fc-c64acea824b9\"]}]}",
+  "inputTokens": 1395,
+  "outputTokens": 625,
+  "firstTextMs": 1011,
+  "firstSegmentMs": 1507,
+  "totalMs": 3393
+}

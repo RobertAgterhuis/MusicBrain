@@ -11,11 +11,12 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — not started; plan it first (`docs/plans/phase-2.md`). Phase 1 approved 2026-12-05 (D-19). Still open: OQ-12 ListenBrainz
-   licence (Phase 2), OQ-14 SonarQube/Sigrid tokens.
+1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`); follow-up `path-rule-v2` (D-33) done. Next: merge
+   `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
-3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20).
+3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
+   tokens (OQ-14, D-35).
 
 ## Relation to the FabricSuite kit
 
@@ -54,10 +55,21 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
 | D-19 | Phase 1 gate | **Approved** (user, 2026-12-05: *"fase 1 akkoord"*), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
 | D-20 | Hosting (G-2, OQ-01) | **Local through Phase 2**; target chosen before the first public demo | D-02 continues |
-| D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment < 3 s, availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | |
+| D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment **median < 3 s, p95 < 6 s** (revised by the user 2026-12-05 after the live measurement; was p95 < 3 s), availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | The slowest narrations wait on the provider's first token; Haiku 5.5 is compared in slice 2.4 with the evals |
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
 | D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
+| D-25 | Phase 2 order | **Risk first**: paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources (user, 2026-12-05) | Claude proposed quick wins first |
+| D-26 | ListenBrainz | **Allowed** (user, 2026-12-05, revised: no e-mail): the ListenBrainz "Open source" statement on listenbrainz.org ("the music and listen data that our users contribute is all open source … copy and modify it for their own use") is taken as permission under D-01 | No formal licence found in docs or dumps (checked 2026-12-05); attribution to ListenBrainz shown; re-review before any commercial launch |
+| D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
+| D-28 | AI in dev and CI | **Anthropic** for development (bootstrap key in `.env` until the admin screen); CI gates on recorded outputs; live evals locally | No API key in GitHub |
+| D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
+| D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
+| D-31 | ListenBrainz in Phase 2 | **Not now** (user, 2026-12-05): no downloadable similar-artists dataset exists (only the labs endpoint, not declared ready for external use); Discogs goes ahead alone in slice 2.8 | BACKLOG until MetaBrainz publishes a dump or a stable API; the Sound lens stays at Wikidata influences |
+| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06: answered "Akkoord" on the gate questions) | `docs/reports/phase-2-gate.md` |
+| D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
+| D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
+| D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
 
 ## Requirements added after the brief
 
@@ -141,3 +153,168 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
 16. 2026-12-05 — Node 26 locally via **fnm** (per user, winget; default `system` = Node 22 for other projects; PowerShell profile and
     Git Bash `~/.bashrc` switch on `cd` from `.nvmrc`). `engines` tightened to `>=26 <27`.
+17. 2026-12-05 — Phase 2 plan `docs/plans/phase-2.md` (decisions D-25..D-28). Checked on the full dump: Bo Diddley → QOTSA shortest path
+    4 hops (via The Louisiana Gator Boys and derived side-project edges; 7 hops over facts only); memberships fully dated for Yes, Deep
+    Purple, Fleetwood Mac, Black Sabbath, Genesis (demo band for the time slider), King's X 0 of 3.
+18. 2026-12-05 — Slice 2.1 paths (FR-050, FR-051): `PathFinder` (Application) = bidirectional BFS over the `IPathGraph` port, smaller
+    frontier first, batches ≤ 1,000, every parent kept so `path-rule-v1` (hops → Σ(1 − confidence) in thousandths → node ids → relation
+    ids, uuid text order) chooses among all shortest paths; alternatives counted (saturating). Work bounded while expanding (nodes 400 k,
+    adjacency rows 3 M, 5 s; security review finding) → `budget_exceeded`, never "no path". `GET /paths` live; page `/[locale]/path`
+    (pickers reuse the typeahead, "travel via" chips, route left to right in the sky via a fixed `path-layout-v1`, sourced step list,
+    "find a route from here" on the artist page). Full dump: Bo Diddley → QOTSA 4 hops (225 ms cold, 20 ms warm); 50 pairs cold p95
+    110 ms, k6 p95 20 ms; only ~26 % of top-10 k pairs connect within 6 hops (plan, known limitations). Verified: .NET Domain 147,
+    Application 33, Integration API/catalog 59; Vitest 56; Playwright + axe 20/20. Stale `next start` servers from earlier e2e runs
+    (ports 3100–3104) made every e2e fail with 404s until stopped — check for them first.
+19. 2026-12-05 — D-26 revised (ListenBrainz allowed, OQ-12 closed). D-29: `openid-client` v6 instead of Auth.js v5, which is still beta.
+    **Slice 2.2a admin backend (FR-110):**
+    - JWT resource server (`AuthenticationSetup`, ADR 0004 amendment) and the `AdminOnly` policy; `AdminService` re-checks the role first.
+    - Settings in `admin.setting` as one versioned JSON row (409 on a stale version; the same values write nothing).
+    - Write-only credentials, encrypted with Data Protection (purpose per kind, key ring in `admin.data_protection_key`, certificate required
+      outside Development).
+    - Audit per changed field; credentials are audited without values. `Ingest migrate` applies the admin schema (local DB migrated).
+    - Security review by a sub-agent: endpoint-bound openai-compatible key (cleared when the base URL changes; http only on loopback),
+      Development-only unprotected key ring, credential insert race. Remaining points are in ADR 0009 (SSRF allow-list → slice 2.3).
+    - Verified: .NET Domain 180, Application 60, Architecture 8, Integration 141; coverage gate passed (Critical 100 %); Stryker 100 %
+      (`Secret` added to the scope); no pending model changes for either context.
+20. 2026-12-05 — **Slice 2.2b web sign-in + admin screen (FR-110, D-29):**
+    - `openid-client` 6.9.1 + `jose` 6.3.0: `lib/auth/seal.ts` (HKDF key per purpose, JWE dir/A256GCM, chunked cookies, `returnTo` guard)
+      and `lib/auth/session.ts` (the only module touching tokens); routes `/api/auth/login`, `/api/auth/callback/keycloak`, POST
+      `/api/auth/logout` (same-origin, answers a continue page because CSP `form-action 'self'` blocks a 303 after a form post); `proxy.ts`
+      refreshes tokens on admin page loads.
+    - Admin screen `/[locale]/admin` en/nl: settings form (server actions, 409 → conflict message, field errors tied to inputs, submitted
+      values kept after a refused save), write-only keys (hint + who/when, set/remove), change log in UTC. Not indexed.
+    - **Realm fix:** the realm file's own `clientScopes` made Keycloak skip `basic`/`profile` (`invalid_scope`, and no `sub` in tokens);
+      the API mappers now sit on the `sonstellation-web` client. Local realm re-imported. `infra/keycloak/provision-dev-users.sh`
+      (idempotent) creates `e2e-admin@example.invalid` / `e2e-user@example.invalid`; passwords only in `.env` (`E2E_*`). `.env` had
+      empty `AUTH_KEYCLOAK_ID`, `AUTH_KEYCLOAK_ISSUER`, `AUTH_URL`; filled with the local values (not secrets).
+    - Security review by a sub-agent: open redirect after URL normalisation (High), lost escape in the proxy matcher (Medium), concurrent
+      refresh signing out (Medium) and four Lows fixed with tests; accepted points in ADR 0004 and the BACKLOG.
+    - Verified: Vitest 88; Playwright + axe 30 passed, 4 skipped, incl. 10 admin journeys with a real Keycloak sign-in (skipped in CI:
+      no Keycloak there). Run the API with `dotnet run --no-launch-profile` (the launch profile overrides `ASPNETCORE_URLS`).
+21. 2026-12-05 — **Slice 2.3a narration backend (FR-052, AI-01/02/05/07/08, NFR-08; ADR 0007 amendment).** Split in 2.3a backend / 2.3b web
+    (Claude).
+    - Domain: `EvidenceCheck.IsGrounded` (schema limits incl. no URLs/markup/bare domains), `ModelCallPolicy.MayCallModel` + `ModelPrice.Cost`,
+      `NarrationCacheKey`; price table in `AdminSettings` (defaults Sonnet 5.5 2/10, Haiku 5.5 0.10/0.50 €/MTok; an update without prices keeps
+      them). Critical tier + Stryker scope extended (100 %).
+    - Application: `PathNarrator` (cache → reserve → stream → grounded segments only → store → settle in `finally`, 90 s deadline),
+      `SegmentStreamParser`, `GroundingBundleBuilder` (allow-list), prompt `narration-v1` (embedded).
+    - Infrastructure: Anthropic adapter (SDK 13.17.0, structured output, effort low; it sends the key as `Authorization: Bearer`),
+      OpenAI-compatible adapter (allow-list `Ai__OpenAiCompatibleAllowedHosts`, no redirects), ledger `admin.ai_usage` (advisory lock,
+      idempotent request id), cache `narration.narration_record`; migration `AiUsageAndNarrationCache` (local DB migrated).
+    - API: SSE `GET /api/v1/narration/path?from&to&types&maxHops` (start/segment/end/error), anonymous bucket = HMAC of IP (/64 for IPv6) with
+      `Narration__ClientBucketKey` (required outside Development); prices in the admin settings contract.
+    - Security review by a sub-agent: H1 (disconnect before first text released the reservation), M1 (IPv6 rotation), M2 (no usage = €0),
+      three Lows fixed with tests; the automated review after the push found partial usage after text, and a cut-off stream's count, billed too low (now ≥ the
+      reservation); the rest on the BACKLOG. Not yet: server-side refusal fallback (beta), live call with a real key (2.3b).
+    - Verified: .NET Domain 240, Application 116, Architecture 8, Integration 190 (adapters on HTTP stubs, SSE end to end with a fake model,
+      concurrent ledger on Testcontainers); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff green; Vitest 88; no pending
+      model changes.
+22. 2026-12-05 — **Slice 2.3b narration in the web tier (FR-052, FR-110, NFR-08; ADR 0007 amendment 2.3b).**
+    - BFF `GET /api/narration/path` (validated query rebuilt, token or vouched client IP forwarded, stream passed through with
+      `no-store, no-transform`, cross-site `Sec-Fetch-Site` refused); `lib/narration.ts` (query check, incremental SSE reader, event guard).
+    - `NarrationPanel` on the path page: starts only on request (Claude), `fetch()` streaming (no auto-reconnect), parts linked to `#step-n`,
+      error per code with retry where useful, cached badge, `data-first-segment-ms` for measurement. en/nl.
+    - Admin screen: price table (euro per million tokens, two spare rows, emptied row removed, field error on the table).
+    - Local setup found: `.env` lacked `Authentication__Authority`/`Audience` (admin e2e signed in but every API call 401) — added (not
+      secrets); the full e2e suite needs `RateLimiting__PermitPerMinutePerIp` raised locally (all calls from 127.0.0.1).
+    - Verified: Vitest 125; Playwright + axe 33 passed, 4 skipped, twice in a row (incl. narration without a key → `provider_unavailable`
+      with retry, price table journey with a real Keycloak sign-in). `e2e/narration-bench.spec.ts` (NARRATION_BENCH=1) measures the live
+      first segment once a key is set.
+    - **Live measurement** (user's key on the admin screen, 9 routes over the full dump, ≈ €0.18 in total): the key works as
+      `Authorization: Bearer`; every narration grounded (0 dropped, coverage 1.00). First segment cold, v1 prompt: median 3.0 s, p95 5.6 s;
+      thinking off for Sonnet 5.5 (`between_tools`, Claude): p95 5.0 s (no gain, kept: same quality, no thinking tokens); prompt
+      **narration-v2** (one short opening sentence first, user's choice): median 2.4 s, p95 5.0 s, cached 49–67 ms. The slow tail is the
+      provider's first token, so the user revised D-21 for narration to median < 3 s, p95 < 6 s; the bench now checks that.
+23. 2026-12-05 — **Slice 2.4 evals (AI-06, D-28; ADR 0007 amendment 2.4).**
+    - `evals/narration/scenarios` (15: 13 grounding over the full dump, 3 of them dated memberships; 2 injection cases in a name and a role)
+      store the grounding bundle; `GroundingBundleBuilder.FromJson` reproduces the production input hash.
+    - `Application/Evals/NarrationGrader`: schema, dropped, coverage, order, unsupported years, forbidden phrases, opening length — all
+      deterministic. Runner `backend/tools/Sonstellation.Evals` (`check` offline with a Markdown report, `capture` from the dump, `record`
+      live with the admin-screen key). CI runs `check` after the unit tests and uploads `eval-report`.
+    - Live recordings (≈ €0.12): Sonnet 5.5 15/15 pass, median first segment 1.9 s; Haiku 5.5 0/15 (relation UUIDs in the text, long
+      openings) → Sonnet stays. New production rule from the evals: `EvidenceCheck` refuses a UUID in the text.
+    - Found while building: the bundle JSON escapes "–" as `\u2013`, which hid period end years from the year check (test added).
+    - Verified: .NET Domain 243, Application 138 (+ the rest unchanged), eval check exit 0.
+24. 2026-12-05 — **Slice 2.5 time slider + line-up (FR-030, FR-031, FR-070; D-30).**
+    - Domain: `Period.StatusIn` = rule `time-filter-v1` (Active / DateUnknown / Inactive; MC/DC tests), SQL twin `NotInactive` with a parity
+      test on Postgres; `LineupOrder` = rule `lineup-order-v1`.
+    - API: neighbourhood adds `years` (slider range), `timeRule`, `dateUnknownEdges`; `GET /groups/{mbid}/lineup` live (was 501), ETag/404.
+    - **D-30 side-project-v2** (user): derived side projects dated at ingest; full dump re-imported (7.5 min, 425,873 derived updated,
+      36,375 = 8.5 % dated). Deep Purple 1968: 5 founders + The Savages; 34 side projects stay marked "date unknown" (RK-17).
+    - Web: `?at=` in the URL, `TimeSlider` (native range, 250 ms settle, joins/leaves caption, "All years"), `Lineup` swimlane SVG with a
+      table alternative, undated relations dimmed in the sky and chipped in the list; en/nl.
+    - Azure cost estimate by a sub-agent in `docs/azurecosts/` (user request; Sweden Central: demo ≈ €62, small production ≈ €333,
+      HA ≈ €585 per month; managed PostgreSQL 19 not GA in Europe yet).
+    - Found: a `next start` left on port 3100 by an aborted e2e run answered health 200 and pages 500 — e2e reuses it; kill it first.
+    - Verified: .NET Domain 257, Application 138, Architecture 8, Integration 206; Vitest 142; Playwright + axe 37 passed, 5 skipped
+      (time spec twice in a row); eval check exit 0.
+25. 2026-12-05 — **Slice 2.6 lenses + filters (FR-020, FR-021, FR-070).**
+    - Domain: `NeighbourFilter` = rule `neighbour-filter-v1` (genre family, country, era on the neighbours; MC/DC tests), `Era`;
+      SQL twin `KeepsNeighbour` (COALESCE so an unknown value is false, not NULL) parity-tested on Postgres.
+    - API: neighbourhood takes `genre`, `country`, `era` (validated, 400 per field) and returns `filterRule`, `facets` (per genre family and
+      country, before filters) and the applied `types`. A facet's filter value is `code`: `WriteOnlyContractTests` forbids a `value` field in
+      any response schema (credential guard) — keep it that way.
+    - Web: `types`, `genre`, `country`, `era` in the URL (canonical order, one URL per selection); `FilterPanel` (native checkboxes/selects,
+      `useOptimistic`, facet counts, countries via `Intl.DisplayNames`, clear); empty state "No relations in this lens with these filters";
+      lens switch keeps year + filters but not types; travel resets them (Claude). en/nl.
+    - k6 `filtered` scenario: p95 11.6 ms (neighbourhood 13.7, artist 10.9, search 61.4; 92,123 requests, 0 errors). Run k6 from Git Bash
+      with `MSYS_NO_PATHCONV=1`, or `-w /k6` becomes a Windows path.
+    - Verified: .NET Domain 280, Application 138, Architecture 8, Integration 226; Vitest 154; Playwright + axe 41 passed, 5 skipped
+      (filters spec twice in a row); eval check exit 0.
+26. 2026-12-05 — **Slice 2.7 *Surprise me* (FR-060, FR-070).**
+    - Domain: `SurpriseRule` = rule `surprise-v1` (candidates at distance 2–4, less prominent half, index = SHA-256 of rule, centre, seed and
+      data version over the pool in MBID order; seed 0 … 2^53 − 1). Application: `SurpriseFinder` (BFS over `IPathGraph`, data-only budgets
+      so hubs stop deterministically; time limit → `budget_exceeded`). `IPathGraph.GetProminenceAsync` added.
+    - API: `GET /surprise?from&seed&lens|types` live (was 501): outcome found / isolated / budget_exceeded, target summary, distance,
+      candidates, rule and data version; 400 per field, 404 unknown start, ETag. oasdiff ignores added (the endpoint only answered 501 on main).
+    - Web: "Surprise me" on the artist page → `/[locale]/surprise` draws a seed and redirects to the seeded URL → artist with the start on
+      the trail and `surprise=<seed>`, plus "Same jump (shareable link)"; isolated start explained; en/nl.
+    - Full dump: warm 120–330 ms (first cold 1.4 s), 12–23 k candidates from popular artists; k6 `surprise` p95 276 ms (83,424 requests,
+      0 errors; other scenarios unchanged). Isolated test artist: Tôle-Ache (no relations).
+    - Automated security review after the push: the row and node budgets were checked only between batches / levels, so one hub could
+      make a single read unbounded. Fixed: `IPathGraph.ExpandBoundedAsync` (SQL `LIMIT` = remaining rows + 1; a level that reaches it is
+      dropped whole, so the partial answer never counts) and the node budget checked per batch, keeping the first nodes by MBID. Same
+      targets on the full dump as before the fix. (`PathFinder` still uses the unbounded read under its own 3 M row budget — BACKLOG.)
+    - Verified: .NET Domain 291, Application 150, Architecture 8, Integration 234; Vitest 168; Playwright + axe 45 passed, 5 skipped
+      (surprise spec twice in a row); eval check exit 0; oasdiff exit 0.
+    - Keep XML `<summary>` of contract records and endpoints on **one line**: a multi-line summary puts the platform's line endings into
+      `contracts/openapi.json` and CI fails on drift (hit in 2.5 and again here). Check: no `\r\n` in the generated file.
+27. 2026-12-06 — **Slice 2.8 Discogs credits (D-27, D-31; ADR 0017).**
+    - Domain: `DiscogsCreditRole` = rule `discogs-credit-role-v1` (non-musical roles dropped; producer / engineer / writer / performer).
+      Infrastructure: `DiscogsReleaseReader` (streamed XML, track credits to the track's artists), `DiscogsPipeline` (prepare → binary COPY
+      → project → apply → finalise, staging dropped at the end), command `Ingest discogs <releases-dump>`. Resolution only through
+      MusicBrainz's own Discogs links (unique, no placeholders, no Various Artists). Filters `discogs-credit-filter-v1` (Claude, after the
+      first full run): no credit after the credited artist's end year, none between a pair already linked by `member_of`.
+    - Full dump (Discogs 2026-12-01, 10.6 GB): 12,385,481 credit relations (performer 5.39 M, writer 3.70 M, producer 1.91 M, engineer
+      1.39 M), 14 min; second run 10.7 min, +0 ~0 −0, same data version. k6: neighbourhood p95 23 ms, filtered 24, artist 16, search 78,
+      surprise 355, paths 215 ms. Contract unchanged.
+    - Routes get shorter: Bo Diddley → QOTSA is now 2 hops via a writer credit on a Dwarves cover. The e2e demo story pins the relation
+      types without credits; a new test checks the shorter route names Discogs. Cost model for covers → BACKLOG, question for the gate.
+    - **Disk incident:** the second v2 run filled C: (Docker's VHDX, 458 GB), Postgres and Docker died; moving the disk image was cut off by a
+      hard power-off, which corrupted Docker's network db. The user discarded the Docker disk (now `D:\DockerDisk`); Claude rebuilt the
+      stack: compose up, migrate, MusicBrainz (8.3 min, same `mb-5b87831217831ed6`), Wikimedia top 10 k (7,801 influences, 14,482 texts),
+      Discogs, Keycloak dev users. The admin settings and the encrypted Anthropic key are gone: re-enter the key on the admin screen.
+      Lesson: check free space on the Docker disk's drive before an import; never run two big imports back to back.
+    - Verified: .NET Domain 324, Application 150, Architecture 8, Integration 243; Playwright + axe incl. new `credits.spec.ts` (en + nl)
+      and the updated `path.spec.ts`; eval check exit 0; `dotnet format` and Prettier clean.
+28. 2026-12-06 — **Slice 2.9 verification + ⛔ Phase 2 gate report** `docs/reports/phase-2-gate.md` (decisions G2-1..G2-4 for the user).
+    - `e2e/phase-2-demo.spec.ts`: Bo Diddley → QOTSA over facts without credits (4 steps), narrated with the recorded Sonnet 5.5 answer of
+      eval scenario `bo-diddley-to-qotsa` streamed through `page.route` (D-28: no key in tests), Deep Purple 1968 → 1984 → 2002, both URLs
+      identical in a fresh context. The live route without credits is the same four relations as the scenario (checked).
+    - Connectivity on the 50 k6 pairs: with Discogs credits 46 connect within 6 hops (3 hops: 27, 2 hops: 9), without credits 13.
+    - **Found:** the CI `e2e + a11y` job is still the Phase 0 placeholder (`echo`); Playwright never ran in CI. The Phase 1 report said
+      otherwise and is corrected; decision G2-3 proposes a fixture-based subset in CI as the first Phase 3 slice. NFR-04: database calls
+      are not traced (no Npgsql instrumentation).
+    - Local `next start` needs `SONSTELLATION_TRUSTED_PROXY_HOPS=0` (missing from `.env`; the user was asked to add it).
+    - Verified: Playwright + axe full suite on the full dump incl. the demo; .NET 725 and Vitest 168 unchanged since slice 2.8.
+29. 2026-12-06 — **path-rule-v2 (D-33, Phase 2 gate G2-2).**
+    - Domain: `Traversal(Types, WriterCredits)` with `Allows` (MC/DC tests); `PathQuery.WriterCredits` (default false) is part of the
+      `PathId`; `PathRules.Version` = `path-rule-v2` (ordering unchanged). The `IPathGraph` expansions take a `Traversal`; the SQL twin in
+      `PostgresPathGraph` is parity-tested against `Allows` on the Discogs fixture. `SurpriseFinder` walks every credit (surprise-v1 unchanged).
+    - API: `writerCredits` (bool, default false) on `GET /paths` and the narration stream; contract additive (oasdiff: no breaking change).
+    - Web: `writers=true` in the URL, a "Writer credits" chip next to "Credit" (only when credits are on), a one-line hint, the role shown in
+      each route step (`data-role`); the narration BFF forwards `writerCredits=true` only. en/nl.
+    - Full dump: Bo Diddley → QOTSA default 2 hops via Dana G. Smart (producer 2008, performer 2010); with writer credits via the Dwarves cover.
+      50 pairs: 46 connect either way; hops 2/3/4 = 8/21/14 (was 9/27/7 with writers). k6 paths p95 201 ms.
+    - Verified: .NET Domain 332, Application 151, Architecture 8, Integration 245; Vitest 171; Playwright + axe 50 passed, 5 skipped.
+      Note: with the key set locally, the path spec's narration test makes one live call per new route (then cached).

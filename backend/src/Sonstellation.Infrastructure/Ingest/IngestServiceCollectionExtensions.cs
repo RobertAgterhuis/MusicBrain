@@ -14,10 +14,16 @@ public static class IngestServiceCollectionExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         services.AddNpgsqlDataSource(connectionString);
         services.AddDbContext<CatalogDbContext>((sp, o) => o.UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>()).UseSnakeCaseNamingConvention());
+        // Ingest is the one migrator (ADR 0002): it also applies the admin schema the API writes (FR-110).
+        services.AddDbContext<Admin.AdminDbContext>((sp, o) => o
+            .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(),
+                n => n.MigrationsHistoryTable(Admin.AdminDbContext.MigrationsHistoryTable, Admin.AdminDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
         services.AddScoped<ImportRunLog>();
         services.AddSingleton<ImportRunLogFactory>();
         services.AddSingleton<MusicBrainzPipeline>();
         services.AddSingleton<Wikimedia.WikimediaPipeline>();
+        services.AddSingleton<Discogs.DiscogsPipeline>();
         return services;
     }
 }

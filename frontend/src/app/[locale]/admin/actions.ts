@@ -1,0 +1,137 @@
+"use server";
+
+// FR-110 server actions (Next.js checks that they come from this site's own pages). Each one refreshes the session if needed, calls the API
+// with the admin's token and answers with a status only — never a stored value.
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+import { isCredentialKind } from "@/lib/admin-kinds";
+import { decimal, priceRows, type PriceRow } from "@/lib/admin-prices";
+import { adminApi } from "@/lib/admin-server";
+import { accessToken, authEnv, needsRefresh, readSession, refreshOrKeep, writeSession } from "@/lib/auth/session";
+import { clientIpHeader } from "@/lib/client-ip";
+
+export type SettingsState = {
+  status: "idle" | "saved" | "unchanged" | "invalid" | "conflict" | "signedOut" | "error";
+  fields?: string[];
+  keyCleared?: boolean;
+  /** The values as submitted, after a refused save: React resets the form after an action, and the form shows these again. */
+  values?: Record<string, string>;
+  prices?: PriceRow[];
+};
+
+const SETTING_FIELDS = [
+  "provider",
+  "narrationModel",
+  "queryModel",
+  "openAiCompatibleBaseUrl",
+  "monthlyCapEur",
+  "narrationsPerUserPerDay",
+  "queriesPerUserPerDay",
+] as const;
+
+export type CredentialState = { kind?: string; status: "idle" | "saved" | "kept" | "cleared" | "signedOut" | "error" };
+
+async function token(): Promise<string | null> {
+  const env = authEnv();
+  if (!env) return null;
+  const jar = await cookies();
+  let session = await readSession(jar, env);
+  if (session && needsRefresh(session)) {
+    session = await refreshOrKeep(session);
+    await writeSession(jar, env, session);
+  }
+
+  return accessToken(session);
+}
+
+/** The admin API with the bearer token and the visitor's address for rate limiting (NFR-05), like every other server-side call. */
+async function api(bearer: string) {
+  return adminApi(bearer, clientIpHeader((await headers()).get("x-forwarded-for")));
+}
+
+function text(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** A number as typed, or NaN; the API validates ranges (one place for the rules). */
+function number(form: FormData, name: string): number {
+  const raw = text(form, name).replace(",", ".");
+  return /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : Number.NaN;
+}
+
+export async function saveSettings(_previous: SettingsState, form: FormData): Promise<SettingsState> {
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const rows = priceRows(form);
+  const body = {
+    provider: text(form, "provider"),
+    narrationModel: text(form, "narrationModel"),
+    queryModel: text(form, "queryModel"),
+    openAiCompatibleBaseUrl: text(form, "openAiCompatibleBaseUrl") || null,
+    monthlyCapEur: number(form, "monthlyCapEur"),
+    narrationsPerUserPerDay: number(form, "narrationsPerUserPerDay"),
+    queriesPerUserPerDay: number(form, "queriesPerUserPerDay"),
+    version: Number(text(form, "version")),
+    // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
+    prices: rows.map((r) => ({ model: r.model, inputEurPerMillion: decimal(r.input), outputEurPerMillion: decimal(r.output) })),
+  };
+  const local = Object.entries(body)
+    .filter(([k, v]) => typeof v === "number" && Number.isNaN(v) && k !== "version")
+    .map(([k]) => k);
+  if (body.prices.some((p) => p.model === "" || Number.isNaN(p.inputEurPerMillion) || Number.isNaN(p.outputEurPerMillion))) {
+    local.push("prices");
+  }
+  const values = Object.fromEntries(SETTING_FIELDS.map((f) => [f, text(form, f).slice(0, 500)]));
+  if (local.length > 0) return { status: "invalid", fields: local, values, prices: rows };
+
+  const before = await (await api(bearer)).GET("/api/v1/admin/credentials");
+  const { data, error, response } = await (await api(bearer)).PUT("/api/v1/admin/settings", { body });
+  revalidatePath("/[locale]/admin", "page");
+  switch (response.status) {
+    case 200: {
+      const changed = data!.version !== body.version;
+      const after = await (await api(bearer)).GET("/api/v1/admin/credentials");
+      const wasSet = before.data?.find((c) => c.kind === "openai-compatible")?.isSet ?? false;
+      const isSet = after.data?.find((c) => c.kind === "openai-compatible")?.isSet ?? false;
+      return { status: changed ? "saved" : "unchanged", keyCleared: wasSet && !isSet };
+    }
+    case 400:
+      return {
+        status: "invalid",
+        fields: Object.keys((error as { errors?: Record<string, unknown> } | undefined)?.errors ?? {}),
+        values,
+        prices: rows,
+      };
+    case 409:
+      return { status: "conflict" };
+    case 401:
+      return { status: "signedOut" };
+    default:
+      return { status: "error" };
+  }
+}
+
+export async function saveCredential(_previous: CredentialState, form: FormData): Promise<CredentialState> {
+  const kind = text(form, "kind");
+  if (!isCredentialKind(kind)) return { kind, status: "error" };
+  const value = form.get("value");
+  if (typeof value !== "string" || value.trim() === "") return { kind, status: "kept" };
+  const bearer = await token();
+  if (!bearer) return { kind, status: "signedOut" };
+  const { response } = await (await api(bearer)).PUT("/api/v1/admin/credentials/{kind}", { params: { path: { kind } }, body: { value } });
+  revalidatePath("/[locale]/admin", "page");
+  if (response.status === 204) return { kind, status: "saved" };
+  return { kind, status: response.status === 401 ? "signedOut" : "error" };
+}
+
+export async function clearCredential(_previous: CredentialState, form: FormData): Promise<CredentialState> {
+  const kind = text(form, "kind");
+  if (!isCredentialKind(kind)) return { kind, status: "error" };
+  const bearer = await token();
+  if (!bearer) return { kind, status: "signedOut" };
+  const { response } = await (await api(bearer)).DELETE("/api/v1/admin/credentials/{kind}", { params: { path: { kind } } });
+  revalidatePath("/[locale]/admin", "page");
+  if (response.status === 204) return { kind, status: "cleared" };
+  return { kind, status: response.status === 401 ? "signedOut" : "error" };
+}

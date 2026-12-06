@@ -238,6 +238,33 @@
               "format": "int32",
               "default": 40
             }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "description": "FR-021: comma-separated genre families of the neighbours, e.g. rock,metal.",
+            "schema": {
+              "pattern": "^(rock|metal|punk|pop|electronic|hiphop|jazz|blues|soulrnb|folk|country|classical|reggae|latin|world|other)(,(rock|metal|punk|pop|electronic|hiphop|jazz|blues|soulrnb|folk|country|classical|reggae|latin|world|other))*$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "description": "FR-021: comma-separated ISO 3166-1 alpha-2 countries of the neighbours (at most 10), e.g. GB,US.",
+            "schema": {
+              "pattern": "^[A-Z]{2}(,[A-Z]{2}){0,9}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "era",
+            "in": "query",
+            "description": "FR-021: years the neighbours' life spans must touch, e.g. 1960-1979 (only a known date excludes).",
+            "schema": {
+              "pattern": "^[0-9]{4}-[0-9]{4}$",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -302,12 +329,13 @@
         "tags": [
           "Artists"
         ],
-        "summary": "Members of a group over the years.",
+        "summary": "Members of a group over the years: every membership period, deterministically ordered.",
         "operationId": "getLineup",
         "parameters": [
           {
             "name": "mbid",
             "in": "path",
+            "description": "The MusicBrainz id of the group.",
             "required": true,
             "schema": {
               "type": "string",
@@ -325,6 +353,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Not Modified"
           },
           "404": {
             "description": "Not Found",
@@ -364,7 +395,7 @@
         "tags": [
           "Paths"
         ],
-        "summary": "Shortest path(s) between two artists over the selected relation types.",
+        "summary": "Shortest path between two artists over the selected relation types.",
         "operationId": "getPath",
         "parameters": [
           {
@@ -390,9 +421,31 @@
           {
             "name": "types",
             "in": "query",
-            "description": "Comma-separated relation types; empty = all factual types.",
+            "description": "Comma-separated relation types, e.g. member_of,collaboration. Empty = every type.",
             "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
               "type": "string"
+            }
+          },
+          {
+            "name": "maxHops",
+            "in": "query",
+            "description": "Maximum number of hops (1–6).",
+            "schema": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 6
+            }
+          },
+          {
+            "name": "writerCredits",
+            "in": "query",
+            "description": "Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -403,6 +456,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PathResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/narration/path": {
+      "get": {
+        "tags": [
+          "Narration"
+        ],
+        "summary": "Grounded narration of the path GET /paths finds for the same query, streamed as server-sent events.",
+        "operationId": "streamPathNarration",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "MBID of the start artist.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "MBID of the target artist.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "Comma-separated relation types, as for GET /paths.",
+            "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxHops",
+            "in": "query",
+            "description": "Maximum number of hops (1–6).",
+            "schema": {
+              "maximum": 6,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 6
+            }
+          },
+          {
+            "name": "writerCredits",
+            "in": "query",
+            "description": "Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -450,50 +619,6 @@
         }
       }
     },
-    "/api/v1/narration/path/{pathId}": {
-      "get": {
-        "tags": [
-          "Narration"
-        ],
-        "summary": "Grounded narration of a path, streamed as server-sent events; every segment cites its evidence.",
-        "operationId": "streamPathNarration",
-        "parameters": [
-          {
-            "name": "pathId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/surprise": {
       "get": {
         "tags": [
@@ -515,11 +640,31 @@
           {
             "name": "seed",
             "in": "query",
-            "description": "Seed from the URL, e.g. 1979.",
+            "description": "Seed from the URL, 0 to 2^53 − 1, e.g. 1979.",
             "required": true,
             "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "lens",
+            "in": "query",
+            "description": "people (default), sound or credits: the relation types walked.",
+            "schema": {
+              "pattern": "^(people|sound|credits)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "types",
+            "in": "query",
+            "description": "Comma-separated relation types; overrides the lens.",
+            "schema": {
+              "pattern": "^\\s*$|^\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*(,\\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\\s*)*,?\\s*$",
+              "type": "string"
             }
           }
         ],
@@ -530,6 +675,29 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SurpriseResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -862,10 +1030,604 @@
           }
         }
       }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Current AI settings (FR-110).",
+        "operationId": "getAdminSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change the AI settings (FR-110); every changed field is audited. A stale version answers 409.",
+        "operationId": "updateAdminSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/credentials": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "External-service credentials: set or not, hint, who and when. Never the value (ADR 0009).",
+        "operationId": "listCredentials",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CredentialStatusDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/credentials/{kind}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Set a credential (write-only). An empty value keeps the stored one.",
+        "operationId": "setCredential",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Remove a credential.",
+        "operationId": "clearCredential",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Audit trail of admin changes, newest first (FR-110).",
+        "operationId": "listAdminAudit",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminSettingsRequest": {
+        "required": [
+          "provider",
+          "narrationModel",
+          "queryModel",
+          "openAiCompatibleBaseUrl",
+          "monthlyCapEur",
+          "narrationsPerUserPerDay",
+          "queriesPerUserPerDay",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "narrationModel": {
+            "type": "string"
+          },
+          "queryModel": {
+            "type": "string"
+          },
+          "openAiCompatibleBaseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "narrationsPerUserPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "queriesPerUserPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "prices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
+          }
+        },
+        "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table."
+      },
+      "AdminSettingsResponse": {
+        "required": [
+          "provider",
+          "narrationModel",
+          "queryModel",
+          "openAiCompatibleBaseUrl",
+          "monthlyCapEur",
+          "narrationsPerUserPerDay",
+          "queriesPerUserPerDay",
+          "version",
+          "updatedBy",
+          "updatedAt",
+          "prices"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "narrationModel": {
+            "type": "string"
+          },
+          "queryModel": {
+            "type": "string"
+          },
+          "openAiCompatibleBaseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "narrationsPerUserPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "queriesPerUserPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
+          }
+        },
+        "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
+      },
       "ArtistDetailDto": {
         "required": [
           "artist",
@@ -1007,6 +1769,50 @@
         },
         "description": "Attribution for one fact category (FR-042, NFR-07)."
       },
+      "AuditEntryDto": {
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "target",
+          "oldValue",
+          "newValue"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "oldValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "newValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "FR-110 audit: who, when, what, old → new. Credential rows never carry values."
+      },
       "ClusterDto": {
         "required": [
           "relationType",
@@ -1026,6 +1832,59 @@
             "format": "int32"
           }
         }
+      },
+      "CredentialRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "ADR 0009: an empty value keeps the stored one; the same value as stored changes nothing."
+      },
+      "CredentialStatusDto": {
+        "required": [
+          "kind",
+          "isSet",
+          "hint",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "isSet": {
+            "type": "boolean"
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters."
       },
       "DiscographyDto": {
         "required": [
@@ -1066,6 +1925,31 @@
             "format": "uri"
           }
         }
+      },
+      "FacetDto": {
+        "required": [
+          "dimension",
+          "code",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "dimension": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "FR-021: direct neighbours per genre family or country before the neighbour filters; dimension is genre or country, code the filter value."
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1137,7 +2021,8 @@
         "required": [
           "group",
           "members",
-          "dataVersion"
+          "dataVersion",
+          "orderRule"
         ],
         "type": "object",
         "properties": {
@@ -1153,9 +2038,12 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "orderRule": {
+            "type": "string"
           }
         },
-        "description": "FR-031: members of a group over the years."
+        "description": "FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id)."
       },
       "MapSummaryDto": {
         "required": [
@@ -1191,6 +2079,36 @@
           }
         }
       },
+      "ModelPriceDto": {
+        "required": [
+          "model",
+          "inputEurPerMillion",
+          "outputEurPerMillion"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "inputEurPerMillion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "outputEurPerMillion": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called."
+      },
       "NeighborhoodResponse": {
         "required": [
           "center",
@@ -1198,7 +2116,13 @@
           "edges",
           "clusters",
           "at",
-          "dataVersion"
+          "dataVersion",
+          "years",
+          "timeRule",
+          "dateUnknownEdges",
+          "filterRule",
+          "facets",
+          "types"
         ],
         "type": "object",
         "properties": {
@@ -1235,9 +2159,44 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "years": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/YearRangeDto"
+              }
+            ]
+          },
+          "timeRule": {
+            "type": "string"
+          },
+          "dateUnknownEdges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "filterRule": {
+            "type": "string"
+          },
+          "facets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacetDto"
+            }
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
-        "description": "FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered."
+        "description": "FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered; with a year, only relations that time-filter-v1 does not exclude, the undated ones listed in dateUnknownEdges."
       },
       "NoteDto": {
         "required": [
@@ -1301,15 +2260,21 @@
       "PathResponse": {
         "required": [
           "pathId",
+          "outcome",
           "from",
           "to",
+          "nodes",
           "hops",
           "alternativeCount",
+          "ruleVersion",
           "dataVersion"
         ],
         "type": "object",
         "properties": {
           "pathId": {
+            "type": "string"
+          },
+          "outcome": {
             "type": "string"
           },
           "from": {
@@ -1319,6 +2284,12 @@
           "to": {
             "type": "string",
             "format": "uuid"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummaryDto"
+            }
           },
           "hops": {
             "type": "array",
@@ -1334,11 +2305,14 @@
             ],
             "format": "int32"
           },
+          "ruleVersion": {
+            "type": "string"
+          },
           "dataVersion": {
             "type": "string"
           }
         },
-        "description": "FR-050: shortest path(s) with deterministic tie-breaking."
+        "description": "FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least)."
       },
       "PeriodDto": {
         "required": [
@@ -1679,8 +2653,11 @@
         "required": [
           "from",
           "seed",
+          "outcome",
           "target",
           "distance",
+          "candidates",
+          "ruleVersion",
           "dataVersion"
         ],
         "type": "object",
@@ -1697,11 +2674,29 @@
             ],
             "format": "int64"
           },
+          "outcome": {
+            "type": "string"
+          },
           "target": {
-            "type": "string",
-            "format": "uuid"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ArtistSummaryDto"
+              }
+            ]
           },
           "distance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "candidates": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -1709,11 +2704,14 @@
             ],
             "format": "int32"
           },
+          "ruleVersion": {
+            "type": "string"
+          },
           "dataVersion": {
             "type": "string"
           }
         },
-        "description": "FR-060: seeded jump; the seed is echoed so the URL reproduces it."
+        "description": "FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded."
       },
       "TextDto": {
         "required": [
@@ -1737,10 +2735,43 @@
             "$ref": "#/components/schemas/AttributionDto"
           }
         }
+      },
+      "YearRangeDto": {
+        "required": [
+          "first",
+          "last",
+          "stillGoing"
+        ],
+        "type": "object",
+        "properties": {
+          "first": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "last": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stillGoing": {
+            "type": "boolean"
+          }
+        },
+        "description": "FR-030: the years the centre's dated relations span; `StillGoing` when one of them has not ended."
       }
     }
   },
   "tags": [
+    {
+      "name": "Admin"
+    },
     {
       "name": "Artists"
     },

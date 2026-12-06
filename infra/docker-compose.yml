@@ -42,6 +42,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      # Back-channel URLs (JWKS, token endpoint) follow the request host, so the API container reaches them at http://keycloak:8080 while
+      # tokens keep the browser-facing issuer (ADR 0004 known limitation on issuer reachability).
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Substituted into the realm import (placeholder ${AUTH_KEYCLOAK_SECRET}); never stored in the JSON file (ADR 0009).
       AUTH_KEYCLOAK_SECRET: ${AUTH_KEYCLOAK_SECRET:?set AUTH_KEYCLOAK_SECRET in .env}
     ports:
@@ -87,6 +90,9 @@ services:
       Authentication__Audience: sonstellation-api
       # NFR-05: trust X-Forwarded-For only from the BFF's network (the fixed subnet below), so rate limits are per end user.
       ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
+      # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
+      Narration__ClientBucketKey: ${Narration__ClientBucketKey:-}
+      Ai__OpenAiCompatibleAllowedHosts: ${Ai__OpenAiCompatibleAllowedHosts:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

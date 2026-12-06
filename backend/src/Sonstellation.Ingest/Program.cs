@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sonstellation.Application.Ports;
 using Sonstellation.Infrastructure.Ingest;
+using Sonstellation.Infrastructure.Ingest.Discogs;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
 using Sonstellation.Infrastructure.Ingest.Wikimedia;
 using Npgsql;
@@ -13,6 +14,7 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- musicbrainz <extracted-dump-dir>
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia-fetch <snapshot-dir> [--top N]   (network; needs Wikimedia__UserAgent)
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
+//   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
 // Scheduled runs (Quartz.NET) follow when replication packets are added; until then a dump import is an explicit act.
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
@@ -33,18 +35,22 @@ await using (var scope = host.Services.CreateAsyncScope())
     var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     catalog.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
     await catalog.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<Sonstellation.Infrastructure.Admin.AdminDbContext>().Database.MigrateAsync();
 }
 
 switch (command)
 {
     case "migrate":
-        Console.WriteLine("Catalog schema is up to date.");
+        Console.WriteLine("Catalog and admin schemas are up to date.");
         return 0;
     case "musicbrainz" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], CancellationToken.None));
         return 0;
     case "wikimedia" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], CancellationToken.None));
+        return 0;
+    case "discogs" when args.Length >= 2:
+        Print(await host.Services.GetRequiredService<DiscogsPipeline>().RunAsync(args[1], CancellationToken.None));
         return 0;
     case "wikimedia-fetch" when args.Length >= 2:
         {
@@ -66,7 +72,7 @@ switch (command)
         }
 
     default:
-        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir>");
+        Console.WriteLine("Usage: Sonstellation.Ingest migrate | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir> | discogs <releases-dump>");
         return 2;
 }
 

@@ -15,7 +15,11 @@ import { SkyRendererBase, type SkyEdge, type SkyGraph, type SkyHoverTarget, type
 export interface ThreeSkyOptions {
   tier: SkyTier;
   /** Localised overlay texts (the renderer holds no strings of its own). */
-  labels: { cameFrom: string; more: (relationType: string, count: number) => string };
+  labels: {
+    cameFrom: string;
+    more: (relationType: string, count: number) => string;
+    /** Label the centre too (the path page has no heading on the star). */ centre?: boolean;
+  };
 }
 
 export function createThreeSkyRenderer(host: HTMLElement, options: ThreeSkyOptions): SkyRenderer {
@@ -371,7 +375,8 @@ class ThreeSkyRenderer extends SkyRendererBase {
       if (!a || !b) continue;
       // Spokes of the centre are the primary reading; edges between neighbours stay in the background.
       const touchesCentre = edge.from === graph.centre || edge.to === graph.centre || edge.style === "trail";
-      const col = this.endColour(edge).multiplyScalar(touchesCentre ? 1 : 0.3);
+      // FR-030: a relation the selected year cannot be proven for is drawn at less than half strength ("date unknown").
+      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.3) * (edge.dateUnknown ? 0.4 : 1));
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;
@@ -830,7 +835,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     };
     ctx.textBaseline = "middle";
     for (const node of this.labelOrder) {
-      if (node.role === "centre") continue;
+      if (node.role === "centre" && !this.labels.centre) continue;
       // Label budget: beyond MAX_LABELS the sky is unreadable anyway; focused and hovered stars always get theirs.
       if (count >= MAX_LABELS && node.id !== this.focused && node.id !== this.hover?.id) continue;
       const s = this.project(node.id);

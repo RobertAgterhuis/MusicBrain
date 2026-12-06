@@ -1,0 +1,15 @@
+{
+  "scenarioId": "kings-x-to-dio",
+  "scenarioVersion": 1,
+  "inputHash": "4557f6d88518b5abe7fd6ff61cf3eace9053b7a6d26d39a414b0d1601a66697e",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:47.6086758+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From King\\u2019s X to Dio, by way of KXM and Dokken.\",\"evidenceRelationIds\":[\"c73dfc27-d030-566e-b23a-ebd168721f90\"]},{\"hopIndex\":0,\"text\":\"King\\u2019s X connects to KXM as a side project. This link is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"c73dfc27-d030-566e-b23a-ebd168721f90\"]},{\"hopIndex\":1,\"text\":\"KXM in turn connects to Dokken as a side project. Again, this is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"6c5b49a1-f15c-53cf-acbe-8a2da6ad2b36\"]},{\"hopIndex\":2,\"text\":\"The last step links Dokken to Dio as a side project. Like the others, it is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"62b8dbfa-2bc9-5258-9e27-ca9afb3d420d\"]}]}",
+  "inputTokens": 1365,
+  "outputTokens": 409,
+  "firstTextMs": 1121,
+  "firstSegmentMs": 1848,
+  "totalMs": 3329
+}

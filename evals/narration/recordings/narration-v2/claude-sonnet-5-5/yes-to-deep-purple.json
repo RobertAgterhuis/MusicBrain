@@ -1,0 +1,15 @@
+{
+  "scenarioId": "yes-to-deep-purple",
+  "scenarioVersion": 1,
+  "inputHash": "db3e95612f2b8d3a995dea592f0aec3b66d7399832f9dba7b20176cc0b000058",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:50:04.220199+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Yes to Deep Purple by way of Trapeze.\",\"evidenceRelationIds\":[\"0726eaf4-e601-506b-87cf-e302314d70a6\"]},{\"hopIndex\":0,\"text\":\"Yes is linked to Trapeze as a side project. This connection is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"0726eaf4-e601-506b-87cf-e302314d70a6\"]},{\"hopIndex\":1,\"text\":\"Trapeze is in turn linked to Deep Purple as a side project. Again, this is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"b607bba8-df2a-544d-8bb2-60f885d6037a\"]}]}",
+  "inputTokens": 1246,
+  "outputTokens": 302,
+  "firstTextMs": 2285,
+  "firstSegmentMs": 2681,
+  "totalMs": 3831
+}

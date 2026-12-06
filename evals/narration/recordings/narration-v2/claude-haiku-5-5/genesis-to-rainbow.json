@@ -1,0 +1,15 @@
+{
+  "scenarioId": "genesis-to-rainbow",
+  "scenarioVersion": 1,
+  "inputHash": "22c34a17f2426d90364b7323811687d2d52cf7e84b6387c42469e334a0150a73",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:39.071438+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"Genesis to Rainbow via Brand X and Billy Joel Band, citing relation 8721c124-59de-5fa8-abf1-c99e2c6bcb36.\",\"evidenceRelationIds\":[\"8721c124-59de-5fa8-abf1-c99e2c6bcb36\"]},{\"hopIndex\":0,\"text\":\"The route begins with Genesis and Brand X, linked as a side project. This hop is derived by Sonstellation and inferred from shared membership rather than documented directly. The dates are not known.\",\"evidenceRelationIds\":[\"8721c124-59de-5fa8-abf1-c99e2c6bcb36\"]},{\"hopIndex\":1,\"text\":\"From Brand X the route moves to the Billy Joel Band, again as a side project. This hop is also derived and inferred from shared membership rather than documented directly, and the period is not known.\",\"evidenceRelationIds\":[\"69a36e3b-29ff-598e-b19f-9f676949516b\"]},{\"hopIndex\":2,\"text\":\"The final hop connects the Billy Joel Band to Rainbow as a side project. It is derived and inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"69c2417a-320e-524c-b950-bf49a4a5d70d\"]}]}",
+  "inputTokens": 1372,
+  "outputTokens": 1010,
+  "firstTextMs": 3193,
+  "firstSegmentMs": 3601,
+  "totalMs": 4762
+}

@@ -1,0 +1,8 @@
+GET /api/v1/paths added the pattern `^\s*$|^\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*(,\s*(member_of|side_project|solo_project|collaboration|featured_on|credit|similar_to|influenced_by)\s*)*,?\s*$` to the `query` request parameter `types`
+GET /api/v1/narration/path/{pathId} API path removed without deprecation
+GET /api/v1/surprise for the `query` request parameter `seed`, the max was set to `9007199254740991.00`
+GET /api/v1/surprise for the `query` request parameter `seed`, the min was set to `0.00`
+GET /api/v1/surprise the response property `distance` became nullable for the status `200`
+GET /api/v1/surprise the response property `target` became nullable for the status `200`
+GET /api/v1/surprise added `#/components/schemas/ArtistSummaryDto, subschema #1` to the `target` response property `oneOf` list for the response status `200`
+GET /api/v1/surprise the `target` response's property `type/format` changed from `string/uuid` to `any` for status `200`

@@ -1,4 +1,4 @@
-"""Regenerate the "apply" stage SQL of the ingest pipelines (ADR 0014 §2): MusicBrainz/apply.sql and Wikimedia/apply.sql.
+"""Regenerate the "apply" stage SQL of the ingest pipelines (ADR 0014 §2): MusicBrainz/apply.sql, Wikimedia/apply.sql and Discogs/apply.sql.
 
 Usage (from backend/): python scripts/gen-mb-apply.py
 Each target gets one statement: upsert from the desired state, updating a row only when a compared value differs (the import run id is
@@ -29,6 +29,11 @@ TEXT_VALUES = ["source", "title", "revision_id", "text", "url", "retrieved_at", 
 WIKIMEDIA_TABLES = [
     ("catalog.relation", "wm_stage.relation", ["id"], RELATION_VALUES, "source = 'Wikidata'", True),
     ("catalog.artist_text", "wm_stage.artist_text", ["artist_mbid", "language"], TEXT_VALUES, "source = 'Wikipedia'", True),
+]
+
+
+DISCOGS_TABLES = [
+    ("catalog.relation", "dc_stage.relation", ["id"], RELATION_VALUES, "source = 'Discogs'", True),
 ]
 
 
@@ -73,6 +78,8 @@ def main():
           [f'-- Stage "apply" (ADR 0014 §2): desired state (ingest_stage) → catalog. {gen}'], "ingest_stage.apply_count", TABLES)
     write("src/Sonstellation.Infrastructure/Ingest/Wikimedia/apply.sql",
           [f'-- Stage "apply" of the Wikimedia pipeline: desired state (wm_stage) → catalog. {gen}'], "wm_stage.apply_count", WIKIMEDIA_TABLES)
+    write("src/Sonstellation.Infrastructure/Ingest/Discogs/apply.sql",
+          [f'-- Stage "apply" of the Discogs pipeline: desired state (dc_stage) → catalog. {gen}'], "dc_stage.apply_count", DISCOGS_TABLES)
 
 
 if __name__ == "__main__":

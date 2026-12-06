@@ -32,6 +32,14 @@ export default defineConfig({
         env: {
           SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL ?? "http://127.0.0.1:8080",
           SONSTELLATION_TRUSTED_PROXY_HOPS: "0",
+          // Sign-in journeys (admin.spec.ts) need the local Keycloak and the AUTH_* values from .env; the browser uses localhost there,
+          // because the callback URL registered in the realm is http://localhost:<port>/api/auth/callback/keycloak.
+          ...Object.fromEntries(
+            ["AUTH_SECRET", "AUTH_KEYCLOAK_ID", "AUTH_KEYCLOAK_SECRET", "AUTH_KEYCLOAK_ISSUER"].flatMap((k) =>
+              process.env[k] ? [[k, process.env[k]!]] : [],
+            ),
+          ),
+          AUTH_URL: `http://localhost:${port}`,
           ...(process.env.BENCH ? { SONSTELLATION_BENCH: "1" } : {}),
         },
       },

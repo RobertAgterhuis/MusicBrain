@@ -1,0 +1,15 @@
+{
+  "scenarioId": "bo-diddley-to-qotsa",
+  "scenarioVersion": 1,
+  "inputHash": "d9e487f94317157154067eea408830b95e1013b299ee0ef672f610d7c55bc88f",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:15.0032202+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Bo Diddley to Queens of the Stone Age, by way of three side projects.\",\"evidenceRelationIds\":[\"c38c252c-a43f-5799-b370-2a10d5aed5ff\"]},{\"hopIndex\":0,\"text\":\"Our journey begins with Bo Diddley, who is documented by MusicBrainz as a member of The Louisiana Gator Boys. The dates of his membership are not known.\",\"evidenceRelationIds\":[\"c38c252c-a43f-5799-b370-2a10d5aed5ff\"]},{\"hopIndex\":1,\"text\":\"From The Louisiana Gator Boys the route steps to Saturday Night Live, linked as a side project. This link is inferred by Sonstellation from shared membership rather than documented directly, and its dates are not known.\",\"evidenceRelationIds\":[\"0d9f4867-c72a-5a62-8922-3871e720e9b6\"]},{\"hopIndex\":2,\"text\":\"Saturday Night Live is in turn connected to Crisis of Conformity as a side project. Again this is inferred from shared membership rather than documented directly, with no known dates.\",\"evidenceRelationIds\":[\"7be66834-bc46-5602-9236-0459c964c46b\"]},{\"hopIndex\":3,\"text\":\"The final step takes us from Crisis of Conformity to Queens of the Stone Age, another side-project link inferred from shared membership rather than documented directly. Its period is not known.\",\"evidenceRelationIds\":[\"2d95fc52-a7d1-56d8-93f8-accd2aa44909\"]}]}",
+  "inputTokens": 1531,
+  "outputTokens": 555,
+  "firstTextMs": 882,
+  "firstSegmentMs": 1527,
+  "totalMs": 4003
+}

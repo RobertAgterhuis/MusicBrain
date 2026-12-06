@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AI-06 eval runner (ADR 0007 amendment 2.4): check recorded outputs offline (CI), capture scenarios and record live outputs on demand. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sonstellation.Application\Sonstellation.Application.csproj" />
+    <ProjectReference Include="..\..\src\Sonstellation.Infrastructure\Sonstellation.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+</Project>

@@ -53,24 +53,58 @@ public sealed record RelationDto(
 
 public sealed record ClusterDto(string RelationType, int HiddenCount);
 
-/// <summary>FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered.</summary>
+/// <summary>FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered; with a year, only relations that time-filter-v1 does not exclude, the undated ones listed in dateUnknownEdges.</summary>
 public sealed record NeighborhoodResponse(
     Guid Center,
     IReadOnlyList<ArtistSummaryDto> Nodes,
     IReadOnlyList<RelationDto> Edges,
     IReadOnlyList<ClusterDto> Clusters,
     int? At,
-    string DataVersion);
+    string DataVersion,
+    YearRangeDto? Years,
+    string TimeRule,
+    IReadOnlyList<Guid> DateUnknownEdges,
+    string FilterRule,
+    IReadOnlyList<FacetDto> Facets,
+    IReadOnlyList<string> Types);
+
+/// <summary>FR-021: direct neighbours per genre family or country before the neighbour filters; dimension is genre or country, code the filter value.</summary>
+public sealed record FacetDto(string Dimension, string Code, int Count);
+
+/// <summary>FR-030: the years the centre's dated relations span; <c>StillGoing</c> when one of them has not ended.</summary>
+public sealed record YearRangeDto(int First, int Last, bool StillGoing);
 
 public sealed record LineupMemberDto(ArtistSummaryDto Member, IReadOnlyList<RelationDto> Memberships);
 
-/// <summary>FR-031: members of a group over the years.</summary>
-public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion);
+/// <summary>FR-031: members of a group over the years, in order <c>OrderRule</c> (earliest known start first, then name, then id).</summary>
+public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion, string OrderRule);
 
 public sealed record PathHopDto(int Index, RelationDto Relation);
 
-/// <summary>FR-050: shortest path(s) with deterministic tie-breaking.</summary>
-public sealed record PathResponse(string PathId, Guid From, Guid To, IReadOnlyList<PathHopDto> Hops, int AlternativeCount, string DataVersion);
+// Single-line summary on purpose: a multi-line XML summary is emitted with the OS line ending, so the generated contract would differ
+// between Windows and Linux (CI drift check, ADR 0010).
+/// <summary>FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least).</summary>
+public sealed record PathResponse(
+    string PathId,
+    string Outcome,
+    Guid From,
+    Guid To,
+    IReadOnlyList<ArtistSummaryDto> Nodes,
+    IReadOnlyList<PathHopDto> Hops,
+    int AlternativeCount,
+    string RuleVersion,
+    string DataVersion);
 
-/// <summary>FR-060: seeded jump; the seed is echoed so the URL reproduces it.</summary>
-public sealed record SurpriseResponse(Guid From, long Seed, Guid Target, int Distance, string DataVersion);
+// Outcome: found (target and distance set), isolated (nothing at distance 2–4 over the relation types) or budget_exceeded (out of time; try
+// again). Candidates: how many artists the seed chose among, before the less-explored half was taken. One-line summary: a multi-line one
+// carries the platform's line endings into contracts/openapi.json (CI drift).
+/// <summary>FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded.</summary>
+public sealed record SurpriseResponse(
+    Guid From,
+    long Seed,
+    string Outcome,
+    ArtistSummaryDto? Target,
+    int? Distance,
+    int Candidates,
+    string RuleVersion,
+    string DataVersion);

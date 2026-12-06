@@ -1,5 +1,5 @@
 {
-  "$comment": "Sonstellation.Ingest is Low (Claude, 2026-12-05): a CLI composition root only; the pipelines it runs live in Sonstellation.Infrastructure (Standard) and are tested there on Testcontainers. Criticality tiers (brief §7, ADR 0013 §9). The coverage gate (check-coverage.mjs) reads this file; each project README explains its tier. Classes match the most specific rule: 'critical' patterns win over the project default.",
+  "$comment": "Sonstellation.Ingest is Low (Claude, 2026-12-05): a CLI composition root only; the pipelines it runs live in Sonstellation.Infrastructure (Standard) and are tested there on Testcontainers. Sonstellation.Evals is Low too (Claude, 2026-12-05): a CLI runner; the grading it runs (Application.Evals) is Standard and unit-tested. Criticality tiers (brief §7, ADR 0013 §9). The coverage gate (check-coverage.mjs) reads this file; each project README explains its tier. Classes match the most specific rule: 'critical' patterns win over the project default.",
   "thresholds": {
     "Critical": { "branch": 100, "line": 100, "mutation": 80 },
     "Standard": { "branch": 80, "line": 80 },
@@ -11,6 +11,7 @@
     "Sonstellation.Infrastructure": "Standard",
     "Sonstellation.Api": "Standard",
     "Sonstellation.Ingest": "Low",
+    "Sonstellation.Evals": "Low",
     "@sonstellation/frontend": "Low",
     "@sonstellation/design-tokens": "Low",
     "@sonstellation/api-client": "Low"
@@ -18,6 +19,8 @@
   "critical": [
     { "pattern": "Sonstellation.Domain.Licensing.*", "why": "Licence policy LicensePolicy.Decide (R-05, ADR 0008 §4)" },
     { "pattern": "Sonstellation.Domain.Narration.Evidence*", "why": "Evidence check of AI narration (AI-02, ADR 0007)" },
+    { "pattern": "Sonstellation.Domain.Narration.ModelCallPolicy", "why": "MayCallModel: quota and cost cap before every model call (NFR-08, ADR 0007 §7)" },
+    { "pattern": "Sonstellation.Domain.Narration.ModelPrice", "why": "Cost of a model call for the ledger (NFR-08)" },
     { "pattern": "Sonstellation.Domain.Personal.*", "why": "Owner scoping of personal data (ADR 0001, ADR 0004 follow-up)" },
     { "pattern": "Sonstellation.Application.Ai.PersonalDataConsent*", "why": "MayIncludePersonalData predicate (ADR 0011 §9)" },
     { "pattern": "Sonstellation.Domain.Common.Secret", "why": "Secret never rendered (ADR 0009 §3)" },

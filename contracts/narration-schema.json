@@ -53,7 +53,7 @@
       }
     },
     "streamEvent": {
-      "description": "One SSE event of GET /api/v1/narration/path/{pathId} (AI-07). The server only emits validated segments.",
+      "description": "One SSE event of GET /api/v1/narration/path?from&to&types&maxHops (AI-07). The server only emits validated segments.",
       "oneOf": [
         {
           "type": "object",

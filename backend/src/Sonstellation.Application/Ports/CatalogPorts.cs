@@ -14,7 +14,8 @@ public interface IGraphReadModel
     /// <summary>Deterministic: same query + data version → same nodes, edges and order (NFR-02).</summary>
     Task<NeighborhoodResult> GetNeighborhoodAsync(NeighborhoodQuery query, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Relation>> GetLineupAsync(Mbid group, CancellationToken cancellationToken);
+    /// <summary>FR-031: the members of a group with their membership periods, in <see cref="LineupOrder"/> (deterministic).</summary>
+    Task<IReadOnlyList<LineupMember>> GetLineupAsync(Mbid group, CancellationToken cancellationToken);
 }
 
 public sealed record NeighborhoodResult(
@@ -22,7 +23,21 @@ public sealed record NeighborhoodResult(
     IReadOnlyList<Artist> Nodes,
     IReadOnlyList<Relation> Edges,
     IReadOnlyList<NeighborhoodCluster> Clusters,
-    DataVersion DataVersion);
+    DataVersion DataVersion,
+    YearRange? Years = null,
+    IReadOnlyList<NeighborhoodFacet>? Facets = null);
+
+/// <summary>
+/// FR-021: how many direct neighbours (of the asked types, at the asked year, before the neighbour filters) have a genre family or country:
+/// the filter panel offers only values that give a result. <see cref="Dimension"/> is "genre" or "country".
+/// </summary>
+public sealed record NeighborhoodFacet(string Dimension, string Value, int Count);
+
+/// <summary>
+/// FR-030: the years the centre's dated relations of the asked types span, independent of the selected year (the time slider's range).
+/// <see cref="StillGoing"/>: at least one dated relation has not ended, so the range reaches the present.
+/// </summary>
+public sealed record YearRange(int First, int Last, bool StillGoing);
 
 /// <summary>FR-013: neighbours above the cap, folded per relation type ("+23 more collaborators").</summary>
 public sealed record NeighborhoodCluster(RelationType Type, int HiddenCount);

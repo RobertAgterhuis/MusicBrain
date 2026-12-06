@@ -1,0 +1,180 @@
+// FR-110 admin screen: AI settings, write-only keys for external services and the change log. Server-rendered with the admin's token
+// (ADR 0004: access checked in the UI, by the API policy and again in the application layer). Not indexed, never cached.
+import type { Metadata } from "next";
+import { hasLocale } from "next-intl";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { notFound } from "next/navigation";
+import { CredentialRow } from "@/components/admin/CredentialRow";
+import { CREDENTIAL_KINDS, type CredentialKind } from "@/lib/admin-kinds";
+import { SettingsForm } from "@/components/admin/SettingsForm";
+import { SiteHeader } from "@/components/SiteHeader";
+import { routing } from "@/i18n/routing";
+import { loadAdminView, type AuditEntry } from "@/lib/admin-server";
+import { authEnv } from "@/lib/auth/session";
+import { localeTag } from "@/lib/format";
+
+type Params = Promise<{ locale: string }>;
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  const t = await getTranslations({ locale, namespace: "admin" });
+  return { title: t("metaTitle"), robots: { index: false, follow: false } };
+}
+
+export default async function AdminPage({ params }: { params: Params }) {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) notFound();
+  setRequestLocale(locale);
+  const t = await getTranslations("admin");
+  const here = `/${locale}/admin`;
+  const when = new Intl.DateTimeFormat(localeTag(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+  const view = authEnv() ? await loadAdminView() : null;
+
+  return (
+    <div className="min-h-screen bg-sky-950">
+      <SiteHeader href="/admin" locale={locale} />
+      <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6 lg:px-8">
+        <p className="eyebrow text-text-muted">{t("eyebrow")}</p>
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-tight text-text-primary">{t("title")}</h1>
+          {view && view.state !== "signedOut" ? (
+            <form method="post" action="/api/auth/logout" className="flex items-center gap-3 text-small text-text-secondary">
+              <span data-testid="signed-in-as">{t("signedInAs", { name: view.session.name ?? view.session.sub })}</span>
+              <input type="hidden" name="returnTo" value={`/${locale}`} />
+              <button type="submit" className="rounded-pill border border-glass-border px-4 py-1.5 text-text-primary">
+                {t("signOut")}
+              </button>
+            </form>
+          ) : null}
+        </div>
+
+        {!view ? (
+          <p className="mt-6 text-body text-text-secondary">{t("notConfigured")}</p>
+        ) : view.state === "signedOut" ? (
+          <section className="mt-6 max-w-2xl" aria-labelledby="sign-in-title">
+            <h2 id="sign-in-title" className="text-body text-text-primary">
+              {t("signInTitle")}
+            </h2>
+            <p className="mt-2 text-body text-text-secondary">{t("signInIntro")}</p>
+            {/* A plain link (GET), so the CSP form-action rule never has to allow the identity provider. */}
+            <a
+              href={`/api/auth/login?returnTo=${encodeURIComponent(here)}`}
+              className="mt-4 inline-block rounded-pill bg-accent-starlight px-5 py-2 text-small font-medium text-sky-950"
+              data-testid="sign-in"
+            >
+              {t("signIn")}
+            </a>
+          </section>
+        ) : view.state === "forbidden" ? (
+          <section className="mt-6 max-w-2xl" aria-labelledby="forbidden-title">
+            <h2 id="forbidden-title" className="text-body text-text-primary">
+              {t("forbiddenTitle")}
+            </h2>
+            <p className="mt-2 text-body text-text-secondary" data-testid="forbidden">
+              {t("forbiddenIntro")}
+            </p>
+          </section>
+        ) : view.state === "unavailable" ? (
+          <p className="mt-6 text-body text-text-secondary" role="alert">
+            {t("unavailable")}
+          </p>
+        ) : (
+          <>
+            <section aria-labelledby="settings-title" className="mt-8">
+              <h2 id="settings-title" className="eyebrow text-text-muted">
+                {t("settings.title")}
+              </h2>
+              <p className="mt-2 text-caption text-text-secondary" data-testid="settings-last-change">
+                {view.settings.version === 0 || !view.settings.updatedAt
+                  ? t("settings.never")
+                  : t("settings.lastChange", { when: when.format(new Date(view.settings.updatedAt)), who: view.settings.updatedBy ?? "?" })}
+              </p>
+              <div className="mt-4 rounded-panel glass p-5">
+                <SettingsForm settings={view.settings} />
+              </div>
+            </section>
+
+            <section aria-labelledby="credentials-title" className="mt-10">
+              <h2 id="credentials-title" className="eyebrow text-text-muted">
+                {t("credentials.title")}
+              </h2>
+              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("credentials.intro")}</p>
+              <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                {CREDENTIAL_KINDS.map((kind: CredentialKind) => {
+                  const c = view.credentials.find((x) => x.kind === kind);
+                  const detail = c?.isSet
+                    ? [
+                        c.hint ? t("credentials.hint", { hint: c.hint }) : null,
+                        c.updatedAt ? t("credentials.setBy", { when: when.format(new Date(c.updatedAt)), who: c.updatedBy ?? "?" }) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : null;
+                  return <CredentialRow key={`${kind}-${c?.updatedAt ?? "none"}`} kind={kind} isSet={c?.isSet ?? false} detail={detail} />;
+                })}
+              </ul>
+            </section>
+
+            <section aria-labelledby="audit-title" className="mt-10">
+              <h2 id="audit-title" className="eyebrow text-text-muted">
+                {t("audit.title")}
+              </h2>
+              <AuditTable entries={view.audit} format={(at) => when.format(new Date(at))} />
+              <p className="mt-2 text-caption text-text-muted">{t("timeZoneNote")}</p>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: (at: string) => string }) {
+  const t = await getTranslations("admin.audit");
+  if (entries.length === 0) return <p className="mt-3 text-small text-text-secondary">{t("empty")}</p>;
+  return (
+    <div className="mt-3 overflow-x-auto rounded-panel glass">
+      <table className="w-full text-left text-small" data-testid="audit">
+        <thead className="text-caption text-text-muted">
+          <tr>
+            <th scope="col" className="px-4 py-2 font-normal">
+              {t("when")}
+            </th>
+            <th scope="col" className="px-4 py-2 font-normal">
+              {t("who")}
+            </th>
+            <th scope="col" className="px-4 py-2 font-normal">
+              {t("what")}
+            </th>
+            <th scope="col" className="px-4 py-2 font-normal">
+              {t("change")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((e) => (
+            <tr key={e.id} className="border-t border-glass-border text-text-secondary">
+              <td className="whitespace-nowrap px-4 py-2 tabular">{format(e.at)}</td>
+              <td className="px-4 py-2">{e.actor}</td>
+              <td className="px-4 py-2">
+                {t(`actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared"}`)} · <code>{e.target}</code>
+              </td>
+              <td className="px-4 py-2">
+                {e.action === "setting_changed" ? (
+                  <>
+                    <code>{e.oldValue ?? "—"}</code> → <code>{e.newValue ?? "—"}</code>
+                  </>
+                ) : (
+                  <span className="text-text-muted">{t("hidden")}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

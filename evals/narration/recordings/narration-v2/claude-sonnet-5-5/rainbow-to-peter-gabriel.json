@@ -1,0 +1,15 @@
+{
+  "scenarioId": "rainbow-to-peter-gabriel",
+  "scenarioVersion": 1,
+  "inputHash": "e4540a813647ad87ad3902a82b7bf3ed2b4fe2fd92894fbaeb0ac6afa274237c",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:50:00.3880924+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Rainbow to Peter Gabriel, via Deep Purple and Daniel Balavoine.\",\"evidenceRelationIds\":[\"dfc4d05a-77cc-55d2-8965-42eff60f2f60\"]},{\"hopIndex\":0,\"text\":\"Rainbow is linked to Deep Purple as a side project. This link is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"dfc4d05a-77cc-55d2-8965-42eff60f2f60\"]},{\"hopIndex\":1,\"text\":\"Wikidata lists Daniel Balavoine as influenced by Deep Purple. The dates are not known, and with a confidence of 0.7 this is a sourced but not certain link.\",\"evidenceRelationIds\":[\"b23738d7-ceee-5d1c-9acf-041357d5bc65\"]},{\"hopIndex\":2,\"text\":\"The last step is also from Wikidata, which lists Peter Gabriel as influenced by Daniel Balavoine. The dates are not known, and the confidence is 0.7, so the link is probably real but not firmly established.\",\"evidenceRelationIds\":[\"96052c67-7045-5ed8-9027-9538a2bdd770\"]}]}",
+  "inputTokens": 1375,
+  "outputTokens": 455,
+  "firstTextMs": 828,
+  "firstSegmentMs": 1466,
+  "totalMs": 3320
+}

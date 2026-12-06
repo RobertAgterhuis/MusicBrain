@@ -1,0 +1,82 @@
+// Line-up chart model (FR-031): the API's ordered line-up (lineup-order-v1) → swimlane rows. Pure and deterministic; drawing lives in
+// components/artist/Lineup.tsx. A bar needs a known start year: memberships without one are listed as "date unknown", never placed on a
+// guessed year (RK-17).
+import type { components } from "@sonstellation/api-client";
+import { yearOf } from "@/lib/format";
+
+type Lineup = components["schemas"]["LineupResponse"];
+type Relation = components["schemas"]["RelationDto"];
+
+export interface LineupBar {
+  relationId: string;
+  from: number;
+  /** Last year of the bar: the end year, `now` while still going, or the start year when it ended on an unknown date. */
+  to: number;
+  stillGoing: boolean;
+  /** Ended, but on an unknown date: drawn as a fading stub. */
+  endUnknown: boolean;
+  role: string | null;
+}
+
+export interface LineupRow {
+  mbid: string;
+  name: string;
+  roles: string[];
+  bars: LineupBar[];
+  /** Memberships of this member without a known start year. */
+  undated: Relation[];
+}
+
+export interface LineupChart {
+  rows: LineupRow[];
+  /** Year span of the bars; null when no membership has a known start (table only). */
+  span: { first: number; last: number } | null;
+}
+
+const year = (value: string | null | undefined): number | null => {
+  const y = yearOf(value);
+  return y === null ? null : Number(y);
+};
+
+export function lineupChart(lineup: Lineup, now: number): LineupChart {
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  const rows = lineup.members.map((m): LineupRow => {
+    const bars: LineupBar[] = [];
+    const undated: Relation[] = [];
+    for (const r of m.memberships) {
+      const from = year(r.period.begin);
+      if (from === null) {
+        undated.push(r);
+        continue;
+      }
+      const end = year(r.period.end);
+      const stillGoing = end === null && !r.period.ended;
+      const to = end ?? (stillGoing ? Math.max(from, now) : from);
+      bars.push({ relationId: r.id, from, to, stillGoing, endUnknown: end === null && r.period.ended, role: r.role ?? null });
+      first = Math.min(first, from);
+      last = Math.max(last, to);
+    }
+    const roles = [...new Set(m.memberships.map((r) => r.role).filter((r): r is string => !!r))];
+    return { mbid: m.member.mbid.toLowerCase(), name: m.member.name, roles, bars, undated };
+  });
+  return { rows, span: Number.isFinite(first) ? { first, last } : null };
+}
+
+/** Who joins and who leaves in `at` (known start or end year equal to it): the caption under the slider (design 05). */
+export function changesIn(chart: LineupChart, at: number): { joins: string[]; leaves: string[] } {
+  const joins: string[] = [];
+  const leaves: string[] = [];
+  for (const row of chart.rows) {
+    if (row.bars.some((b) => b.from === at)) joins.push(row.name);
+    if (row.bars.some((b) => !b.stillGoing && !b.endUnknown && b.to === at && b.from !== at)) leaves.push(row.name);
+  }
+  return { joins, leaves };
+}
+
+/** Decade ticks inside a span, e.g. 1968–2023 → 1970, 1980, …, 2020. */
+export function decadeTicks(span: { first: number; last: number }): number[] {
+  const ticks: number[] = [];
+  for (let y = Math.ceil(span.first / 10) * 10; y <= span.last; y += 10) ticks.push(y);
+  return ticks;
+}

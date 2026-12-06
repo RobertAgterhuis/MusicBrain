@@ -12,4 +12,7 @@
     <Project Path="tests/Sonstellation.Domain.Tests/Sonstellation.Domain.Tests.csproj" />
     <Project Path="tests/Sonstellation.Integration.Tests/Sonstellation.Integration.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Sonstellation.Evals/Sonstellation.Evals.csproj" />
+  </Folder>
 </Solution>

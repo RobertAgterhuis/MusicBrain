@@ -1,0 +1,44 @@
+{
+  "id": "yes-to-deep-purple",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Yes → Deep Purple",
+  "bundle": {
+    "route": [
+      "Yes",
+      "Trapeze",
+      "Deep Purple"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "0726eaf4-e601-506b-87cf-e302314d70a6",
+        "type": "side_project",
+        "from": "Yes",
+        "to": "Trapeze",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "b607bba8-df2a-544d-8bb2-60f885d6037a",
+        "type": "side_project",
+        "from": "Trapeze",
+        "to": "Deep Purple",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

@@ -1,0 +1,44 @@
+{
+  "id": "deep-purple-to-rainbow-members",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Deep Purple → Rainbow",
+  "bundle": {
+    "route": [
+      "Deep Purple",
+      "Joe Lynn Turner",
+      "Rainbow"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "99e8c473-f8b4-5d74-861e-6eaf9f156cab",
+        "type": "member_of",
+        "from": "Deep Purple",
+        "to": "Joe Lynn Turner",
+        "role": "lead vocals",
+        "period": "1989–1992",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "45091cf6-cdc2-51c1-9a3f-69faa73c0f93",
+        "type": "member_of",
+        "from": "Joe Lynn Turner",
+        "to": "Rainbow",
+        "role": null,
+        "period": "1980–1984",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

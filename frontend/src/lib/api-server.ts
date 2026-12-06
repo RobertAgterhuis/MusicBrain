@@ -4,13 +4,14 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { clientIpHeader } from "@/lib/client-ip";
 import { createSonstellationClient, type components } from "@sonstellation/api-client";
-import type { Lens } from "@/state/url-state";
+import { NO_FILTERS, type ArtistFilters, type Lens } from "@/state/url-state";
 
 export type ArtistDetail = components["schemas"]["ArtistDetailDto"];
 export type Neighborhood = components["schemas"]["NeighborhoodResponse"];
 export type ArtistSummary = components["schemas"]["ArtistSummaryDto"];
 export type Relation = components["schemas"]["RelationDto"];
 export type SearchResponse = components["schemas"]["SearchResponse"];
+export type LineupResponse = components["schemas"]["LineupResponse"];
 
 /** SONSTELLATION_API_URL, e.g. http://localhost:8080 (see .env.example). Fails loudly when missing: no silent default. */
 export function apiBaseUrl(): string {
@@ -50,14 +51,66 @@ export const getArtist = cache(async (mbid: string, lang: string): Promise<Artis
   return data;
 });
 
-/** The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), or null when the API says 404. */
-export const getNeighborhood = cache(async (mbid: string, lens: Lens): Promise<Neighborhood | null> => {
+/**
+ * The depth-1 neighbourhood of the centre for a lens (FR-002, FR-013), at a year when given (FR-030), narrowed by the filters (FR-021), or
+ * null when the API says 404. `filters` is compared by identity in React's cache: pass the object from the page, not a fresh literal.
+ */
+export const getNeighborhood = cache(
+  async (mbid: string, lens: Lens, at: number | null = null, filters: ArtistFilters = NO_FILTERS): Promise<Neighborhood | null> => {
+    const query = {
+      depth: 1,
+      lens,
+      ...(at === null ? {} : { at }),
+      ...(filters.types ? { types: filters.types.join(",") } : {}),
+      ...(filters.genre ? { genre: filters.genre.join(",") } : {}),
+      ...(filters.country ? { country: filters.country.join(",") } : {}),
+      ...(filters.era ? { era: `${filters.era.from}-${filters.era.to}` } : {}),
+    };
+    const { data, response } = await (await ssrClient()).GET("/api/v1/artists/{mbid}/neighborhood", { params: { path: { mbid }, query } });
+    if (response.status === 404) return null;
+    if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
+    return data;
+  },
+);
+
+/** The line-up of a group (FR-031), or null when the API says 404. */
+export const getLineup = cache(async (mbid: string): Promise<LineupResponse | null> => {
   const { data, response } = await (
     await ssrClient()
-  ).GET("/api/v1/artists/{mbid}/neighborhood", {
-    params: { path: { mbid }, query: { depth: 1, lens } },
+  ).GET("/api/v1/groups/{mbid}/lineup", {
+    params: { path: { mbid } },
   });
   if (response.status === 404) return null;
-  if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
+  if (!data) throw new UpstreamError(response.status, `GET lineup ${mbid} failed with ${response.status}`);
+  return data;
+});
+
+export type PathResponse = components["schemas"]["PathResponse"];
+
+/** The shortest path (FR-050) over the given relation types, or null when the API says 404 (an unknown artist). */
+export const getPath = cache(
+  async (from: string, to: string, types: readonly string[], writerCredits = false): Promise<PathResponse | null> => {
+    const { data, response } = await (
+      await ssrClient()
+    ).GET("/api/v1/paths", {
+      params: { query: { from, to, types: types.join(","), ...(writerCredits ? { writerCredits: true } : {}) } },
+    });
+    if (response.status === 404) return null;
+    if (!data) throw new UpstreamError(response.status, `GET path ${from} → ${to} failed with ${response.status}`);
+    return data;
+  },
+);
+
+export type SurpriseResponse = components["schemas"]["SurpriseResponse"];
+
+/** FR-060: the seeded surprise jump from `from` over the lens's relation types, or null when the API says 404 (an unknown artist). */
+export const getSurprise = cache(async (from: string, seed: number, lens: string): Promise<SurpriseResponse | null> => {
+  const { data, response } = await (
+    await ssrClient()
+  ).GET("/api/v1/surprise", {
+    params: { query: { from, seed, lens } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new UpstreamError(response.status, `GET surprise ${from} #${seed} failed with ${response.status}`);
   return data;
 });

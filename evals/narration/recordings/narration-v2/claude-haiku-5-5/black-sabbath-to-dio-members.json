@@ -1,0 +1,15 @@
+{
+  "scenarioId": "black-sabbath-to-dio-members",
+  "scenarioVersion": 1,
+  "inputHash": "80557d1d232d03ee43edf6ef8e6d225f42674f21be812c138d31071e0ccbe81d",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-05T15:50:20.9838793+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"This route runs from Black Sabbath to Dio, linked through the drummer Vinny Appice, as recorded in relation 8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\"]},{\"hopIndex\":0,\"text\":\"The first hop is a documented membership: MusicBrainz lists Vinny Appice as a member of Black Sabbath on drums (drum set) from 1991 to 1993.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\"]},{\"hopIndex\":1,\"text\":\"The second hop is also documented in MusicBrainz, which lists Vinny Appice as a member of Dio on drums (drum set), original, from 1982 to 1989. This connects him to Dio, the destination of the route.\",\"evidenceRelationIds\":[\"611ee989-b1c9-5ee6-bcfa-6982ab3a4482\"]},{\"hopIndex\":null,\"text\":\"Both links are sourced directly from MusicBrainz rather than inferred, so the route rests on two recorded drumming memberships that pass through Vinny Appice.\",\"evidenceRelationIds\":[\"8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2\",\"611ee989-b1c9-5ee6-bcfa-6982ab3a4482\"]}]}",
+  "inputTokens": 1267,
+  "outputTokens": 534,
+  "firstTextMs": 3840,
+  "firstSegmentMs": 4359,
+  "totalMs": 5798
+}

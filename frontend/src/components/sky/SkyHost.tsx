@@ -22,13 +22,34 @@ export interface SkyHostProps {
   lens: Lens;
   trail: string[];
   centreName: string;
+  /** A precomputed layout (the path page's left-to-right route) instead of the seeded force layout. */
+  fixedLayout?: SkyLayout;
+  /** Keyboard order instead of clockwise (the path page walks the route in order). */
+  order?: string[];
+  /** Where selecting a star goes; default: that artist's page with the trail extended. */
+  travelHref?: (id: string) => string;
+  /** Accessible name of the sky; default: the constellation around the centre. */
+  label?: string;
+  /** Draw the centre's name in the sky (the artist page shows it as the heading instead). */
+  labelCentre?: boolean;
 }
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 // FR-101: below the md breakpoint the focus mode replaces the sky, so the WebGL renderer is not even loaded there.
 const focusModeQuery = "(max-width: 767px)";
 
-export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) {
+export function SkyHost({
+  graph,
+  seed,
+  lens,
+  trail,
+  centreName,
+  fixedLayout,
+  order: fixedOrder,
+  travelHref,
+  label,
+  labelCentre = false,
+}: SkyHostProps) {
   const t = useTranslations("sky");
   const tr = useTranslations("relations");
   const te = useTranslations("edge");
@@ -38,20 +59,21 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<SkyRenderer | null>(null);
   const [phase, setPhase] = useState<Phase>("layout");
-  const [layout, setLayout] = useState<SkyLayout | null>(null);
+  const [workerLayout, setLayout] = useState<SkyLayout | null>(null);
+  const layout = fixedLayout ?? workerLayout;
   const [tier, setTier] = useState<SkyTier | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(false);
   const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const order = useMemo(() => (layout ? keyboardOrder(graph, layout) : []), [graph, layout]);
+  const order = useMemo(() => fixedOrder ?? (layout ? keyboardOrder(graph, layout) : []), [graph, layout, fixedOrder]);
   const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const edgeById = useMemo(() => new Map(graph.edges.map((e) => [e.id, e])), [graph]);
 
   const doTravel = (id: string) => {
     const node = nodeById.get(id);
     if (!node || node.role === "cluster" || id === graph.centre) return;
-    const go = () => router.push(artistHref(id, { lens, trail: trailAfterTravel(trail, graph.centre, id) }));
+    const go = () => router.push(travelHref ? travelHref(id) : artistHref(id, { lens, trail: trailAfterTravel(trail, graph.centre, id) }));
     const r = rendererRef.current;
     if (r) void r.travelTo(id).then(go);
     else go();
@@ -72,6 +94,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
 
   // 1. Layout in the worker (independent of WebGL, so the determinism hook works everywhere).
   useEffect(() => {
+    if (fixedLayout) return;
     let cancelled = false;
     runLayout(graph, seed).then((l) => {
       if (!cancelled) setLayout(l);
@@ -79,7 +102,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
     return () => {
       cancelled = true;
     };
-  }, [graph, seed]);
+  }, [graph, seed, fixedLayout]);
 
   useEffect(() => {
     const mq = window.matchMedia(focusModeQuery);
@@ -113,7 +136,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
         if (disposed) return;
         const renderer = createThreeSkyRenderer(host, {
           tier: tierNow(),
-          labels: { cameFrom, more: (type, count) => labelRef.current(type, count) },
+          labels: { cameFrom, more: (type, count) => labelRef.current(type, count), centre: labelCentre },
         });
         rendererRef.current = renderer;
         renderer.on("select", ({ nodeId }) => travel.current(nodeId));
@@ -138,7 +161,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [graph, layout, cameFrom, narrow]);
+  }, [graph, layout, cameFrom, narrow, labelCentre]);
 
   function move(next: string | null) {
     rendererRef.current?.focus(next);
@@ -202,7 +225,7 @@ export function SkyHost({ graph, seed, lens, trail, centreName }: SkyHostProps) 
         tabIndex={0}
         role="application"
         aria-roledescription="constellation"
-        aria-label={t("label", { name: centreName })}
+        aria-label={label ?? t("label", { name: centreName })}
         aria-describedby="sky-live"
         onKeyDown={onKeyDown}
         onFocus={() => {

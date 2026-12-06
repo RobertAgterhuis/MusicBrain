@@ -1,0 +1,15 @@
+{
+  "scenarioId": "peter-gabriel-to-dio",
+  "scenarioVersion": 1,
+  "inputHash": "09fcca2356df4d8c86b94efa426865a2e907d6915a189dbe785e087bcf77c0f8",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:52.437224+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"From Peter Gabriel to Dio, by way of Tony Levin, BEAT and Whitesnake.\",\"evidenceRelationIds\":[\"96e882ac-2030-5cba-a4ee-7a580ae0a4b4\"]},{\"hopIndex\":0,\"text\":\"The route begins with a credit: Tony Levin is listed on MusicBrainz as a supporting musician on bass for Peter Gabriel. The dates are not known.\",\"evidenceRelationIds\":[\"96e882ac-2030-5cba-a4ee-7a580ae0a4b4\"]},{\"hopIndex\":1,\"text\":\"Tony Levin is then recorded as a member of BEAT, playing keyboard, according to MusicBrainz. The period of membership is not known.\",\"evidenceRelationIds\":[\"300602c8-aa14-56d3-ba1e-d2f1ec31a6b6\"]},{\"hopIndex\":2,\"text\":\"BEAT connects to Whitesnake as a side project. This link is inferred by Sonstellation from shared membership rather than documented directly, and no dates are known.\",\"evidenceRelationIds\":[\"3c5d25c9-ab13-562f-b81d-f6c660a39200\"]},{\"hopIndex\":3,\"text\":\"The final step links Whitesnake to Dio, again as a side project. Like the previous hop, it is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"8d3b8953-dcc7-5d0c-a2a7-aba9d4f73bd5\"]}]}",
+  "inputTokens": 1494,
+  "outputTokens": 550,
+  "firstTextMs": 2100,
+  "firstSegmentMs": 2728,
+  "totalMs": 4827
+}

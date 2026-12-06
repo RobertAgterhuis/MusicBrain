@@ -88,3 +88,60 @@ The API runs the OIDC flow and issues its own cookie; Next.js forwards the cooki
 - Keycloak's own UI (login pages) must be themed and translated (EN/NL) separately; a basic theme is Phase 3 work.
 - **Assumption** to verify when pinning: Auth.js v5 stability and its refresh-token handling with Keycloak (community reports one Docker networking
   issue: issuer URL must be reachable both from the browser and from the Next.js container — use the same host name in both).
+
+## Amendment (2026-12-05, D-29): openid-client instead of Auth.js; backend as built
+
+- **Web tier library.** The assumption above was checked when pinning: Auth.js v5 is still a beta (`next-auth@5.0.0-beta.32`; stable is
+  4.24.x). The user chose **`openid-client` v6** (6.9.1, OpenID-certified relying party) with a small session module of our own: authorisation
+  code + PKCE, refresh and RP-initiated logout, and tokens in an encrypted `HttpOnly`, `SameSite=Lax` cookie (sealed with `jose`). Decision 1
+  otherwise stands: no token ever reaches browser JavaScript, and all token access goes through `lib/auth/session.ts`. Because this is
+  security-sensitive code of our own, it gets its own security review. The `AUTH_*` environment names are kept.
+- **Backend (slice 2.2):**
+  - `AuthenticationSetup` validates issuer, audience, signature, lifetime (60 s skew) and `exp` presence, with `MapInboundClaims = false`.
+    It has no provider-specific code.
+  - Without `Authentication__Authority` every token is refused, so the anonymous catalog keeps working without Keycloak.
+  - Metadata over http is allowed only in Development or when `Authentication__RequireHttpsMetadata=false` is set explicitly.
+  - `AdminPolicy` is a pure predicate (authenticated × exact `sonstellation-admin` in `roles`), tested condition by condition.
+  - `ICurrentUser` gained `Name` (`preferred_username`). It is used only as the "who" in the admin audit (FR-110); no e-mail is read.
+  - `AdminService` re-checks the role as the first statement of every use case (decision 5, third enforcement).
+- **Docker Compose:** `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`. The API container then fetches JWKS from `http://keycloak:8080`, while tokens
+  keep the browser-facing issuer `http://localhost:8081/...` (the known limitation above).
+
+
+## Amendment (2026-12-05, slice 2.2b): web tier as built
+
+- **Flow.** `GET /api/auth/login` starts authorisation code + PKCE (S256) with `state` and `nonce`; these and the sanitised `returnTo` sit in a
+  separate sealed cookie (`sst_login`, 10 min). `GET /api/auth/callback/keycloak` exchanges the code with openid-client (state, nonce, PKCE
+  and the ID token checked by the library) and writes the session. Errors are answered as problem+json without provider details; the server
+  log gets only the error class and the OAuth error code (`authFailure`).
+- **Session cookie.** `sst_session.0..4`: access, refresh and ID token sealed with JWE `dir`/`A256GCM`; the key is HKDF-SHA-256 from
+  `AUTH_SECRET` with a purpose per cookie kind (`session-v1`, `login-v1`), so one cannot be replayed as the other. `HttpOnly`, `SameSite=Lax`,
+  `Secure` when `AUTH_URL` is https, 10 h (the realm's SSO maximum). Chunked because Keycloak tokens exceed one 4 KB cookie.
+- **Refresh.** Server components cannot write cookies, so `proxy.ts` refreshes the token on a page load of `/[locale]/admin` within 60 s of
+  expiry and answers 303 to the same URL; server actions refresh themselves. A refused refresh ends the session.
+- **Sign-out.** `POST /api/auth/logout` (same-origin `Origin` required) clears every chunk and answers a small page that continues to the
+  end-session endpoint with `id_token_hint` (RP-initiated logout). Not a 303: CSP `form-action 'self'` also governs redirects after a form
+  post, and widening it to the provider is not needed for this.
+- **Three-times enforcement (decision 5):** the admin page only renders the form for the role (UI), the API policy `AdminOnly`, and
+  `AdminService.RequireAdmin()`. The UI check reads the role from the access token for display only.
+- **Realm as code fixed.** The realm file listed its own `clientScopes`, which made Keycloak skip its built-in scopes (`basic`, `profile`,
+  …): sign-in answered `invalid_scope`, and access tokens would have carried no `sub` (Keycloak 25+ puts it in `basic`). The audience and
+  `roles` mappers now sit on the `sonstellation-web` client; its default scopes are `basic`, `profile`, `web-origins`, `acr`. An existing
+  local realm is not re-imported (`IGNORE_EXISTING`): delete it and restart Keycloak, then run `infra/keycloak/provision-dev-users.sh`.
+- **Local users.** `provision-dev-users.sh` (idempotent, development only) creates `e2e-admin@example.invalid` (role `sonstellation-admin`)
+  and `e2e-user@example.invalid` (no role); passwords from `.env` (`E2E_ADMIN_PASSWORD`, `E2E_USER_PASSWORD`), passed to `kcadm` through
+  the environment, never as arguments. It also re-applies the client's redirect URIs (port 3000 and the Playwright port 3100).
+- **Security review (sub-agent, 2026-12-05), fixed:**
+  - *H-1 open redirect:* `safeReturnTo` checked the raw input but returned the normalised path, so `/.//evil.example` became
+    `//evil.example`. The normalised path is now checked too; the bypass payloads are unit tests.
+  - *M-1:* the proxy matcher had lost an escape (`\.` instead of `\.`), so the proxy (refresh and next-intl) skipped every locale page.
+    A unit test now reads the literal from `proxy.ts` and checks it (mutation-checked).
+  - *M-2:* two tabs refreshing with the same rotated refresh token signed the visitor out. `refreshOrKeep` keeps a session whose access
+    token is still valid when a refresh is refused.
+  - *Low:* the refresh redirect is built on `AUTH_URL` (not the internal host); `AUTH_URL` must be https unless it is localhost, and on
+    https the cookies are `__Host-` prefixed (no cookie tossing from a sibling subdomain); the login cookie is also cleared on a failed
+    callback; refused refreshes are logged (error code only); admin calls forward the vouched client address for rate limiting (NFR-05).
+- **Accepted (known limitations):** the `id_token_hint` appears in the sign-out page and Keycloak's history (standard for RP-initiated
+  logout); a stolen session cookie stays usable until the Keycloak session ends (idle 30 min, at most 10 h), because the cookie session has
+  no server-side revocation list; `AUTH_SECRET` has no key rotation yet (a rotation changes every session key and signs everyone out). These
+  are on the BACKLOG for the hosting decision (D-20).

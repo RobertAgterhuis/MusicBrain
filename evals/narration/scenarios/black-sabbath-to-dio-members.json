@@ -1,0 +1,44 @@
+{
+  "id": "black-sabbath-to-dio-members",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Black Sabbath → Dio",
+  "bundle": {
+    "route": [
+      "Black Sabbath",
+      "Vinny Appice",
+      "Dio"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "8f9416f1-ded9-5ee8-b1fa-20ba12f60dd2",
+        "type": "member_of",
+        "from": "Black Sabbath",
+        "to": "Vinny Appice",
+        "role": "drums (drum set)",
+        "period": "1991–1993",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "611ee989-b1c9-5ee6-bcfa-6982ab3a4482",
+        "type": "member_of",
+        "from": "Vinny Appice",
+        "to": "Dio",
+        "role": "drums (drum set), original",
+        "period": "1982–1989",
+        "source": "MusicBrainz",
+        "derived": false,
+        "confidence": 1
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

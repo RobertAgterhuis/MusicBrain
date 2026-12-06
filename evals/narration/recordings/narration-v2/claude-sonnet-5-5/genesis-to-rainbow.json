@@ -1,0 +1,15 @@
+{
+  "scenarioId": "genesis-to-rainbow",
+  "scenarioVersion": 1,
+  "inputHash": "22c34a17f2426d90364b7323811687d2d52cf7e84b6387c42469e334a0150a73",
+  "promptVersion": "narration-v2",
+  "provider": "anthropic",
+  "model": "claude-sonnet-5-5",
+  "recordedAt": "2026-12-05T15:49:28.1970188+00:00",
+  "output": "{\"schemaVersion\":\"1.0\",\"segments\":[{\"hopIndex\":null,\"text\":\"A route from Genesis to Rainbow, starting with Brand X.\",\"evidenceRelationIds\":[\"8721c124-59de-5fa8-abf1-c99e2c6bcb36\"]},{\"hopIndex\":0,\"text\":\"Genesis connects to Brand X as a side project. This link is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"8721c124-59de-5fa8-abf1-c99e2c6bcb36\"]},{\"hopIndex\":1,\"text\":\"Brand X in turn connects to the Billy Joel Band as a side project. Again this is inferred from shared membership rather than documented directly, and the dates are not known.\",\"evidenceRelationIds\":[\"69a36e3b-29ff-598e-b19f-9f676949516b\"]},{\"hopIndex\":2,\"text\":\"The final step runs from the Billy Joel Band to Rainbow, also as a side project. Like the others, it is inferred from shared membership rather than documented directly, with no known dates.\",\"evidenceRelationIds\":[\"69c2417a-320e-524c-b950-bf49a4a5d70d\"]}]}",
+  "inputTokens": 1371,
+  "outputTokens": 414,
+  "firstTextMs": 2099,
+  "firstSegmentMs": 2759,
+  "totalMs": 4276
+}

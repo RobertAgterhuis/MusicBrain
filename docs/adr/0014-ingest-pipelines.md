@@ -140,3 +140,12 @@ Build a fresh `catalog_next` schema from all sources and swap it in.
 - Within one data version, deletes in a source show up only at the next projection. There is no real-time propagation.
 - The projection rules for MusicBrainz link types to `RelationType` (e.g. which `link_type`s count as `member_of`, `collaboration` or
   `credit`) are a Phase 1 deliverable with their own tests. The quality of side-project derivation depends on them.
+
+## Amendment (2026-12-05, slice 2.5): side-project-v2 (D-30)
+
+The derived side project now carries a period: begin = the earliest year in which a shared member had been in both groups (per member the
+later of their two start years), no end (a shared member stays shared history), unknown as soon as one shared member lacks a start year in
+either group (an undated member could have made the link earlier). Same relation ids as v1 (the identity is the pair), so a re-import
+updates the period and the rule version in place: 425,873 derived relations updated on the full dump, 36,375 of them dated. Recomputed
+independently from the member_of facts in `MusicBrainzPipelineTests`.
+

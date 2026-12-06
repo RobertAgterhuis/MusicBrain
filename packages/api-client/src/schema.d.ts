@@ -58,7 +58,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Members of a group over the years. */
+        /** Members of a group over the years: every membership period, deterministically ordered. */
         get: operations["getLineup"];
         put?: never;
         post?: never;
@@ -75,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shortest path(s) between two artists over the selected relation types. */
+        /** Shortest path between two artists over the selected relation types. */
         get: operations["getPath"];
         put?: never;
         post?: never;
@@ -85,14 +85,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/narration/path/{pathId}": {
+    "/api/v1/narration/path": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Grounded narration of a path, streamed as server-sent events; every segment cites its evidence. */
+        /** Grounded narration of the path GET /paths finds for the same query, streamed as server-sent events. */
         get: operations["streamPathNarration"];
         put?: never;
         post?: never;
@@ -238,10 +238,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current AI settings (FR-110). */
+        get: operations["getAdminSettings"];
+        /** Change the AI settings (FR-110); every changed field is audited. A stale version answers 409. */
+        put: operations["updateAdminSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** External-service credentials: set or not, hint, who and when. Never the value (ADR 0009). */
+        get: operations["listCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/credentials/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a credential (write-only). An empty value keeps the stored one. */
+        put: operations["setCredential"];
+        post?: never;
+        /** Remove a credential. */
+        delete: operations["clearCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit trail of admin changes, newest first (FR-110). */
+        get: operations["listAdminAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table. */
+        AdminSettingsRequest: {
+            provider: string;
+            narrationModel: string;
+            queryModel: string;
+            openAiCompatibleBaseUrl: null | string;
+            /** Format: double */
+            monthlyCapEur: number | string;
+            /** Format: int32 */
+            narrationsPerUserPerDay: number | string;
+            /** Format: int32 */
+            queriesPerUserPerDay: number | string;
+            /** Format: int32 */
+            version: number | string;
+            prices?: null | components["schemas"]["ModelPriceDto"][];
+        };
+        /** @description FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet. */
+        AdminSettingsResponse: {
+            provider: string;
+            narrationModel: string;
+            queryModel: string;
+            openAiCompatibleBaseUrl: null | string;
+            /** Format: double */
+            monthlyCapEur: number | string;
+            /** Format: int32 */
+            narrationsPerUserPerDay: number | string;
+            /** Format: int32 */
+            queriesPerUserPerDay: number | string;
+            /** Format: int32 */
+            version: number | string;
+            updatedBy: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
+            prices: components["schemas"]["ModelPriceDto"][];
+        };
         /** @description FR-003 / FR-040: everything the artist page and the side panel need. */
         ArtistDetailDto: {
             artist: components["schemas"]["ArtistSummaryDto"];
@@ -273,10 +378,35 @@ export interface components {
             /** Format: uri */
             url: null | string;
         };
+        /** @description FR-110 audit: who, when, what, old → new. Credential rows never carry values. */
+        AuditEntryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            action: string;
+            target: string;
+            oldValue: null | string;
+            newValue: null | string;
+        };
         ClusterDto: {
             relationType: string;
             /** Format: int32 */
             hiddenCount: number | string;
+        };
+        /** @description ADR 0009: an empty value keeps the stored one; the same value as stored changes nothing. */
+        CredentialRequest: {
+            value: null | string;
+        };
+        /** @description ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters. */
+        CredentialStatusDto: {
+            kind: string;
+            isSet: boolean;
+            hint: null | string;
+            updatedBy: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
         };
         /** @description FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date. */
         DiscographyDto: {
@@ -288,6 +418,13 @@ export interface components {
             kind: string;
             /** Format: uri */
             url: string;
+        };
+        /** @description FR-021: direct neighbours per genre family or country before the neighbour filters; dimension is genre or country, code the filter value. */
+        FacetDto: {
+            dimension: string;
+            code: string;
+            /** Format: int32 */
+            count: number | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -305,12 +442,13 @@ export interface components {
             member: components["schemas"]["ArtistSummaryDto"];
             memberships: components["schemas"]["RelationDto"][];
         };
-        /** @description FR-031: members of a group over the years. */
+        /** @description FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id). */
         LineupResponse: {
             /** Format: uuid */
             group: string;
             members: components["schemas"]["LineupMemberDto"][];
             dataVersion: string;
+            orderRule: string;
         };
         MapSummaryDto: {
             /** Format: uuid */
@@ -322,7 +460,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        /** @description FR-002 / FR-010 / FR-013: the neighbourhood of a centre artist, deterministically ordered. */
+        /** @description NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called. */
+        ModelPriceDto: {
+            model: string;
+            /** Format: double */
+            inputEurPerMillion: number | string;
+            /** Format: double */
+            outputEurPerMillion: number | string;
+        };
+        /** @description FR-002 / FR-010 / FR-013 / FR-030: the neighbourhood of a centre artist, deterministically ordered; with a year, only relations that time-filter-v1 does not exclude, the undated ones listed in dateUnknownEdges. */
         NeighborhoodResponse: {
             /** Format: uuid */
             center: string;
@@ -332,6 +478,12 @@ export interface components {
             /** Format: int32 */
             at: null | number | string;
             dataVersion: string;
+            years: null | components["schemas"]["YearRangeDto"];
+            timeRule: string;
+            dateUnknownEdges: string[];
+            filterRule: string;
+            facets: components["schemas"]["FacetDto"][];
+            types: string[];
         };
         NoteDto: {
             /** Format: uuid */
@@ -350,16 +502,19 @@ export interface components {
             index: number | string;
             relation: components["schemas"]["RelationDto"];
         };
-        /** @description FR-050: shortest path(s) with deterministic tie-breaking. */
+        /** @description FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). */
         PathResponse: {
             pathId: string;
+            outcome: string;
             /** Format: uuid */
             from: string;
             /** Format: uuid */
             to: string;
+            nodes: components["schemas"]["ArtistSummaryDto"][];
             hops: components["schemas"]["PathHopDto"][];
             /** Format: int32 */
             alternativeCount: number | string;
+            ruleVersion: string;
             dataVersion: string;
         };
         /** @description A partial date as text: "1979", "1979-06" or "1979-06-21". */
@@ -446,16 +601,19 @@ export interface components {
             hits: components["schemas"]["SearchHitDto"][];
             dataVersion: string;
         };
-        /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. */
+        /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded. */
         SurpriseResponse: {
             /** Format: uuid */
             from: string;
             /** Format: int64 */
             seed: number | string;
-            /** Format: uuid */
-            target: string;
+            outcome: string;
+            target: null | components["schemas"]["ArtistSummaryDto"];
             /** Format: int32 */
-            distance: number | string;
+            distance: null | number | string;
+            /** Format: int32 */
+            candidates: number | string;
+            ruleVersion: string;
             dataVersion: string;
         };
         TextDto: {
@@ -463,6 +621,14 @@ export interface components {
             language: string;
             revisionId: string;
             attribution: components["schemas"]["AttributionDto"];
+        };
+        /** @description FR-030: the years the centre's dated relations span; `StillGoing` when one of them has not ended. */
+        YearRangeDto: {
+            /** Format: int32 */
+            first: number | string;
+            /** Format: int32 */
+            last: number | string;
+            stillGoing: boolean;
         };
     };
     responses: never;
@@ -607,6 +773,12 @@ export interface operations {
                 at?: number;
                 /** @description Node cap per expansion (1–200). */
                 limit?: number;
+                /** @description FR-021: comma-separated genre families of the neighbours, e.g. rock,metal. */
+                genre?: string;
+                /** @description FR-021: comma-separated ISO 3166-1 alpha-2 countries of the neighbours (at most 10), e.g. GB,US. */
+                country?: string;
+                /** @description FR-021: years the neighbours' life spans must touch, e.g. 1960-1979 (only a known date excludes). */
+                era?: string;
             };
             header?: never;
             path: {
@@ -676,6 +848,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The MusicBrainz id of the group. */
                 mbid: string;
             };
             cookie?: never;
@@ -690,6 +863,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LineupResponse"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
@@ -727,8 +907,12 @@ export interface operations {
                 from: string;
                 /** @description MBID of the target artist. */
                 to: string;
-                /** @description Comma-separated relation types; empty = all factual types. */
+                /** @description Comma-separated relation types, e.g. member_of,collaboration. Empty = every type. */
                 types?: string;
+                /** @description Maximum number of hops (1–6). */
+                maxHops?: number;
+                /** @description Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2). */
+                writerCredits?: boolean;
             };
             header?: never;
             path?: never;
@@ -744,6 +928,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PathResponse"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -785,11 +976,20 @@ export interface operations {
     };
     streamPathNarration: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pathId: string;
+            query: {
+                /** @description MBID of the start artist. */
+                from: string;
+                /** @description MBID of the target artist. */
+                to: string;
+                /** @description Comma-separated relation types, as for GET /paths. */
+                types?: string;
+                /** @description Maximum number of hops (1–6). */
+                maxHops?: number;
+                /** @description Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2). */
+                writerCredits?: boolean;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -799,7 +999,27 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {
@@ -826,8 +1046,12 @@ export interface operations {
             query: {
                 /** @description MBID of the current centre. */
                 from: string;
-                /** @description Seed from the URL, e.g. 1979. */
+                /** @description Seed from the URL, 0 to 2^53 − 1, e.g. 1979. */
                 seed: number;
+                /** @description people (default), sound or credits: the relation types walked. */
+                lens?: string;
+                /** @description Comma-separated relation types; overrides the lens. */
+                types?: string;
             };
             header?: never;
             path?: never;
@@ -842,6 +1066,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurpriseResponse"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */
@@ -1118,6 +1367,379 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAdminSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    updateAdminSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialStatusDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    clearCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    listAdminAudit: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {

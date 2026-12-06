@@ -79,7 +79,7 @@ when an ingest pipeline for the source is built. Each pipeline's ADR or README r
 | MusicBrainz tags/genres (CC BY-NC-SA 3.0) | Genre families (FR-012), filters | Attribution "Genres: MusicBrainz (CC BY-NC-SA 3.0)". **Share-alike:** derived genre data published by us (API, exports) carries the same licence. **Must be dropped or re-licensed before any commercial launch.** |
 | Wikidata (CC0) | Influences, identifiers, Wikipedia links, genres | Attribution as courtesy. |
 | Wikipedia (CC BY-SA 4.0) | Bio text (FR-040), grounding snippets (AI-02) | Stored with `revision_id`, language, URL. **Shown with** title, link to the article (revision), "CC BY-SA 4.0" with a licence link, and "excerpt/shortened" when we truncate. **Share-alike:** any text *derived* from it (an AI bio summary) is published under CC BY-SA 4.0 with the same attribution; narration that uses snippets carries the attribution of every snippet used. Never mixed into outputs under a more restrictive licence. |
-| ListenBrainz | `similar_to` (P2) | Allowed **only after** the specific dataset's licence is confirmed (open item). Until then: not ingested. |
+| ListenBrainz | `similar_to` (P2) | Allowed (amendment 2026-12-05, user decision D-26). Attribution "ListenBrainz"; re-review before any commercial use. |
 | Discogs dumps (CC0) | Deep credits (P2) | Dumps only; **no API** (Restricted Data). |
 | Cover Art Archive | Cover images (FR-040) | **Hotlinked, never stored or re-hosted**; shown at thumbnail size with "Cover: Cover Art Archive" and a link; a per-release **suppress list** (admin) honours takedown requests within one working day. |
 | Last.fm | Tags/similarity (optional, P2+) | **Only while non-commercial**; API calls cached within the terms' limits; attribution "Powered by Last.fm" with a link on every surface that shows Last.fm data (wording to be checked against the full terms before use); marked `NonCommercialOnly` so the policy removes it automatically if the commercial flag is ever set. |
@@ -116,7 +116,6 @@ when an ingest pipeline for the source is built. Each pipeline's ADR or README r
   - Phase 1: `Source`/`License` seed rows, `LicensePolicy` with tests, and attribution in the neighbourhood and artist responses.
   - Phase 2: ListenBrainz and Discogs pipelines (after the open items).
 - **Open items:**
-  - the ListenBrainz similar-artists dataset licence;
   - the Spotify Developer Policy on combining services;
   - YouTube and Deezer embed terms;
   - the exact Last.fm attribution wording.
@@ -127,3 +126,13 @@ when an ingest pipeline for the source is built. Each pipeline's ADR or README r
 - Licence versions change (Wikipedia mixes BY-SA 3.0 and 4.0 text). We record 4.0 for new revisions and keep the revision id so the exact
   terms can be traced.
 - This ADR does not cover the users' personal data (see ADR 0011 and NFR-06).
+
+## Amendment (2026-12-05): ListenBrainz similar artists allowed (D-26 revised)
+
+The user decided that the "Open source" statement on listenbrainz.org is enough. It says the music and listen data its users contribute "is all
+open source", which anyone may "copy and modify … for their own use". The user takes this as permission for this non-commercial project
+(D-01). Claude checked the ListenBrainz docs, the dumps directory and its `labs/` folder on 2026-12-05 and found no formal licence for the
+similar-artists data. So the facts carry a licence id of their own, `listenbrainz-open-data`, that points to that statement and shows
+"ListenBrainz" as the attribution. Before any commercial launch this must be re-reviewed, preferably with written confirmation from
+MetaBrainz.
+

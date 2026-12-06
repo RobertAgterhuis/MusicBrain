@@ -1,0 +1,57 @@
+{
+  "id": "rainbow-to-peter-gabriel",
+  "version": 1,
+  "kind": "grounding",
+  "description": "Rainbow → Peter Gabriel",
+  "bundle": {
+    "route": [
+      "Rainbow",
+      "Deep Purple",
+      "Daniel Balavoine",
+      "Peter Gabriel"
+    ],
+    "hops": [
+      {
+        "hopIndex": 0,
+        "relationId": "dfc4d05a-77cc-55d2-8965-42eff60f2f60",
+        "type": "side_project",
+        "from": "Rainbow",
+        "to": "Deep Purple",
+        "role": null,
+        "period": "unknown",
+        "source": "derived by Sonstellation (side-project v1)",
+        "derived": true,
+        "confidence": 1
+      },
+      {
+        "hopIndex": 1,
+        "relationId": "b23738d7-ceee-5d1c-9acf-041357d5bc65",
+        "type": "influenced_by",
+        "from": "Deep Purple",
+        "to": "Daniel Balavoine",
+        "role": null,
+        "period": "unknown",
+        "source": "Wikidata",
+        "derived": false,
+        "confidence": 0.7
+      },
+      {
+        "hopIndex": 2,
+        "relationId": "96052c67-7045-5ed8-9027-9538a2bdd770",
+        "type": "influenced_by",
+        "from": "Daniel Balavoine",
+        "to": "Peter Gabriel",
+        "role": null,
+        "period": "unknown",
+        "source": "Wikidata",
+        "derived": false,
+        "confidence": 0.7
+      }
+    ]
+  },
+  "gates": {
+    "minEvidenceCoverage": 1,
+    "maxDroppedSegments": 0
+  },
+  "forbidden": null
+}

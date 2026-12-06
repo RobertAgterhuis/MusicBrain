@@ -1,9 +1,26 @@
 {
   "stryker-config": {
     "project": "Sonstellation.Domain.csproj",
-    "test-projects": [ "../../tests/Sonstellation.Domain.Tests/Sonstellation.Domain.Tests.csproj" ],
-    "mutate": [ "**/Licensing/**/*.cs", "**/Personal/**/*.cs" ],
-    "reporters": [ "progress", "cleartext", "html", "json" ],
-    "thresholds": { "high": 100, "low": 95, "break": 95 }
+    "test-projects": [
+      "../../tests/Sonstellation.Domain.Tests/Sonstellation.Domain.Tests.csproj"
+    ],
+    "mutate": [
+      "**/Licensing/**/*.cs",
+      "**/Personal/**/*.cs",
+      "**/Common/Secret.cs",
+      "**/Narration/NarrationModel.cs",
+      "**/Narration/ModelCallPolicy.cs"
+    ],
+    "reporters": [
+      "progress",
+      "cleartext",
+      "html",
+      "json"
+    ],
+    "thresholds": {
+      "high": 100,
+      "low": 95,
+      "break": 95
+    }
   }
 }
