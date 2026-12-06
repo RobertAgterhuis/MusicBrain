@@ -37,6 +37,7 @@
     color: #10121f;
   }
 
+  .help-root .help-no-print,
   .help-no-print,
   a[href="#main"] {
     display: none !important;
