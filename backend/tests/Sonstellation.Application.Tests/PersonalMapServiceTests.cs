@@ -177,6 +177,39 @@ public sealed class PersonalMapServiceTests
     }
 
     [Fact]
+    public async Task An_export_is_the_owners_map_as_a_vault_and_someone_elses_map_is_not_found()
+    {
+        var options = new VaultOptions(new Uri("https://sonstellation.example/"), "nl", false, false);
+        _store.Map = Map(owner: new UserId(Outside), artists: [A, B]);
+        Assert.Null(await Service().ExportObsidianAsync(_store.Map.Id, options, default));
+
+        _store.Map = Map(artists: [A, B]) with { Name = "Desert trip" };
+        _notes.ArtistNotes[A] = "loud";
+        _marks.Links.Add(new PersonalLinkRecord(Guid.NewGuid(), new UserId(MyId), A, B, "twins", Now, Now));
+        _marks.Marks[A] = new ArtistMarks(true, ["desert"]);
+        var export = (await Service().ExportObsidianAsync(_store.Map.Id, options, default))!;
+        Assert.Equal("sonstellation-desert-trip.zip", export.FileName);
+        Assert.Equal(export.Content, (await Service().ExportObsidianAsync(_store.Map.Id, options, default))!.Content);
+
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(export.Content));
+        Assert.Equal("sonstellation-desert-trip/index.md", zip.Entries[0].FullName);
+        Assert.Equal(3, zip.Entries.Count);
+        var note = zip.Entries.Select(e => new StreamReader(e.Open()).ReadToEnd()).Single(c => c.Contains($"mbid: \"{A}\"", StringComparison.Ordinal));
+        Assert.Contains("loud", note, StringComparison.Ordinal);
+        Assert.Contains("favourite: true", note, StringComparison.Ordinal);
+        Assert.Contains("tags: [\"desert\"]", note, StringComparison.Ordinal);
+        Assert.Contains("“twins”", note, StringComparison.Ordinal);
+        Assert.Contains($"https://sonstellation.example/nl/artist/{A}", note, StringComparison.Ordinal);
+        Assert.DoesNotContain("exported_at", note, StringComparison.Ordinal);
+
+        var stamped = (await Service().ExportObsidianAsync(_store.Map.Id, options with { IncludeExportedAt = true }, default))!;
+        using var stampedZip = new System.IO.Compression.ZipArchive(new MemoryStream(stamped.Content));
+        using var index = new StreamReader(stampedZip.Entries[0].Open());
+        Assert.Contains("exported_at: \"2026-12-06T12:00:00Z\"", index.ReadToEnd(), StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => Service().ExportObsidianAsync(_store.Map.Id, null!, default));
+    }
+
+    [Fact]
     public async Task Keeping_a_trail_turns_its_artists_into_a_map_and_an_unknown_trail_is_not_found()
     {
         Assert.IsType<MapChange.NotFound>(await Service().KeepTrailAsync(Guid.NewGuid(), "Trip", null, default));

@@ -97,11 +97,12 @@ test("Phase 2 demo: a narrated route from Bo Diddley to QOTSA, then Deep Purple 
   // The slider only writes the URL once the page is hydrated; the account menu leaving "loading" is the first client-side sign of that.
   await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   await slider.fill("1984");
-  await expect(page).toHaveURL(/[?&]at=1984/);
+  // The App Router writes the URL when the new server render commits; under a full parallel suite on the full dump that can exceed 5 s.
+  await expect(page).toHaveURL(/[?&]at=1984/, { timeout: 15_000 });
   await expect(members.getByRole("link", { name: "Ian Gillan", exact: true }).first()).toBeVisible();
   await expect(members.getByRole("link", { name: "Rod Evans", exact: true })).toHaveCount(0);
   await slider.fill("2002");
-  await expect(page).toHaveURL(/[?&]at=2002/);
+  await expect(page).toHaveURL(/[?&]at=2002/, { timeout: 15_000 });
   await expect(members.getByRole("link", { name: "Steve Morse", exact: true }).first()).toBeVisible();
   await expect(members.getByRole("link", { name: "Ritchie Blackmore", exact: true })).toHaveCount(0);
   const bandUrl = page.url();

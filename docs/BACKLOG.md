@@ -96,3 +96,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Personal links to release groups and relations; links and tags on a map's own items | Slice 3.4 | Claude kept Phase 3 personal links, tags and favourites to artists (maps hold artists only) |
 | Dim, rather than keep, artists outside the map filter in the map sky | Slice 3.4 | The filter narrows the list; the sky keeps every artist so the fixed layout stays the same |
 | Refuse state-changing BFF requests without `Sec-Fetch-Site` | Slice 3.4 security review (Low, pre-existing) | `isSameSiteRequest` accepts a missing header; the session cookie's `SameSite=Lax` is the real CSRF defence — keep it |
+| Obsidian vault in the visitor's language (headings and fact labels) | Slice 3.5 | Claude kept the vault English; only the links back follow the UI language |
+| Export release groups and relation notes into the vault | Slice 3.5 | The vault holds artist notes only (maps hold artists); notes on release groups and relations stay in Sonstellation |
+| One public-URL setting shared by the API (`Site__PublicUrl`) and the web tier (`AUTH_URL`) | Slice 3.5 | Two settings with the same value today; unify at the hosting decision (D-20) |

@@ -92,6 +92,7 @@ services:
       ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
       # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
       Narration__ClientBucketKey: ${Narration__ClientBucketKey:-}
+      Site__PublicUrl: ${Site__PublicUrl:-http://localhost:3000}
       Ai__OpenAiCompatibleAllowedHosts: ${Ai__OpenAiCompatibleAllowedHosts:-}
     ports:
       - "127.0.0.1:8080:8080"

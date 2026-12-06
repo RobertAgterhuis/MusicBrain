@@ -34,6 +34,12 @@ public abstract record MapChange
 /// FR-091 / D-41: trails saved per signed-in session, maps (from a trail or by hand) and read-only share links. Every use case first resolves
 /// the caller's account and checks owner-access-v1 on what it reads; row-level security enforces the same in the database.
 /// </summary>
+/// <summary>FR-096: what an export needs besides the map: the public site for links back, the language of those links, and the licence mode.</summary>
+public sealed record VaultOptions(Uri SiteUrl, string Locale, bool IncludeExportedAt, bool CommercialMode);
+
+/// <summary>FR-096: the ZIP and the file name to offer.</summary>
+public sealed record VaultExport(string FileName, byte[] Content);
+
 public sealed class PersonalMapService(
     PersonalAccountService accounts, IPersonalMapStore store, IPathGraph graph, IGraphReadModel catalog, TimeProvider time, IIdGenerator ids,
     ISecretGenerator secrets, IPersonalNoteStore notes, IPersonalMarkStore marks)
@@ -155,6 +161,31 @@ public sealed class PersonalMapService(
     }
 
     /// <summary>D-41: a shared map for anyone with the link (no account). A malformed token never reaches the store.</summary>
+    /// <summary>
+    /// FR-096: one of the caller's maps as an Obsidian vault ZIP (rule obsidian-export-v1), or null when the map is not theirs. Without
+    /// <see cref="VaultOptions.IncludeExportedAt"/> the same map and data give the same bytes.
+    /// </summary>
+    public async Task<VaultExport?> ExportObsidianAsync(Guid id, VaultOptions options, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var view = await GetMapAsync(id, cancellationToken).ConfigureAwait(false);
+        if (view is null) return null;
+        var input = new VaultInput(
+            view.Map.Name,
+            view.Map.Description,
+            [.. view.Artists.Select(a => new VaultArtist(a.Id.Value, a.Name, a.Kind, a.LifeSpan, a.PrimaryGenreFamily, view.Notes.GetValueOrDefault(a.Id.Value),
+                view.Marks.TryGetValue(a.Id.Value, out var m) && m.Favourite, view.Marks.TryGetValue(a.Id.Value, out var t) ? t.Tags : []))],
+            [.. view.Relations.Select(r => new VaultRelation(r.Id.Value, r.Type, r.Role, r.From.Id, r.To.Id, r.Period, r.Source, r.License))],
+            [.. view.PersonalLinks.Select(l => new VaultLink(l.Low, l.High, l.Label))],
+            options.SiteUrl,
+            options.Locale,
+            view.DataVersion.Value,
+            options.IncludeExportedAt ? time.GetUtcNow() : null,
+            options.CommercialMode);
+        var folder = $"sonstellation-{ObsidianVault.Slug(view.Map.Name)}";
+        return new VaultExport($"{folder}.zip", VaultArchive.Zip(folder, ObsidianVault.Build(input)));
+    }
+
     public async Task<MapView?> GetSharedMapAsync(string? token, CancellationToken cancellationToken)
     {
         if (!ShareToken.IsWellFormed(token)) return null;

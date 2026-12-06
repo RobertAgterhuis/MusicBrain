@@ -489,7 +489,16 @@
     "filterFavourites": "Alleen favorieten",
     "filterTag": "Tag #{tag}",
     "filtered": "{shown} van {total} artiesten getoond",
-    "tagsOn": "Je tags bij {name}"
+    "tagsOn": "Je tags bij {name}",
+    "vaultTitle": "Obsidian-vault",
+    "vaultHint": "Download deze kaart als een map met Markdown-notities voor Obsidian: één notitie per artiest met je notities, de feiten en relaties met bron als links, en je eigen links. Pak hem uit en open de map als vault.",
+    "vaultReproducible": "Laat het exporttijdstip weg (dezelfde kaart geeft hetzelfde bestand)",
+    "vaultDownload": "Vault downloaden (.zip)",
+    "vaultError": {
+      "signedOut": "Je sessie is verlopen. Log opnieuw in om te exporteren.",
+      "notFound": "Deze kaart bestaat niet meer.",
+      "failed": "De export is mislukt. Probeer het opnieuw."
+    }
   },
   "notes": {
     "summaryAdd": "Voeg je notitie over {label} toe",

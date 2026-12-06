@@ -2450,7 +2450,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Export a map as an Obsidian vault ZIP (FR-096): deterministic file names and content.",
+        "summary": "Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.",
         "operationId": "exportObsidian",
         "parameters": [
           {
@@ -2461,11 +2461,35 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exportedAt",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Unauthorized",
@@ -2476,6 +2500,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found"
           },
           "429": {
             "description": "Too Many Requests",

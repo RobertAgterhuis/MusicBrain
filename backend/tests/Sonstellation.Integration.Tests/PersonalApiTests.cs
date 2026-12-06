@@ -261,6 +261,42 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    [Fact]
+    public async Task A_map_exports_as_a_byte_identical_obsidian_vault_and_only_for_its_owner_fr096()
+    {
+        var owner = TestTokens.User("vault-" + Guid.NewGuid());
+        using var created = await Send(owner, "POST", "/api/v1/me/maps", new { name = "Seattle roots", artists = new[] { KingsX, Melvins } });
+        var mapId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(owner, "PUT", $"/api/v1/me/notes/artist/{KingsX}", new { body = "Gretchen *goes* to Nebraska." })).StatusCode);
+
+        using var first = await Send(owner, "POST", $"/api/v1/me/maps/{mapId}/export/obsidian?exportedAt=false&locale=nl");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal("application/zip", first.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("sonstellation-seattle-roots.zip", first.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        Assert.Contains("no-store", first.Headers.CacheControl?.ToString() ?? "", StringComparison.Ordinal);
+        var bytes = await first.Content.ReadAsByteArrayAsync();
+        using var again = await Send(owner, "POST", $"/api/v1/me/maps/{mapId}/export/obsidian?exportedAt=false&locale=nl");
+        Assert.Equal(bytes, await again.Content.ReadAsByteArrayAsync());
+
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+        Assert.Equal(3, zip.Entries.Count);
+        Assert.Equal("sonstellation-seattle-roots/index.md", zip.Entries[0].FullName);
+        var texts = zip.Entries.Select(e => new StreamReader(e.Open()).ReadToEnd()).ToList();
+        var kingsX = texts.Single(t => t.Contains($"mbid: \"{KingsX}\"", StringComparison.Ordinal));
+        Assert.Contains("Gretchen *goes* to Nebraska.", kingsX, StringComparison.Ordinal);
+        Assert.Contains($"/nl/artist/{KingsX}", kingsX, StringComparison.Ordinal);
+        Assert.DoesNotContain("exported_at", string.Concat(texts), StringComparison.Ordinal);
+
+        using var stamped = await Send(owner, "POST", $"/api/v1/me/maps/{mapId}/export/obsidian");
+        using var stampedZip = new System.IO.Compression.ZipArchive(new MemoryStream(await stamped.Content.ReadAsByteArrayAsync()));
+        Assert.Contains("exported_at:", new StreamReader(stampedZip.Entries[0].Open()).ReadToEnd(), StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(owner, "POST", $"/api/v1/me/maps/{mapId}/export/obsidian?locale=de")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Send(TestTokens.User("thief-" + Guid.NewGuid()), "POST", $"/api/v1/me/maps/{mapId}/export/obsidian")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(null, "POST", $"/api/v1/me/maps/{mapId}/export/obsidian")).StatusCode);
+    }
+
     [Theory]
     [InlineData("not-a-token")]
     [InlineData("AAAAAAAAAAAAAAAAAAAAAA")]

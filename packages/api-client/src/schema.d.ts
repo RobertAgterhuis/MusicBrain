@@ -410,7 +410,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Export a map as an Obsidian vault ZIP (FR-096): deterministic file names and content. */
+        /** Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map. */
         post: operations["exportObsidian"];
         delete?: never;
         options?: never;
@@ -2967,7 +2967,10 @@ export interface operations {
     };
     exportObsidian: {
         parameters: {
-            query?: never;
+            query?: {
+                locale?: string;
+                exportedAt?: boolean;
+            };
             header?: never;
             path: {
                 mapId: string;
@@ -2983,6 +2986,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -2991,6 +3003,13 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Too Many Requests */
             429: {

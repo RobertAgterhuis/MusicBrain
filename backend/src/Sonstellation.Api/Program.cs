@@ -93,6 +93,12 @@ builder.Services.AddSonstellationCatalogReads(builder.Configuration.GetConnectio
         : throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).")));
 
 builder.Services.AddSingleton(new LicensingSettings(builder.Configuration.GetValue("Licensing:CommercialMode", false)));
+// FR-096: exported notes link back to the web tier. Development falls back to the local Next.js port; elsewhere it must be set, or exported
+// notes would point at localhost (security review of slice 3.5).
+var sitePublicUrl = builder.Configuration["Site:PublicUrl"]
+    ?? (builder.Environment.IsDevelopment() || isOpenApiGeneration ? "http://localhost:3000"
+        : throw new InvalidOperationException("Set Site__PublicUrl to the public address of the web tier (FR-096)."));
+builder.Services.AddSingleton(new SiteSettings(new Uri(sitePublicUrl, UriKind.Absolute)));
 
 // Brief §7: time, randomness and ids are injected.
 builder.Services.AddSingleton(TimeProvider.System);

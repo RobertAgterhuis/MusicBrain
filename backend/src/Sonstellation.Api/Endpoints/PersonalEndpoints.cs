@@ -62,7 +62,7 @@ internal static class PersonalEndpoints
             .WithSummary("Replace your favourite flag and tags on an artist (FR-094, tag-v1); tags left without artists are removed.");
         me.MapGet("/tags", ListTags).WithName("listTags").WithSummary("Your tags with the number of artists carrying each (FR-094).");
         me.MapPost("/maps/{mapId:guid}/export/obsidian", ExportObsidian).WithName("exportObsidian")
-            .WithSummary("Export a map as an Obsidian vault ZIP (FR-096): deterministic file names and content.")
+            .WithSummary("Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
         me.MapPost("/export", ExportMyData).WithName("exportMyData").WithSummary("Export all your personal data (NFR-06).")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
@@ -282,10 +282,17 @@ internal static class PersonalEndpoints
     private static ValidationProblem Invalid(IReadOnlyList<(string Field, string Message)> errors) => TypedResults.ValidationProblem(
         errors.GroupBy(e => e.Field).ToDictionary(g => g.Key, g => g.Select(e => e.Message).ToArray()));
 
-    private static ProblemHttpResult ExportObsidian(Guid mapId)
+    private static async Task<Results<FileContentHttpResult, ValidationProblem, NotFound>> ExportObsidian(
+        PersonalMapService maps, SiteSettings site, LicensingSettings licensing, HttpContext context, Guid mapId, string? locale,
+        bool? exportedAt, CancellationToken ct)
     {
-        _ = mapId;
-        return PhaseZero.NotYet("FR-096", "Phase 3");
+        var language = locale ?? "en";
+        if (language is not ("en" or "nl")) return PhaseZero.Invalid("locale", "Use en or nl.");
+        var export = await maps.ExportObsidianAsync(mapId, new VaultOptions(site.PublicUrl, language, exportedAt ?? true, licensing.CommercialMode), ct)
+            .ConfigureAwait(false);
+        if (export is null) return TypedResults.NotFound();
+        context.Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.File(export.Content, "application/zip", export.FileName);
     }
 
     private static ProblemHttpResult ExportMyData() => PhaseZero.NotYet("NFR-06 export", "Phase 3");
@@ -298,3 +305,6 @@ public static class SharedRateLimit
 {
     public const string Policy = "shared";
 }
+
+/// <summary>FR-096: the public address of the web tier, for links back from exported notes (Site__PublicUrl).</summary>
+public sealed record SiteSettings(Uri PublicUrl);

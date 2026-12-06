@@ -7,16 +7,18 @@ import { notFound } from "next/navigation";
 import { MapContents } from "@/components/maps/MapContents";
 import { DeleteMap, RemoveArtist, RenameForm, ShareControls } from "@/components/maps/MapForms";
 import { MapSky } from "@/components/maps/MapSky";
+import { VaultExport } from "@/components/maps/VaultExport";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { authEnv } from "@/lib/auth/session";
 import { MAP_ID, meApi, pageToken, type MapDetail } from "@/lib/me-server";
 import { markFilter, type MarkFilter } from "@/lib/marks";
+import { exportOutcome } from "@/lib/vault";
 import { toMapSkyGraph } from "@/sky/map-layout";
 
 type Params = Promise<{ locale: string; id: string }>;
-type Search = Promise<{ only?: string | string[]; tag?: string | string[] }>;
+type Search = Promise<{ only?: string | string[]; tag?: string | string[]; export?: string | string[] }>;
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -131,6 +133,14 @@ export default async function MapPage({ params, searchParams }: { params: Params
               </h2>
               <div className="mt-3">
                 <ShareControls mapId={id} locale={locale} shareUrl={shareUrl} />
+              </div>
+            </section>
+            <section aria-labelledby="map-vault" className="rounded-card glass p-4">
+              <h2 id="map-vault" className="font-display text-h3 text-text-primary">
+                {t("vaultTitle")}
+              </h2>
+              <div className="mt-3">
+                <VaultExport mapId={id} locale={locale} outcome={exportOutcome(one(search.export))} />
               </div>
             </section>
           </div>

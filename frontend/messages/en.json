@@ -489,7 +489,16 @@
     "filterFavourites": "Favourites only",
     "filterTag": "Tag #{tag}",
     "filtered": "{shown} of {total} artists shown",
-    "tagsOn": "Your tags on {name}"
+    "tagsOn": "Your tags on {name}",
+    "vaultTitle": "Obsidian vault",
+    "vaultHint": "Download this map as a folder of Markdown notes for Obsidian: one note per artist with your notes, the sourced facts and relations as links, and your own links. Unzip it and open the folder as a vault.",
+    "vaultReproducible": "Leave out the export time (the same map gives the same file)",
+    "vaultDownload": "Download vault (.zip)",
+    "vaultError": {
+      "signedOut": "Your session ended. Sign in again to export.",
+      "notFound": "This map is gone.",
+      "failed": "The export did not work. Try again."
+    }
   },
   "notes": {
     "summaryAdd": "Add your note on {label}",

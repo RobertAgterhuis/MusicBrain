@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.4 done; 3.5 Obsidian export next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.5 done; 3.6 GDPR export and delete next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -406,3 +406,22 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 427, Application 225, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 % (one
       equivalent mutant ignored with its reason); Vitest 237; Playwright + axe full suite 61 passed (five runs after the fixes); no pending
       model changes; local DB migrated.
+35. 2026-12-06 — **Slice 3.5 Obsidian export (FR-096, NFR-02).**
+    - Domain `ObsidianVault` = rule `obsidian-export-v1`: index note + one note per artist `{slug}--{short-mbid}.md` (NFKD/ASCII slug ≤ 60;
+      on a stem collision both get the full MBID), YAML frontmatter (always double-quoted; `exported_at` omittable), the owner's note between
+      `<!-- sonstellation:note -->` markers, facts and relations with attribution through `LicensePolicy` (channel ObsidianExport: no Last.fm;
+      no genres in commercial mode), relations as `[[wikilinks]]` grouped by type, personal links apart. Golden files + `SONSTELLATION_UPDATE_GOLDEN=1`.
+    - Application `VaultArchive` (deterministic ZIP: order, fixed 1980 entry time, UTF-8 no BOM; Critical tier) and
+      `PersonalMapService.ExportObsidianAsync` (owner-access-v1 via the map view). API `POST /me/maps/{id}/export/obsidian?locale&exportedAt`
+      live (was 501; contract additive); `Site__PublicUrl` (required outside Development; compose + `.env.example`).
+    - Web: "Obsidian vault" section on the map page — plain form post to the BFF (auth and a 4 KB body cap first, slug-only file name,
+      303 back with a message on failure); en/nl. e2e `vault.spec.ts` unzips the download (small reader on `node:zlib`) and checks names,
+      frontmatter, note, every wikilink, byte-identical reproducible export and the Dutch links; artists Deep Purple + Ian Gillan so no other
+      personal spec touches the same note.
+    - Security review by a sub-agent: no High/Medium; Lows fixed (HTML/`%` in catalogue text neutralised, marker text in notes defused, BFF
+      reads the body only after auth and a size cap, `Site__PublicUrl` required outside Development).
+    - Phase 2 demo: the year-slider URL checks get 15 s — the App Router writes the URL when the server render commits, which under the
+      full parallel suite sometimes took longer than 5 s (not reproducible alone: 8/8).
+    - Verified: .NET Domain 464, Application 229, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 %
+      (one equivalent mutant ignored with its reason); oasdiff no breaking change; Vitest 240; Playwright + axe full suite 62 passed (three
+      runs); no pending model changes.
