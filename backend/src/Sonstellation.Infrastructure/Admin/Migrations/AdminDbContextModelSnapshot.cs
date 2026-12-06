@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205141212_AiUsageAndNarrationCache";
+    public override string LastMigrationId => "20261206121528_AccountDeletionQueue";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,6 +49,44 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_data_protection_key");
 
                 b.ToTable("data_protection_key", "admin");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Admin.AccountDeletionRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("issuer");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.Property<string>("UsageBucket")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("usage_bucket");
+
+                b.HasKey("Id")
+                    .HasName("pk_account_deletion");
+
+                b.HasIndex("Issuer", "Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ux_account_deletion_identity");
+
+                b.ToTable("account_deletion", "admin");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Admin.AdminSettingRow", b =>

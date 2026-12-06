@@ -1,0 +1,38 @@
+{
+  "id": "producers-for-the-smiths",
+  "version": 1,
+  "kind": "query",
+  "question": "Who produced records for The Smiths?",
+  "accept": [
+    {
+      "relation": {
+        "type": "credit",
+        "direction": "outgoing",
+        "role": "producer"
+      },
+      "target": {
+        "kind": "group",
+        "where": {
+          "field": "name",
+          "op": "eq",
+          "value": "The Smiths"
+        }
+      }
+    },
+    {
+      "relation": {
+        "type": "credit",
+        "direction": "outgoing",
+        "role": "producer"
+      },
+      "target": {
+        "kind": "any",
+        "where": {
+          "field": "name",
+          "op": "eq",
+          "value": "The Smiths"
+        }
+      }
+    }
+  ]
+}

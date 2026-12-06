@@ -65,7 +65,8 @@
             "model": { "type": "string" },
             "promptVersion": { "type": "string" },
             "dataVersion": { "type": "string" },
-            "cached": { "type": "boolean" }
+            "cached": { "type": "boolean" },
+            "personalDataIncluded": { "type": "boolean", "description": "FR-111: the narration used the listener's own notes or link labels with their consent; it is stored for them only." }
           }
         },
         {

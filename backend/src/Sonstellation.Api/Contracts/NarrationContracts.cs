@@ -5,7 +5,7 @@ namespace Sonstellation.Api.Contracts;
 // FR-052 / AI-07: the SSE events of GET /api/v1/narration/path, one JSON object per event (contracts/narration-schema.json, streamEvent).
 // "type" comes first and doubles as the SSE event name.
 
-public sealed record NarrationStartEvent(string NarrationId, string Model, string PromptVersion, string DataVersion, bool Cached)
+public sealed record NarrationStartEvent(string NarrationId, string Model, string PromptVersion, string DataVersion, bool Cached, bool PersonalDataIncluded)
 {
     [JsonPropertyOrder(-1)]
     public string Type => "start";

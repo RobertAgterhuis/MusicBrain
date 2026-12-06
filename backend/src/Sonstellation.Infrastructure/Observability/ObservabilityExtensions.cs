@@ -23,7 +23,13 @@ public static class ObservabilityExtensions
             .ConfigureResource(r => r.AddService(serviceName))
             .WithTracing(t =>
             {
-                t.AddSource(ActivitySourceName).AddAspNetCoreInstrumentation(o => o.RecordException = true).AddHttpClientInstrumentation();
+                t.AddSource(ActivitySourceName).AddAspNetCoreInstrumentation(o =>
+                {
+                    o.RecordException = true;
+                    // D-41: the share token in /api/v1/shared/maps/{token} must not be stored with the span.
+                    o.EnrichWithHttpRequest = (activity, request) =>
+                        activity.SetTag("url.path", TelemetryRedaction.RedactShareTokens(request.Path.Value));
+                }).AddHttpClientInstrumentation();
                 if (useOtlp) t.AddOtlpExporter();
             })
             .WithMetrics(m =>

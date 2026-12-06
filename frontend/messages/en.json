@@ -13,7 +13,8 @@
     "eyebrow": "Every artist is a star · every connection a story",
     "lead": "Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.",
     "factsFrom": "Facts from",
-    "aiNote": "AI explains, never invents."
+    "aiNote": "AI explains, never invents.",
+    "askLink": "Or ask a question in plain language"
   },
   "search": {
     "label": "Search an artist or band",
@@ -152,7 +153,8 @@
     "focusCluster": "{label}",
     "listView": "List view",
     "breadcrumbs": "Your trail",
-    "current": "current artist"
+    "current": "current artist",
+    "personalLink": "Your link"
   },
   "edge": {
     "title": "{type}",
@@ -255,7 +257,8 @@
         "validation_failed": "The AI answer could not be tied to the route's sources, so it is not shown.",
         "path_not_found": "There is no route to tell.",
         "network": "The story stopped before it was finished."
-      }
+      },
+      "personal": "Includes your own notes — kept for you only"
     }
   },
   "admin": {
@@ -315,7 +318,9 @@
         "inputRow": "Input price, row {row}",
         "outputRow": "Output price, row {row}",
         "error": "Each row needs a model name (letters, digits and . _ : / -) and two prices from 0 to 1,000 with at most four decimals; at most 20 models, each once."
-      }
+      },
+      "dpaLabel": "A data processing agreement with this provider is confirmed",
+      "dpaHint": "Required before any listener's notes or link labels may be sent (FR-111). Changing the provider or its base URL clears it."
     },
     "credentials": {
       "title": "Keys for external services",
@@ -351,9 +356,23 @@
       "actions": {
         "setting_changed": "Setting changed",
         "credential_set": "Key set",
-        "credential_cleared": "Key removed"
+        "credential_cleared": "Key removed",
+        "account_deletion_handled": "Sign-in account removed"
       },
       "hidden": "value not shown"
+    },
+    "deletions": {
+      "title": "Deleted accounts to remove in Keycloak",
+      "intro": "These people deleted their account: their data in Sonstellation is gone. Remove the user with this id in Keycloak (Users → search by id), then confirm here. The change log does not name them.",
+      "none": "Nothing to do.",
+      "entry": "Deleted {when}",
+      "resolve": "Removed in Keycloak",
+      "status": {
+        "done": "Done.",
+        "gone": "Already handled.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      }
     }
   },
   "time": {
@@ -407,5 +426,395 @@
     "retry": "Try again",
     "back": "Back to {name}",
     "missing": "This surprise link is not complete: it needs an artist to start from."
+  },
+  "account": {
+    "signIn": "Sign in",
+    "signedIn": "Signed in",
+    "signedInAs": "Signed in as {name}",
+    "admin": "Admin",
+    "signOut": "Sign out",
+    "myMaps": "My maps",
+    "myData": "Your data",
+    "metaTitle": "Your data and account · Sonstellation",
+    "title": "Your data and account",
+    "signInFirst": "Sign in to see and download your data, or to delete your account.",
+    "since": "Your account exists since {date}.",
+    "keepsNoName": "Sonstellation keeps no name or e-mail address: only the sign-in service's identifier.",
+    "exportTitle": "Download your data",
+    "exportHint": "A ZIP with every row Sonstellation keeps for you (maps, trails, notes and their history, links, tags, favourites), your notes as Markdown and your AI usage.",
+    "exportButton": "Download my data (.zip)",
+    "deleteTitle": "Delete your account",
+    "deleteHint": "Removes your maps, trails, notes, links, tags and favourites at once and signs you out; shared links stop working. Your AI usage stays only as anonymous costs. An administrator then removes your sign-in.",
+    "deleteOpen": "Delete my account…",
+    "deleteConfirm": "I understand that my maps, notes and everything else I keep here are deleted for good.",
+    "deleteButton": "Yes, delete my account",
+    "outcome": {
+      "signedOut": "Your session ended. Sign in again and retry.",
+      "failed": "That did not work. Try again.",
+      "unconfirmed": "Tick the box to confirm first."
+    },
+    "goodbyeTitle": "Your account is deleted",
+    "goodbyeText": "Everything you kept in Sonstellation is gone and you are signed out. An administrator removes your sign-in shortly; if you sign in again before that, you start an empty account that is deleted with it.",
+    "goodbyeHome": "Back to the start",
+    "aiLink": "AI and your notes"
+  },
+  "maps": {
+    "metaTitle": "My maps — Sonstellation",
+    "mapMetaTitle": "Map — Sonstellation",
+    "sharedMetaTitle": "A shared map — Sonstellation",
+    "eyebrow": "Your second brain",
+    "title": "My maps",
+    "signInFirst": "Your maps and trails are kept for your account.",
+    "signIn": "Sign in",
+    "unavailable": "Your maps are unavailable right now. Try again in a moment.",
+    "mapsTitle": "Maps",
+    "noMaps": "No maps yet. Keep a trail below, or use “Add to map” on an artist page.",
+    "mapMeta": "{count, plural, one {# artist} other {# artists}} · changed {updated}",
+    "shared": "shared by link",
+    "private": "private",
+    "trailsTitle": "Recent trails",
+    "trailsHint": "Every artist page you open while signed in becomes a step. A pause of 30 minutes starts a new trail. Trails you do not keep are deleted after 90 days.",
+    "noTrails": "No trails yet. Open an artist page while signed in.",
+    "trailMeta": "{steps, plural, one {# step} other {# steps}} · started {started}",
+    "keptAs": "Kept as a map — open it",
+    "trailDefaultName": "Trail of {date}",
+    "mapName": "Map name",
+    "keep": "Keep as map",
+    "artistsTitle": "{count, plural, one {# artist} other {# artists}}",
+    "noArtists": "This map has no artists yet.",
+    "relationsTitle": "{count, plural, =0 {No relations} one {# relation among them} other {# relations among them}}",
+    "noRelations": "None of these artists are directly related in the sources.",
+    "relationsIncomplete": "Some relations are left out: these artists have too many connections to read them all.",
+    "remove": "Remove",
+    "removeArtist": "Remove {name} from this map",
+    "skyLabel": "The map {name} as a constellation",
+    "editTitle": "Name and description",
+    "name": "Name",
+    "description": "Description",
+    "save": "Save",
+    "delete": "Delete this map",
+    "deleteHint": "The map and its share link are gone for good.",
+    "deleteConfirm": "Yes, delete the map",
+    "shareTitle": "Share",
+    "privateHint": "Only you can see this map.",
+    "share": "Create a read-only link",
+    "shareLink": "Read-only link",
+    "shareHint": "Anyone with this link can see the map and your notes on its artists, without an account. They cannot change it or see who you are.",
+    "revoke": "Revoke the link",
+    "sharedEyebrow": "A shared map · read-only",
+    "addToMap": "Add to map",
+    "loading": "Loading your maps…",
+    "chooseMap": "Map",
+    "mapOption": "{name} ({count})",
+    "newMap": "A new map…",
+    "newMapName": "Name of the new map",
+    "defaultName": "Around {name}",
+    "add": "Add",
+    "added": "Added to {name} — open the map",
+    "notAdded": "Not added. Try again.",
+    "status": {
+      "saved": "Saved.",
+      "invalid": "Check the fields: a name of 1 to 100 characters is required, without control or text-direction characters.",
+      "conflict": "The map changed meanwhile. Reload the page and try again.",
+      "signedOut": "Your session ended. Sign in again.",
+      "notFound": "This map no longer exists.",
+      "error": "Something went wrong. Try again."
+    },
+    "noteOn": "Note on {name}",
+    "yourLinks": "Your links",
+    "sharedLinks": "The owner's own links",
+    "linkBetween": "{a} — {b}",
+    "favouriteMark": "Favourite",
+    "filterLabel": "Show",
+    "filterAll": "All artists",
+    "filterFavourites": "Favourites only",
+    "filterTag": "Tag #{tag}",
+    "filtered": "{shown} of {total} artists shown",
+    "tagsOn": "Your tags on {name}",
+    "vaultTitle": "Obsidian vault",
+    "vaultHint": "Download this map as a folder of Markdown notes for Obsidian: one note per artist with your notes, the sourced facts and relations as links, and your own links. Unzip it and open the folder as a vault.",
+    "vaultReproducible": "Leave out the export time (the same map gives the same file)",
+    "vaultDownload": "Download vault (.zip)",
+    "vaultError": {
+      "signedOut": "Your session ended. Sign in again to export.",
+      "notFound": "This map is gone.",
+      "failed": "The export did not work. Try again."
+    },
+    "playlistTitle": "Listen along",
+    "playlist": {
+      "intro": "Your map as a listening list, one per service, in map order. Each link opens the artist on that service in a new tab; nothing plays here and services are never mixed into one queue. Links come from MusicBrainz, edited by its community.",
+      "onProvider": "{provider} ({count, plural, one {# artist} other {# artists}})",
+      "open": "{artist} on {provider} (opens in a new tab)",
+      "missing": "{count, plural, one {# artist on this map has} other {# artists on this map have}} no {provider} page in MusicBrainz.",
+      "unavailable": "The listening list is not available right now."
+    },
+    "vaultImportTitle": "Bring notes back from Obsidian",
+    "vaultImport": {
+      "hint": "Upload a vault you exported from Sonstellation. Only your notes come back, matched by the artist id in each file: a note you changed in Obsidian is saved here, unless it also changed here since the export — then you choose. Facts, relations, file names and new files are left alone.",
+      "fileLabel": "Vault (ZIP)",
+      "submit": "Import notes",
+      "busy": "Importing…",
+      "summary": "{applied, plural, one {# note updated} other {# notes updated}} · {conflicts, plural, one {# conflict} other {# conflicts}} · {unchanged} unchanged · {skipped, plural, one {# file skipped} other {# files skipped}}",
+      "appliedTitle": "Updated from the vault",
+      "outcome": {
+        "applied": "note saved",
+        "deleted": "note removed (emptied in the vault)"
+      },
+      "conflictTitle": "Changed in both places",
+      "conflictHint": "These notes changed in Obsidian and here since the export. Keep one version; nothing has been overwritten.",
+      "vaultVersion": "In the vault",
+      "currentVersion": "In Sonstellation now",
+      "empty": "(empty)",
+      "keepVault": "Keep the vault’s version",
+      "keepCurrent": "Keep Sonstellation’s version",
+      "choice": {
+        "vault": "The vault’s version is saved.",
+        "kept": "Sonstellation’s version stays.",
+        "stale": "The note changed again meanwhile; nothing was saved. Import the vault again to compare.",
+        "failed": "Saving did not work. Try again later."
+      },
+      "skippedTitle": "Files not imported",
+      "reason": {
+        "notANote": "not an artist note",
+        "noArtistId": "no artist id in the frontmatter",
+        "badNoteVersion": "unreadable note_version",
+        "badNoteId": "unreadable note_id",
+        "noNoteMarkers": "the note markers are missing or changed",
+        "unsafePath": "unsafe file path",
+        "tooLarge": "file too large",
+        "notText": "not text",
+        "duplicateArtist": "a second file for the same artist",
+        "unknownArtist": "artist not in the catalogue",
+        "tooMany": "too many notes in one upload",
+        "other": "not saved: {detail}"
+      },
+      "error": {
+        "notAZip": "That file is not a ZIP. Upload the vault as exported.",
+        "tooLarge": "That vault is too large (at most 8 MB).",
+        "tooManyFiles": "That ZIP has too many files (at most 1,000).",
+        "busy": "Imports are busy or you imported several times in a minute. Try again shortly.",
+        "signedOut": "Sign in again to import.",
+        "failed": "The import is not available right now."
+      }
+    }
+  },
+  "notes": {
+    "summaryAdd": "Add your note on {label}",
+    "summaryEdit": "Your note on {label}",
+    "loading": "Loading your note…",
+    "unavailable": "Your note is unavailable right now. Try again in a moment.",
+    "mode": "Note view",
+    "write": "Write",
+    "preview": "Preview",
+    "textLabel": "Note on {label} (Markdown)",
+    "hint": "Markdown: *italic*, **bold**, lists, > quotes, [links](https://…). No images or HTML. Only you see it, unless you share a map with this artist.",
+    "empty": "Nothing to preview yet.",
+    "save": "Save note",
+    "delete": "Delete note",
+    "deleteConfirm": "Yes, delete the note and its history",
+    "savedAt": "Saved {when}",
+    "history": "{count, plural, one {# version} other {# versions}}",
+    "version": "Version {version} · {when}",
+    "status": {
+      "saved": "Note saved.",
+      "deleted": "Note deleted.",
+      "conflict": "The note changed elsewhere. Copy your text, reload the page and apply it again.",
+      "invalid": "The note needs text, at most 10,000 characters, without control or text-direction characters.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "marks": {
+    "title": "Yours",
+    "favourite": "Favourite",
+    "tagsOf": "Your tags on {name}",
+    "removeTag": "Remove tag {tag}",
+    "noTags": "No tags yet.",
+    "addTag": "Add a tag",
+    "add": "Add",
+    "status": {
+      "saved": "Saved.",
+      "invalid": "A tag has 1–40 letters, digits, spaces, hyphens, underscores or slashes; at most 20 on an artist.",
+      "limit": "You have reached the maximum of 200 tags, 5,000 tagged artists or 1,000 favourites.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "personalLinks": {
+    "title": "Your links",
+    "hint": "Your own connections, drawn dotted in pink. They are not sources; only you see them, unless both artists are on a map you share.",
+    "none": "You have not linked {name} to anyone yet.",
+    "labelFor": "Label of your link with {other}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "rename": "Rename",
+    "renameFor": "Rename your link with {other}",
+    "delete": "Delete",
+    "deleteFor": "Delete your link with {other}",
+    "deleteConfirm": "Yes, delete",
+    "addTitle": "Link {name} to another artist",
+    "otherArtist": "Other artist",
+    "otherPlaceholder": "Search an artist…",
+    "label": "Your label",
+    "labelPlaceholder": "reminds me of…",
+    "add": "Add link",
+    "addWith": "Link with {other}",
+    "status": {
+      "added": "Link added.",
+      "renamed": "Link renamed.",
+      "deleted": "Link deleted.",
+      "duplicate": "You already linked these artists; rename that link instead.",
+      "invalid": "A link needs two different artists and a label of at most 60 characters, without control characters.",
+      "error": "Something went wrong. Try again."
+    }
+  },
+  "ask": {
+    "metaTitle": "Ask a question — Sonstellation",
+    "title": "Ask a question",
+    "lead": "Ask in plain language. AI turns your question into a query you can see and change; the answer comes from the catalogue, never from the AI.",
+    "formLabel": "Ask a question",
+    "label": "Your question",
+    "placeholder": "e.g. British post-punk bands",
+    "ask": "Ask",
+    "try": "Try:",
+    "exampleBands": "Krautrock bands from Germany",
+    "exampleDrummers": "Drummers who played in metal bands",
+    "exampleJazz": "Jazz musicians born before 1930",
+    "costNote": "Each question counts towards your daily AI questions. Running a changed query is free.",
+    "busy": "Working out your question…",
+    "outcome": {
+      "found": "Your question as a query",
+      "cannot_express": "This question cannot be asked of the catalogue yet: it covers artists, their countries, genres, years and relations — not albums, songs, charts or sales.",
+      "invalid": "The query could not be run",
+      "timed_out": "The catalogue took too long for this query. Make it narrower and run it again."
+    },
+    "error": {
+      "quota_exceeded": "You have used today's AI questions. A changed query still runs.",
+      "global_cap_reached": "This month's AI budget is used up. A changed query still runs.",
+      "provider_unavailable": "The AI is not available right now. Try again later.",
+      "rate_limited": "Too many requests. Wait a moment and try again.",
+      "failed": "Something went wrong. Try again.",
+      "busy": "Many questions are running right now. Try again in a moment."
+    },
+    "chipsLabel": "Conditions of the query",
+    "not": "not",
+    "remove": "Remove this condition",
+    "valueOf": "Value of {field}",
+    "runAgain": "Run the changed query",
+    "runAgainNote": "No AI involved: free.",
+    "noResults": "No artists match.",
+    "truncated": "Showing the first {count}; there are more. Narrow the query to see others.",
+    "interpretedBy": "Interpreted by AI ({model}).",
+    "editedQuery": "Your own query, no AI.",
+    "rules": "Rules: {rules}.",
+    "dataVersion": "Data {version}",
+    "orderBy": "Ordered by {fields}",
+    "order": {
+      "prominence": "how well known",
+      "name": "name",
+      "beginYear": "start year"
+    },
+    "direction": {
+      "asc": "ascending",
+      "desc": "descending"
+    },
+    "group": {
+      "all": "all of these:",
+      "any": "any of these:"
+    },
+    "field": {
+      "kind": "kind",
+      "name": "name",
+      "country": "country",
+      "genreFamily": "genre family",
+      "genre": "genre",
+      "beginYear": "start year",
+      "endYear": "end year",
+      "label": "label"
+    },
+    "op": {
+      "eq": "is",
+      "neq": "is not",
+      "in": "is one of",
+      "contains": "contains",
+      "gte": "from",
+      "lte": "up to",
+      "between": "between"
+    },
+    "target": {
+      "person": "person",
+      "group": "group",
+      "any": "artist"
+    },
+    "relation": {
+      "member_of": {
+        "outgoing": "member of a",
+        "incoming": "with as a member a"
+      },
+      "side_project": {
+        "outgoing": "side project of a",
+        "incoming": "with as a side project a"
+      },
+      "solo_project": {
+        "outgoing": "solo project of a",
+        "incoming": "with as a solo project a"
+      },
+      "collaboration": {
+        "outgoing": "collaborated with a",
+        "incoming": "collaborated with a"
+      },
+      "featured_on": {
+        "outgoing": "featured on work by a",
+        "incoming": "featuring a"
+      },
+      "credit": {
+        "outgoing": "credited on work by a",
+        "incoming": "with work credited to a"
+      },
+      "similar_to": {
+        "outgoing": "similar to a",
+        "incoming": "similar to a"
+      },
+      "influenced_by": {
+        "outgoing": "influenced by a",
+        "incoming": "an influence on a"
+      }
+    }
+  },
+  "consent": {
+    "metaTitle": "AI and your notes · Sonstellation",
+    "title": "AI and your notes",
+    "intro": "When you ask for the story of a route, Sonstellation can let the AI use what you wrote yourself. This is off unless you turn it on, per kind of content, and you can turn it off again at any moment.",
+    "signInFirst": "Sign in to choose whether the AI may use your notes and links.",
+    "signIn": "Sign in",
+    "unavailable": "Your choices are unavailable right now. Try again in a moment.",
+    "provider": "Your content would go to: {provider}.",
+    "providerName": {
+      "anthropic": "Anthropic (Claude), under its commercial API terms: no training on your content",
+      "openai-compatible": "the self-hosted or Azure model the administrator configured"
+    },
+    "inactive": "Not active yet: the administrator has not confirmed a data processing agreement with this provider. Until then nothing of yours is sent, whatever you choose here.",
+    "scope": {
+      "notes": {
+        "title": "Your notes",
+        "what": "The latest text of your notes on the artists of a route you ask to narrate (at most 2,000 characters per note)."
+      },
+      "personalLinks": {
+        "title": "Your personal links",
+        "what": "The labels you gave your own links between two artists of that route."
+      }
+    },
+    "how": "Only for routes you ask to narrate while signed in. Such a story is kept for you alone, never shared with other listeners, and deleted when you turn this off or delete your account. Your name, e-mail and account are never sent.",
+    "thirdParties": "You are responsible for what you write: please keep other people's personal details out of your notes.",
+    "on": "On since {date}",
+    "off": "Off",
+    "offSince": "Off since {date}",
+    "grant": "Allow",
+    "revoke": "Turn off",
+    "outcome": {
+      "granted": "Saved: allowed.",
+      "revoked": "Saved: turned off. Stories made with your content are deleted.",
+      "failed": "That did not work. Try again.",
+      "signedOut": "Your session ended. Sign in again and retry."
+    },
+    "back": "Your data and account"
   }
 }

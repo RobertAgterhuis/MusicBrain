@@ -1,0 +1,22 @@
+{
+  "id": "bands-named-wolf",
+  "version": 1,
+  "kind": "query",
+  "question": "Bands with \"wolf\" in their name",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "name",
+          "op": "contains",
+          "value": "wolf"
+        }
+      ]
+    }
+  ]
+}

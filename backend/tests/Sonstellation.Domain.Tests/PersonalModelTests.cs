@@ -28,7 +28,7 @@ public sealed class PersonalModelTests
         var owner = new UserId(Guid.Parse("0193c4b2-0000-7000-8000-000000000001"));
         var artist = new EntityRef(EntityKind.Artist, Guid.Parse("c8f5272e-8a94-4807-9099-70181e92fc46"));
         var step = new TrailStep(1, artist, "facts", null, Granted);
-        var user = new User(owner, "https://id.example/realms/sonstellation", "sub-1", "Robin", "en", new AiConsent(Granted, null));
+        var user = new User(owner, OidcIdentity.From("https://id.example/realms/sonstellation", "sub-1")!, Granted, new AiConsent(Granted, null));
 
         Assert.Equal(owner, user.Id);
         Assert.Equal(owner, new Trail(Guid.NewGuid(), owner, Granted, [step]).Owner);
@@ -36,5 +36,44 @@ public sealed class PersonalModelTests
         Assert.Equal(owner, new Note(Guid.NewGuid(), owner, artist, "notes", 1, Granted).Owner);
         Assert.Equal(owner, new PersonalLink(Guid.NewGuid(), owner, artist, artist, "same riff", null).Owner);
         Assert.Equal(owner, new Tag(Guid.NewGuid(), owner, "desert rock").Owner);
+    }
+
+    private static readonly UserId Owner = new(Guid.Parse("0193c4b2-0000-7000-8000-000000000001"));
+    private static readonly UserId Other = new(Guid.Parse("0193c4b2-0000-7000-8000-000000000002"));
+
+    public static TheoryData<bool, UserId?, bool> OwnerCases => new()
+    {
+        { true, Owner, true }, // signed in, the owner
+        { false, Owner, false }, // not signed in flips it (a stale id without a session never reaches a row)
+        { true, null, false }, // signed in but no user id resolved flips it
+        { true, Other, false }, // another user flips it
+    };
+
+    [Theory]
+    [MemberData(nameof(OwnerCases))]
+    public void Only_the_signed_in_owner_reaches_a_personal_record_mcdc(bool signedIn, UserId? caller, bool expected) =>
+        Assert.Equal(expected, OwnerAccess.Allows(signedIn, caller, Owner));
+
+    [Fact]
+    public void The_owner_rule_is_versioned() => Assert.Equal("owner-access-v1", OwnerAccess.Version);
+
+    [Theory]
+    [InlineData(null, "sub")]
+    [InlineData("", "sub")]
+    [InlineData(" ", "sub")]
+    [InlineData("https://id.example", null)]
+    [InlineData("https://id.example", "")]
+    [InlineData("https://id.example", "  ")]
+    public void An_identity_needs_both_issuer_and_subject(string? issuer, string? subject) => Assert.Null(OidcIdentity.From(issuer, subject));
+
+    [Fact]
+    public void An_identity_part_longer_than_the_column_is_refused()
+    {
+        var max = new string('s', OidcIdentity.MaxLength);
+        Assert.NotNull(OidcIdentity.From(max, max));
+        Assert.Null(OidcIdentity.From(max + "s", "sub"));
+        Assert.Null(OidcIdentity.From("https://id.example", max + "s"));
+        var identity = OidcIdentity.From("https://id.example", "sub-1")!;
+        Assert.Equal(("https://id.example", "sub-1"), (identity.Issuer, identity.Subject));
     }
 }

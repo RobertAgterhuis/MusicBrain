@@ -9,6 +9,7 @@ import { Dots } from "@/components/Dots";
 import { PathSky } from "@/components/path/PathSky";
 import { NarrationPanel } from "@/components/path/NarrationPanel";
 import { PathPicker } from "@/components/path/PathPicker";
+import { NoteEditor } from "@/components/notes/NoteEditor";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -250,13 +251,21 @@ async function Found({ path, fromName, toName, query }: { path: PathResponse; fr
                   {period ? <span className="tabular"> · {period}</span> : null} · <Dots value={Number(r.confidence)} />{" "}
                   <span className="sr-only">{tr("confidence.label", { level: tr(`confidence.${conf.level}`) })}</span>
                 </p>
+                <div className="mt-2">
+                  <NoteEditor kind="relation" target={r.id.toLowerCase()} label={`${a.name} → ${b.name}`} compact />
+                </div>
               </li>
             );
           })}
         </ol>
         <p className="mt-4 text-caption text-text-muted">{t("ruleNote", { rule: path.ruleVersion, version: path.dataVersion })}</p>
       </section>
-      <NarrationPanel key={query} query={query} steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))} />
+      <NarrationPanel
+        key={query}
+        query={query}
+        locale={locale}
+        steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))}
+      />
     </>
   );
 }

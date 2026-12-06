@@ -1,0 +1,13 @@
+{
+  "scenarioId": "best-selling-album",
+  "scenarioVersion": 1,
+  "question": "What was the best-selling album of 1977?",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:57:54.7876448+00:00",
+  "output": "{\"outcome\":\"cannot_express\",\"query\":null,\"reason\":\"Questions about albums and sales cannot be expressed; the catalogue only covers artists.\"}",
+  "inputTokens": 4034,
+  "outputTokens": 53,
+  "totalMs": 3133
+}

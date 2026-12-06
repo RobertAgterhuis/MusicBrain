@@ -64,6 +64,10 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Separate daily/monthly AI budget for all anonymous callers together, so many buckets cannot spend the global cap in a day | Security review 2.3a (M1) | The global cap still holds; today everyone gets `global_cap_reached` once it is spent |
 | Keycloak: self-registration off, or e-mail verification plus a lower quota for new accounts, before user accounts open (Phase 3) | Security review 2.3a (M1) | `registrationAllowed: true` in the realm; only the admin role is used in Phase 2 |
 | Retention for `admin.ai_usage` (blank the bucket after two months) and an entry in the processing register (HMAC of IP = pseudonymous data) | Security review 2.3a | NFR-06 / AVG |
+| Own rate limit on `POST /me/export` (the ZIP is built in memory) | Security review 3.6 | NFR-05 |
+| Pseudonymise an administrator's name in `admin.audit` / `admin.credential` when they delete their account (now kept for accountability, processing register §4) | Security review 3.6 | NFR-06 |
+| Refuse sign-in (or show "account deleted") while an identity waits in the deletion queue, instead of the clean-up on resolve | Claude, slice 3.6 | NFR-06 / D-42 |
+| Usage bucket by issuer + subject once a second identity provider exists | Security review 3.6 | NFR-08 |
 | Concurrency limit on the narration endpoint (open SSE streams per bucket) | Security review 2.3a (M1, L2) | The 90 s call deadline and the rate limit bound it today |
 | NL→query eval scenarios (AI-06) once natural-language queries exist: accuracy against `contracts/query-schema.json` | Slice 2.4 | Narration evals only so far |
 | Detect invented facts beyond years (album titles, places) deterministically, e.g. capitalised phrases not in the bundle, report-only first | Slice 2.4 | Years only today |
@@ -83,3 +87,31 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | e2e journeys in CI on the fixture (tagged subset, Compose stack in the job) | Phase 2 gate G2-3 | User chose local only (D-34); revisit when the UI gets contributors or hosting |
 | Translated labels for Discogs credit roles (`performer`, `writer`, `producer`, `engineer`) in the relations table | Slice 2.8 | Shown as the raw category today, like MusicBrainz roles |
 | MusicBrainz and Wikimedia pipelines drop their staging schema after finalise, as Discogs does (3.5 GB `ingest_stage` stays until the next run) | Slice 2.8 disk incident | Kept today for debugging the last run |
+| Least-privilege database login for the API (separate from the migrator; catalog read-only, admin/narration/personal read-write) | Slice 3.1 | Today the API connects as the image superuser; the personal layer is protected by `SET LOCAL ROLE`. Decide with hosting (D-20) |
+| URL-state e2e flake: in one full run a `not.toHaveURL` check (in `filters.spec` or `time.spec`, after "Clear filters" / "All years") saw the old URL; not reproduced in two more full runs | Slice 3.1 | Watch; wait for hydration or the settled URL if it recurs |
+| Maps: add artists by search on the map page; pinned star positions; releases on a map | Slice 3.2 | Claude kept Phase 3 maps to artists in map order |
+| `trail.kept_map_id` is a single-column FK | Slice 3.2 | The owner match is enforced by RLS, not by the key; a composite FK with SET NULL would also null `owner_id` |
+| Saving a map drops artists that have left the catalogue | Slice 3.2 | The view no longer lists them, so a save sends the list without them; keep unknown ids if catalogue removals become common |
+| Per-user daily cap on trail steps | Slice 3.2 security review (Low) | Within the per-address rate limit a script can still write many 500-step trails, kept 90 days; add a cap or quota if abuse appears |
+| Cache the shared-map view per (map, version, data version) | Slice 3.2 security review (Low) | Each anonymous read expands up to 20,000 adjacency rows; a tighter rate limit is in place |
+| Per-user cap on the number of notes | Slice 3.3 security review (Low) | History is capped at 50 versions per note; the number of notes is bounded only by the rate limit and the catalogue size |
+| "Visible on shared map" badge in the note editor | Slice 3.3 security review (Low) | The share hint says notes on the map's artists are shown; the editor itself does not show whether its artist is on a shared map |
+| Note editor on the map page and for personal links | Slice 3.3 | Notes are edited on the artist page, per release group and per route step; the map page shows them read-only |
+| Personal links to release groups and relations; links and tags on a map's own items | Slice 3.4 | Claude kept Phase 3 personal links, tags and favourites to artists (maps hold artists only) |
+| Dim, rather than keep, artists outside the map filter in the map sky | Slice 3.4 | The filter narrows the list; the sky keeps every artist so the fixed layout stays the same |
+| Refuse state-changing BFF requests without `Sec-Fetch-Site` | Slice 3.4 security review (Low, pre-existing) | `isSameSiteRequest` accepts a missing header; the session cookie's `SameSite=Lax` is the real CSRF defence — keep it |
+| Obsidian vault in the visitor's language (headings and fact labels) | Slice 3.5 | Claude kept the vault English; only the links back follow the UI language |
+| Export release groups and relation notes into the vault | Slice 3.5 | The vault holds artist notes only (maps hold artists); notes on release groups and relations stay in Sonstellation |
+| One public-URL setting shared by the API (`Site__PublicUrl`) and the web tier (`AUTH_URL`) | Slice 3.5 | Two settings with the same value today; unify at the hosting decision (D-20) |
+| NL questions: a flat node-list schema for the model (conditions as a list with ids), so the model can express nested relations and `timing` within the provider's grammar limit | Slice 3.7 (Claude) | Unrolled schema limited to one relation level (ADR 0007 amendment 3.7) |
+| NL questions: cache the question → query answer per prompt version and model, so a repeated question costs nothing | Slice 3.7 (Claude) | Personal questions are not stored now (privacy) |
+| AI budget: a global daily cap for anonymous use (or questions and narration only when signed in while not public), so rotating IPv4 addresses cannot use up the monthly cap | Security review 3.7 (L3) | Same pattern as narration; per-bucket quota and ledger locking are correct |
+| Rate limiting of the `public` policy per /64 for IPv6, like `/query` and the AI buckets | Security review 3.7 (H1) | Existed before this slice |
+| Spotify playlist export (FR-095 second half): OAuth code + PKCE, scope `playlist-modify-private`, tracks via `GET /artists/{id}/albums` + `GET /albums/{id}/tracks` or `/search` (limit 10), `POST /me/playlists` + `/playlists/{id}/items` | D-43 (2026-12-06) | Development mode: 5 users, owner needs Premium; extended quota only for organisations — revisit at a public launch (D-20) |
+| Map page reads the map twice (map + playlist, both through `GetMapAsync`); load the playlist on demand or from one view | Security review 3.9 (L3) | Private pages, ≤ 200 artists; acceptable locally
+| Playlist builder from a trail directly (now: keep the trail as a map first) and on the shared map view | Slice 3.9 (Claude) | Keeps the shared view minimal |
+| ⛔ Before a public launch: zero data retention with Anthropic for the organisation, and refuse models with 30-day retention for personal-data narrations (ADR 0011 §7) | Slice 3.8 | The admin's DPA confirmation gates personal content now |
+| Eval scenarios with `yourNotes` / `yourLinks` (incl. an instruction inside a note) recorded live, so the "your note says" framing is graded | Security review 3.8 (L4) | Output goes to the owner only; URLs and UUIDs are refused already |
+| Vault import: check the ZIP's entry count from the end-of-central-directory record before `ZipArchive` parses the directory (now bounded by the 8 MB upload and the per-user rate limit) | Slice 3.10 security review (L1) | Accepted for now |
+| Vault import concurrency limit across API instances (now a per-instance semaphore of 2) | Slice 3.10 security review (M1) | Revisit with D-20 hosting |
+| A confirmation dialog on the admin screen linking to the provider's current data terms when the provider or model changes (ADR 0011 known limitations) | Slice 3.8 | The DPA checkbox and its hint for now |

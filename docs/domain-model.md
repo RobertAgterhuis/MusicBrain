@@ -82,16 +82,26 @@ classDiagram
 
 | Type | Fields | Rules |
 |---|---|---|
-| `User` | `UserId Id` (internal GUID), `Issuer` + `Subject` (OIDC), `DisplayName`, `Locale`, `AiConsent?` (granted/revoked at), created | Data minimisation (NFR-06): no e-mail stored unless needed. Delete-my-account removes every owned row (hard delete). |
-| `Trail` | `TrailId`, owner, started at, `IReadOnlyList<TrailStep>` (ordinal, `EntityRef`, lens, year, at) | Saved automatically per session (FR-091); retention documented (NFR-06). |
-| `Map` | `MapId`, owner, name, description, `IReadOnlyList<MapNode>` (EntityRef, pinned position?), visibility (`Private`, `SharedLink`), share token | A trail can be kept as a map (FR-091). |
-| `Note` | `NoteId`, owner, `EntityRef Target` (artist, release, relation), Markdown body, version, created/updated | FR-092. History + audit (kit rule 11 principle). |
-| `PersonalLink` | `PersonalLinkId`, owner, `EntityRef From`, `EntityRef To`, label, optional map | FR-093: **never** a `Relation`; a different type so it cannot be merged into the source graph by construction. |
-| `Tag`, `Favorite` | owner, name / `EntityRef` | FR-094. |
+| `User` | `UserId Id` (internal GUID), `OidcIdentity` (issuer + subject), created at, `AiConsent?` | Data minimisation (NFR-06, slice 3.1): no display name and no e-mail — with e-mail as the Keycloak user name, the token's user name *is* the address; the web tier shows what the session carries. First signed-in request creates the row (`personal.user_account`). Delete-my-account removes every owned row (hard delete). |
+| `Trail` | `TrailId`, owner, started at, last step at, step count, kept map id, `IReadOnlyList<TrailStep>` (ordinal, `EntityRef`, lens, year, at) | Saved automatically (FR-091), rule **trail-session-v1** (slice 3.2): a signed-in visit to an artist page continues the latest trail unless that trail was kept as a map, has 500 steps, or its last step is more than 30 minutes old; the same artist twice in a row is one step. Steps of one person are serialised (advisory lock), so ordinals have no gaps. Rule **trail-retention-v1** (NFR-06, D-38): a trail not kept as a map is deleted 90 days after its last step, with its steps, by a daily idempotent job (time injected). |
+| `Map` | `MapId`, owner, name (1–100), description (≤ 1,000), version, `IReadOnlyList<MapNode>` (ordinal, `EntityRef`; ≤ 200 distinct artists), visibility (`Private`, `SharedLink`), share token | A trail can be kept as a map once (its distinct artists in first-visit order, FR-091); deleting the map deletes that trail. Name and description refuse control and text-direction characters (line breaks and tabs allowed in the description). Changes carry the loaded version (stale → 409). The view adds the catalogue relations among the map's artists (all types, writer credits included; ≤ 500, `relationsComplete` says when the cap or the 20,000-row read budget cut it short). Drawn with **map-layout-v1** (sunflower spiral in map order, first artist in the middle). **D-41 share link:** 16 random bytes, base64url (22 characters); sharing again keeps the token, revoking clears it at once. |
+| `Note` | `NoteId`, owner, `EntityRef Target` (artist, release group, relation), Markdown body, version, created/updated | FR-092, rule `note-v1`. One per owner and target; every save adds a `note_version` row (history), deleting the note deletes its history. Forced RLS; a share viewer reads only the owner's artist notes on that map's artists. |
+| `PersonalLink` | `PersonalLinkId`, owner, artist pair (canonical order), label | FR-093, rule `personal-link-v1`: **never** a `Relation`; a different type and table so it cannot be merged into the source graph by construction (architecture rules 4b/4c). Undirected; artists only in Phase 3; shown on every map holding both ends, and on such a map when shared. |
+| `Tag`, `Favorite` | owner, name + case-insensitive key / artist | FR-094, rule `tag-v1`. Artists only in Phase 3; a tag without artists is removed; never shown on a shared map. |
 | `AiConsent` | granted at, revoked at, scope (`Notes`, `PersonalLinks`) | FR-111. |
 
-Owner scoping is enforced twice (brief §6.1): every repository method takes the caller's `UserId` and filters on it (domain/application layer),
-and PostgreSQL row-level security on `owner_id = current_setting('app.user_id')` (database). Critical tier, MC/DC tests.
+Owner scoping is enforced twice (brief §6.1): every use case checks rule `owner-access-v1` (`OwnerAccess.Allows`: signed in × caller id ×
+owner) and its repository takes the caller's `UserId` (domain/application layer), and PostgreSQL row-level security is **forced** on every
+personal table with a policy on `owner_id = personal.current_user_id()` (database). The API reaches the schema only through
+`PersonalSession`: one transaction per unit of work, `set_config('app.user_id', …, true)` and `SET LOCAL ROLE sonstellation_personal` — a
+non-login role that is no superuser, owns nothing and cannot bypass RLS (slice 3.1; the API's own login is the image superuser locally, which
+would bypass every policy). Critical tier, MC/DC tests; RLS proven on Testcontainers.
+
+Two narrow non-owner readers exist (slice 3.2), each its own `PersonalSession` mode with its own policies: a **share viewer**
+(`app.share_token`) sees exactly the one map with that token and its nodes — no trails, no other maps, no account; the API answer carries
+neither the owner nor the map id — and the **trail retention** job (`app.purpose = trail-retention`, `app.retention_cutoff`) may read and
+delete only trails that were never kept and whose last step is older than the cut-off (steps follow by cascade). Map nodes and trail steps
+reference their parent by `(id, owner_id)`, so a row can never hang under someone else's map or trail.
 
 ## Administration (schema `admin`)
 

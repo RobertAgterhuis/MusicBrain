@@ -90,6 +90,23 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
           </label>
         );
       })}
+      {/* FR-111 / ADR 0011 §6: without this confirmation nothing personal reaches a prompt; a new provider or base URL clears it. */}
+      <label className="flex items-start gap-2 text-small text-text-secondary md:col-span-2">
+        <input
+          type="checkbox"
+          name="providerDpaConfirmed"
+          defaultChecked={state.values ? state.values.providerDpaConfirmed === "on" : settings.providerDpaConfirmed}
+          className="mt-1"
+          aria-describedby={`${id}-dpa-hint`}
+          data-testid="settings-dpa"
+        />
+        <span>
+          {t("dpaLabel")}
+          <span id={`${id}-dpa-hint`} className="mt-1 block text-caption text-text-muted">
+            {t("dpaHint")}
+          </span>
+        </span>
+      </label>
       <PriceTable
         rows={
           state.prices ??

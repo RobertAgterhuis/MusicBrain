@@ -24,9 +24,11 @@ export interface SearchBoxProps {
   placeholder?: string;
   /** Text shown before the user types (e.g. the artist already picked). */
   initialText?: string;
+  /** Instead of navigating: hand the chosen artist to the caller and show its name in the box (FR-093 link form). */
+  onChoose?: (hit: { mbid: string; name: string }) => void;
 }
 
-export function SearchBox({ variant = "hero", hrefFor = artistHref, label, placeholder, initialText = "" }: SearchBoxProps) {
+export function SearchBox({ variant = "hero", hrefFor = artistHref, label, placeholder, initialText = "", onChoose }: SearchBoxProps) {
   const t = useTranslations("search");
   const tk = useTranslations("kind");
   const tg = useTranslations("genre");
@@ -89,6 +91,11 @@ export function SearchBox({ variant = "hero", hrefFor = artistHref, label, place
   function choose(hit: Hit | undefined) {
     if (!hit) return;
     setOpen(false);
+    if (onChoose) {
+      setText(hit.name);
+      onChoose({ mbid: hit.mbid.toLowerCase(), name: hit.name });
+      return;
+    }
     router.push(hrefFor(hit.mbid.toLowerCase()));
   }
 

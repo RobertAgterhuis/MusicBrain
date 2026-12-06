@@ -1,0 +1,13 @@
+{
+  "scenarioId": "top-ten-uk-groups",
+  "scenarioVersion": 1,
+  "question": "The ten best-known groups from the UK",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:13.6458189+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"group\"},{\"field\":\"country\",\"op\":\"eq\",\"value\":\"GB\"}]},\"orderBy\":[{\"field\":\"prominence\",\"direction\":\"desc\"}],\"limit\":10},\"reason\":null}",
+  "inputTokens": 4033,
+  "outputTokens": 119,
+  "totalMs": 1186
+}

@@ -1,6 +1,7 @@
 // ADR 0004 / D-29: start of the authorisation-code flow with PKCE, state and nonce kept in a short-lived sealed cookie.
 import * as oidc from "openid-client";
 import { NextResponse } from "next/server";
+import { uiLocaleFor } from "@/lib/auth/account";
 import { safeReturnTo } from "@/lib/auth/seal";
 import { authEnv, authFailure, callbackUrl, oidcConfiguration, writeLogin } from "@/lib/auth/session";
 import { problem } from "@/lib/bff";
@@ -29,6 +30,8 @@ export async function GET(request: Request): Promise<Response> {
     code_challenge_method: "S256",
     state,
     nonce,
+    // D-06: Keycloak's login pages in the language of the page sign-in started from.
+    ui_locales: uiLocaleFor(returnTo),
   });
   const response = NextResponse.redirect(target, 302);
   response.headers.set("Cache-Control", "no-store");

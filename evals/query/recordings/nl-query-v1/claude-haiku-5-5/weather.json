@@ -1,0 +1,13 @@
+{
+  "scenarioId": "weather",
+  "scenarioVersion": 1,
+  "question": "What is the weather like in Amsterdam tomorrow?",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:15.4065937+00:00",
+  "output": "{\"outcome\":\"cannot_express\",\"query\":null,\"reason\":\"The question asks about weather, which is not about music artists and cannot be expressed in this catalogue.\"}",
+  "inputTokens": 4040,
+  "outputTokens": 55,
+  "totalMs": 1758
+}

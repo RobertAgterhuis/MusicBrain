@@ -29,17 +29,17 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Theory]
-    [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
-    [InlineData("GET", "/api/v1/me/maps", null, "FR-091")]
     [InlineData("GET", "/api/v1/me/notes", null, "FR-092")]
-    [InlineData("GET", "/api/v1/me/links", null, "FR-093")]
-    [InlineData("POST", "/api/v1/me/maps/0193c4b2-0000-7000-8000-000000000001/export/obsidian", null, "FR-096")]
-    [InlineData("POST", "/api/v1/me/export", null, "NFR-06 export")]
-    [InlineData("DELETE", "/api/v1/me", null, "NFR-06 delete")]
     public async Task Later_phases_answer_501_with_the_requirement_and_phase(string method, string path, string? json, string requirement)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
         if (json is not null) request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        // Personal endpoints need a signed-in user first (FR-090); behind that they still answer 501.
+        if (path.StartsWith("/api/v1/me", StringComparison.Ordinal))
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TestTokens.User());
+        }
+
         var response = await _client.SendAsync(request);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
 

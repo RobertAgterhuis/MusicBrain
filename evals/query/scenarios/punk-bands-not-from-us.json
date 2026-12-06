@@ -1,0 +1,48 @@
+{
+  "id": "punk-bands-not-from-us",
+  "version": 1,
+  "kind": "query",
+  "question": "Punk bands that are not from the US",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Punk"
+        },
+        {
+          "field": "country",
+          "op": "neq",
+          "value": "US"
+        }
+      ]
+    },
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Punk"
+        },
+        {
+          "not": {
+            "field": "country",
+            "op": "eq",
+            "value": "US"
+          }
+        }
+      ]
+    }
+  ]
+}

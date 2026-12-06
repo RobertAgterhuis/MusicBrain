@@ -1,0 +1,86 @@
+{
+  "id": "metal-drummers",
+  "version": 1,
+  "kind": "query",
+  "question": "Drummers who played in metal bands",
+  "accept": [
+    {
+      "relation": {
+        "type": "member_of",
+        "direction": "outgoing",
+        "role": "drums"
+      },
+      "target": {
+        "kind": "group",
+        "where": {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Metal"
+        }
+      }
+    },
+    {
+      "relation": {
+        "type": "member_of",
+        "direction": "outgoing",
+        "role": "drums"
+      },
+      "target": {
+        "kind": "any",
+        "where": {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Metal"
+        }
+      }
+    },
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "person"
+        },
+        {
+          "relation": {
+            "type": "member_of",
+            "direction": "outgoing",
+            "role": "drums"
+          },
+          "target": {
+            "kind": "group",
+            "where": {
+              "field": "genreFamily",
+              "op": "eq",
+              "value": "Metal"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "person"
+        },
+        {
+          "relation": {
+            "type": "member_of",
+            "direction": "outgoing",
+            "role": "drums"
+          },
+          "target": {
+            "kind": "any",
+            "where": {
+              "field": "genreFamily",
+              "op": "eq",
+              "value": "Metal"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "british-post-punk-bands",
+  "version": 1,
+  "kind": "query",
+  "question": "Which British post-punk bands are there?",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "country",
+          "op": "eq",
+          "value": "GB"
+        },
+        {
+          "field": "genre",
+          "op": "eq",
+          "value": "post-punk"
+        }
+      ]
+    }
+  ]
+}

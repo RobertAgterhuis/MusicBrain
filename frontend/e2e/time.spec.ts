@@ -8,41 +8,45 @@ const members = (page: import("@playwright/test").Page) => page.locator(`tbody[d
 
 test("scrubbing Deep Purple 1968 → 1984 → 2022 changes the line-up, the year stays in the URL (FR-030, FR-070)", async ({ page }) => {
   await page.goto(artistUrl(DEEP_PURPLE, "?at=1968"));
+  // Hydrated first: a slider moved before hydration is lost (the same race as the demos, CLAUDE.md note 34).
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   const slider = page.getByTestId("time-slider");
   await expect(slider).toHaveAttribute("data-at", "1968");
   await expect(members(page).getByRole("link", { name: "Rod Evans", exact: true }).first()).toBeVisible();
   await expect(members(page).getByRole("link", { name: "Ian Gillan", exact: true })).toHaveCount(0);
 
   await page.getByRole("slider", { name: "Year" }).fill("1984");
-  await expect(page).toHaveURL(/[?&]at=1984/);
+  await expect(page).toHaveURL(/[?&]at=1984/, { timeout: 15_000 });
   await expect(slider).toHaveAttribute("data-at", "1984");
   await expect(members(page).getByRole("link", { name: "Ian Gillan", exact: true }).first()).toBeVisible();
   await expect(members(page).getByRole("link", { name: "Rod Evans", exact: true })).toHaveCount(0);
   await expect(slider).toContainText("joins");
 
   await page.getByRole("slider", { name: "Year" }).fill("2022");
-  await expect(page).toHaveURL(/[?&]at=2022/);
+  await expect(page).toHaveURL(/[?&]at=2022/, { timeout: 15_000 });
   await expect(members(page).getByRole("link", { name: "Ian Paice", exact: true }).first()).toBeVisible();
   await expect(members(page).getByRole("link", { name: "Ritchie Blackmore", exact: true })).toHaveCount(0);
   // A vertical SVG line has a zero-width box, so "visible" does not apply: it must exist (the year is inside the chart span).
   await expect(page.getByTestId("lineup-marker")).toBeAttached();
 
   await page.getByRole("button", { name: "All years" }).click();
-  await expect(page).not.toHaveURL(/[?&]at=/);
+  await expect(page).not.toHaveURL(/[?&]at=/, { timeout: 15_000 });
   await expect(members(page).getByRole("link", { name: "Rod Evans", exact: true }).first()).toBeVisible();
   await expect(members(page).getByRole("link", { name: "Ian Gillan", exact: true }).first()).toBeVisible();
 });
 
 test("the slider is keyboard operable and the lens switch keeps the year", async ({ page }) => {
   await page.goto(artistUrl(DEEP_PURPLE, "?at=1984"));
+  // Hydrated first: a slider moved before hydration is lost (the same race as the demos, CLAUDE.md note 34).
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   const input = page.getByRole("slider", { name: "Year" });
   await input.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/[?&]at=1985/);
+  await expect(page).toHaveURL(/[?&]at=1985/, { timeout: 15_000 });
   await expect(input).toBeFocused();
   await page.getByRole("navigation", { name: "Lens" }).getByRole("link", { name: "Sound" }).click();
-  await expect(page).toHaveURL(/lens=sound/);
-  await expect(page).toHaveURL(/[?&]at=1985/);
+  await expect(page).toHaveURL(/lens=sound/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/[?&]at=1985/, { timeout: 15_000 });
 });
 
 test("relations without a provable date stay, marked as date unknown (time-filter-v1)", async ({ page }) => {

@@ -18,12 +18,21 @@ public interface IIdGenerator
     Guid NewId();
 }
 
+/// <summary>Cryptographically secure random bytes for secrets such as share-link tokens (D-41); never seeded, never logged.</summary>
+public interface ISecretGenerator
+{
+    byte[] NewBytes(int count);
+}
+
 /// <summary>ADR 0004: the authenticated caller, from a validated OIDC token. Anonymous for public endpoints.</summary>
 public interface ICurrentUser
 {
     bool IsAuthenticated { get; }
 
     string? Subject { get; }
+
+    /// <summary>The token's issuer (<c>iss</c>); with <see cref="Subject"/> it identifies the person (FR-090).</summary>
+    string? Issuer { get; }
 
     /// <summary>The user name from the token (`preferred_username`); only stored for admins, as the "who" of the audit (FR-110).</summary>
     string? Name { get; }

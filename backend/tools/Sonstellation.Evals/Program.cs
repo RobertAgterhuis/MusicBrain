@@ -26,6 +26,8 @@ using Sonstellation.Infrastructure.Narration;
 //                                                                                                  full dump: store a route's bundle as a scenario
 //   dotnet run --project tools/Sonstellation.Evals -- record --model <id> [--provider anthropic|openai-compatible] [--scenario <id>]
 //                                                                                                  live, costs money: the key from the admin screen
+//   dotnet run --project tools/Sonstellation.Evals -- query-check [--report <file.md>]                NL questions (FR-080), offline (CI)
+//   dotnet run --project tools/Sonstellation.Evals -- query-record --model <id> [--scenario <id>]      NL questions, live, costs money
 // capture and record need ConnectionStrings__Sonstellation (and the Data Protection key ring of the admin schema for record).
 var command = args.FirstOrDefault() ?? "help";
 var files = EvalFiles.Locate(Option(args, "--evals"));
@@ -35,13 +37,21 @@ return command switch
     "capture" when args.Length >= 4 => await Capture(files, args[1], args[2], args[3], Option(args, "--kind") ?? "grounding", Option(args, "--description"),
         Option(args, "--types")),
     "record" when Option(args, "--model") is { } model => await Record(files, Option(args, "--provider") ?? "anthropic", model, Option(args, "--scenario")),
+    "query-check" => QueryEvalCommands.Check(files, Option(args, "--report"), Option(args, "--gate-model") ?? AdminSettings.Defaults.QueryModel),
+    "query-record" when Option(args, "--model") is { } model => await QueryRecord(files, Option(args, "--provider") ?? "anthropic", model, Option(args, "--scenario")),
     _ => Help(),
 };
+
+static async Task<int> QueryRecord(EvalFiles files, string provider, string model, string? only)
+{
+    using var host = BuildHost(admin: true);
+    return await QueryEvalCommands.Record(files, host, provider, model, only);
+}
 
 static int Help()
 {
     Console.WriteLine("Usage: check [--report file] | capture <id> <from> <to> [--kind k] [--types t,…] [--description d] | " +
-        "record --model m [--provider p] [--scenario id]");
+        "record --model m [--provider p] [--scenario id] | query-check [--report file] | query-record --model m [--scenario id]");
     return 2;
 }
 

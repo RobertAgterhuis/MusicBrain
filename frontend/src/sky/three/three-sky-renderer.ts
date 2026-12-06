@@ -35,6 +35,8 @@ const WORLD_SCALE = 1.15;
 const PICK_NODE_PX = 14;
 const PICK_EDGE_PX = 6;
 const STARLIGHT = tokens.color.accent.starlight;
+/** FR-093: user-made content only (design system: aurora pink, dotted). */
+const AURORA = tokens.color.personal.aurora;
 const SKY_950 = tokens.color.sky["950"];
 
 const easeOutExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
@@ -425,6 +427,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
         case "trail":
           push("trail", a, b, new THREE.Color(STARLIGHT));
           break;
+        case "personal":
+          push("personal", a, b, new THREE.Color(AURORA));
+          break;
       }
     }
 
@@ -470,6 +475,16 @@ class ThreeSkyRenderer extends SkyRendererBase {
       depthWrite: false,
     });
     addLines("trail", trailMat, 0.95, true);
+    const personalMat = new THREE.LineDashedMaterial({
+      vertexColors: true,
+      dashSize: 0.012,
+      gapSize: 0.012,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    addLines("personal", personalMat, 0.9, true);
 
     if (ribbons.length > 0) this.buildRibbons(ribbons);
     if (factual.length > 0) this.buildPhotons(factual);

@@ -13,6 +13,7 @@ obj/
 *.suo
 .vs/
 TestResults/
+.tools/
 *.binlog
 artifacts/
 StrykerOutput/

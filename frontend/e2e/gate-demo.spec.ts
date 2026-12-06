@@ -24,6 +24,8 @@ async function view(page: Page): Promise<View> {
 test("search, 5 hops, share the URL: identical view in a fresh context and another browser", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await page.goto("/en");
+  // Type only once the page is hydrated (the account menu leaving "loading" is the first client-side sign), or the keystrokes are lost.
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   await page.getByRole("combobox").fill("King's X");
   await page.getByRole("option").filter({ hasText: "King’s X" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible();
@@ -38,7 +40,8 @@ test("search, 5 hops, share the URL: identical view in a fresh context and anoth
     expect(index, `hop ${hop}: an unvisited connection`).toBeGreaterThanOrEqual(0);
     const target = (await links.nth(index).textContent())?.trim() ?? "";
     await links.nth(index).click();
-    await expect(page.getByRole("heading", { level: 1, name: target })).toBeVisible();
+    // A server render under the full parallel suite sometimes takes longer than the default 5 s (as in the Phase 2 demo, slice 3.5).
+    await expect(page.getByRole("heading", { level: 1, name: target })).toBeVisible({ timeout: 15_000 });
     visited.add(new URL(page.url()).pathname.split("/").pop()!);
   }
 

@@ -9,12 +9,20 @@ import { accessToken, getSession, isAdmin, type Session } from "@/lib/auth/sessi
 export type AdminSettings = components["schemas"]["AdminSettingsResponse"];
 export type CredentialStatus = components["schemas"]["CredentialStatusDto"];
 export type AuditEntry = components["schemas"]["AuditEntryDto"];
+export type AccountDeletion = components["schemas"]["AccountDeletionDto"];
 
 export type AdminView =
   | { state: "signedOut" }
   | { state: "forbidden"; session: Session }
   | { state: "unavailable"; session: Session }
-  | { state: "ready"; session: Session; settings: AdminSettings; credentials: CredentialStatus[]; audit: AuditEntry[] };
+  | {
+      state: "ready";
+      session: Session;
+      settings: AdminSettings;
+      credentials: CredentialStatus[];
+      audit: AuditEntry[];
+      deletions: AccountDeletion[];
+    };
 
 export function adminApi(token: string, extraHeaders: Record<string, string> = {}) {
   return apiClient({ ...extraHeaders, Authorization: `Bearer ${token}` });
@@ -27,14 +35,22 @@ export async function loadAdminView(): Promise<AdminView> {
   if (!session || !token) return { state: "signedOut" };
   if (!isAdmin(session)) return { state: "forbidden", session };
   const api = adminApi(token, clientIpHeader((await headers()).get("x-forwarded-for")));
-  const [settings, credentials, audit] = await Promise.all([
+  const [settings, credentials, audit, deletions] = await Promise.all([
     api.GET("/api/v1/admin/settings"),
     api.GET("/api/v1/admin/credentials"),
     api.GET("/api/v1/admin/audit", { params: { query: { limit: 50 } } }),
+    api.GET("/api/v1/admin/account-deletions"),
   ]);
-  const statuses = [settings.response.status, credentials.response.status, audit.response.status];
+  const statuses = [settings.response.status, credentials.response.status, audit.response.status, deletions.response.status];
   if (statuses.includes(401)) return { state: "signedOut" };
   if (statuses.includes(403)) return { state: "forbidden", session };
-  if (!settings.data || !credentials.data || !audit.data) return { state: "unavailable", session };
-  return { state: "ready", session, settings: settings.data, credentials: [...credentials.data], audit: [...audit.data] };
+  if (!settings.data || !credentials.data || !audit.data || !deletions.data) return { state: "unavailable", session };
+  return {
+    state: "ready",
+    session,
+    settings: settings.data,
+    credentials: [...credentials.data],
+    audit: [...audit.data],
+    deletions: [...deletions.data],
+  };
 }

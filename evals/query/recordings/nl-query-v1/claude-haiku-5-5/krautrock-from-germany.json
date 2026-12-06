@@ -1,0 +1,13 @@
+{
+  "scenarioId": "krautrock-from-germany",
+  "scenarioVersion": 1,
+  "question": "Krautrock bands from Germany",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:06.3817354+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"genre\",\"op\":\"eq\",\"value\":\"krautrock\"},{\"field\":\"country\",\"op\":\"eq\",\"value\":\"DE\"},{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"group\"}]}},\"reason\":null}",
+  "inputTokens": 4032,
+  "outputTokens": 112,
+  "totalMs": 2214
+}

@@ -11,7 +11,7 @@ import { confidenceDisplay, formatPeriodDetail, licence, sourceName } from "@/li
 import { knownType } from "@/lib/relations";
 import { primaryTypeOf } from "@/sky/graph-model";
 import { runLayout } from "@/sky/layout-client";
-import { keyboardOrder, webglAvailable, type SkyGraph, type SkyLayout, type SkyRenderer, type SkyTier } from "@/sky/port";
+import { keyboardOrder, webglAvailable, type SkyEdge, type SkyGraph, type SkyLayout, type SkyRenderer, type SkyTier } from "@/sky/port";
 import { artistHref, trailAfterTravel, type Lens } from "@/state/url-state";
 
 type Phase = "layout" | "loading" | "ready" | "unavailable";
@@ -32,6 +32,8 @@ export interface SkyHostProps {
   label?: string;
   /** Draw the centre's name in the sky (the artist page shows it as the heading instead). */
   labelCentre?: boolean;
+  /** FR-093: the visitor's own links, drawn over the graph but never part of the layout (the sky stays the same for everyone, NFR-02). */
+  overlayEdges?: readonly SkyEdge[];
 }
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
@@ -49,6 +51,7 @@ export function SkyHost({
   travelHref,
   label,
   labelCentre = false,
+  overlayEdges,
 }: SkyHostProps) {
   const t = useTranslations("sky");
   const tr = useTranslations("relations");
@@ -68,7 +71,15 @@ export function SkyHost({
 
   const order = useMemo(() => fixedOrder ?? (layout ? keyboardOrder(graph, layout) : []), [graph, layout, fixedOrder]);
   const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
-  const edgeById = useMemo(() => new Map(graph.edges.map((e) => [e.id, e])), [graph]);
+  const drawn = useMemo<SkyGraph>(
+    () => (overlayEdges && overlayEdges.length > 0 ? { ...graph, edges: [...graph.edges, ...overlayEdges] } : graph),
+    [graph, overlayEdges],
+  );
+  const drawnRef = useRef(drawn);
+  useEffect(() => {
+    drawnRef.current = drawn;
+  }, [drawn]);
+  const edgeById = useMemo(() => new Map(drawn.edges.map((e) => [e.id, e])), [drawn]);
 
   const doTravel = (id: string) => {
     const node = nodeById.get(id);
@@ -142,7 +153,7 @@ export function SkyHost({
         renderer.on("select", ({ nodeId }) => travel.current(nodeId));
         renderer.on("hover", ({ target }) => setHoverEdge(target?.kind === "edge" ? { id: target.id, x: target.x, y: target.y } : null));
         renderer.on("focusChange", ({ nodeId }) => setFocused(nodeId));
-        renderer.setGraph(graph, layout);
+        renderer.setGraph(drawnRef.current, layout);
         setTier(tierNow());
         setPhase("ready");
       } catch {
@@ -162,6 +173,11 @@ export function SkyHost({
       rendererRef.current = null;
     };
   }, [graph, layout, cameFrom, narrow, labelCentre]);
+
+  // Personal links arrive after the page (they need the visitor's session): redraw without re-creating the renderer or the layout.
+  useEffect(() => {
+    if (layout && rendererRef.current && drawn !== graph) rendererRef.current.setGraph(drawn, layout);
+  }, [drawn, graph, layout]);
 
   function move(next: string | null) {
     rendererRef.current?.focus(next);
@@ -256,33 +272,47 @@ export function SkyHost({
           style={{ left: Math.max(8, hoverEdge.x + 14), top: Math.max(8, hoverEdge.y + 14) }}
           data-testid="edge-card"
         >
-          <p className="font-semibold text-text-primary">
-            {tr(`type.${knownType(edge.type)}`)}
-            {edge.derived ? (
-              <span className="ml-2 rounded-chip border border-glass-border px-1.5 text-caption text-text-secondary">{tr("derived")}</span>
-            ) : null}
-          </p>
-          <p className="mt-0.5 text-caption text-text-secondary">
-            {nodeById.get(edge.from)?.label} → {nodeById.get(edge.to)?.label}
-          </p>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption">
-            {edge.role ? (
-              <>
-                <dt className="text-text-muted">{te("role")}</dt>
-                <dd className="text-text-secondary">{edge.role}</dd>
-              </>
-            ) : null}
-            <dt className="text-text-muted">{te("period")}</dt>
-            <dd className="tabular text-text-secondary">{formatPeriodDetail(locale, edge.period, words) || te("allYears")}</dd>
-            <dt className="text-text-muted">{te("source")}</dt>
-            <dd className="text-text-secondary">
-              {sourceName(edge.source) ?? tr("derivedFrom")} · {licence(edge.license)?.label ?? tr("termsOfUse")}
-            </dd>
-            <dt className="text-text-muted">{te("confidence")}</dt>
-            <dd className="text-text-secondary">
-              <Dots value={edge.confidence} /> {tr(`confidence.${confidenceDisplay(edge.confidence).level}`)}
-            </dd>
-          </dl>
+          {edge.personal ? (
+            <>
+              <p className="font-semibold text-personal-aurora">{t("personalLink")}</p>
+              <p className="mt-0.5 text-caption text-text-secondary">
+                {nodeById.get(edge.from)?.label} — {nodeById.get(edge.to)?.label}
+              </p>
+              <p className="mt-2 text-small text-text-primary">{edge.role}</p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold text-text-primary">
+                {tr(`type.${knownType(edge.type)}`)}
+                {edge.derived ? (
+                  <span className="ml-2 rounded-chip border border-glass-border px-1.5 text-caption text-text-secondary">
+                    {tr("derived")}
+                  </span>
+                ) : null}
+              </p>
+              <p className="mt-0.5 text-caption text-text-secondary">
+                {nodeById.get(edge.from)?.label} → {nodeById.get(edge.to)?.label}
+              </p>
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption">
+                {edge.role ? (
+                  <>
+                    <dt className="text-text-muted">{te("role")}</dt>
+                    <dd className="text-text-secondary">{edge.role}</dd>
+                  </>
+                ) : null}
+                <dt className="text-text-muted">{te("period")}</dt>
+                <dd className="tabular text-text-secondary">{formatPeriodDetail(locale, edge.period, words) || te("allYears")}</dd>
+                <dt className="text-text-muted">{te("source")}</dt>
+                <dd className="text-text-secondary">
+                  {sourceName(edge.source) ?? tr("derivedFrom")} · {licence(edge.license)?.label ?? tr("termsOfUse")}
+                </dd>
+                <dt className="text-text-muted">{te("confidence")}</dt>
+                <dd className="text-text-secondary">
+                  <Dots value={edge.confidence} /> {tr(`confidence.${confidenceDisplay(edge.confidence).level}`)}
+                </dd>
+              </dl>
+            </>
+          )}
         </div>
       ) : null}
     </div>

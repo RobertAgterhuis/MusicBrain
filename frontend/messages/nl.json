@@ -13,7 +13,8 @@
     "eyebrow": "Elke artiest een ster · elke verbinding een verhaal",
     "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
     "factsFrom": "Feiten van",
-    "aiNote": "AI legt uit, verzint nooit."
+    "aiNote": "AI legt uit, verzint nooit.",
+    "askLink": "Of stel een vraag in gewone taal"
   },
   "search": {
     "label": "Zoek een artiest of band",
@@ -152,7 +153,8 @@
     "focusCluster": "{label}",
     "listView": "Lijstweergave",
     "breadcrumbs": "Jouw spoor",
-    "current": "huidige artiest"
+    "current": "huidige artiest",
+    "personalLink": "Je eigen link"
   },
   "edge": {
     "title": "{type}",
@@ -255,7 +257,8 @@
         "validation_failed": "Het AI-antwoord was niet aan de bronnen van de route te koppelen en wordt daarom niet getoond.",
         "path_not_found": "Er is geen route om te vertellen.",
         "network": "Het verhaal stopte voordat het af was."
-      }
+      },
+      "personal": "Met je eigen notities — alleen voor jou bewaard"
     }
   },
   "admin": {
@@ -315,7 +318,9 @@
         "inputRow": "Invoerprijs, rij {row}",
         "outputRow": "Uitvoerprijs, rij {row}",
         "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
-      }
+      },
+      "dpaLabel": "Er is een verwerkersovereenkomst met deze aanbieder bevestigd",
+      "dpaHint": "Nodig voordat notities of koppelingsnamen van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
     },
     "credentials": {
       "title": "Sleutels van externe diensten",
@@ -351,9 +356,23 @@
       "actions": {
         "setting_changed": "Instelling gewijzigd",
         "credential_set": "Sleutel ingesteld",
-        "credential_cleared": "Sleutel verwijderd"
+        "credential_cleared": "Sleutel verwijderd",
+        "account_deletion_handled": "Inlogaccount verwijderd"
       },
       "hidden": "waarde niet getoond"
+    },
+    "deletions": {
+      "title": "Verwijderde accounts om in Keycloak weg te halen",
+      "intro": "Deze mensen hebben hun account verwijderd: hun gegevens in Sonstellation zijn weg. Verwijder de gebruiker met dit id in Keycloak (Users → zoek op id) en bevestig het hier. Het wijzigingslog noemt hen niet.",
+      "none": "Niets te doen.",
+      "entry": "Verwijderd {when}",
+      "resolve": "Verwijderd in Keycloak",
+      "status": {
+        "done": "Gedaan.",
+        "gone": "Al afgehandeld.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat is niet gelukt. Probeer het opnieuw."
+      }
     }
   },
   "time": {
@@ -407,5 +426,395 @@
     "retry": "Opnieuw",
     "back": "Terug naar {name}",
     "missing": "Deze verrassingslink is niet compleet: er ontbreekt een artiest om vanaf te starten."
+  },
+  "account": {
+    "signIn": "Inloggen",
+    "signedIn": "Ingelogd",
+    "signedInAs": "Ingelogd als {name}",
+    "admin": "Beheer",
+    "signOut": "Uitloggen",
+    "myMaps": "Mijn kaarten",
+    "myData": "Je gegevens",
+    "metaTitle": "Je gegevens en account · Sonstellation",
+    "title": "Je gegevens en account",
+    "signInFirst": "Log in om je gegevens te bekijken en te downloaden, of om je account te verwijderen.",
+    "since": "Je account bestaat sinds {date}.",
+    "keepsNoName": "Sonstellation bewaart geen naam of e-mailadres: alleen het kenmerk van de inlogdienst.",
+    "exportTitle": "Download je gegevens",
+    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik.",
+    "exportButton": "Mijn gegevens downloaden (.zip)",
+    "deleteTitle": "Verwijder je account",
+    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags en favorieten en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
+    "deleteOpen": "Mijn account verwijderen…",
+    "deleteConfirm": "Ik begrijp dat mijn kaarten, notities en al het andere dat ik hier bewaar definitief worden verwijderd.",
+    "deleteButton": "Ja, verwijder mijn account",
+    "outcome": {
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
+      "failed": "Dat is niet gelukt. Probeer het opnieuw.",
+      "unconfirmed": "Vink eerst het vakje aan om te bevestigen."
+    },
+    "goodbyeTitle": "Je account is verwijderd",
+    "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
+    "goodbyeHome": "Terug naar het begin",
+    "aiLink": "AI en je notities"
+  },
+  "maps": {
+    "metaTitle": "Mijn kaarten — Sonstellation",
+    "mapMetaTitle": "Kaart — Sonstellation",
+    "sharedMetaTitle": "Een gedeelde kaart — Sonstellation",
+    "eyebrow": "Je tweede brein",
+    "title": "Mijn kaarten",
+    "signInFirst": "Je kaarten en routes worden bij je account bewaard.",
+    "signIn": "Inloggen",
+    "unavailable": "Je kaarten zijn nu niet beschikbaar. Probeer het zo opnieuw.",
+    "mapsTitle": "Kaarten",
+    "noMaps": "Nog geen kaarten. Bewaar hieronder een route, of gebruik ‘Aan kaart toevoegen’ op een artiestpagina.",
+    "mapMeta": "{count, plural, one {# artiest} other {# artiesten}} · gewijzigd {updated}",
+    "shared": "gedeeld via link",
+    "private": "privé",
+    "trailsTitle": "Recente routes",
+    "trailsHint": "Elke artiestpagina die je ingelogd opent, wordt een stap. Na 30 minuten pauze begint een nieuwe route. Routes die je niet bewaart, worden na 90 dagen verwijderd.",
+    "noTrails": "Nog geen routes. Open ingelogd een artiestpagina.",
+    "trailMeta": "{steps, plural, one {# stap} other {# stappen}} · begonnen {started}",
+    "keptAs": "Bewaard als kaart — open hem",
+    "trailDefaultName": "Route van {date}",
+    "mapName": "Naam van de kaart",
+    "keep": "Bewaar als kaart",
+    "artistsTitle": "{count, plural, one {# artiest} other {# artiesten}}",
+    "noArtists": "Deze kaart heeft nog geen artiesten.",
+    "relationsTitle": "{count, plural, =0 {Geen relaties} one {# relatie onderling} other {# relaties onderling}}",
+    "noRelations": "Geen van deze artiesten is in de bronnen rechtstreeks verbonden.",
+    "relationsIncomplete": "Er zijn relaties weggelaten: deze artiesten hebben te veel verbindingen om alles te lezen.",
+    "remove": "Verwijder",
+    "removeArtist": "Verwijder {name} van deze kaart",
+    "skyLabel": "De kaart {name} als sterrenbeeld",
+    "editTitle": "Naam en beschrijving",
+    "name": "Naam",
+    "description": "Beschrijving",
+    "save": "Opslaan",
+    "delete": "Deze kaart verwijderen",
+    "deleteHint": "De kaart en de deellink zijn dan definitief weg.",
+    "deleteConfirm": "Ja, verwijder de kaart",
+    "shareTitle": "Delen",
+    "privateHint": "Alleen jij ziet deze kaart.",
+    "share": "Maak een alleen-lezen link",
+    "shareLink": "Alleen-lezen link",
+    "shareHint": "Iedereen met deze link ziet de kaart en je notities over de artiesten erop, zonder account. Ze kunnen hem niet wijzigen en zien niet wie je bent.",
+    "revoke": "Link intrekken",
+    "sharedEyebrow": "Een gedeelde kaart · alleen lezen",
+    "addToMap": "Aan kaart toevoegen",
+    "loading": "Je kaarten laden…",
+    "chooseMap": "Kaart",
+    "mapOption": "{name} ({count})",
+    "newMap": "Een nieuwe kaart…",
+    "newMapName": "Naam van de nieuwe kaart",
+    "defaultName": "Rond {name}",
+    "add": "Toevoegen",
+    "added": "Toegevoegd aan {name} — open de kaart",
+    "notAdded": "Niet toegevoegd. Probeer het opnieuw.",
+    "status": {
+      "saved": "Opgeslagen.",
+      "invalid": "Controleer de velden: een naam van 1 tot 100 tekens is verplicht, zonder stuur- of tekstrichtingtekens.",
+      "conflict": "De kaart is intussen gewijzigd. Herlaad de pagina en probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+      "notFound": "Deze kaart bestaat niet meer.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "noteOn": "Notitie over {name}",
+    "yourLinks": "Je eigen links",
+    "sharedLinks": "Eigen links van de eigenaar",
+    "linkBetween": "{a} — {b}",
+    "favouriteMark": "Favoriet",
+    "filterLabel": "Toon",
+    "filterAll": "Alle artiesten",
+    "filterFavourites": "Alleen favorieten",
+    "filterTag": "Tag #{tag}",
+    "filtered": "{shown} van {total} artiesten getoond",
+    "tagsOn": "Je tags bij {name}",
+    "vaultTitle": "Obsidian-vault",
+    "vaultHint": "Download deze kaart als een map met Markdown-notities voor Obsidian: één notitie per artiest met je notities, de feiten en relaties met bron als links, en je eigen links. Pak hem uit en open de map als vault.",
+    "vaultReproducible": "Laat het exporttijdstip weg (dezelfde kaart geeft hetzelfde bestand)",
+    "vaultDownload": "Vault downloaden (.zip)",
+    "vaultError": {
+      "signedOut": "Je sessie is verlopen. Log opnieuw in om te exporteren.",
+      "notFound": "Deze kaart bestaat niet meer.",
+      "failed": "De export is mislukt. Probeer het opnieuw."
+    },
+    "playlistTitle": "Meeluisteren",
+    "playlist": {
+      "intro": "Je kaart als luisterlijst, één per dienst, in de volgorde van de kaart. Elke link opent de artiest bij die dienst in een nieuw tabblad; hier speelt niets af en diensten worden nooit in één wachtrij gemengd. De links komen uit MusicBrainz en worden door de community bijgehouden.",
+      "onProvider": "{provider} ({count, plural, one {# artiest} other {# artiesten}})",
+      "open": "{artist} op {provider} (opent in een nieuw tabblad)",
+      "missing": "{count, plural, one {# artiest op deze kaart heeft} other {# artiesten op deze kaart hebben}} geen {provider}-pagina in MusicBrainz.",
+      "unavailable": "De luisterlijst is nu niet beschikbaar."
+    },
+    "vaultImportTitle": "Notities terughalen uit Obsidian",
+    "vaultImport": {
+      "hint": "Upload een vault die je uit Sonstellation hebt geëxporteerd. Alleen je notities komen terug, gekoppeld via het artiest-id in elk bestand: een notitie die je in Obsidian hebt aangepast wordt hier opgeslagen, tenzij die sinds de export ook hier is veranderd — dan kies jij. Feiten, relaties, bestandsnamen en nieuwe bestanden blijven buiten beschouwing.",
+      "fileLabel": "Vault (ZIP)",
+      "submit": "Notities importeren",
+      "busy": "Bezig met importeren…",
+      "summary": "{applied, plural, one {# notitie bijgewerkt} other {# notities bijgewerkt}} · {conflicts, plural, one {# conflict} other {# conflicten}} · {unchanged} ongewijzigd · {skipped, plural, one {# bestand overgeslagen} other {# bestanden overgeslagen}}",
+      "appliedTitle": "Bijgewerkt vanuit de vault",
+      "outcome": {
+        "applied": "notitie opgeslagen",
+        "deleted": "notitie verwijderd (leeggemaakt in de vault)"
+      },
+      "conflictTitle": "Op beide plekken gewijzigd",
+      "conflictHint": "Deze notities zijn sinds de export zowel in Obsidian als hier veranderd. Kies één versie; er is niets overschreven.",
+      "vaultVersion": "In de vault",
+      "currentVersion": "Nu in Sonstellation",
+      "empty": "(leeg)",
+      "keepVault": "Versie uit de vault houden",
+      "keepCurrent": "Versie van Sonstellation houden",
+      "choice": {
+        "vault": "De versie uit de vault is opgeslagen.",
+        "kept": "De versie van Sonstellation blijft.",
+        "stale": "De notitie is intussen opnieuw gewijzigd; er is niets opgeslagen. Importeer de vault opnieuw om te vergelijken.",
+        "failed": "Opslaan is niet gelukt. Probeer het later opnieuw."
+      },
+      "skippedTitle": "Niet geïmporteerde bestanden",
+      "reason": {
+        "notANote": "geen artiestnotitie",
+        "noArtistId": "geen artiest-id in de frontmatter",
+        "badNoteVersion": "note_version onleesbaar",
+        "badNoteId": "onleesbare note_id",
+        "noNoteMarkers": "de notitiemarkeringen ontbreken of zijn gewijzigd",
+        "unsafePath": "onveilig bestandspad",
+        "tooLarge": "bestand te groot",
+        "notText": "geen tekst",
+        "duplicateArtist": "een tweede bestand voor dezelfde artiest",
+        "unknownArtist": "artiest niet in de catalogus",
+        "tooMany": "te veel notities in één upload",
+        "other": "niet opgeslagen: {detail}"
+      },
+      "error": {
+        "notAZip": "Dat bestand is geen ZIP. Upload de vault zoals hij is geëxporteerd.",
+        "tooLarge": "Die vault is te groot (maximaal 8 MB).",
+        "tooManyFiles": "Die ZIP bevat te veel bestanden (maximaal 1.000).",
+        "busy": "Er lopen al imports of je importeerde meerdere keren binnen een minuut. Probeer het zo opnieuw.",
+        "signedOut": "Log opnieuw in om te importeren.",
+        "failed": "Importeren is nu niet beschikbaar."
+      }
+    }
+  },
+  "notes": {
+    "summaryAdd": "Voeg je notitie over {label} toe",
+    "summaryEdit": "Je notitie over {label}",
+    "loading": "Je notitie laden…",
+    "unavailable": "Je notitie is nu niet beschikbaar. Probeer het zo opnieuw.",
+    "mode": "Notitieweergave",
+    "write": "Schrijven",
+    "preview": "Voorbeeld",
+    "textLabel": "Notitie over {label} (Markdown)",
+    "hint": "Markdown: *cursief*, **vet**, lijsten, > citaten, [links](https://…). Geen afbeeldingen of HTML. Alleen jij ziet hem, tenzij je een kaart met deze artiest deelt.",
+    "empty": "Nog niets om te tonen.",
+    "save": "Notitie opslaan",
+    "delete": "Notitie verwijderen",
+    "deleteConfirm": "Ja, verwijder de notitie en de geschiedenis",
+    "savedAt": "Opgeslagen {when}",
+    "history": "{count, plural, one {# versie} other {# versies}}",
+    "version": "Versie {version} · {when}",
+    "status": {
+      "saved": "Notitie opgeslagen.",
+      "deleted": "Notitie verwijderd.",
+      "conflict": "De notitie is elders gewijzigd. Kopieer je tekst, herlaad de pagina en voeg hem opnieuw toe.",
+      "invalid": "De notitie heeft tekst nodig, hoogstens 10.000 tekens, zonder stuur- of tekstrichtingtekens.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "marks": {
+    "title": "Van jou",
+    "favourite": "Favoriet",
+    "tagsOf": "Je tags bij {name}",
+    "removeTag": "Tag {tag} verwijderen",
+    "noTags": "Nog geen tags.",
+    "addTag": "Tag toevoegen",
+    "add": "Toevoegen",
+    "status": {
+      "saved": "Opgeslagen.",
+      "invalid": "Een tag heeft 1–40 letters, cijfers, spaties, streepjes, liggende streepjes of schuine strepen; hoogstens 20 per artiest.",
+      "limit": "Je zit aan het maximum van 200 tags, 5.000 getagde artiesten of 1.000 favorieten.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "personalLinks": {
+    "title": "Je eigen links",
+    "hint": "Je eigen verbanden, roze gestippeld. Het zijn geen bronnen; alleen jij ziet ze, tenzij beide artiesten op een kaart staan die je deelt.",
+    "none": "Je hebt {name} nog met niemand verbonden.",
+    "labelFor": "Label van je link met {other}",
+    "save": "Opslaan",
+    "cancel": "Annuleren",
+    "rename": "Hernoemen",
+    "renameFor": "Je link met {other} hernoemen",
+    "delete": "Verwijderen",
+    "deleteFor": "Je link met {other} verwijderen",
+    "deleteConfirm": "Ja, verwijderen",
+    "addTitle": "Verbind {name} met een andere artiest",
+    "otherArtist": "Andere artiest",
+    "otherPlaceholder": "Zoek een artiest…",
+    "label": "Je label",
+    "labelPlaceholder": "doet me denken aan…",
+    "add": "Link toevoegen",
+    "addWith": "Verbind met {other}",
+    "status": {
+      "added": "Link toegevoegd.",
+      "renamed": "Link hernoemd.",
+      "deleted": "Link verwijderd.",
+      "duplicate": "Je hebt deze artiesten al verbonden; hernoem die link.",
+      "invalid": "Een link heeft twee verschillende artiesten en een label van hoogstens 60 tekens nodig, zonder stuurtekens.",
+      "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "ask": {
+    "metaTitle": "Stel een vraag — Sonstellation",
+    "title": "Stel een vraag",
+    "lead": "Vraag het in gewone taal. AI maakt van je vraag een zoekopdracht die je ziet en kunt aanpassen; het antwoord komt uit de catalogus, nooit van de AI.",
+    "formLabel": "Stel een vraag",
+    "label": "Je vraag",
+    "placeholder": "bijv. Britse postpunkbands",
+    "ask": "Vraag",
+    "try": "Probeer:",
+    "exampleBands": "Krautrockbands uit Duitsland",
+    "exampleDrummers": "Drummers die in metalbands speelden",
+    "exampleJazz": "Jazzmusici geboren voor 1930",
+    "costNote": "Elke vraag telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "busy": "Je vraag wordt uitgezocht…",
+    "outcome": {
+      "found": "Je vraag als zoekopdracht",
+      "cannot_express": "Deze vraag kan de catalogus nog niet beantwoorden: die kent artiesten, hun landen, genres, jaren en relaties — geen albums, nummers, hitlijsten of verkoopcijfers.",
+      "invalid": "De zoekopdracht kon niet worden uitgevoerd",
+      "timed_out": "De catalogus deed te lang over deze zoekopdracht. Maak hem smaller en draai hem opnieuw."
+    },
+    "error": {
+      "quota_exceeded": "Je AI-vragen van vandaag zijn op. Een aangepaste zoekopdracht werkt nog wel.",
+      "global_cap_reached": "Het AI-budget van deze maand is op. Een aangepaste zoekopdracht werkt nog wel.",
+      "provider_unavailable": "De AI is nu niet bereikbaar. Probeer het later opnieuw.",
+      "rate_limited": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
+      "failed": "Er ging iets mis. Probeer het opnieuw.",
+      "busy": "Er lopen nu veel vragen tegelijk. Probeer het zo opnieuw."
+    },
+    "chipsLabel": "Voorwaarden van de zoekopdracht",
+    "not": "niet",
+    "remove": "Deze voorwaarde verwijderen",
+    "valueOf": "Waarde van {field}",
+    "runAgain": "Aangepaste zoekopdracht draaien",
+    "runAgainNote": "Zonder AI: gratis.",
+    "noResults": "Geen artiesten gevonden.",
+    "truncated": "De eerste {count} worden getoond; er zijn er meer. Maak de zoekopdracht smaller om andere te zien.",
+    "interpretedBy": "Uitgelegd door AI ({model}).",
+    "editedQuery": "Je eigen zoekopdracht, zonder AI.",
+    "rules": "Regels: {rules}.",
+    "dataVersion": "Data {version}",
+    "orderBy": "Gesorteerd op {fields}",
+    "order": {
+      "prominence": "bekendheid",
+      "name": "naam",
+      "beginYear": "beginjaar"
+    },
+    "direction": {
+      "asc": "oplopend",
+      "desc": "aflopend"
+    },
+    "group": {
+      "all": "al deze:",
+      "any": "een van deze:"
+    },
+    "field": {
+      "kind": "soort",
+      "name": "naam",
+      "country": "land",
+      "genreFamily": "genrefamilie",
+      "genre": "genre",
+      "beginYear": "beginjaar",
+      "endYear": "eindjaar",
+      "label": "label"
+    },
+    "op": {
+      "eq": "is",
+      "neq": "is niet",
+      "in": "is een van",
+      "contains": "bevat",
+      "gte": "vanaf",
+      "lte": "tot en met",
+      "between": "tussen"
+    },
+    "target": {
+      "person": "persoon",
+      "group": "groep",
+      "any": "artiest"
+    },
+    "relation": {
+      "member_of": {
+        "outgoing": "lid van een",
+        "incoming": "met als lid een"
+      },
+      "side_project": {
+        "outgoing": "zijproject van een",
+        "incoming": "met als zijproject een"
+      },
+      "solo_project": {
+        "outgoing": "soloproject van een",
+        "incoming": "met als soloproject een"
+      },
+      "collaboration": {
+        "outgoing": "werkte samen met een",
+        "incoming": "werkte samen met een"
+      },
+      "featured_on": {
+        "outgoing": "te gast bij werk van een",
+        "incoming": "met als gast een"
+      },
+      "credit": {
+        "outgoing": "vermeld op werk van een",
+        "incoming": "met werk vermeld bij een"
+      },
+      "similar_to": {
+        "outgoing": "lijkt op een",
+        "incoming": "lijkt op een"
+      },
+      "influenced_by": {
+        "outgoing": "beïnvloed door een",
+        "incoming": "een invloed op een"
+      }
+    }
+  },
+  "consent": {
+    "metaTitle": "AI en je notities · Sonstellation",
+    "title": "AI en je notities",
+    "intro": "Als je om het verhaal van een route vraagt, kan Sonstellation de AI laten gebruiken wat je zelf schreef. Dit staat uit tenzij je het aanzet, per soort inhoud, en je zet het op elk moment weer uit.",
+    "signInFirst": "Log in om te kiezen of de AI je notities en koppelingen mag gebruiken.",
+    "signIn": "Inloggen",
+    "unavailable": "Je keuzes zijn nu niet beschikbaar. Probeer het zo opnieuw.",
+    "provider": "Je inhoud zou gaan naar: {provider}.",
+    "providerName": {
+      "anthropic": "Anthropic (Claude), onder de commerciële API-voorwaarden: er wordt niet op je inhoud getraind",
+      "openai-compatible": "het zelf gehoste of Azure-model dat de beheerder instelde"
+    },
+    "inactive": "Nog niet actief: de beheerder heeft nog geen verwerkersovereenkomst met deze aanbieder bevestigd. Tot dan wordt er niets van jou verstuurd, wat je hier ook kiest.",
+    "scope": {
+      "notes": {
+        "title": "Je notities",
+        "what": "De laatste tekst van je notities over de artiesten van een route waarvan je het verhaal vraagt (hoogstens 2.000 tekens per notitie)."
+      },
+      "personalLinks": {
+        "title": "Je eigen koppelingen",
+        "what": "De namen die je je eigen koppelingen tussen twee artiesten van die route gaf."
+      }
+    },
+    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
+    "thirdParties": "Je bent zelf verantwoordelijk voor wat je schrijft: houd persoonsgegevens van anderen buiten je notities.",
+    "on": "Aan sinds {date}",
+    "off": "Uit",
+    "offSince": "Uit sinds {date}",
+    "grant": "Toestaan",
+    "revoke": "Uitzetten",
+    "outcome": {
+      "granted": "Opgeslagen: toegestaan.",
+      "revoked": "Opgeslagen: uitgezet. Verhalen met je inhoud zijn verwijderd.",
+      "failed": "Dat lukte niet. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
+    },
+    "back": "Je gegevens en account"
   }
 }

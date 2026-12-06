@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { CredentialRow } from "@/components/admin/CredentialRow";
+import { DeletionRow } from "@/components/admin/DeletionRow";
 import { CREDENTIAL_KINDS, type CredentialKind } from "@/lib/admin-kinds";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -118,6 +119,30 @@ export default async function AdminPage({ params }: { params: Params }) {
               </ul>
             </section>
 
+            <section aria-labelledby="deletions-title" className="mt-10">
+              <h2 id="deletions-title" className="eyebrow text-text-muted">
+                {t("deletions.title")}
+              </h2>
+              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("deletions.intro")}</p>
+              {view.deletions.length === 0 ? (
+                <p className="mt-3 text-small text-text-secondary" data-testid="no-account-deletions">
+                  {t("deletions.none")}
+                </p>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {view.deletions.map((d) => (
+                    <DeletionRow
+                      key={d.id}
+                      id={d.id}
+                      issuer={d.issuer}
+                      subject={d.subject}
+                      deletedAt={when.format(new Date(d.deletedAt))}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section aria-labelledby="audit-title" className="mt-10">
               <h2 id="audit-title" className="eyebrow text-text-muted">
                 {t("audit.title")}
@@ -160,7 +185,8 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
               <td className="whitespace-nowrap px-4 py-2 tabular">{format(e.at)}</td>
               <td className="px-4 py-2">{e.actor}</td>
               <td className="px-4 py-2">
-                {t(`actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared"}`)} · <code>{e.target}</code>
+                {t(`actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared" | "account_deletion_handled"}`)} ·{" "}
+                <code>{e.target}</code>
               </td>
               <td className="px-4 py-2">
                 {e.action === "setting_changed" ? (

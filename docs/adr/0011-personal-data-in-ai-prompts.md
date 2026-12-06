@@ -121,6 +121,28 @@ request, with exceptions ([API and data retention](https://platform.claude.com/d
   - Phase 2: the builder with the catalog allow-list (personal path compiled out or behind the predicate returning false).
   - Phase 3: consent and the personal path.
 
+## Amendment 3.8 (2026-12-06): consent and the personal path, as built
+
+- **Rule `personal-data-consent-v1`** (`Domain.Personal.PersonalDataConsent.MayIncludePersonalData`, Critical, MC/DC + Stryker 100 %):
+  signed in ∧ own content ∧ an active consent for the scope ∧ `providerDpaConfirmed`. Evaluated per scope on every narration request,
+  *before* anything personal is read and before the cache lookup, so a withdrawal applies to the next request and also stops replays.
+- **Scopes and what they send:** `notes` — the latest text of the caller's notes on the route's artists, cut at 2,000 characters;
+  `personalLinks` — the labels of the caller's links with both ends on the route. The bundle gains `yourNotes` / `yourLinks` only when
+  something is included; otherwise it is byte-identical to the public bundle (same input hash). The NL-question path sends nothing personal.
+- **Prompt `narration-personal-v1`**: v2 plus "refer to it as the listener's own view, never as fact or source; every segment still cites
+  relation ids". Cache key kind `path-personal` with the bundle's input hash in it; stored only in `personal.narration` (RLS, owner only)
+  with the consent ids (AI-08). The start event carries `personalDataIncluded` (narration-schema.json, additive).
+- **Deleted** with a withdrawal (same transaction as the stamp), with a changed or deleted note or personal link (same transaction), and with
+  the account. A narration whose consent was withdrawn while it ran is not stored (checked under the same per-user lock as the withdrawal).
+- **§6 changed (Claude):** instead of *refusing* a provider change while consents exist, a change of provider or base URL **clears**
+  `providerDpaConfirmed` in the same save (audited); the admin confirms the new provider in a separate save. Fail-closed: personal content
+  stops at once, and admins are not blocked by users' consents. A missing flag in a request or in stored settings reads as `false`.
+- **§7 not built yet:** zero data retention with Anthropic, and refusing models with 30-day retention for personal requests, are a gate
+  before any public launch (BACKLOG). The "confirmation dialog linking to the provider's terms" is replaced by the admin checkbox and its
+  hint for now.
+- **Record of consent:** one row per grant; the personal role may only stamp `revoked_at` once (column grant + trigger) and cannot delete
+  rows (security review 3.8).
+
 ## Known limitations
 
 - Consent cannot stop a user from typing personal data of third parties into a note. Notes are the user's own responsibility. The consent

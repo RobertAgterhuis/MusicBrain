@@ -44,6 +44,23 @@ public sealed class ArchitectureRules
         Types().That().ResideInNamespace("Sonstellation.Domain.Catalog").Should()
             .NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Domain.Personal")).Check(Model);
 
+    /// <summary>FR-093: no code path writes a personal link (or any personal row) into <c>catalog</c>, and the catalog adapters never read <c>personal</c>.</summary>
+    [Fact]
+    public void Rule4b_personal_and_catalog_adapters_never_reach_each_other() =>
+        Types().That().ResideInNamespace("Sonstellation.Infrastructure.Personal").Should()
+            .NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Infrastructure.Catalog"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Infrastructure.Ingest"))
+            .Check(Model);
+
+    [Fact]
+    public void Rule4c_catalog_adapters_never_depend_on_the_personal_layer() =>
+        // Composition roots (the ingest host registers every schema to migrate it) are wiring, not data access.
+        Types().That().ResideInNamespace("Sonstellation.Infrastructure.Catalog").Or().ResideInNamespace("Sonstellation.Infrastructure.Ingest")
+            .And().DoNotHaveNameEndingWith("ServiceCollectionExtensions")
+            .Should().NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Infrastructure.Personal"))
+            .AndShould().NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Domain.Personal"))
+            .Check(Model);
+
     [Fact]
     public void Rule5_no_hidden_clock_outside_adapters() =>
         CoreLayers().Should().FollowCustomCondition(NotCalling("the system clock",

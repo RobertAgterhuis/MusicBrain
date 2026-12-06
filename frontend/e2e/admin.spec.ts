@@ -138,7 +138,8 @@ test("the Dutch admin screen is translated and accessible", async ({ page }) => 
 
 test("sign-out ends the session here and at Keycloak (ADR 0004 §8)", async ({ page }) => {
   await signIn(page, ADMIN);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  // The header's account menu has its own "Sign out" once it has loaded; use the admin page's own button.
+  await page.locator("#main").getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL((url) => url.pathname === "/en");
   await page.goto("/en/admin");
   await expect(page.getByTestId("sign-in")).toBeVisible();

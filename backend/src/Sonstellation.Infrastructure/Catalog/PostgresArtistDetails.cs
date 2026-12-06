@@ -6,8 +6,37 @@ using Sonstellation.Domain.Common;
 namespace Sonstellation.Infrastructure.Catalog;
 
 /// <summary>Artist detail reads. Links pass <see cref="SafeUrl"/> a second time (NFR-05): the catalog is community-sourced.</summary>
-public sealed class PostgresArtistDetails(NpgsqlDataSource dataSource, IGraphReadModel graph) : IArtistDetails
+public sealed class PostgresArtistDetails(NpgsqlDataSource dataSource, IGraphReadModel graph) : IArtistDetails, IArtistLinks
 {
+    /// <summary>The link kinds a listening list uses (FR-095, D-05); other kinds are not read.</summary>
+    private static readonly string[] StreamingKinds = [nameof(LinkKind.YouTube), nameof(LinkKind.Spotify), nameof(LinkKind.Deezer)];
+
+    /// <summary>FR-095: the streaming links of a map's artists in one statement; each URL passes <see cref="SafeUrl"/> as on the artist page.</summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<ExternalLink>>> GetLinksAsync(IReadOnlyList<Guid> artists, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(artists);
+        var result = new Dictionary<Guid, IReadOnlyList<ExternalLink>>();
+        if (artists.Count == 0) return result;
+        var lists = new Dictionary<Guid, List<ExternalLink>>();
+        await using var command = dataSource.CreateCommand(
+            "SELECT subject_id, kind, url, source FROM catalog.external_link WHERE subject_id = ANY(@ids) AND kind = ANY(@kinds) ORDER BY subject_id, kind, url COLLATE \"C\"");
+        command.Parameters.AddWithValue("ids", artists.Distinct().ToArray());
+        command.Parameters.AddWithValue("kinds", StreamingKinds);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetGuid(0);
+            // A row this build cannot read (new kind or source) is skipped, not a failed playlist.
+            if (!Enum.TryParse<LinkKind>(reader.GetString(1), out var kind) || !Enum.TryParse<SourceId>(reader.GetString(3), out var source)) continue;
+            if (!SafeUrl.TryCreate(reader.GetString(2), out var url)) continue;
+            if (!lists.TryGetValue(id, out var list)) lists[id] = list = [];
+            list.Add(new ExternalLink(new EntityRef(EntityKind.Artist, id), kind, url!, source));
+        }
+
+        foreach (var (id, list) in lists) result[id] = list;
+        return result;
+    }
+
     public const int MaxGenres = 8;
 
     public async Task<ArtistDetail?> GetAsync(Mbid id, string language, CancellationToken cancellationToken)

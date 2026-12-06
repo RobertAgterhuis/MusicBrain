@@ -69,12 +69,27 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 // NFR-05: rate limiting on public endpoints, per client IP.
 var permitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinutePerIp", 300);
+var sharedPermitPerMinute = builder.Configuration.GetValue("RateLimiting:SharedPermitPerMinutePerIp", 60);
+var queryPermitPerMinute = builder.Configuration.GetValue("RateLimiting:QueryPermitPerMinutePerIp", 20);
+var vaultImportPermitPerMinute = builder.Configuration.GetValue("RateLimiting:VaultImportPermitPerMinutePerUser", 5);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = permitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // D-41: a shared map is an anonymous read with a bounded but real graph expansion; it gets its own, tighter window.
+    o.AddPolicy(SharedRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = sharedPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // FR-080: questions and edited queries run real database work; per address, and per /64 for IPv6 (security review 3.7, H1).
+    o.AddPolicy(QueryRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        NarrationCallers.Network(ctx.Connection.RemoteIpAddress),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = queryPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // FR-097: a vault import unpacks and compares up to 250 notes; per signed-in user (security review 3.10, M1).
+    o.AddPolicy(VaultImportRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        VaultImportRateLimit.Partition(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = vaultImportPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // NFR-04: liveness = the process runs; readiness = dependencies (database checks are added with the Postgres adapter in Phase 1).
@@ -88,6 +103,12 @@ builder.Services.AddSonstellationCatalogReads(builder.Configuration.GetConnectio
         : throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).")));
 
 builder.Services.AddSingleton(new LicensingSettings(builder.Configuration.GetValue("Licensing:CommercialMode", false)));
+// FR-096: exported notes link back to the web tier. Development falls back to the local Next.js port; elsewhere it must be set, or exported
+// notes would point at localhost (security review of slice 3.5).
+var sitePublicUrl = builder.Configuration["Site:PublicUrl"]
+    ?? (builder.Environment.IsDevelopment() || isOpenApiGeneration ? "http://localhost:3000"
+        : throw new InvalidOperationException("Set Site__PublicUrl to the public address of the web tier (FR-096)."));
+builder.Services.AddSingleton(new SiteSettings(new Uri(sitePublicUrl, UriKind.Absolute)));
 
 // Brief §7: time, randomness and ids are injected.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -101,6 +122,23 @@ var authorityConfigured = builder.Services.AddSonstellationAuthentication(builde
 var keyRingProtected = builder.Services.AddSonstellationAdmin(builder.Configuration, requireProtectedKeyRing: !builder.Environment.IsDevelopment() && !isOpenApiGeneration,
     persistKeyRing: !isOpenApiGeneration);
 builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
+
+// FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
+Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PlaylistService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.VaultImportService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalConsentService>();
+builder.Services.AddScoped<Sonstellation.Application.Narration.IPersonalNarrationSource, Sonstellation.Application.Personal.PersonalNarrationSource>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalDataService>();
+builder.Services.AddScoped<Sonstellation.Application.Query.QueryService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.TrailRetentionJob>();
+builder.Services.AddSingleton<Sonstellation.Application.Ports.ISecretGenerator, Sonstellation.Infrastructure.Platform.CryptoSecretGenerator>();
+// NFR-06 / D-38: daily trail retention (not while the build-time OpenAPI generator starts the host).
+if (!isOpenApiGeneration) builder.Services.AddHostedService<Sonstellation.Api.Endpoints.TrailRetentionWorker>();
 
 // FR-052 / ADR 0007: narration (model adapters, cache, ledger) and the anonymous quota bucket key.
 builder.Services.AddSonstellationNarration(builder.Configuration);
@@ -142,8 +180,9 @@ app.Use(async (ctx, next) =>
     h.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
     await next(ctx);
 });
-app.UseRateLimiter();
+// Authentication first, so a policy can partition per signed-in user (vault import); authentication never refuses a request itself.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
@@ -163,6 +202,7 @@ var api = app.MapGroup("/api/v1")
 api.MapCatalog();
 api.MapDiscovery();
 api.MapPersonal();
+api.MapShared();
 api.MapAdmin();
 
 app.Run();

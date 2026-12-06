@@ -1,0 +1,13 @@
+{
+  "scenarioId": "founded-in-the-sixties",
+  "scenarioVersion": 1,
+  "question": "Groups formed between 1960 and 1969 in Sweden",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:57:57.1929436+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"group\"},{\"field\":\"beginYear\",\"op\":\"between\",\"value\":[1960,1969]},{\"field\":\"country\",\"op\":\"eq\",\"value\":\"SE\"}]}},\"reason\":null}",
+  "inputTokens": 4041,
+  "outputTokens": 114,
+  "totalMs": 1209
+}

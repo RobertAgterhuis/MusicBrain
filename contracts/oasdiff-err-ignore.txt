@@ -6,3 +6,9 @@ GET /api/v1/surprise the response property `distance` became nullable for the st
 GET /api/v1/surprise the response property `target` became nullable for the status `200`
 GET /api/v1/surprise added `#/components/schemas/ArtistSummaryDto, subschema #1` to the `target` response property `oneOf` list for the response status `200`
 GET /api/v1/surprise the `target` response's property `type/format` changed from `string/uuid` to `any` for status `200`
+GET /api/v1/me/links removed the required property `items/from` from the response with the `200` status
+GET /api/v1/me/links removed the required property `items/mapId` from the response with the `200` status
+GET /api/v1/me/links removed the required property `items/to` from the response with the `200` status
+POST /api/v1/query the response property `dataVersion` became nullable for the status `200`
+POST /api/v1/query the response property `model` became nullable for the status `200`
+POST /api/v1/query the response property `promptVersion` became nullable for the status `200`

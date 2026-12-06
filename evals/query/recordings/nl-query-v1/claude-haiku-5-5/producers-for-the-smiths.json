@@ -1,0 +1,13 @@
+{
+  "scenarioId": "producers-for-the-smiths",
+  "scenarioVersion": 1,
+  "question": "Who produced records for The Smiths?",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:10.3170636+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"relation\":{\"type\":\"credit\",\"direction\":\"outgoing\",\"role\":\"producer\"},\"target\":{\"kind\":\"group\",\"where\":{\"field\":\"name\",\"op\":\"eq\",\"value\":\"The Smiths\"}}}},\"reason\":null}",
+  "inputTokens": 4033,
+  "outputTokens": 466,
+  "totalMs": 2692
+}

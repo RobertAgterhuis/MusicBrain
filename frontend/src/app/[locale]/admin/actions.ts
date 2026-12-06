@@ -27,6 +27,7 @@ const SETTING_FIELDS = [
   "monthlyCapEur",
   "narrationsPerUserPerDay",
   "queriesPerUserPerDay",
+  "providerDpaConfirmed",
 ] as const;
 
 export type CredentialState = { kind?: string; status: "idle" | "saved" | "kept" | "cleared" | "signedOut" | "error" };
@@ -73,6 +74,8 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
     narrationsPerUserPerDay: number(form, "narrationsPerUserPerDay"),
     queriesPerUserPerDay: number(form, "queriesPerUserPerDay"),
     version: Number(text(form, "version")),
+    // An unticked box is not sent at all: false, the fail-safe (FR-111).
+    providerDpaConfirmed: form.get("providerDpaConfirmed") === "on",
     // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
     prices: rows.map((r) => ({ model: r.model, inputEurPerMillion: decimal(r.input), outputEurPerMillion: decimal(r.output) })),
   };
@@ -134,4 +137,23 @@ export async function clearCredential(_previous: CredentialState, form: FormData
   revalidatePath("/[locale]/admin", "page");
   if (response.status === 204) return { kind, status: "cleared" };
   return { kind, status: response.status === 401 ? "signedOut" : "error" };
+}
+
+export type DeletionState = { status: "idle" | "done" | "gone" | "signedOut" | "error" };
+
+/** NFR-06 / D-42: the admin confirms the deleted user's sign-in account is removed in Keycloak; the queue entry goes. */
+export async function resolveDeletion(_previous: DeletionState, form: FormData): Promise<DeletionState> {
+  const id = text(form, "id");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { status: "error" };
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const { response } = await (
+    await api(bearer)
+  ).DELETE("/api/v1/admin/account-deletions/{deletionId}", {
+    params: { path: { deletionId: id } },
+  });
+  revalidatePath("/[locale]/admin", "page");
+  if (response.status === 204) return { status: "done" };
+  if (response.status === 404) return { status: "gone" };
+  return { status: response.status === 401 ? "signedOut" : "error" };
 }

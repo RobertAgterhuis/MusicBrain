@@ -42,7 +42,8 @@ internal static class AuthenticationSetup
             };
         });
         services.AddAuthorizationBuilder()
-            .AddPolicy(AdminPolicy.Name, p => p.RequireAuthenticatedUser().RequireAssertion(ctx => AdminPolicy.IsSatisfiedBy(ctx.User)));
+            .AddPolicy(AdminPolicy.Name, p => p.RequireAuthenticatedUser().RequireAssertion(ctx => AdminPolicy.IsSatisfiedBy(ctx.User)))
+            .AddPolicy(SignedInPolicy.Name, p => p.RequireAuthenticatedUser());
         return !string.IsNullOrWhiteSpace(authority);
     }
 }

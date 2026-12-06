@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`); follow-up `path-rule-v2` (D-33) done. Next: merge
-   `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
+1. **Phase 4** — ready for a public demo (D-45): write `docs/plans/phase-4.md`, starting with the hosting decision (D-20, open topic 3).
+   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -70,6 +70,17 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
 | D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
 | D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
+| D-36 | Registration (Phase 3) | **Invite only** while not public (user, 2026-12-06): realm registration off, the admin creates accounts | Claude recommended open registration locally; revisit with D-20 |
+| D-37 | Spotify playlist export | **In Phase 3** (user, 2026-12-06): the user registers a Spotify app, credentials on the admin screen | Claude recommended the BACKLOG; dev mode ≤ 25 users |
+| D-38 | Trail retention (NFR-06) | **90 days** for trails not kept as a map | |
+| D-39 | Vault re-import (FR-097) | **In Phase 3** (user, 2026-12-06), last feature slice | Claude recommended the BACKLOG |
+| D-40 | Phase 3 order | **Risk first** (as D-25) | |
+| D-41 | Sharing a map | **Read-only secret link**, revocable, no account needed to view | |
+| D-42 | Keycloak account after "delete my account" (NFR-06) | **Removed by hand by an admin** (user, 2026-12-06): the API gets no Keycloak admin rights; the admin screen lists deleted accounts (issuer + subject) to remove in Keycloak | Claude recommended this; `docs/privacy/processing-register.md` |
+| D-43 | Spotify export (revises D-37) | **Playlist builder only** (user, 2026-12-06): per map a listening list per service with links to each service's artist page; no Spotify OAuth or export | Spotify's 2026 development-mode rules: 5 users, owner needs Premium, artist top tracks removed, extended quota only for organisations with ≥ 250 k MAU; export → BACKLOG |
+| D-44 | Phase 3 gate (G3-1, G3-2) | **Approved** (user, 2026-12-06); the user checked the demo vault in Obsidian: wikilinks resolve, graph view shows the five notes connected | `docs/reports/phase-3-gate.md` |
+| D-45 | Phase 4 scope (G3-3) | **Ready for a public demo** (gate report §6, slices 4.1–4.7): hosting, least-privilege DB login, SonarQube/Sigrid, data refresh + backups, legal | Claude recommended this; feature phase and stopping rejected |
+| D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
 
 ## Requirements added after the brief
 
@@ -318,3 +329,218 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       50 pairs: 46 connect either way; hops 2/3/4 = 8/21/14 (was 9/27/7 with writers). k6 paths p95 201 ms.
     - Verified: .NET Domain 332, Application 151, Architecture 8, Integration 245; Vitest 171; Playwright + axe 50 passed, 5 skipped.
       Note: with the key set locally, the path spec's narration test makes one live call per new route (then cached).
+30. 2026-12-06 — Phase 2 merged to `main` (PR #10, merge commit c55e1cf, CI green); branch `phase-2` deleted. **Phase 3 plan**
+    `docs/plans/phase-3.md`: slices 3.1 accounts + owner scoping (forced RLS), 3.2 trails/maps/share link, 3.3 notes, 3.4 personal links/tags,
+    3.5 Obsidian export, 3.6 GDPR export/delete, 3.7 NL questions, 3.8 AI consent, 3.9 Spotify export, 3.10 vault re-import, 3.11
+    verification. User decisions D-36..D-41 (question round 2026-12-06).
+31. 2026-12-06 — **Slice 3.1 accounts + owner scoping (FR-090, NFR-05, NFR-06, D-36; ADR 0004 amendment).**
+    - Domain: `OwnerAccess.Allows` = rule `owner-access-v1` (signed in × caller × owner, MC/DC), `OidcIdentity` (issuer + subject, ≤ 255);
+      `User` keeps no display name or e-mail (with e-mail as the Keycloak user name the token's name *is* the address; Claude).
+    - **Found:** the API connects as the Postgres image's superuser, which bypasses even forced RLS. So `personal` is reached only through
+      `PersonalSession`: one transaction per unit of work, `set_config('app.user_id' | 'app.issuer'+'app.subject', …, true)` and
+      `SET LOCAL ROLE sonstellation_personal` (NOLOGIN, NOBYPASSRLS, owns nothing). Migration `InitialPersonal`: `personal.user_account`,
+      forced RLS, policy on `personal.current_user_id()`. `PersonalSessionGuard` (EF interceptor, API only) refuses any command outside a
+      unit of work. A least-privilege login for the whole API → BACKLOG (D-20).
+    - API: policy `SignedIn` on `/api/v1/me`; `GET /api/v1/me` creates the account on first call (`INSERT … ON CONFLICT DO NOTHING` + select).
+      Web: `GET /api/account` (session cookie only, `private, no-store`), `AccountMenu` in the header on every page (static landing stays
+      static), `ui_locales` en/nl on login, best-effort account creation in the OIDC callback. Realm: registration off, re-applied by
+      `provision-dev-users.sh`.
+    - Security review by a sub-agent: no High/Medium; four Lows fixed (comment overstated the role switch vs injected SQL; guard against
+      access outside the session; no UPDATE grant on accounts — an owner could otherwise rewrite issuer/subject and capture someone's first
+      sign-in; CHECK on empty identity + `nullif` in the policy). Local `personal` schema dropped and re-migrated (only e2e accounts).
+    - Verified: .NET Domain 344, Application 157, Architecture 8, Integration 265 (RLS on Testcontainers: no caller → no rows, other owner
+      invisible, cross-owner insert/update refused, concurrent first sign-in → one account, settings leave the pooled connection); coverage
+      gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change; Vitest 189; Playwright + axe full suite 54 passed, 5 skipped
+      (twice); account + admin journeys 15/15 in four of five runs (one unreproduced failure; a URL-state flake once in an earlier full run →
+      BACKLOG).
+32. 2026-12-06 — **Slice 3.2 trails, maps, share link (FR-091, FR-070, NFR-06, D-38, D-41; ADR 0004 amendment).**
+    - Domain `MapRules.cs`: rule `trail-session-v1` (a 30-minute gap, 500 steps or keeping the trail ends it; the same artist twice in a row is one step),
+      `trail-retention-v1` (90 days), map validation (name 1–100, description ≤ 1,000, ≤ 200 distinct artists, no control or text-direction
+      characters), `ShareToken` (16 random bytes, base64url, 22 characters).
+    - Infrastructure: migrations `TrailsAndMaps` + `KeptTrailFollowsMap` (`trail`, `trail_step`, `map`, `map_node`; forced RLS; child rows keyed
+      by `(id, owner_id)`; extra `PersonalSession` modes: share viewer (`app.share_token`, one map read-only) and trail retention (expired unkept
+      trails only)); `PostgresPersonalMapStore` (advisory lock per user for steps, version check on update).
+    - API: `/me/trail/steps`, `/me/trails`, `/me/trails/{id}/keep`, `/me/maps` CRUD, `/me/maps/{id}/share` on/off; anonymous
+      `GET /shared/maps/{token}` (no-store, noindex, no-referrer, own rate-limit window of 60/min); `TrailRetentionWorker` runs daily. Map view =
+      the catalogue relations among the map's artists (≤ 500, 20,000-row read budget, `relationsComplete`).
+    - Web: `TrailRecorder` (browser posts one step per artist/lens/year after load), "Add to map" on the artist page, `/[locale]/me/maps`
+      (maps, recent trails, keep as map), `/[locale]/map/[id]` (sky with `map-layout-v1`, lists, rename, remove artist, share/revoke, delete),
+      `/[locale]/shared/[token]` (read-only), "My maps" in the account menu; en/nl.
+    - Security review by a sub-agent: share token in traces (Medium) → redacted in API and web spans; deleting a kept map could let retention
+      remove its trail later → the trail is deleted with the map; anonymous shared reads → tighter rate limit; control/bidi characters → refused
+      in the domain; trail list capped at 50 artists per trail. Per-user step cap and a shared-view cache → BACKLOG.
+    - Found: the unreproduced account/admin e2e failure of 3.1 was two "Sign out" buttons (header + admin page) once the account menu had
+      loaded; the demo spec read the layout hash before the sky caught up with a client-side year change. Both tests fixed.
+    - Verified: .NET Domain 381, Application 191, Architecture 8, Integration 288; coverage gate passed (Critical 100 %); Stryker 100 %;
+      oasdiff no breaking change; Vitest 209; Playwright + axe full suite 57 passed, 5 skipped (three runs after the fixes); no pending model
+      changes; local DB migrated.
+33. 2026-12-06 — **Slice 3.3 notes (FR-092).**
+    - Domain `NoteRules.cs`: rule `note-v1` (artist / release group / relation, text required, ≤ 10,000 characters, 50 versions kept) and
+      `PersonalText` (shared with map names: no control, text-direction or invisible format characters; ZWJ/ZWNJ and soft hyphen allowed).
+    - Application `PersonalNoteService` (catalogue existence via the new `ICatalogLookup`, owner-access-v1 on what the store returns);
+      map views carry the owner's artist notes. Infrastructure: migration `Notes` (`note`, `note_version`, forced RLS, policy
+      `note_shared_read`: a share viewer reads only the map owner's artist notes on that map's artists, never history), `PostgresPersonalNoteStore`
+      (insert `ON CONFLICT DO NOTHING` → 409, compare-and-set on version, history pruned in the same transaction).
+    - API `GET/PUT/DELETE /me/notes/{kind}/{target}` (`DELETE ?version=`), `GET …/history`; `notes` on map and shared-map responses
+      (additive; oasdiff no breaking change).
+    - Web: `NoteEditor` (disclosure, Markdown with sanitised preview, versions, delete with confirmation) on the artist page, per release
+      group in the discography and per route step; `NoteMarkdown` (react-markdown 10.1.0, no raw HTML, element allow-list, safe links only);
+      BFF `/api/me/notes/[kind]/[target]`; notes on the map and shared-map pages; `useAccount` (one account request per page); en/nl.
+      fast-check 4.11.0 property test for the sanitiser (Vitest now also runs `.test.tsx`).
+    - Security review by a sub-agent: no High/Medium; three Lows fixed (share hint now names the notes, history capped at 50 versions,
+      invisible format characters refused); a per-user note cap and an editor badge → BACKLOG.
+    - Verified: .NET Domain 412, Application 206, Architecture 8, Integration 300; coverage gate passed (Critical 100 %); Stryker 100 %;
+      Vitest 232; Playwright + axe full suite 59 passed (three runs); no pending model changes; local DB migrated.
+34. 2026-12-06 — **Slice 3.4 personal links, tags, favourites (FR-093, FR-094).**
+    - Domain `MarkRules.cs`: `personal-link-v1` (two different artists, label 1–60, ≤ 1,000 per user, undirected: canonical pair order by the
+      ids' text) and `tag-v1` (1–40 letters/digits/space/-/_//, case-insensitive key, 20 per artist, 200 tags, 5,000 tagged artists,
+      1,000 favourites; unused tags removed). Artists only in Phase 3 (Claude; links to release groups/relations → BACKLOG).
+    - Application `PersonalMarkService`; map views carry links (also shared) and marks (owner only). Infrastructure: migration
+      `LinksTagsFavourites` (`personal_link`, `tag`, `artist_tag`, `favourite`; forced RLS; `personal_link_shared_read` needs both ends on the
+      shared map), `PostgresPersonalMarkStore` (per-user advisory lock before every bound). Architecture rules 4b/4c: the personal and
+      catalog adapters never reference each other.
+    - API: `/me/links` (GET ?artist=, POST, PUT/DELETE `{linkId}`; was a 501 placeholder, oasdiff ignore added), `/me/artists/{mbid}/marks`
+      (GET/PUT), `/me/tags`; `personalLinks`, `favourites`, `tags` on map responses, `personalLinks` (no ids) on shared maps.
+    - Web: "Yours" (favourite + tags) and "Your links" (typeahead picker via the new `SearchBox.onChoose`, rename, delete) on the artist page;
+      personal links drawn dotted in aurora pink (`personal` edge style) as an overlay that is not part of the layout (NFR-02); map page lists
+      links, favourites and tags and filters the list (`?only=favourites`, `?tag=`); shared map shows the links only; BFF helper `lib/me-bff.ts`.
+    - e2e: two hydration races fixed (gate demo typed before hydration; Phase 2 demo moved the slider before hydration) by waiting for the
+      account menu to leave "loading"; nested tag chips made `li` counts ambiguous (`:scope > li`).
+    - Security review by a sub-agent: no High/Medium; two Lows fixed (tagged-artist bound; links cleared from the sky when signed out); the
+      missing-`Sec-Fetch-Site` hardening → BACKLOG. CI on `phase-3` through slice 3.3 green (run 47640323879).
+    - Verified: .NET Domain 427, Application 225, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 % (one
+      equivalent mutant ignored with its reason); Vitest 237; Playwright + axe full suite 61 passed (five runs after the fixes); no pending
+      model changes; local DB migrated.
+35. 2026-12-06 — **Slice 3.5 Obsidian export (FR-096, NFR-02).**
+    - Domain `ObsidianVault` = rule `obsidian-export-v1`: index note + one note per artist `{slug}--{short-mbid}.md` (NFKD/ASCII slug ≤ 60;
+      on a stem collision both get the full MBID), YAML frontmatter (always double-quoted; `exported_at` omittable), the owner's note between
+      `<!-- sonstellation:note -->` markers, facts and relations with attribution through `LicensePolicy` (channel ObsidianExport: no Last.fm;
+      no genres in commercial mode), relations as `[[wikilinks]]` grouped by type, personal links apart. Golden files + `SONSTELLATION_UPDATE_GOLDEN=1`.
+    - Application `VaultArchive` (deterministic ZIP: order, fixed 1980 entry time, UTF-8 no BOM; Critical tier) and
+      `PersonalMapService.ExportObsidianAsync` (owner-access-v1 via the map view). API `POST /me/maps/{id}/export/obsidian?locale&exportedAt`
+      live (was 501; contract additive); `Site__PublicUrl` (required outside Development; compose + `.env.example`).
+    - Web: "Obsidian vault" section on the map page — plain form post to the BFF (auth and a 4 KB body cap first, slug-only file name,
+      303 back with a message on failure); en/nl. e2e `vault.spec.ts` unzips the download (small reader on `node:zlib`) and checks names,
+      frontmatter, note, every wikilink, byte-identical reproducible export and the Dutch links; artists Deep Purple + Ian Gillan so no other
+      personal spec touches the same note.
+    - Security review by a sub-agent: no High/Medium; Lows fixed (HTML/`%` in catalogue text neutralised, marker text in notes defused, BFF
+      reads the body only after auth and a size cap, `Site__PublicUrl` required outside Development).
+    - Phase 2 demo: the year-slider URL checks get 15 s — the App Router writes the URL when the server render commits, which under the
+      full parallel suite sometimes took longer than 5 s (not reproducible alone: 8/8).
+    - Verified: .NET Domain 464, Application 229, Architecture 10, Integration 308; coverage gate passed (Critical 100 %); Stryker 100 %
+      (one equivalent mutant ignored with its reason); oasdiff no breaking change; Vitest 240; Playwright + axe full suite 62 passed (three
+      runs); no pending model changes.
+36. 2026-12-06 — **Slice 3.6 GDPR export and delete (NFR-06, D-42).**
+    - D-42 (user): the Keycloak user is removed **by hand** by an admin; the API has no Keycloak admin rights.
+    - Application `PersonalDataService`: export = ZIP (`README.md`, `tables/{table}.json` for **every** personal table read generically from
+      `information_schema` under the owner's RLS, `notes/{kind}--{id}.md`, `ai-usage.json`); delete = the account row (everything cascades),
+      then the queue entry `admin.account_deletion` (migration `AccountDeletionQueue`; local DB migrated). Repeatable, never creates an account.
+    - Admin: `GET/DELETE /admin/account-deletions` (audit `account_deletion_handled`, names no user). Resolving also deletes an account the
+      person started again meanwhile and only then renames their AI usage bucket to `deleted` (counts toward the cap, quota not resettable).
+    - API `POST /me/export` (no-store ZIP) and `DELETE /me` live (were 501). Web: `/[locale]/me/account` ("Your data" in the account menu;
+      download, delete with a required confirmation box), BFF routes `/api/me/export` and `/api/me/delete` (same origin, 4 KB cap, then the
+      RP-initiated sign-out now shared in `lib/auth/sign-out.ts`), `/[locale]/goodbye`, admin section "Deleted accounts to remove in
+      Keycloak"; en/nl. `docs/privacy/processing-register.md` added.
+    - e2e `data.spec.ts` uses its own Keycloak user `e2e-leaver@example.invalid` (password = `E2E_USER_PASSWORD`; added to
+      `provision-dev-users.sh`) because it deletes that account every run; the ZIP reader moved to `e2e/zip.ts`.
+    - Security review by a sub-agent: no High. Medium: a re-created account after deletion would survive, and deleting reset the daily AI
+      quota → fixed by the clean-up on resolve. Lows: data deleted before queueing with no cancellation after the first write; late usage
+      rows caught on resolve; the README warns about live share tokens; admin names in the audit kept and registered. Export rate limit,
+      admin pseudonymisation and a sign-in block while queued → BACKLOG.
+    - Verified: .NET Domain 464, Application 242, Architecture 10, Integration 310 (export holds every personal table; delete leaves no row
+      in any of them; resolve clean-up); coverage gate passed; Stryker 100 %; oasdiff no breaking change; Vitest 241; Playwright + axe full
+      suite 64 passed, 5 skipped (twice); no pending model changes for either context.
+37. 2026-12-06 — **Slice 3.7 natural-language questions (FR-080, AI-04, AI-06, NFR-08; ADR 0007 amendment 3.7).**
+    - Domain `Query/`: `QueryReader` = rule `query-schema-v1` (strict reader of `contracts/query-schema.json`, paths in errors, at most 20),
+      `QueryRules` = `query-validate-v1` (relation depth ≤ 3, ≤ 16 predicates, known values, `label` refused), `QueryWriter` (canonical
+      JSON); both Critical, Stryker 100 %, parity test with the JSON schema.
+    - Infrastructure: `QuerySql` = `query-execute-v1` (parameterised EXISTS per relation, `strpos` for contains), `PostgresQueryExecutor`
+      (read-only, 3 s, no parallel workers, cap 50 + 1, at most 4 at once → `busy`); parity-tested against a reference evaluator on
+      Testcontainers (36 queries × 4 orders).
+    - Application: `QueryService` (ledger kind `query`, quota `QueriesPerUserPerDay`, `ModelCallSettlement` extracted from `PathNarrator`),
+      prompt `nl-query-v1`; the model's schema had to be unrolled to one relation level ("compiled grammar is too large" beyond that).
+    - API `POST /api/v1/query` live (was 501): question or edited query, outcome found / cannot_express / invalid / timed_out, 429/503 with a
+      code; own rate-limit window `RateLimiting__QueryPermitPerMinutePerIp` (20; raise it for local e2e), 16 KB body limit.
+    - Evals `evals/query` (16 scenarios incl. 3 injections), runner `query-check` / `query-record`, CI step. Live: Haiku 5.5 16/16 → stays.
+    - Web: `/[locale]/ask` (examples, chips with editable values and remove, free re-run, `?query=` shareable, refusals explained), BFF
+      `/api/query` (same origin, 8 KB, shape check), `lib/auth/bearer.ts` shared with narration, link on the landing page; en/nl.
+    - Security review by a sub-agent: H1 (edited queries could hold the database) and M1 (body size, error amplification) fixed as above;
+      L1 lone surrogate → error not 500; L2 docs corrected (query values do reach the visitor, the model's reason never); L3 anonymous
+      budget drain → BACKLOG. **Incident:** a heredoc edit script emptied the untracked `QueryReader.cs`; restored from the session
+      transcript and verified (tests, Stryker). Lesson: edit untracked files with the Edit tool, not heredoc scripts with backslashes.
+    - `gate-demo` hop check gets 15 s (server render under the full parallel suite, as the Phase 2 demo in 3.5).
+    - Verified: .NET Domain 569, Application 258, Architecture 10, Integration 360; coverage gate passed (Critical 100 %); Stryker 100 %;
+      oasdiff no breaking change (pre-live `/query` changes ignored); eval checks exit 0; Vitest 248; Playwright + axe 69 passed, 5 skipped
+      (twice); no pending model changes.
+38. 2026-12-06 — **Slice 3.8 AI consent (FR-111, ADR 0011 amendment 3.8).**
+    - Domain `ConsentRules.cs`: rule `personal-data-consent-v1` (`MayIncludePersonalData`: signed in, own content, active consent per scope
+      `notes` / `personalLinks`, `providerDpaConfirmed`; MC/DC, Stryker 100 %). `AdminSettings.ProviderDpaConfirmed` (audited; cleared when the
+      provider or base URL changes; missing = false).
+    - Application: `PersonalNarrationSource` (Critical tier; reads nothing without the rule), `PersonalConsentService`; `PathNarrator` builds
+      the bundle with `yourNotes` / `yourLinks` (note cut at 2,000 characters), prompt `narration-personal-v1`, key kind `path-personal` with
+      the input hash, stored only in the owner's store; start event `personalDataIncluded` (contract additive).
+    - Infrastructure: migration `AiConsent` (`personal.ai_consent` one row per grant, `revoked_at` stamped once by trigger, no DELETE for the
+      personal role; `personal.narration` with consent ids; forced RLS); a withdrawal or any note/link change deletes the owner's personal
+      narrations in the same transaction. Local DB migrated (the review's grant/trigger SQL applied by hand, as in the migration).
+    - API `GET /me/consents`, `PUT|DELETE /me/consents/{scope}`. Web `/[locale]/me/ai` ("AI and your notes": what is sent, provider, retention,
+      withdrawal, third parties; form posts to BFF `/api/me/consents`), badge and link in the narration panel, link on "Your data", admin
+      checkbox; en/nl. `docs/privacy/processing-register.md` §6 added.
+    - Security review by a sub-agent: no High; M1 docs (register, ADR amendment) done; Lows fixed (save under the withdrawal lock, consent
+      record immutable, narrations forgotten on note/link changes, no input hash of a personal bundle in logs); live evals with notes → BACKLOG.
+    - Verified: .NET Domain 577, Application 271, Architecture 10, Integration 370 (consent store, RLS/grants/trigger, end-to-end personal
+      narration over SSE incl. other listener and withdrawal); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change;
+      eval check exit 0; Vitest 256; Playwright + axe full suite 71 passed, 5 skipped (five runs; `marks.spec` journey gets 60 s — it took
+      25–35 s under the full parallel suite); no pending model changes.
+39. 2026-12-06 — **Slice 3.9 playlist builder (FR-095, D-43; Spotify export → BACKLOG).**
+    - **D-43 (user):** Spotify's 2026 development-mode rules (5 users, owner needs Premium, artist top tracks removed, extended quota only for
+      organisations ≥ 250 k MAU) made the export a poor fit; the user chose the playlist builder only. D-37 revised; plan and BACKLOG updated.
+    - Domain `PlaylistRules.cs` = rule `playlist-v1`: per service in D-05 order the map's artists in map order, an entry only for a link of
+      the exact artist-page shape (as the embeds), URL rebuilt from the parsed id on the canonical host; `missing` lists the rest.
+    - Port `IArtistLinks` (one `ANY(@ids)` read, streaming kinds only), `PlaylistService` (map through `GetMapAsync`, owner-access-v1);
+      API `GET /me/maps/{id}/playlist` (contract additive). Web: "Listen along" section on the map page — links in a new tab, no player,
+      never one queue (RK-18), `safePlaylistUrl` re-checks host and scheme; en/nl. Not on the shared view (Claude).
+    - Coverage on the full dump, top 10 k artists with a link of that kind: Spotify 88.5 %, Deezer 79.8 %, YouTube 55.4 %.
+    - Security review by a sub-agent: no High/Medium; Lows fixed (`\z` anchors, only streaming kinds read, unknown kind/source skipped,
+      "links from MusicBrainz" in the intro); the double map read per page view → BACKLOG.
+    - Verified: .NET Domain 590, Application 272, Architecture 10, Integration 371; coverage gate passed; Stryker 100 % (PlaylistRules);
+      oasdiff no breaking change; Vitest 259; Playwright + axe full suite 72 passed, 5 skipped (three runs); no migrations.
+40. 2026-12-06 — **Slice 3.10 vault re-import (FR-097, D-39).**
+    - Export rule **`obsidian-export-v2`**: `note_version` and `note_id` in a note's frontmatter (text, version and identity from one read,
+      `IPersonalNoteStore.GetArtistNoteRecordsAsync`); golden files updated.
+    - Domain `VaultImport` = rule `vault-import-v1` (Critical): a file is matched by its frontmatter `mbid`, never its name; only the text
+      between the note markers is read; three-way `Decide` in the exported form — unchanged / apply (only when the very exported note, identity
+      and version, is still current) / conflict. An emptied note deletes; a pruned version, a deleted or re-created note, or a vault from
+      before v2 is a conflict.
+    - Application: `VaultArchive.Read` (8 MB upload, 1,000 entries, 256 KB per file, 32 MB counted while unpacking, unsafe paths incl.
+      text-direction characters reported, strict UTF-8; nothing written out), `VaultImportService` (≤ 250 notes, note-v1 checked before the
+      decision, compare-and-set on the version read; a lost race is a conflict). API `POST /me/vault/import` (multipart `vault`, contract
+      additive), own rate-limit window per signed-in user (5/min) and at most 2 imports at once per instance (429 `busy`); `UseRateLimiter`
+      now runs after `UseAuthentication`.
+    - Web: "Bring notes back from Obsidian" on the map page (Claude: not tied to the map — notes are per artist, nothing is added to a map);
+      BFF `/api/me/vault/import` (raw ZIP body, capped, forwarded as multipart); report with applied, conflicts (both texts, "keep the vault's
+      version" = an ordinary note save against the version shown, so a third change is refused) and skipped files; en/nl. e2e
+      `vault-import.spec.ts` builds the edited ZIP with a small writer in `e2e/zip.ts` (Black Sabbath + Ozzy Osbourne, used by no other spec).
+    - Security review by a sub-agent: no High. M1 (small upload → huge report and memory) and M2 (a note deleted and written again restarts at
+      version 1 and could be overwritten) fixed as above; Lows fixed (archive errors → `notAZip`, bidi/invisible characters in paths, report
+      keyed by position, upload length checked first and read once); central-directory pre-check and a cross-instance limit → BACKLOG.
+    - Verified: .NET Domain 628, Application 298, Architecture 10, Integration 375; coverage gate passed (Critical 100 %); Stryker 100 %
+      (VaultImport, ObsidianVault); oasdiff no breaking change; Vitest 270; Playwright + axe full suite 74 passed, 5 skipped; vault specs twice
+      in a row (sequential); no migrations.
+41. 2026-12-06 — **Slice 3.11 verification + ⛔ Phase 3 gate report** `docs/reports/phase-3-gate.md` (G3-1..G3-4; Phase 4 proposal "ready for
+    a public demo", 4.1–4.7).
+    - `e2e/phase-3-demo.spec.ts`: notes on Ronnie James Dio and Rainbow, a personal link Elf ↔ Dio, a map of the four; the exported vault's
+      wikilinks all resolve; read-only share shows notes and link; an Obsidian edit comes back via the re-import. `PHASE3_VAULT_OUT` keeps the
+      vault (unpacked in `artifacts/phase-3-demo-vault/`, git-ignored, for the user's Obsidian check), `PHASE3_TIMINGS_OUT` the timings.
+    - Measured: k6 search p95 80 ms, neighbourhood 23, filtered 24, artist 15, surprise 361, paths 210 (0 errors); personal endpoints through
+      the web tier p95 11–30 ms.
+    - **e2e flakes found and fixed** (the demo made the suite heavier): `vault*.spec` navigated before the add-to-map request was answered;
+      the time-slider journeys moved the slider before hydration (now wait for the account menu); `notes`, `data`, `maps` journeys get 60 s.
+      Full suite then five runs in a row green (75 passed, 5 opt-in skipped). The local e2e user has ~40 maps left by aborted runs.
+    - **CI had not run since slice 3.3** (the workflow runs on PRs and `main`; `phase-3` had no draft PR). Run 47668348995 on `1d3ca49` was
+      red: `ObsidianVaultTests` (golden files) and `QueryTests` (schema parity) located files through `CallerFilePath`, which is `/_/…` under
+      `ContinuousIntegrationBuild`; the Critical mutation score fell to 91.3 % with them. Both now walk up to `global.json` (as
+      `ArtistSearchTests`). Locally with `CI=true`: Domain 628/628, Stryker whole Critical scope 100 %. Never use `CallerFilePath` for paths.
+    - Verified: .NET 1,311 (628 + 298 + 10 + 375), coverage gate passed, Vitest 270, evals `check` and `query-check` exit 0; CI run
+      47668979858 on `a766ecd` green.
+42. 2026-12-06 — Phase 3 gate answered by the user: approved (D-44), Obsidian check passed, Phase 4 = ready for a public demo (D-45), merge
+    via PR and a draft PR per phase branch from now on (D-46).

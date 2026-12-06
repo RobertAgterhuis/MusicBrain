@@ -124,6 +124,27 @@ public sealed class AdminServiceTests
     }
 
     [Fact]
+    public async Task A_confirmed_agreement_holds_for_one_provider_endpoint_and_is_cleared_when_it_changes()
+    {
+        var s = Service();
+        var confirmed = AdminSettings.Defaults with { ProviderDpaConfirmed = true };
+        var saved = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(confirmed, 0, default));
+        Assert.True(saved.Current.Settings.ProviderDpaConfirmed);
+        Assert.Contains(saved.Changes, c => c is { Field: "providerDpaConfirmed", OldValue: "false", NewValue: "true" });
+
+        // Another provider in the same save, even with the box still ticked: the confirmation does not follow (ADR 0011 §6).
+        var local = confirmed with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" };
+        var moved = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local, 1, default));
+        Assert.False(moved.Current.Settings.ProviderDpaConfirmed);
+        Assert.Contains(moved.Changes, c => c is { Field: "providerDpaConfirmed", OldValue: "true", NewValue: "false" });
+
+        // Confirmed again for the new endpoint in a separate save; then a new base URL clears it too.
+        Assert.True(Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local, 2, default)).Current.Settings.ProviderDpaConfirmed);
+        var elsewhere = await s.UpdateSettingsAsync(local with { OpenAiCompatibleBaseUrl = "http://127.0.0.1:11434/v1" }, 3, default);
+        Assert.False(Assert.IsType<SettingsUpdate.Saved>(elsewhere).Current.Settings.ProviderDpaConfirmed);
+    }
+
+    [Fact]
     public async Task Other_changes_or_an_endpoint_without_a_key_clear_nothing()
     {
         var s = Service();
@@ -213,6 +234,7 @@ public sealed class AdminServiceTests
     {
         public bool IsAuthenticated { get; set; }
         public string? Subject { get; set; }
+        public string? Issuer { get; set; }
         public string? Name { get; set; }
         public bool IsAdministrator { get; set; }
     }

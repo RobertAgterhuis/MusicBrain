@@ -1,6 +1,6 @@
 // BFF boundary validation (search / neighbourhood routes).
 import { describe, expect, it } from "vitest";
-import { forwardHeaders, intParam, mapUpstreamStatus, searchText } from "@/lib/bff";
+import { forwardHeaders, intParam, mapUpstreamStatus, readBodyCapped, searchText } from "@/lib/bff";
 import { confidenceDisplay, formatPartialDate, formatPeriodYears, licence } from "@/lib/format";
 
 describe("bff validation", () => {
@@ -53,5 +53,47 @@ describe("locale formatting (D-06)", () => {
     expect(confidenceDisplay("0.5")).toEqual({ dots: 3, level: "low" });
     expect(licence("CC0-1.0")?.label).toBe("CC0");
     expect(licence("proprietary-terms")).toBeNull();
+  });
+});
+
+describe("readBodyCapped (security review 3.7)", () => {
+  const stream = (parts: string[]) =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        for (const p of parts) c.enqueue(new TextEncoder().encode(p));
+        c.close();
+      },
+    });
+  const req = (body: ReadableStream<Uint8Array> | string | null, headers: Record<string, string> = {}) =>
+    new Request("http://x/", { method: "POST", body, headers, duplex: "half" } as RequestInit);
+
+  it("reads a body within the cap", async () => {
+    expect(await readBodyCapped(req('{"a":"é"}'), 16)).toBe('{"a":"é"}');
+    expect(await readBodyCapped(req(null), 16)).toBe("");
+  });
+
+  it("gives up on a streamed body without Content-Length as soon as it passes the cap", async () => {
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled++;
+        c.enqueue(new Uint8Array(1024));
+      },
+    });
+    expect(await readBodyCapped(req(endless), 4096)).toBeNull();
+    expect(pulled).toBeLessThan(10);
+    expect(await readBodyCapped(req(stream(["ab", "cd"])), 3)).toBeNull();
+  });
+
+  it("refuses a declared length over the cap or not a number, and invalid UTF-8", async () => {
+    expect(await readBodyCapped(req("x", { "content-length": "999" }), 16)).toBeNull();
+    expect(await readBodyCapped(req("x", { "content-length": "abc" }), 16)).toBeNull();
+    const bad = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array([0xff, 0xfe]));
+        c.close();
+      },
+    });
+    expect(await readBodyCapped(req(bad), 16)).toBeNull();
   });
 });

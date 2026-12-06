@@ -10,11 +10,13 @@ using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Narration;
 using Sonstellation.Application.Paths;
+using Sonstellation.Application.Query;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Exploration;
 using Sonstellation.Domain.Paths;
+using Sonstellation.Domain.Query;
 
 namespace Sonstellation.Api.Endpoints;
 
@@ -34,7 +36,11 @@ internal static class DiscoveryEndpoints
             .WithSummary("Seeded jump to a less-explored region at graph distance 2–4.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
         api.MapPost("/query", Query).WithName("query").WithTags("Query")
-            .WithSummary("Natural-language question → interpreted query (shown and editable) → deterministic results.");
+            .WithSummary("Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call.")
+            .ProducesProblem(StatusCodes.Status429TooManyRequests).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            // Security review 3.7: its own, tighter window (an edited query costs no AI but real database time) and a small body.
+            .RequireRateLimiting(QueryRateLimit.Policy)
+            .WithMetadata(new RequestSizeLimitAttribute(QueryRateLimit.MaxBodyBytes));
         return api;
     }
 
@@ -135,7 +141,7 @@ internal static class DiscoveryEndpoints
             var (type, payload) = e switch
             {
                 NarrationStarted s => ("start", JsonSerializer.Serialize(
-                    new NarrationStartEvent(s.NarrationId.ToString(), s.Model, s.PromptVersion, s.DataVersion, s.Cached), EventJson)),
+                    new NarrationStartEvent(s.NarrationId.ToString(), s.Model, s.PromptVersion, s.DataVersion, s.Cached, s.PersonalDataIncluded), EventJson)),
                 NarrationSegmentEmitted s => ("segment", JsonSerializer.Serialize(new NarrationSegmentEvent(s.Index, new NarrationSegmentDto(
                     s.Segment.HopIndex, s.Segment.Text, [.. s.Segment.EvidenceRelationIds.Select(r => r.Value)], s.Segment.EvidenceSnippetIds)),
                     EventJson)),
@@ -206,12 +212,60 @@ internal static class DiscoveryEndpoints
     }
 
     /// <summary>FR-080 / AI-04. The interpreted query conforms to contracts/query-schema.json and is validated before it runs.</summary>
-    private static Results<Ok<QueryResponse>, ValidationProblem, ProblemHttpResult> Query(QueryRequest request)
+    private static async Task<Results<Ok<QueryResponse>, ValidationProblem, ProblemHttpResult>> Query(
+        QueryRequest request, QueryService queries, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (string.IsNullOrWhiteSpace(request.Question) && request.InterpretedQuery is null)
-            return PhaseZero.Invalid("question", "Ask a question or send an interpreted query.");
-        if (request.Question is { Length: > 300 }) return PhaseZero.Invalid("question", "At most 300 characters.");
-        return PhaseZero.NotYet("FR-080", "Phase 3");
+        var hasQuestion = !string.IsNullOrWhiteSpace(request.Question);
+        var hasQuery = request.InterpretedQuery is { ValueKind: not JsonValueKind.Null and not JsonValueKind.Undefined };
+        if (hasQuestion == hasQuery) return PhaseZero.Invalid("question", "Ask a question or send an interpreted query, not both.");
+        if (request.Question is { Length: > QueryPrompt.MaxQuestionLength }) return PhaseZero.Invalid("question", "At most 300 characters.");
+
+        var answer = hasQuery
+            ? await queries.RunAsync(request.InterpretedQuery!.Value.GetRawText(), cancellationToken)
+            : await queries.AskAsync(request.Question!, callers.For(user, context), cancellationToken);
+        return answer.Outcome switch
+        {
+            QueryAnswerOutcome.QuotaReached => QueryProblem(StatusCodes.Status429TooManyRequests, "quota_exceeded",
+                "The daily number of questions is used up. Edited queries still run."),
+            QueryAnswerOutcome.CapReached => QueryProblem(StatusCodes.Status429TooManyRequests, "global_cap_reached",
+                "This month's AI budget is used up. Edited queries still run."),
+            QueryAnswerOutcome.PriceUnknown => QueryProblem(StatusCodes.Status503ServiceUnavailable, "provider_unavailable",
+                "No price is set for the query model, so it is not called."),
+            QueryAnswerOutcome.ProviderUnavailable => QueryProblem(StatusCodes.Status503ServiceUnavailable, "provider_unavailable",
+                "The AI provider could not be reached. Try again later."),
+            QueryAnswerOutcome.Busy => QueryProblem(StatusCodes.Status503ServiceUnavailable, "busy", "Too many questions run at once. Try again shortly."),
+            _ => TypedResults.Ok(new QueryResponse(
+                answer.Outcome switch
+                {
+                    QueryAnswerOutcome.Found => "found",
+                    QueryAnswerOutcome.CannotExpress => "cannot_express",
+                    QueryAnswerOutcome.TimedOut => "timed_out",
+                    _ => "invalid",
+                },
+                answer.QueryJson is null ? null : JsonElement.Parse(answer.QueryJson),
+                [.. answer.Results.Select(CatalogMappers.Summary)],
+                answer.Truncated,
+                answer.Errors,
+                answer.Model,
+                answer.PromptVersion,
+                answer.DataVersion,
+                [QueryReader.RuleVersion, QueryRules.RuleVersion, QueryExecution.RuleVersion])),
+        };
     }
+
+    private static ProblemHttpResult QueryProblem(int status, string code, string detail) => TypedResults.Problem(
+        title: status == StatusCodes.Status429TooManyRequests ? "Limit reached" : "AI unavailable",
+        detail: detail,
+        statusCode: status,
+        type: "https://sonstellation.app/problems/" + code.Replace('_', '-'),
+        extensions: new Dictionary<string, object?> { ["code"] = code });
+}
+
+/// <summary>FR-080 / NFR-05: the rate-limit policy of <c>POST /query</c> and its body limit.</summary>
+internal static class QueryRateLimit
+{
+    public const string Policy = "query";
+
+    public const long MaxBodyBytes = 16_384;
 }

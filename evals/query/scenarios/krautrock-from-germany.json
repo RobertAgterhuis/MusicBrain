@@ -1,0 +1,27 @@
+{
+  "id": "krautrock-from-germany",
+  "version": 1,
+  "kind": "query",
+  "question": "Krautrock bands from Germany",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "country",
+          "op": "eq",
+          "value": "DE"
+        },
+        {
+          "field": "genre",
+          "op": "eq",
+          "value": "krautrock"
+        }
+      ]
+    }
+  ]
+}

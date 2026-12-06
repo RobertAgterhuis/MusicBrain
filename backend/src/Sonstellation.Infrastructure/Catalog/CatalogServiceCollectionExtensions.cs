@@ -14,8 +14,13 @@ public static class CatalogServiceCollectionExtensions
         services.AddNpgsqlDataSource(connectionString);
         services.AddSingleton<IGraphReadModel, PostgresGraphReadModel>();
         services.AddSingleton<IArtistSearch, PostgresArtistSearch>();
-        services.AddSingleton<IArtistDetails, PostgresArtistDetails>();
+        services.AddSingleton<PostgresArtistDetails>();
+        services.AddSingleton<IArtistDetails>(sp => sp.GetRequiredService<PostgresArtistDetails>());
+        services.AddSingleton<IArtistLinks>(sp => sp.GetRequiredService<PostgresArtistDetails>());
         services.AddSingleton<IPathGraph, PostgresPathGraph>();
+        services.AddSingleton<ICatalogLookup, PostgresCatalogLookup>();
+        services.AddSingleton(new QueryOptions());
+        services.AddSingleton<IQueryExecutor, PostgresQueryExecutor>();
         services.AddHealthChecks().AddCheck<CatalogHealthCheck>("catalog", tags: ["ready"]);
         return services;
     }

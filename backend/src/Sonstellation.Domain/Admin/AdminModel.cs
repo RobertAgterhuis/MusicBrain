@@ -78,7 +78,8 @@ public static class AdminWireNames
 
 /// <summary>
 /// FR-110 / D-07: the settings an admin changes at run time. <see cref="Prices"/> is the price table the cost cap is computed with
-/// (NFR-08); null means "the defaults" (and, in an update, "keep the stored table").
+/// (NFR-08); null means "the defaults" (and, in an update, "keep the stored table"). <see cref="ProviderDpaConfirmed"/> (FR-111, ADR 0011 §6):
+/// the admin confirms a data processing agreement with the configured provider; without it nothing personal reaches a prompt.
 /// </summary>
 public sealed partial record AdminSettings(
     AiProvider Provider,
@@ -88,7 +89,8 @@ public sealed partial record AdminSettings(
     decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
-    IReadOnlyList<ModelPrice>? Prices = null)
+    IReadOnlyList<ModelPrice>? Prices = null,
+    bool ProviderDpaConfirmed = false)
 {
     public const int MaxModelLength = 100;
     public const decimal MaxMonthlyCapEur = 10_000m;
@@ -126,6 +128,7 @@ public sealed partial record AdminSettings(
         public const string NarrationsPerUserPerDay = "narrationsPerUserPerDay";
         public const string QueriesPerUserPerDay = "queriesPerUserPerDay";
         public const string Prices = "prices";
+        public const string ProviderDpaConfirmed = "providerDpaConfirmed";
     }
 
     /// <summary>Every rule broken, field by field in the fixed order (empty when valid).</summary>
@@ -190,6 +193,7 @@ public sealed partial record AdminSettings(
         Add(Fields.NarrationsPerUserPerDay, Count(before.NarrationsPerUserPerDay), Count(after.NarrationsPerUserPerDay));
         Add(Fields.QueriesPerUserPerDay, Count(before.QueriesPerUserPerDay), Count(after.QueriesPerUserPerDay));
         Add(Fields.Prices, PriceText(before.PriceTable), PriceText(after.PriceTable));
+        Add(Fields.ProviderDpaConfirmed, Flag(before.ProviderDpaConfirmed), Flag(after.ProviderDpaConfirmed));
         return changes;
     }
 
@@ -212,6 +216,8 @@ public sealed partial record AdminSettings(
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 
     private static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string Flag(bool value) => value ? "true" : "false";
 
     private static void CheckModel(string field, string? model, List<(string, string)> errors)
     {
@@ -248,6 +254,9 @@ public enum AuditAction
     SettingChanged,
     CredentialSet,
     CredentialCleared,
+
+    /// <summary>NFR-06 / D-42: an administrator removed a deleted user's sign-in account in the identity provider; the user is not named.</summary>
+    AccountDeletionHandled,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -261,4 +270,7 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
 
     public static AuditEntry Credential(Guid id, DateTimeOffset at, Actor actor, CredentialKind kind, bool cleared) =>
         new(id, at, actor, cleared ? AuditAction.CredentialCleared : AuditAction.CredentialSet, kind.WireName(), null, null);
+
+    public static AuditEntry AccountDeletionHandled(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.AccountDeletionHandled, "identity-provider-account", null, null);
 }

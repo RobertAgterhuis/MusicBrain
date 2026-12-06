@@ -25,6 +25,7 @@
     "openid-client": "6.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
     "three": "0.187.0"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "@types/three": "0.187.0",
     "eslint": "10.16.0",
     "eslint-config-next": "16.5.0",
+    "fast-check": "4.11.0",
     "graphology-types": "0.24.8",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",

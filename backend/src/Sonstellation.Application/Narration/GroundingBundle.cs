@@ -12,7 +12,8 @@ namespace Sonstellation.Application.Narration;
 
 /// <summary>
 /// AI-02 / ADR 0007 §4 / ADR 0011: the only input a model gets. Built from a found path by <see cref="GroundingBundleBuilder"/> with a field
-/// allow-list: names, relation types, roles, years, sources, the derived flag and confidence. No personal data, no free text from users.
+/// allow-list: names, relation types, roles, years, sources, the derived flag and confidence. Personal content (the listener's notes and link
+/// labels) only when rule personal-data-consent-v1 allowed it (FR-111); never ids, names or other data of the user (§4).
 /// </summary>
 public sealed record GroundingBundle(string Json, string InputHash, GroundingScope Scope);
 
@@ -31,14 +32,32 @@ internal sealed record BundleHop(
 
 internal sealed record BundleDocument(
     [property: JsonPropertyName("route")] IReadOnlyList<string> Route,
-    [property: JsonPropertyName("hops")] IReadOnlyList<BundleHop> Hops);
+    [property: JsonPropertyName("hops")] IReadOnlyList<BundleHop> Hops,
+    [property: JsonPropertyName("yourNotes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<BundleNote>? YourNotes = null,
+    [property: JsonPropertyName("yourLinks"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<BundleLink>? YourLinks = null);
+
+/// <summary>FR-111: the listener's own note on an artist of the route (scope Notes), only with consent.</summary>
+internal sealed record BundleNote(
+    [property: JsonPropertyName("artist")] string Artist,
+    [property: JsonPropertyName("note")] string Note);
+
+/// <summary>FR-111: the listener's own label for a link between two artists of the route (scope PersonalLinks), only with consent.</summary>
+internal sealed record BundleLink(
+    [property: JsonPropertyName("between")] IReadOnlyList<string> Between,
+    [property: JsonPropertyName("label")] string Label);
 
 public static class GroundingBundleBuilder
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
-    /// <summary>The bundle of a found path: one entry per hop, in walking order, plus the artist names along the route.</summary>
-    public static GroundingBundle ForPath(PathResult path)
+    /// <summary>ADR 0011: a note longer than this enters a prompt cut at this many characters (a route has at most seven artists).</summary>
+    public const int MaxNoteCharacters = 2_000;
+
+    /// <summary>
+    /// The bundle of a found path: one entry per hop, in walking order, plus the artist names along the route. <paramref name="personal"/>
+    /// (FR-111) adds the listener's consented notes and link labels; without it the JSON is exactly the public bundle (same input hash).
+    /// </summary>
+    public static GroundingBundle ForPath(PathResult path, PersonalPromptData? personal = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         if (path.Hops.Count == 0 || path.Nodes.Count != path.Hops.Count + 1)
@@ -57,7 +76,12 @@ public static class GroundingBundleBuilder
             SourceText(r),
             r.IsDerived,
             Math.Round(r.Confidence.Value, 2))).ToList();
-        var json = JsonSerializer.Serialize(new BundleDocument([.. path.Nodes.Select(n => n.Name)], hops), Options);
+        var names = path.Nodes.GroupBy(n => n.Id.Value).ToDictionary(g => g.Key, g => g.First().Name);
+        var notes = personal?.Notes.Where(n => names.ContainsKey(n.Artist)).Select(n => new BundleNote(names[n.Artist], Cut(n.Text))).ToList();
+        var links = personal?.Links.Where(l => names.ContainsKey(l.ArtistLow) && names.ContainsKey(l.ArtistHigh))
+            .Select(l => new BundleLink([names[l.ArtistLow], names[l.ArtistHigh]], l.Label)).ToList();
+        var json = JsonSerializer.Serialize(new BundleDocument([.. path.Nodes.Select(n => n.Name)], hops,
+            notes is { Count: > 0 } ? notes : null, links is { Count: > 0 } ? links : null), Options);
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
         var scope = new GroundingScope(path.Hops.Select(r => r.Id).ToHashSet(), new HashSet<string>(StringComparer.Ordinal), path.Hops.Count);
         return new GroundingBundle(json, hash, scope);
@@ -83,6 +107,14 @@ public static class GroundingBundleBuilder
         var scope = new GroundingScope(document.Hops.Select(h => new RelationId(Guid.ParseExact(h.RelationId, "D"))).ToHashSet(),
             new HashSet<string>(StringComparer.Ordinal), document.Hops.Count);
         return new GroundingBundle(canonical, hash, scope);
+    }
+
+    // Cut on a character boundary, never inside a surrogate pair, and say that it was cut.
+    private static string Cut(string text)
+    {
+        if (text.Length <= MaxNoteCharacters) return text;
+        var end = char.IsHighSurrogate(text[MaxNoteCharacters - 1]) ? MaxNoteCharacters - 1 : MaxNoteCharacters;
+        return string.Concat(text.AsSpan(0, end), " […]");
     }
 
     private static string PeriodText(Period period)

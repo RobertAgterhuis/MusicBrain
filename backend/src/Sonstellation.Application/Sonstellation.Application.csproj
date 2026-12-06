@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Narration\Prompts\*.md" />
+    <EmbeddedResource Include="Query\Prompts\*.md" />
   </ItemGroup>
 </Project>

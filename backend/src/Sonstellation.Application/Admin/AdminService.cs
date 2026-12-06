@@ -46,6 +46,15 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
 
         // No price table in the update means "keep the stored one" (forms that do not show prices cannot wipe them).
         proposed = proposed with { Prices = proposed.Prices ?? current.Settings.PriceTable };
+
+        // ADR 0011 §6 (FR-111): a data processing agreement is confirmed for one provider endpoint. Changing the provider or its base URL clears
+        // the confirmation in the same save, so personal content stops at once; the admin confirms the new provider in a separate save.
+        if (proposed.Provider != current.Settings.Provider
+            || !string.Equals(proposed.OpenAiCompatibleBaseUrl, current.Settings.OpenAiCompatibleBaseUrl, StringComparison.Ordinal))
+        {
+            proposed = proposed with { ProviderDpaConfirmed = false };
+        }
+
         var changes = AdminSettings.Diff(current.Settings, proposed);
         if (changes.Count == 0) return new SettingsUpdate.Unchanged(current);
 

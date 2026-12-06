@@ -22,8 +22,12 @@
     { "pattern": "Sonstellation.Domain.Narration.ModelCallPolicy", "why": "MayCallModel: quota and cost cap before every model call (NFR-08, ADR 0007 §7)" },
     { "pattern": "Sonstellation.Domain.Narration.ModelPrice", "why": "Cost of a model call for the ledger (NFR-08)" },
     { "pattern": "Sonstellation.Domain.Personal.*", "why": "Owner scoping of personal data (ADR 0001, ADR 0004 follow-up)" },
-    { "pattern": "Sonstellation.Application.Ai.PersonalDataConsent*", "why": "MayIncludePersonalData predicate (ADR 0011 §9)" },
+    { "pattern": "Sonstellation.Application.Personal.VaultArchive*", "why": "Byte-identical Obsidian export (FR-096, NFR-02) and the upload guards of the re-import (FR-097)" },
+    { "pattern": "Sonstellation.Application.Personal.VaultImportService*", "why": "Writes the owner's notes from an uploaded vault only when the vault alone changed them (FR-097, vault-import-v1)" },
+    { "pattern": "Sonstellation.Application.Personal.PersonalNarrationSource*", "why": "Reads personal content for a prompt only under rule personal-data-consent-v1 (FR-111, ADR 0011 §9); the predicate itself is Domain.Personal" },
     { "pattern": "Sonstellation.Domain.Common.Secret", "why": "Secret never rendered (ADR 0009 §3)" },
+    { "pattern": "Sonstellation.Domain.Query.QueryReader*", "why": "Rule query-schema-v1: nothing but the published query shape reaches the executor (FR-080, AI-04)" },
+    { "pattern": "Sonstellation.Domain.Query.QueryRules*", "why": "Rule query-validate-v1: semantic limits before a model-made query runs (FR-080, AI-04)" },
     { "pattern": "Sonstellation.Api.Authorization.*", "why": "AdminOnly / SignedIn policies (ADR 0004 §5)" }
   ]
 }
