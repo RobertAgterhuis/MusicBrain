@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
-import { normalise } from "@/lib/help/search";
+import { wordStartMatch } from "@/lib/help/search";
 
 export interface GlossaryItem {
   id: string;
@@ -20,11 +20,7 @@ export function GlossaryView({ items }: { items: GlossaryItem[] }) {
   const t = useTranslations("help.glossary");
   const id = useId();
   const [query, setQuery] = useState("");
-  const words = useMemo(() => normalise(query).split(" ").filter(Boolean), [query]);
-  const shown = useMemo(() => {
-    const prepared = items.map((i) => ({ item: i, text: ` ${normalise(i.text)}` }));
-    return prepared.filter((p) => words.every((w) => p.text.includes(` ${w}`) || p.text.includes(w))).map((p) => p.item);
-  }, [items, words]);
+  const shown = useMemo(() => items.filter((i) => wordStartMatch(i.text, query)), [items, query]);
   const letters = new Set(shown.map((i) => i.letter));
   const byLetter = ALPHABET.map((l) => ({ letter: l, items: shown.filter((i) => i.letter === l) })).filter((g) => g.items.length);
 

@@ -4,9 +4,12 @@ import type { Locale } from "@/i18n/routing";
 import { Link } from "@/i18n/navigation";
 import { ExternalAnchor } from "@/components/ExternalLink";
 import { HelpDiagram } from "@/components/help/HelpDiagram";
-import { inlineText, type Block, type Inline, type Section } from "@/lib/help/markdown";
+import { inlineText, linkTarget, type Block, type Inline, type Section } from "@/lib/help/markdown";
 
-/** Inline Markdown as React. Internal links go through the locale-aware Link; links to other websites open in their own tab (4.0m). */
+/**
+ * Inline Markdown as React. Internal links go through the locale-aware Link; links to other websites open in their own tab (4.0m); any
+ * other scheme renders as text (`linkTarget`).
+ */
 export function InlineNodes({ nodes, newTab }: { nodes: Inline[]; newTab: string }) {
   return (
     <>
@@ -36,23 +39,29 @@ export function InlineNodes({ nodes, newTab }: { nodes: Inline[]; newTab: string
             const cls =
               "text-accent-starlight underline decoration-accent-starlight/40 underline-offset-2 hover:decoration-accent-starlight";
             const content = <InlineNodes nodes={n.c} newTab={newTab} />;
-            if (/^https?:\/\//.test(n.href))
-              return (
-                <ExternalAnchor key={i} href={n.href} className={cls} newTabLabel={newTab}>
-                  {content}
-                </ExternalAnchor>
-              );
-            if (n.href.startsWith("#"))
-              return (
-                <a key={i} href={n.href} className={cls}>
-                  {content}
-                </a>
-              );
-            return (
-              <Link key={i} href={n.href} className={cls}>
-                {content}
-              </Link>
-            );
+            switch (linkTarget(n.href)) {
+              case "external":
+                return (
+                  <ExternalAnchor key={i} href={n.href} className={cls} newTabLabel={newTab}>
+                    {content}
+                  </ExternalAnchor>
+                );
+              case "anchor":
+                return (
+                  <a key={i} href={n.href} className={cls}>
+                    {content}
+                  </a>
+                );
+              case "internal":
+                return (
+                  <Link key={i} href={n.href} className={cls}>
+                    {content}
+                  </Link>
+                );
+              default:
+                // javascript:, data:, mailto:, `//host` and relative paths are never links: the text alone is shown.
+                return <span key={i}>{content}</span>;
+            }
           }
         }
       })}
@@ -71,7 +80,7 @@ function BlockView({ block, locale, newTab }: { block: Block; locale: string; ne
       );
     case "h3":
       return (
-        <h3 id={block.id} className="help-anchor mt-4 text-[19px] font-semibold text-text-primary">
+        <h3 id={block.id} tabIndex={-1} className="help-anchor mt-4 text-[19px] font-semibold text-text-primary">
           <InlineNodes nodes={block.c} newTab={newTab} />
         </h3>
       );
@@ -171,7 +180,7 @@ export async function GuideSections({ sections, locale }: { sections: Section[];
     <>
       {sections.map((s, i) => (
         <section key={s.id} id={s.id} className="help-section help-anchor mt-12 first:mt-8">
-          <h2 id={`${s.id}-title`} className="mb-4 font-display text-[30px] leading-tight text-text-primary">
+          <h2 id={`${s.id}-title`} tabIndex={-1} className="mb-4 font-display text-[30px] leading-tight text-text-primary">
             <span className="help-number text-text-muted" aria-hidden="true">
               {i + 1}.{" "}
             </span>

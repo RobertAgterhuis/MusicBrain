@@ -6,9 +6,33 @@ import { describe, expect, it } from "vitest";
 import { buildGlossary, letterOf, apiKey, parseDutchDefinitions, parseTerminology, termId } from "@/lib/help/glossary";
 import { GLOSSARY_META } from "@/lib/help/glossary-meta";
 import { DIAGRAM_NAMES, GUIDES, MARKDOWN_GUIDES, parseHelpRef } from "@/lib/help/guides";
-import { anchorsOf, inlineText, parseGuide, parseInline, slugify, type Block, type Guide, type Inline } from "@/lib/help/markdown";
+import { focusHelpHeading, helpHeadingId } from "@/lib/help/focus";
+import {
+  anchorsOf,
+  foldAccents,
+  inlineText,
+  linkTarget,
+  parseGuide,
+  parseInline,
+  RESERVED_IDS,
+  slugify,
+  tableCells,
+  type Block,
+  type Guide,
+  type Inline,
+} from "@/lib/help/markdown";
 import { parseReleaseNotes } from "@/lib/help/releases";
-import { indexGuide, normalise, prepare, search, snippet, type SearchEntry } from "@/lib/help/search";
+import {
+  indexGuide,
+  MAX_QUERY_LENGTH,
+  MAX_QUERY_WORDS,
+  normalise,
+  prepare,
+  search,
+  snippet,
+  wordStartMatch,
+  type SearchEntry,
+} from "@/lib/help/search";
 import sources from "@/lib/help/generated/sources.json";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", "help", name), "utf8");
@@ -114,6 +138,50 @@ Text.
 
   it("slugifies titles", () => {
     expect(slugify("Écoute — Listen along!")).toBe("ecoute-listen-along");
+    expect(slugify("Ångström · Mötley Crüe 2")).toBe("angstrom-motley-crue-2");
+  });
+
+  it("folds accents the same way for slugs, search and glossary letters", () => {
+    expect(foldAccents("Élan Ça ñ ü")).toBe("Elan Ca n u");
+    expect(foldAccents("ﬁ")).toBe("fi");
+    expect(normalise("Mötley — Crüe!")).toBe("motley crue");
+  });
+
+  it("splits a table row into trimmed cells", () => {
+    expect(tableCells("| a | **b** |  c |")).toEqual(["a", "**b**", "c"]);
+    expect(tableCells("  |x|y|  ")).toEqual(["x", "y"]);
+    expect(tableCells("| a || c |")).toEqual(["a", "", "c"]);
+  });
+
+  it("allows only web, in-page and same-site link targets; everything else stays text", () => {
+    expect(linkTarget("https://musicbrainz.org/")).toBe("external");
+    expect(linkTarget("HTTP://example.org/x")).toBe("external");
+    expect(linkTarget("#rule")).toBe("anchor");
+    expect(linkTarget("/help/paths#rule")).toBe("internal");
+    expect(linkTarget("/")).toBe("internal");
+    for (const bad of [
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      "data:text/html,x",
+      "mailto:someone@example.org",
+      "//evil.example/x",
+      "/\\evil.example/x",
+      "https:/missing-slash",
+      "https://",
+      "help/paths",
+      "#",
+      "vbscript:x",
+    ])
+      expect(linkTarget(bad), bad).toBeNull();
+  });
+
+  it("reserves the ids the help pages use themselves", () => {
+    expect(RESERVED_IDS).toEqual(expect.arrayContaining(["main", "all-releases"]));
+    expect(() => parseGuide("---\ntitle: x\n---\n## Main {#main}\n")).toThrow(/reserved/);
+    expect(() => parseGuide("---\ntitle: x\n---\n## A {#a}\n### Main\n")).toThrow(/reserved/);
+    expect(() => parseGuide("---\ntitle: x\n---\n## A {#a}\n### All releases\n")).toThrow(/reserved/);
+    // A section's heading carries `{id}-title`; a subtopic may not take it.
+    expect(() => parseGuide("---\ntitle: x\n---\n## A {#a}\n### A title\n")).toThrow(/Duplicate/);
   });
 });
 
@@ -176,6 +244,69 @@ describe("help search", () => {
     expect(snippet("short text", ["x"])).toBe("short text");
     expect(normalise("Ça va? Oké!")).toBe("ca va oke");
   });
+
+  it(`uses at most ${MAX_QUERY_WORDS} distinct words of a query`, () => {
+    expect(MAX_QUERY_LENGTH).toBe(200);
+    const ten = Array.from({ length: MAX_QUERY_WORDS }, () => "story").join(" ");
+    // Repeats count once, so the 11th distinct word still counts here …
+    expect(search(index, `${ten} zebra`)).toEqual([]);
+    // … but beyond ten distinct words the rest is ignored.
+    const distinct = ["story", "route", "tell", "the", "of", "a", "stor", "rou", "tel", "sto"];
+    expect(new Set(distinct).size).toBe(MAX_QUERY_WORDS);
+    expect(search(index, distinct.join(" ")).map((h) => h.entry.anchor)).toEqual(["narration"]);
+    expect(search(index, `${distinct.join(" ")} zebra`).map((h) => h.entry.anchor)).toEqual(["narration"]);
+  });
+});
+
+describe("help search focus", () => {
+  const heading = (id: string) => {
+    const el = { id, focused: false, focus: () => (el.focused = true) };
+    return el;
+  };
+  const fakeDoc = (guide: string | null, ids: string[]) => {
+    const els = new Map(ids.map((id) => [id, heading(id)]));
+    return {
+      els,
+      doc: {
+        querySelector: (sel: string) => (guide && sel === `main#main[data-guide="${guide}"]` ? ({} as Element) : null),
+        getElementById: (id: string) => (els.get(id) as unknown as HTMLElement) ?? null,
+      },
+    };
+  };
+
+  it("names the heading of a section (its h2) and of a subtopic (the h3 itself)", () => {
+    const { doc } = fakeDoc("paths", ["rule", "rule-title", "sub"]);
+    expect(helpHeadingId(doc, "rule")).toBe("rule-title");
+    expect(helpHeadingId(doc, "sub")).toBe("sub");
+    expect(helpHeadingId(doc, "missing")).toBeNull();
+  });
+
+  it("focuses the heading once the target guide is on screen, never the old page's", async () => {
+    const frames: (() => void)[] = [];
+    const raf = (cb: () => void) => frames.push(cb);
+    let state = fakeDoc("explore", ["rule", "rule-title"]);
+    const view = {
+      get doc() {
+        return state.doc;
+      },
+    };
+    const done = focusHelpHeading(() => view.doc, "paths", "rule", { raf, maxFrames: 10 });
+    frames.shift()!();
+    expect(state.els.get("rule-title")!.focused).toBe(false);
+    const old = state;
+    state = fakeDoc("paths", ["rule", "rule-title"]);
+    frames.shift()!();
+    expect(await done).toBe(true);
+    expect(state.els.get("rule-title")!.focused).toBe(true);
+    expect(old.els.get("rule-title")!.focused).toBe(false);
+  });
+
+  it("gives up after the frame budget", async () => {
+    const frames: (() => void)[] = [];
+    const done = focusHelpHeading(() => fakeDoc(null, []).doc, "paths", "rule", { raf: (cb) => frames.push(cb), maxFrames: 3 });
+    while (frames.length) frames.shift()!();
+    expect(await done).toBe(false);
+  });
 });
 
 describe("glossary parser", () => {
@@ -215,6 +346,23 @@ describe("glossary parser", () => {
       /incomplete/,
     );
   });
+
+  it("refuses two terms that would share an anchor id on the glossary page", () => {
+    const row = (key: string) => ({ key, concept: key, en: key, nl: key, definition: "D." });
+    const m = { explainedIn: "/help/explore#search", related: [] };
+    const twins = [row("member_of"), row("member-of")];
+    expect(() => buildGlossary("en", twins, new Map(), { member_of: m, "member-of": m })).toThrow(/anchor id "term-member-of"/);
+  });
+
+  it("filters on word starts only (also after punctuation), ignoring case and accents", () => {
+    expect(wordStartMatch("Artist A person or a group", "art")).toBe(true);
+    expect(wordStartMatch("Artist A person or a group", "tist")).toBe(false);
+    expect(wordStartMatch("Artist A person or a group", "pers GROUP")).toBe(true);
+    expect(wordStartMatch("Artist A person or a group", "pers zebra")).toBe(false);
+    expect(wordStartMatch("+N more … Neighbours (cap)", "cap")).toBe(true);
+    expect(wordStartMatch("Ça va, side-project", "ca project")).toBe(true);
+    expect(wordStartMatch("anything", "  ")).toBe(true);
+  });
 });
 
 describe("release notes parser", () => {
@@ -243,6 +391,14 @@ describe("release notes parser", () => {
     expect(() => parseReleaseNotes(base.replace("| v1.0.0 | 1 December 2026 | First |\n", ""))).toThrow(/no row/);
     expect(() => parseReleaseNotes(base.replace("### Improved\n- Everything.\n", ""))).toThrow(/group/);
     expect(() => parseReleaseNotes(base.replace("### Fixed", "### Other"))).toThrow(/Unknown release group/);
+  });
+
+  it("refuses two releases with the same anchor, or one on an id the page uses itself", () => {
+    const base = fixture("release.md");
+    const twin = base.replace("## v1.0.0", "## v1-1.0").replace("| v1.0.0 |", "| v1-1.0 |");
+    expect(() => parseReleaseNotes(twin)).toThrow(/anchor "v1-1-0"/);
+    const reserved = base.replace("## v1.0.0", "## All releases").replace("| v1.0.0 |", "| All releases |");
+    expect(() => parseReleaseNotes(reserved)).toThrow(/reserved/);
   });
 });
 
@@ -273,24 +429,74 @@ describe("the guides", () => {
     for (const slug of MARKDOWN_GUIDES) expect([...anchorsOf(guides.nl[slug]!)], slug).toEqual([...anchorsOf(guides.en[slug]!)]);
   });
 
-  it("link only to guide sections that exist", () => {
+  /** Every link in the help's own text, per locale: the guides, the glossary definitions and the release notes, with the ids on that page. */
+  const linkSources = (locale: "en" | "nl") => {
+    const rows = parseTerminology(sources.terminology);
+    const dutch = parseDutchDefinitions(sources.terminologyNl);
+    const glossary = buildGlossary(locale, rows, dutch, GLOSSARY_META);
+    const notes = parseReleaseNotes(locale === "en" ? sources.releaseEn : sources.releaseNl);
+    return [
+      ...MARKDOWN_GUIDES.map((slug) => ({
+        page: slug,
+        ids: anchorsOf(guides[locale][slug]!),
+        hrefs: allBlocks(guides[locale][slug]!).flatMap(inlineOf).flatMap(linksIn),
+      })),
+      {
+        page: "glossary",
+        ids: new Set(glossary.map((t) => termId(t.key))),
+        hrefs: glossary.flatMap((t) => linksIn(parseInline(t.definition))),
+      },
+      {
+        page: "releases",
+        ids: new Set(["all-releases", ...notes.releases.map((r) => r.anchor)]),
+        hrefs: [
+          ...linksIn(notes.intro),
+          ...notes.table.flatMap((r) => linksIn(r.highlights)),
+          ...notes.releases.flatMap((r) => [...linksIn(r.summary), ...r.groups.flatMap((g) => g.items.flatMap(linksIn))]),
+        ],
+      },
+    ];
+  };
+
+  it("link only to safe targets and to guide sections that exist (guides, glossary, release notes)", () => {
     for (const locale of ["en", "nl"] as const)
-      for (const slug of MARKDOWN_GUIDES)
-        for (const href of allBlocks(guides[locale][slug]!).flatMap(inlineOf).flatMap(linksIn)) {
-          if (/^https?:\/\//.test(href)) continue;
-          if (href.startsWith("#")) {
-            expect(anchorsOf(guides[locale][slug]!).has(href.slice(1)), `${locale}/${slug}: ${href}`).toBe(true);
+      for (const { page, ids, hrefs } of linkSources(locale))
+        for (const href of hrefs) {
+          const where = `${locale}/${page}: ${href}`;
+          const kind = linkTarget(href);
+          expect(kind, where).not.toBeNull();
+          if (kind === "external") continue;
+          if (kind === "anchor") {
+            expect(ids.has(href.slice(1)), where).toBe(true);
             continue;
           }
           const ref = parseHelpRef(href);
-          expect(ref, `${locale}/${slug}: ${href}`).not.toBeNull();
+          expect(ref, where).not.toBeNull();
           expect(
             GUIDES.some((g) => g.slug === ref!.slug),
-            href,
+            where,
           ).toBe(true);
           if (ref!.section && MARKDOWN_GUIDES.includes(ref!.slug))
-            expect(anchorsOf(guides[locale][ref!.slug]!).has(ref!.section), `${locale}/${slug}: ${href}`).toBe(true);
+            expect(anchorsOf(guides[locale][ref!.slug]!).has(ref!.section), where).toBe(true);
         }
+  });
+
+  it("give every release and every glossary term its own anchor id", () => {
+    for (const locale of ["en", "nl"] as const) {
+      const notes = parseReleaseNotes(locale === "en" ? sources.releaseEn : sources.releaseNl);
+      const anchors = notes.releases.map((r) => r.anchor);
+      expect(new Set(anchors).size, `${locale} releases`).toBe(anchors.length);
+      for (const a of anchors) expect(RESERVED_IDS, a).not.toContain(a);
+      const glossary = buildGlossary(
+        locale,
+        parseTerminology(sources.terminology),
+        parseDutchDefinitions(sources.terminologyNl),
+        GLOSSARY_META,
+      );
+      const ids = glossary.map((t) => termId(t.key));
+      expect(new Set(ids).size, `${locale} glossary`).toBe(ids.length);
+      for (const id of ids) expect(RESERVED_IDS, id).not.toContain(id);
+    }
   });
 
   it("use only screenshots that exist, and only known diagrams", () => {

@@ -1,7 +1,7 @@
 // Release notes (D-55, kit rule 12 adapted): release.md / release.nl.md at the repository root, newest first. Each release is a `## ` section
 // with an italic date line, a summary and the groups New / Improved / Fixed (Nieuw / Verbeterd / Opgelost). Pure.
 
-import { parseInline, slugify, type Inline } from "./markdown";
+import { parseInline, RESERVED_IDS, slugify, tableCells, type Inline } from "./markdown";
 
 export type ReleaseGroup = "new" | "improved" | "fixed";
 
@@ -30,13 +30,6 @@ const GROUP_WORDS: Record<string, ReleaseGroup> = {
   opgelost: "fixed",
 };
 
-const cells = (line: string) =>
-  line
-    .trim()
-    .replace(/^\||\|$/g, "")
-    .split("|")
-    .map((c) => c.trim());
-
 /** Parses a release file. Throws when a release lacks its date, summary or groups, or has no row in the table (kit rule 12's test). */
 export function parseReleaseNotes(markdown: string): ReleaseNotes {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
@@ -56,14 +49,17 @@ export function parseReleaseNotes(markdown: string): ReleaseNotes {
     }
     if (line.startsWith("## ")) {
       const version = line.slice(3).trim();
-      current = { version, anchor: slugify(version), date: "", summary: [], summaryLines: [], groups: [] };
+      const anchor = slugify(version);
+      if (RESERVED_IDS.includes(anchor)) throw new Error(`Release ${version}: the anchor "${anchor}" is reserved by the help page`);
+      if (releases.some((r) => r.anchor === anchor)) throw new Error(`Release ${version}: the anchor "${anchor}" is already used`);
+      current = { version, anchor, date: "", summary: [], summaryLines: [], groups: [] };
       releases.push(current);
       group = null;
       continue;
     }
     if (!current) {
       if (line.startsWith("|")) {
-        const row = cells(line);
+        const row = tableCells(line);
         if (row[0] === "Version" || row[0] === "Versie" || /^:?-+:?$/.test(row[0] ?? "")) continue;
         table.push({ version: row[0] ?? "", date: row[1] ?? "", highlights: parseInline(row[2] ?? "") });
       } else introLines.push(line);

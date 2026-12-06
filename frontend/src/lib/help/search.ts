@@ -2,7 +2,7 @@
 // pages render; the scorer runs in the browser. Every query word must occur; rarer words weigh more; a hit in the topic title counts more
 // than one in a subtopic, which counts more than one in the text; the whole phrase earns a bonus. Pure, deterministic.
 
-import { blockText, inlineText, type Guide } from "./markdown";
+import { blockText, foldAccents, inlineText, type Guide } from "./markdown";
 
 export interface SearchEntry {
   /** Guide slug and the anchor the result opens at. */
@@ -14,11 +14,13 @@ export interface SearchEntry {
   text: string;
 }
 
+/** The search box's own limit; the scorer reads at most `MAX_QUERY_WORDS` distinct words, so a pasted essay costs no more than ten. */
+export const MAX_QUERY_LENGTH = 200;
+export const MAX_QUERY_WORDS = 10;
+
 /** Lower case, accents dropped, everything but letters and digits as a space. */
 export function normalise(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+  return foldAccents(text)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -27,6 +29,12 @@ export function normalise(text: string): string {
 export function words(text: string): string[] {
   const n = normalise(text);
   return n ? n.split(" ") : [];
+}
+
+/** True when every word of `query` starts a word of `text` (glossary filter): "art" finds "Artist" and "(cap)", "tist" finds nothing. */
+export function wordStartMatch(text: string, query: string): boolean {
+  const haystack = ` ${normalise(text)}`;
+  return words(query).every((w) => haystack.includes(` ${w}`));
 }
 
 /** One entry per section and one per subtopic (h3) within it. */
@@ -94,7 +102,7 @@ export function snippet(text: string, query: string[], length = 160): string {
 
 /** Ranks the prepared index for a query; at most `limit` hits, best first, ties in index (reading) order. */
 export function search(index: Prepared[], query: string, limit = 12): SearchHit[] {
-  const q = [...new Set(words(query))];
+  const q = [...new Set(words(query))].slice(0, MAX_QUERY_WORDS);
   if (!q.length) return [];
   const n = index.length;
   const weight = new Map(

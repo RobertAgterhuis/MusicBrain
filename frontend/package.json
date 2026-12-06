@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "help:sources": "node scripts/help-sources.mjs"
+    "help:sources": "node scripts/help-sources.mjs",
+    "help:sources:check": "node scripts/help-sources.mjs --check"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

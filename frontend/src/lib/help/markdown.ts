@@ -42,6 +42,34 @@ export interface Guide {
 
 const ID = /^[a-z0-9][a-z0-9-]*$/;
 
+/** Ids the help pages use themselves (HelpShell's `<main id="main">`, the release-notes overview); a guide or release may not take them. */
+export const RESERVED_IDS: readonly string[] = ["main", "all-releases"];
+
+/** Compatibility decomposition with the combining accents dropped ("Élan" → "Elan", "ﬁ" → "fi"); case and punctuation are kept. */
+export function foldAccents(text: string): string {
+  return text.normalize("NFKD").replace(/[̀-ͯ]/g, "");
+}
+
+/** The trimmed cells of one Markdown table row: `| a | b |` → ["a", "b"]. */
+export function tableCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+/**
+ * What a link in help text may point at: another website over http(s), an anchor on the page, or a path on this site (one leading slash).
+ * Anything else (javascript:, data:, mailto:, protocol-relative `//`, relative paths) is null and renders as plain text.
+ */
+export function linkTarget(href: string): "external" | "anchor" | "internal" | null {
+  if (/^https?:\/\/[^\s/\\]/i.test(href)) return "external";
+  if (/^#[A-Za-z0-9_-]+$/.test(href)) return "anchor";
+  if (/^\/(?![/\\])/.test(href)) return "internal";
+  return null;
+}
+
 /** A heading's text and its `{#id}` suffix, if any. */
 function splitHeading(text: string): { title: string; id: string | null } {
   const m = /^(.*?)\s*\{#([^}]+)\}\s*$/.exec(text);
@@ -53,9 +81,7 @@ function splitHeading(text: string): { title: string; id: string | null } {
 
 /** A URL-safe id from a title: lower case, accents dropped, words joined with hyphens. */
 export function slugify(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+  return foldAccents(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
@@ -132,13 +158,6 @@ function parseFrontMatter(lines: string[]): { meta: Record<string, string>; rest
   return { meta, rest: lines.slice(end + 1) };
 }
 
-const cells = (line: string) =>
-  line
-    .trim()
-    .replace(/^\||\|$/g, "")
-    .split("|")
-    .map((c) => c.trim());
-
 /** Parses one guide file. Throws on a structural mistake (missing section id, duplicate id), so a broken guide fails the build and tests. */
 export function parseGuide(source: string): Guide {
   const { meta, rest } = parseFrontMatter(source.replace(/\r\n/g, "\n").split("\n"));
@@ -147,6 +166,7 @@ export function parseGuide(source: string): Guide {
   const sections: Section[] = [];
   const ids = new Set<string>();
   const claim = (id: string) => {
+    if (RESERVED_IDS.includes(id)) throw new Error(`The id "${id}" is reserved by the help page`);
     if (ids.has(id)) throw new Error(`Duplicate id "${id}"`);
     ids.add(id);
     return id;
@@ -165,6 +185,7 @@ export function parseGuide(source: string): Guide {
       const { title, id } = splitHeading(trimmed.slice(3));
       if (!id) throw new Error(`Section "${title}" needs an id: ## ${title} {#id}`);
       const section: Section = { id: claim(id), title, blocks: [] };
+      claim(`${id}-title`); // the section's h2 (GuideSections)
       sections.push(section);
       target = section.blocks;
       i++;
@@ -206,7 +227,7 @@ export function parseGuide(source: string): Guide {
     if (trimmed.startsWith("|")) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i]!.trim().startsWith("|")) {
-        rows.push(cells(lines[i]!));
+        rows.push(tableCells(lines[i]!));
         i++;
       }
       const [head, sep, ...body] = rows;

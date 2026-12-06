@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { prepare, search, type SearchEntry, type SearchHit } from "@/lib/help/search";
+import { focusHelpHeading } from "@/lib/help/focus";
+import { MAX_QUERY_LENGTH, prepare, search, type SearchEntry, type SearchHit } from "@/lib/help/search";
 
 type IndexState = { state: "idle" } | { state: "loading" } | { state: "ready"; index: ReturnType<typeof prepare> } | { state: "error" };
 
@@ -43,6 +44,8 @@ export function HelpSearch({ locale }: { locale: string }) {
   const go = (hit: SearchHit) => {
     setOpen(false);
     router.push(`/help/${hit.entry.guide}#${hit.entry.anchor}`);
+    // Land on the topic, not stay in the search box: focus its heading once the guide is on screen.
+    void focusHelpHeading(() => document, hit.entry.guide, hit.entry.anchor);
   };
 
   const showList = open && query.trim().length > 0;
@@ -64,6 +67,7 @@ export function HelpSearch({ locale }: { locale: string }) {
         aria-activedescendant={showList && hits.length ? optionId(active) : undefined}
         aria-describedby={`${id}-hint`}
         autoComplete="off"
+        maxLength={MAX_QUERY_LENGTH}
         value={query}
         placeholder={t("placeholder")}
         onFocus={load}

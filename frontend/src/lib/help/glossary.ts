@@ -2,6 +2,8 @@
 // docs/Terminology.nl.md (the Dutch definition per API name). Where each term is explained and which terms it relates to is in
 // glossary-meta.ts. Pure: the sources arrive as text (generated/sources.json at build time, fixtures in tests).
 
+import { foldAccents, tableCells } from "./markdown";
+
 export interface TerminologyRow {
   /** The API / code name, the stable key across both files (`neighborhood`). */
   key: string;
@@ -20,13 +22,6 @@ export interface GlossaryTerm {
   related: string[];
 }
 
-const cells = (line: string) =>
-  line
-    .trim()
-    .replace(/^\||\|$/g, "")
-    .split("|")
-    .map((c) => c.trim());
-
 /** Rows of every Markdown table under the given `## ` headings whose header has the named columns. */
 function tableRows(markdown: string, sections: readonly string[]): string[][][] {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
@@ -40,7 +35,7 @@ function tableRows(markdown: string, sections: readonly string[]): string[][][] 
     }
     if (!inSection || !line.startsWith("|")) continue;
     const table: string[][] = [];
-    while (i < lines.length && lines[i]!.trim().startsWith("|")) table.push(cells(lines[i++]!));
+    while (i < lines.length && lines[i]!.trim().startsWith("|")) table.push(tableCells(lines[i++]!));
     out.push(table);
   }
   return out;
@@ -99,6 +94,12 @@ export function buildGlossary(
   meta: Readonly<Record<string, TermMeta>>,
 ): GlossaryTerm[] {
   const collator = new Intl.Collator(locale === "nl" ? "nl-NL" : "en-GB", { sensitivity: "base" });
+  const ids = new Map<string, string>();
+  for (const r of rows) {
+    const id = termId(r.key);
+    if (ids.has(id)) throw new Error(`Glossary terms "${ids.get(id)}" and "${r.key}" share the anchor id "${id}"`);
+    ids.set(id, r.key);
+  }
   return rows
     .map((r) => {
       const m = meta[r.key];
@@ -112,7 +113,7 @@ export function buildGlossary(
 
 /** The index letter of a term: its first letter without accents, upper case; "#" for anything else ("+N more …"). */
 export function letterOf(term: string): string {
-  const c = term.normalize("NFKD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase();
+  const c = foldAccents(term).charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : "#";
 }
 
