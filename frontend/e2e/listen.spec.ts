@@ -1,6 +1,6 @@
 // Slice 1.7: inline listening (FR-041, D-05) behind a click-to-load facade (NFR-06).
 import { expect, test } from "@playwright/test";
-import { artistUrl, KINGS_X } from "./fixtures";
+import { artistUrl, KINGS_X, openPanelTab } from "./fixtures";
 
 const THIRD_PARTY = /youtube|ytimg|googlevideo|spotify|scdn\.co|deezer|dzcdn/;
 
@@ -13,6 +13,7 @@ test("no third-party request before the visitor loads a player; then the chosen 
   });
 
   await page.goto(artistUrl(KINGS_X));
+  await openPanelTab(page, "listen");
   const panel = page.getByRole("region", { name: "Listen" });
   await expect(panel.getByRole("button", { name: "YouTube", pressed: true })).toBeVisible();
   await expect(panel.locator("iframe")).toHaveCount(0);

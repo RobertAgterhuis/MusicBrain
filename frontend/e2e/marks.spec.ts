@@ -1,7 +1,7 @@
 // Slice 3.4 journeys: FR-093 personal links (listed apart, dotted aurora, on a shared map), FR-094 favourites and tags with the map filter,
 // axe en/nl. Needs the local Keycloak and the AUTH_* / E2E_* values from .env; skipped without them (CI has no Keycloak, D-34).
 import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+import { artistUrl, expectNoSeriousA11yViolations, openPanelTab } from "./fixtures";
 
 const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
 const port = Number(process.env.E2E_PORT ?? 3100);
@@ -68,6 +68,7 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   await marks.getByRole("button", { name: "Add", exact: true }).click();
   await expect(marks.getByTestId("marks-status")).toHaveAttribute("data-status", "invalid");
 
+  await openPanelTab(page, "links");
   const links = page.getByTestId("personal-links");
   await links.getByRole("combobox", { name: "Other artist" }).fill("Nirvana");
   await links.getByRole("option").filter({ hasText: "Nirvana" }).first().click();
@@ -126,7 +127,7 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   await page.waitForURL("**/en/me/maps");
 
   // Dutch, then delete the link and clear the marks.
-  await page.goto(artistUrl(MELVINS, "", "nl"));
+  await page.goto(artistUrl(MELVINS, "?tab=links", "nl"));
   const nl = page.getByTestId("personal-links");
   await expect(nl.getByRole("heading", { name: "Je eigen links" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);

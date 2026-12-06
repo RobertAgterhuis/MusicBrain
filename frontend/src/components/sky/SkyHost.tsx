@@ -13,6 +13,7 @@ import { primaryTypeOf } from "@/sky/graph-model";
 import { runLayout } from "@/sky/layout-client";
 import { keyboardOrder, webglAvailable, type SkyEdge, type SkyGraph, type SkyLayout, type SkyRenderer, type SkyTier } from "@/sky/port";
 import { artistHref, trailAfterTravel, type Lens } from "@/state/url-state";
+import { PANEL_TOGGLED } from "@/lib/panel";
 
 type Phase = "layout" | "loading" | "ready" | "unavailable";
 
@@ -34,9 +35,13 @@ export interface SkyHostProps {
   labelCentre?: boolean;
   /** FR-093: the visitor's own links, drawn over the graph but never part of the layout (the sky stays the same for everyone, NFR-02). */
   overlayEdges?: readonly SkyEdge[];
+  /** CSS px of the sky covered by a side panel at the `lg` breakpoint and up (D-47); the centre is drawn left of it. */
+  panelInset?: number;
 }
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+/** Tailwind `lg`: from here the artist and path pages lay their panel over the right of the sky. */
+const panelQuery = "(min-width: 1024px)";
 // FR-101: below the md breakpoint the focus mode replaces the sky, so the WebGL renderer is not even loaded there.
 const focusModeQuery = "(max-width: 767px)";
 
@@ -52,6 +57,7 @@ export function SkyHost({
   label,
   labelCentre = false,
   overlayEdges,
+  panelInset,
 }: SkyHostProps) {
   const t = useTranslations("sky");
   const tr = useTranslations("relations");
@@ -68,6 +74,7 @@ export function SkyHost({
   const [focused, setFocused] = useState<string | null>(null);
   const [narrow, setNarrow] = useState(false);
   const [hoverEdge, setHoverEdge] = useState<{ id: string; x: number; y: number } | null>(null);
+  const panelOpen = useRef(true);
 
   const order = useMemo(() => fixedOrder ?? (layout ? keyboardOrder(graph, layout) : []), [graph, layout, fixedOrder]);
   const nodeById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
@@ -130,6 +137,14 @@ export function SkyHost({
     let disposed = false;
     const mq = window.matchMedia(reducedMotionQuery);
     const tierNow = (): SkyTier => (mq.matches ? "static" : "full");
+    const wide = window.matchMedia(panelQuery);
+    const applyInset = () => rendererRef.current?.setViewInset(wide.matches && panelOpen.current ? (panelInset ?? 0) : 0);
+    const onPanel = (e: Event) => {
+      panelOpen.current = (e as CustomEvent<{ open: boolean }>).detail?.open !== false;
+      applyInset();
+    };
+    wide.addEventListener("change", applyInset);
+    window.addEventListener(PANEL_TOGGLED, onPanel);
     const start = async () => {
       if (!webglAvailable()) {
         setPhase("unavailable");
@@ -154,6 +169,7 @@ export function SkyHost({
         renderer.on("hover", ({ target }) => setHoverEdge(target?.kind === "edge" ? { id: target.id, x: target.x, y: target.y } : null));
         renderer.on("focusChange", ({ nodeId }) => setFocused(nodeId));
         renderer.setGraph(drawnRef.current, layout);
+        applyInset();
         setTier(tierNow());
         setPhase("ready");
       } catch {
@@ -169,10 +185,12 @@ export function SkyHost({
     return () => {
       disposed = true;
       mq.removeEventListener("change", onMotion);
+      wide.removeEventListener("change", applyInset);
+      window.removeEventListener(PANEL_TOGGLED, onPanel);
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [graph, layout, cameFrom, narrow, labelCentre]);
+  }, [graph, layout, cameFrom, narrow, labelCentre, panelInset]);
 
   // Personal links arrive after the page (they need the visitor's session): redraw without re-creating the renderer or the layout.
   useEffect(() => {

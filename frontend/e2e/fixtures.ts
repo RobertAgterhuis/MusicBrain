@@ -17,3 +17,10 @@ export async function layoutHash(page: Page): Promise<string> {
   await expect(sky).toHaveAttribute("data-layout-hash", /^[0-9a-f]{8}$/, { timeout: 20_000 });
   return (await sky.getAttribute("data-layout-hash")) ?? "";
 }
+
+/** D-47, design 03: the artist's side panel shows one tab at a time; open the one a test needs (and check the URL keeps it). */
+export async function openPanelTab(page: Page, tab: "listen" | "about" | "facts" | "lineup" | "discography" | "links"): Promise<void> {
+  await page.getByTestId(`panel-tab-${tab}`).click();
+  await expect(page.getByTestId(`panel-tab-${tab}`)).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(new RegExp(`[?&]tab=${tab}(&|$)`));
+}

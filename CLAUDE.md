@@ -549,3 +549,14 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 43. 2026-12-06 — PR #11 merged (`edf6bd1`), `phase-3` deleted, branch `phase-4`. The user opened the app and found the UI far from the design
     (stacked artist page instead of the side panel, landing without sky): **D-47**, Phase 4.0 design fidelity first. `e2e/design-gap.spec.ts`
     (`DESIGN_GAP=1`) photographs every design screen into `artifacts/design-gap/`; gap list `docs/design/gap-2026-12-06.md`.
+44. 2026-12-06 — **Slice 4.0a artist page: side panel + sky (D-47, design 02/03).**
+    - `ArtistPanel` (client): right-hand glass panel from `lg` (480 px) over a full-height sky, tabs Listen · About · Facts · Line-up ·
+      Discography · Links (WAI-ARIA tabs, `?tab=` via `history.replaceState`, every tab server-rendered), close/open; below `lg` an ordinary
+      block under the sky. `ArtistSections`: About, **Facts** with a source chip per fact (from the API's attributions) and a prominence bar,
+      Sources, external links. Surprise me moved to the header; filters under the title; breadcrumbs and time slider at the bottom of the sky.
+    - Sky: port `setViewInset(right)` (camera view offset, so the centre sits left of the panel; `PANEL_TOGGLED` re-centres when closed);
+      **`sky-layout-v2`**: ForceAtlas2 gives only the angle, the ring radius comes from the relation type (members inner); larger centre
+      sun with a wide glow (sprite windowed so no square shows); edges between neighbours at 14 % instead of 30 %. Thick rays → BACKLOG.
+    - e2e: `openPanelTab` fixture; discography, listen, line-up and personal-link journeys open their tab. **`.env` sets
+      `SONSTELLATION_API_URL=` empty, which beats the Playwright default** — export `SONSTELLATION_API_URL=http://127.0.0.1:8080` before e2e.
+    - Verified: Vitest 274; Playwright + axe 75 passed, 8 skipped (opt-in); screenshot next to design 02/03 (`artifacts/design-gap/`).

@@ -158,6 +158,10 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.configureTier();
   }
 
+  protected override onViewInset(): void {
+    this.resize();
+  }
+
   protected animateTravel(nodeId: string): Promise<void> {
     const p = this.positions.get(nodeId);
     if (!p) return Promise.resolve();
@@ -284,7 +288,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       c.set(node.role === "cluster" ? tokens.color.text.muted : genreColour(node.genreFamily));
       col.set([c.r, c.g, c.b], i * 3);
       const base = 3 + Math.pow(node.prominence, 2) * 12;
-      size[i] = node.role === "centre" ? 22 : node.role === "cluster" ? 2.5 : node.role === "previous" ? base * 0.85 : base;
+      size[i] = node.role === "centre" ? 42 : node.role === "cluster" ? 2.5 : node.role === "previous" ? base * 0.85 : base;
       spike[i] = node.role === "centre" || node.prominence > 0.92 ? 1 : 0;
       ring[i] = node.kind === "group" || node.kind === "orchestra" || node.kind === "choir" ? 1 : 0;
       alpha[i] = node.role === "previous" ? 0.45 : node.role === "cluster" ? 0.6 : 1;
@@ -319,7 +323,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
         uniform float u_pixelRatio; uniform float u_t; uniform float u_time; uniform float u_spikes; uniform float u_breath;
         uniform float u_bloomMs; uniform float u_breathMs;
         varying vec3 v_color; varying float v_spike; varying float v_depth; varying float v_ring; varying float v_alpha; varying float v_k;
+        varying float v_centre;
         void main() {
+          v_centre = a_breath;
           float k = clamp((u_t - a_delay) / u_bloomMs, 0.0, 1.0);
           float e = k >= 1.0 ? 1.0 : 1.0 - pow(2.0, -10.0 * k);
           vec4 mv = modelViewMatrix * vec4(position * e, 1.0);
@@ -327,21 +333,25 @@ class ThreeSkyRenderer extends SkyRendererBase {
           v_depth = clamp((4.0 - dist) / 1.2, 0.0, 1.0);
           v_color = color; v_spike = a_spike * u_spikes; v_ring = a_ring; v_alpha = a_alpha * e;
           float breathe = 1.0 + a_breath * u_breath * 0.06 * sin(u_time * 6.2831853 / u_breathMs);
-          v_k = v_spike > 0.5 ? 4.5 : 2.6;
+          v_k = a_breath > 0.5 ? 7.0 : v_spike > 0.5 ? 4.5 : 2.6;
           gl_PointSize = a_size * v_k * u_pixelRatio * (3.4 / dist) * 0.72 * breathe;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 v_color; varying float v_spike; varying float v_depth; varying float v_ring; varying float v_alpha; varying float v_k;
+        varying float v_centre;
         void main() {
           vec2 q = (gl_PointCoord - 0.5) * 2.0 * v_k;
           float d = length(q);
           float blur = mix(0.9, 0.15, v_depth);
           float core = 1.0 - smoothstep(1.0 - blur, 1.0, d);
-          float halo = exp(-d * 1.1) * 0.55;
+          // D-47, design 02: the centre is a sun — a wide warm glow around a white-hot core.
+          float halo = exp(-d * 1.1) * 0.55 + v_centre * exp(-d * 0.42) * 0.7;
           float spikes = v_spike * (exp(-abs(q.y) * 7.0) * exp(-abs(q.x) * 0.45) + exp(-abs(q.x) * 7.0) * exp(-abs(q.y) * 0.45)) * 0.8;
           float ring = v_ring * (1.0 - smoothstep(0.0, 0.12, abs(d - 1.55))) * 0.7;
-          float a = clamp(core + halo + spikes + ring, 0.0, 1.0) * mix(0.3, 1.0, v_depth) * v_alpha;
+          // Fade everything out before the sprite's edge so a wide glow never shows the square it is drawn in.
+          float window = 1.0 - smoothstep(v_k * 0.6, v_k * 0.98, d);
+          float a = clamp(core + halo + spikes + ring, 0.0, 1.0) * mix(0.3, 1.0, v_depth) * v_alpha * window;
           vec3 c = mix(v_color, vec3(1.0), (1.0 - smoothstep(0.0, 0.7, d)) * 0.85);
           gl_FragColor = vec4(c * a, a);
         }`,
@@ -378,7 +388,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       // Spokes of the centre are the primary reading; edges between neighbours stay in the background.
       const touchesCentre = edge.from === graph.centre || edge.to === graph.centre || edge.style === "trail";
       // FR-030: a relation the selected year cannot be proven for is drawn at less than half strength ("date unknown").
-      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.3) * (edge.dateUnknown ? 0.4 : 1));
+      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.14) * (edge.dateUnknown ? 0.4 : 1));
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;
@@ -707,6 +717,11 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     this.camera.aspect = w / h;
+    // D-47: with a panel over the right edge, shift the view so the centre sits in the middle of the visible part. Projection, picking
+    // and labels all go through the camera, so they follow.
+    const inset = Math.min(this.viewInsetRight, w * 0.6);
+    if (inset > 0) this.camera.setViewOffset(w, h, inset / 2, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
     this.nebulaMat.uniforms.u_aspect!.value = w / h;

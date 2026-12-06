@@ -1,0 +1,341 @@
+- generic [active] [ref=f4e1]:
+  - link "Skip to content" [ref=f4e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=f4e3]:
+    - banner [ref=f4e4]:
+      - link "Sonstellation home" [ref=f4e5] [cursor=pointer]:
+        - /url: /en
+        - generic [ref=f4e8]: Sonstellation
+      - generic [ref=f4e9]:
+        - generic [ref=f4e10]:
+          - generic [ref=f4e11]: Search an artist or band
+          - combobox "Search an artist or band" [ref=f4e16]
+          - paragraph [ref=f4e17]: ↑↓ to choose · Enter to travel · Esc to close
+          - status [ref=f4e18]
+        - navigation "Lens" [ref=f4e19]:
+          - link "People" [ref=f4e20] [cursor=pointer]:
+            - /url: /en/artist/c8f5272e-8a94-4807-9099-70181e92fc46
+          - link "Sound" [ref=f4e21] [cursor=pointer]:
+            - /url: /en/artist/c8f5272e-8a94-4807-9099-70181e92fc46?lens=sound
+          - link "Credits" [ref=f4e22] [cursor=pointer]:
+            - /url: /en/artist/c8f5272e-8a94-4807-9099-70181e92fc46?lens=credits
+        - link "Surprise me" [ref=f4e23] [cursor=pointer]:
+          - /url: /en/surprise?from=c8f5272e-8a94-4807-9099-70181e92fc46
+      - navigation "Language" [ref=f4e27]:
+        - link "EN" [ref=f4e28] [cursor=pointer]:
+          - /url: /en/artist/c8f5272e-8a94-4807-9099-70181e92fc46
+        - link "NL" [ref=f4e29] [cursor=pointer]:
+          - /url: /nl/artist/c8f5272e-8a94-4807-9099-70181e92fc46
+    - main [ref=f4e30]:
+      - region "King’s X" [ref=f4e31]:
+        - generic [ref=f4e32]:
+          - generic [ref=f4e33]:
+            - application "Constellation of King’s X. Use the arrow keys to move between artists, Enter to travel, Escape to leave." [ref=f4e34]
+            - status [ref=f4e35]
+            - paragraph [aria-hidden]: Lighting up the sky…
+          - list [ref=f4e36]:
+            - listitem [ref=f4e37]: Member of
+            - listitem [ref=f4e39]: Side project
+            - listitem [ref=f4e42]: Collaboration
+            - listitem [ref=f4e44]: Sounds like
+            - listitem [ref=f4e46]: Influenced by
+            - listitem [ref=f4e49]: Credit
+        - generic:
+          - paragraph: Group · 1985 – present
+          - heading "King’s X" [level=1]
+          - paragraph:
+            - generic: US ·
+            - text: Rock
+          - paragraph: 12 connections
+          - link "Skip to the list of connections" [ref=f4e51] [cursor=pointer]:
+            - /url: "#connections"
+          - group [ref=f4e53]:
+            - generic "Filters" [ref=f4e54] [cursor=pointer]
+            - option "Any start" [selected]
+            - option "1900s"
+            - option "1910s"
+            - option "1920s"
+            - option "1930s"
+            - option "1940s"
+            - option "1950s"
+            - option "1960s"
+            - option "1970s"
+            - option "1980s"
+            - option "1990s"
+            - option "2000s"
+            - option "2010s"
+            - option "2020s"
+            - option "Any end" [selected]
+            - option "1900s"
+            - option "1910s"
+            - option "1920s"
+            - option "1930s"
+            - option "1940s"
+            - option "1950s"
+            - option "1960s"
+            - option "1970s"
+            - option "1980s"
+            - option "1990s"
+            - option "2000s"
+            - option "2010s"
+            - option "2020s"
+        - complementary "Artist details" [ref=f4e55]:
+          - generic [ref=f4e56]:
+            - generic [ref=f4e57]:
+              - paragraph [ref=f4e58]: Group · 1985 – present
+              - paragraph [aria-hidden] [ref=f4e59]: King’s X
+              - paragraph [ref=f4e60]:
+                - generic [ref=f4e61]: US ·
+                - text: Rock
+              - link "Find a route from here" [ref=f4e63] [cursor=pointer]:
+                - /url: /en/path?from=c8f5272e-8a94-4807-9099-70181e92fc46
+            - button "Close the panel" [ref=f4e64]
+          - tablist "Artist details sections" [ref=f4e67]:
+            - tab "Listen" [ref=f4e68]
+            - tab "About" [ref=f4e69]
+            - tab "Facts" [selected] [ref=f4e70]
+            - tab "Line-up" [ref=f4e71]
+            - tab "Discography" [ref=f4e72]
+            - tab "Links" [ref=f4e73]
+          - tabpanel "Facts" [ref=f4e74]:
+            - region "Facts" [ref=f4e75]:
+              - heading "Facts" [level=2] [ref=f4e76]
+              - generic [ref=f4e77]:
+                - generic [ref=f4e78]:
+                  - term [ref=f4e79]: Years active
+                  - definition [ref=f4e80]:
+                    - text: 1985 – present
+                    - generic [ref=f4e81]: MusicBrainz · CC0
+                - generic [ref=f4e82]:
+                  - term [ref=f4e83]: Origin
+                  - definition [ref=f4e84]:
+                    - text: US
+                    - generic [ref=f4e85]: MusicBrainz · CC0
+                - generic [ref=f4e86]:
+                  - term [ref=f4e87]: Type
+                  - definition [ref=f4e88]:
+                    - text: Group
+                    - generic [ref=f4e89]: MusicBrainz · CC0
+                - generic [ref=f4e90]:
+                  - term [ref=f4e91]: Genres
+                  - definition [ref=f4e92]:
+                    - list [ref=f4e93]:
+                      - listitem [ref=f4e94]: hard rock
+                      - listitem [ref=f4e95]: progressive metal
+                      - listitem [ref=f4e96]: rock
+                      - listitem [ref=f4e97]: heavy metal
+                      - listitem [ref=f4e98]: funk metal
+                      - listitem [ref=f4e99]: art rock
+                      - listitem [ref=f4e100]: experimental rock
+                      - listitem [ref=f4e101]: progressive rock
+                    - generic [ref=f4e102]: MusicBrainz · CC BY-NC-SA 3.0
+                - generic [ref=f4e103]:
+                  - term [ref=f4e104]: Prominence
+                  - definition [ref=f4e105]:
+                    - generic [ref=f4e106]: "1.00"
+                    - generic [ref=f4e110]: How widely this artist is connected and listed, from 0 to 1 (metric v1).
+            - region "Sources" [ref=f4e111]:
+              - heading "Sources" [level=2] [ref=f4e112]
+              - paragraph [ref=f4e113]: Every fact on this page carries its source and licence.
+              - list [ref=f4e114]:
+                - listitem [ref=f4e115]:
+                  - link "MusicBrainz (CC0)." [ref=f4e116] [cursor=pointer]:
+                    - /url: https://musicbrainz.org/artist/c8f5272e-8a94-4807-9099-70181e92fc46
+                  - link "CC0" [ref=f4e117] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - listitem [ref=f4e118]:
+                  - link "MusicBrainz (CC BY-NC-SA 3.0)." [ref=f4e119] [cursor=pointer]:
+                    - /url: https://musicbrainz.org/genres
+                  - link "CC BY-NC-SA 3.0" [ref=f4e120] [cursor=pointer]:
+                    - /url: https://creativecommons.org/licenses/by-nc-sa/3.0/
+              - paragraph [ref=f4e121]: Data version dc-20261201-7e3325632e7b4ca0.cadee196+mb-5b87831217831ed6+wm-ca1233f43829d0d3.c8d94d1d
+      - region "Connections" [ref=f4e123]:
+        - heading "Connections" [level=2] [ref=f4e124]
+        - paragraph [ref=f4e125]: 12 connections · grouped by type
+        - paragraph [ref=f4e126]: ↑↓ move · Home/End · Enter travels to that star
+        - table [ref=f4e128]:
+          - rowgroup [ref=f4e129]:
+            - row [ref=f4e130]:
+              - columnheader "Artist" [ref=f4e131]
+              - columnheader "Role" [ref=f4e132]
+              - columnheader "Period" [ref=f4e133]
+              - columnheader "Source" [ref=f4e134]
+              - columnheader "Confidence" [ref=f4e135]
+          - rowgroup [ref=f4e136]:
+            - row [ref=f4e137]:
+              - columnheader "Members · 3" [ref=f4e138]:
+                - text: Members
+                - generic [ref=f4e139]: · 3
+            - row [ref=f4e140]:
+              - cell "Doug Pinnick Person" [ref=f4e141]:
+                - generic [ref=f4e142]:
+                  - link "Doug Pinnick" [ref=f4e144] [cursor=pointer]:
+                    - /url: /en/artist/8caafd6a-3a82-4e17-afb0-611fe49779b6?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e145]: Person
+              - cell "—" [ref=f4e146]
+              - cell "—" [ref=f4e147]
+              - cell [ref=f4e148]:
+                - text: MusicBrainz ·
+                - link "CC0" [ref=f4e149] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e150]':
+                - generic [aria-hidden] [ref=f4e151]: ●●●●●
+            - row [ref=f4e153]:
+              - cell "Jerry Gaskill Person" [ref=f4e154]:
+                - generic [ref=f4e155]:
+                  - link "Jerry Gaskill" [ref=f4e157] [cursor=pointer]:
+                    - /url: /en/artist/da88db9b-d74d-4854-a4dc-eb6708340d3a?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e158]: Person
+              - cell "—" [ref=f4e159]
+              - cell "—" [ref=f4e160]
+              - cell [ref=f4e161]:
+                - text: MusicBrainz ·
+                - link "CC0" [ref=f4e162] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e163]':
+                - generic [aria-hidden] [ref=f4e164]: ●●●●●
+            - row [ref=f4e166]:
+              - cell "Ty Tabor Person" [ref=f4e167]:
+                - generic [ref=f4e168]:
+                  - link "Ty Tabor" [ref=f4e170] [cursor=pointer]:
+                    - /url: /en/artist/9d5d0f89-88cb-4f49-8719-d592d7567845?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e171]: Person
+              - cell "—" [ref=f4e172]
+              - cell "—" [ref=f4e173]
+              - cell [ref=f4e174]:
+                - text: MusicBrainz ·
+                - link "CC0" [ref=f4e175] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e176]':
+                - generic [aria-hidden] [ref=f4e177]: ●●●●●
+          - rowgroup [ref=f4e179]:
+            - row [ref=f4e180]:
+              - columnheader "Side projects · 9" [ref=f4e181]:
+                - text: Side projects
+                - generic [ref=f4e182]: · 9
+            - row [ref=f4e183]:
+              - cell "Jughead Group" [ref=f4e184]:
+                - generic [ref=f4e185]:
+                  - link "Jughead" [ref=f4e187] [cursor=pointer]:
+                    - /url: /en/artist/fa8eca45-33ae-4248-b21f-b7c66a8ec41d?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e188]: Group
+              - cell "—" [ref=f4e189]
+              - cell "—" [ref=f4e190]
+              - cell [ref=f4e191]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e192] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e193]':
+                - generic [aria-hidden] [ref=f4e194]: ●●●●●
+            - row [ref=f4e196]:
+              - cell "KXM Group" [ref=f4e197]:
+                - generic [ref=f4e198]:
+                  - link "KXM" [ref=f4e200] [cursor=pointer]:
+                    - /url: /en/artist/a4d58597-f741-4953-a70d-7e006e8fccdb?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e201]: Group
+              - cell "—" [ref=f4e202]
+              - cell "—" [ref=f4e203]
+              - cell [ref=f4e204]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e205] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e206]':
+                - generic [aria-hidden] [ref=f4e207]: ●●●●●
+            - row [ref=f4e209]:
+              - cell "Pinnick Gales Pridgen Group" [ref=f4e210]:
+                - generic [ref=f4e211]:
+                  - link "Pinnick Gales Pridgen" [ref=f4e213] [cursor=pointer]:
+                    - /url: /en/artist/2e2cf996-a009-4ce1-b53a-aea889b73aea?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e214]: Group
+              - cell "—" [ref=f4e215]
+              - cell "—" [ref=f4e216]
+              - cell [ref=f4e217]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e218] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e219]':
+                - generic [aria-hidden] [ref=f4e220]: ●●●●●
+            - row [ref=f4e222]:
+              - cell "Platypus Group" [ref=f4e223]:
+                - generic [ref=f4e224]:
+                  - link "Platypus" [ref=f4e226] [cursor=pointer]:
+                    - /url: /en/artist/b79ac6e4-c486-40d7-bf83-432e818fc212?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e227]: Group
+              - cell "—" [ref=f4e228]
+              - cell "—" [ref=f4e229]
+              - cell [ref=f4e230]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e231] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e232]':
+                - generic [aria-hidden] [ref=f4e233]: ●●●●●
+            - row [ref=f4e235]:
+              - cell "Supershine Group" [ref=f4e236]:
+                - generic [ref=f4e237]:
+                  - link "Supershine" [ref=f4e239] [cursor=pointer]:
+                    - /url: /en/artist/d9c908b3-1d58-4a52-a62f-a81da5dcec80?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e240]: Group
+              - cell "—" [ref=f4e241]
+              - cell "—" [ref=f4e242]
+              - cell [ref=f4e243]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e244] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e245]':
+                - generic [aria-hidden] [ref=f4e246]: ●●●●●
+            - row [ref=f4e248]:
+              - cell "The Jelly Jam Group" [ref=f4e249]:
+                - generic [ref=f4e250]:
+                  - link "The Jelly Jam" [ref=f4e252] [cursor=pointer]:
+                    - /url: /en/artist/246f0c12-d09c-4c75-a1ff-970a58fb3d24?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e253]: Group
+              - cell "—" [ref=f4e254]
+              - cell "—" [ref=f4e255]
+              - cell [ref=f4e256]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e257] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e258]':
+                - generic [aria-hidden] [ref=f4e259]: ●●●●●
+            - row [ref=f4e261]:
+              - cell "The Mob Group" [ref=f4e262]:
+                - generic [ref=f4e263]:
+                  - link "The Mob" [ref=f4e265] [cursor=pointer]:
+                    - /url: /en/artist/eaed0fe0-6fa6-4a1c-9a55-8494d3c893d5?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e266]: Group
+              - cell "—" [ref=f4e267]
+              - cell "—" [ref=f4e268]
+              - cell [ref=f4e269]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e270] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e271]':
+                - generic [aria-hidden] [ref=f4e272]: ●●●●●
+            - row [ref=f4e274]:
+              - cell "Tres Mts. Group" [ref=f4e275]:
+                - generic [ref=f4e276]:
+                  - link "Tres Mts." [ref=f4e278] [cursor=pointer]:
+                    - /url: /en/artist/9d6413e9-8ea0-4a39-aa4d-b9d12de7a1e9?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e279]: Group
+              - cell "—" [ref=f4e280]
+              - cell "—" [ref=f4e281]
+              - cell [ref=f4e282]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e283] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e284]':
+                - generic [aria-hidden] [ref=f4e285]: ●●●●●
+            - row [ref=f4e287]:
+              - cell "Xenuphobe Group" [ref=f4e288]:
+                - generic [ref=f4e289]:
+                  - link "Xenuphobe" [ref=f4e291] [cursor=pointer]:
+                    - /url: /en/artist/031940c6-e279-4c57-add0-55d852a4611c?trail=c8f5272e-8a94-4807-9099-70181e92fc46
+                  - generic [ref=f4e292]: Group
+              - cell "—" [ref=f4e293]
+              - cell "—" [ref=f4e294]
+              - cell [ref=f4e295]:
+                - text: derived from MusicBrainz memberships ·
+                - link "CC0" [ref=f4e296] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - 'cell "Confidence: high" [ref=f4e297]':
+                - generic [aria-hidden] [ref=f4e298]: ●●●●●

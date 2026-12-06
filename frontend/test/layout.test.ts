@@ -45,4 +45,16 @@ describe("sky layout", () => {
     const project = graph.nodes.find((n) => n.label === "KXM")!;
     expect(pos(l, member.id)[2]!).toBeGreaterThan(pos(l, project.id)[2]!);
   });
+
+  it("sky-layout-v2: members on the inner ring, side projects further out (D-47, design 02)", () => {
+    for (const seed of [1, 7, 1979]) {
+      const l = computeSkyLayout(graph, seed);
+      const r = (label: string) => {
+        const p = pos(l, graph.nodes.find((n) => n.label === label)!.id);
+        return Math.hypot(p[0]!, p[1]!);
+      };
+      expect(r("Jerry Gaskill")).toBeLessThan(r("KXM"));
+      expect(r("Jerry Gaskill")).toBeGreaterThan(0.3);
+    }
+  });
 });
