@@ -275,7 +275,15 @@ public sealed partial class ObsidianVaultTests
             files.Single(f => f.Path.StartsWith("josh-", StringComparison.Ordinal)).Content, StringComparison.Ordinal);
     }
 
-    private static string GoldenRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "") => Path.Combine(Path.GetDirectoryName(source)!, "Golden");
+    // From the output folder up to the repository root (global.json): CallerFilePath is "/_/…" in a CI build (ContinuousIntegrationBuild).
+    private static string GoldenRoot() => Path.Combine(RepoRoot(), "backend", "tests", "Sonstellation.Domain.Tests", "Golden");
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "global.json"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Repository root (global.json) not found.");
+    }
 
     [GeneratedRegex(@"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")]
     private static partial Regex Wikilink();

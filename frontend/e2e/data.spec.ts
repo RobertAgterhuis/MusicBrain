@@ -28,6 +28,8 @@ async function signIn(page: Page, url: string, who: { username: string; password
 }
 
 test("my data downloads, my account deletes after confirmation and nothing comes back (NFR-06, D-42)", async ({ page, browser }) => {
+  // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.
+  test.setTimeout(60_000);
   await signIn(page, artistUrl(KINGS_X), LEAVER);
   const note = `Gretchen goes to Nebraska ${Date.now()}`;
   const editor = page.locator('[data-testid="note-editor"][data-kind="artist"]');

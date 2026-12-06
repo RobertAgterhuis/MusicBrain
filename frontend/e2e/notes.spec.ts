@@ -39,6 +39,8 @@ test("a note is written in Markdown, previewed sanitised, versioned, shown on a 
   page,
   browser,
 }) => {
+  // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.
+  test.setTimeout(60_000);
   await signIn(page, artistUrl(MELVINS));
   const editor = artistNote(page);
   // Start clean: an earlier aborted run may have left a note.

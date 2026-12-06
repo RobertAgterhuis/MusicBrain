@@ -328,8 +328,13 @@ public sealed class QueryTests
 
     private static T[] Enum<T>() where T : struct, System.Enum => System.Enum.GetValues<T>();
 
-    private static string ContractPath([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "contracts", "query-schema.json"));
+    // From the output folder up to the repository root (global.json): CallerFilePath is "/_/…" in a CI build (ContinuousIntegrationBuild).
+    private static string ContractPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "global.json"))) dir = dir.Parent;
+        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("Repository root (global.json) not found."), "contracts", "query-schema.json");
+    }
 
     [Fact]
     public void Errors_are_capped_and_counted()

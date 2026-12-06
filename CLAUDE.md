@@ -11,8 +11,9 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.10 done (3.9 = playlist builder only, D-43); 3.11 verification + ⛔ Phase 3 gate next. The user
-   asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
+1. **Phase 3** — all slices done on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-43); ⛔ **gate report**
+   `docs/reports/phase-3-gate.md` waits for the user (G3-1 approve, G3-2 Obsidian check of `artifacts/phase-3-demo-vault/`, G3-3 Phase 4
+   scope, G3-4 merge). Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -523,3 +524,18 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 628, Application 298, Architecture 10, Integration 375; coverage gate passed (Critical 100 %); Stryker 100 %
       (VaultImport, ObsidianVault); oasdiff no breaking change; Vitest 270; Playwright + axe full suite 74 passed, 5 skipped; vault specs twice
       in a row (sequential); no migrations.
+41. 2026-12-06 — **Slice 3.11 verification + ⛔ Phase 3 gate report** `docs/reports/phase-3-gate.md` (G3-1..G3-4; Phase 4 proposal "ready for
+    a public demo", 4.1–4.7).
+    - `e2e/phase-3-demo.spec.ts`: notes on Ronnie James Dio and Rainbow, a personal link Elf ↔ Dio, a map of the four; the exported vault's
+      wikilinks all resolve; read-only share shows notes and link; an Obsidian edit comes back via the re-import. `PHASE3_VAULT_OUT` keeps the
+      vault (unpacked in `artifacts/phase-3-demo-vault/`, git-ignored, for the user's Obsidian check), `PHASE3_TIMINGS_OUT` the timings.
+    - Measured: k6 search p95 80 ms, neighbourhood 23, filtered 24, artist 15, surprise 361, paths 210 (0 errors); personal endpoints through
+      the web tier p95 11–30 ms.
+    - **e2e flakes found and fixed** (the demo made the suite heavier): `vault*.spec` navigated before the add-to-map request was answered;
+      the time-slider journeys moved the slider before hydration (now wait for the account menu); `notes`, `data`, `maps` journeys get 60 s.
+      Full suite then five runs in a row green (75 passed, 5 opt-in skipped). The local e2e user has ~40 maps left by aborted runs.
+    - **CI had not run since slice 3.3** (the workflow runs on PRs and `main`; `phase-3` had no draft PR). Run 47668348995 on `1d3ca49` was
+      red: `ObsidianVaultTests` (golden files) and `QueryTests` (schema parity) located files through `CallerFilePath`, which is `/_/…` under
+      `ContinuousIntegrationBuild`; the Critical mutation score fell to 91.3 % with them. Both now walk up to `global.json` (as
+      `ArtistSearchTests`). Locally with `CI=true`: Domain 628/628, Stryker whole Critical scope 100 %. Never use `CallerFilePath` for paths.
+    - Verified: .NET 1,311 (628 + 298 + 10 + 375), coverage gate passed, Vitest 270, evals `check` and `query-check` exit 0.

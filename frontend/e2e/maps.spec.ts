@@ -41,6 +41,8 @@ test("signed out, my maps asks to sign in and an unknown share link is not found
 });
 
 test("a trail is kept as a map, shared read-only without an account, revoked and deleted (FR-091, D-41)", async ({ page, browser }) => {
+  // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.
+  test.setTimeout(60_000);
   await signIn(page, artistUrl(MELVINS));
   const firstStep = page.waitForResponse((r) => r.url().endsWith("/api/me/trail"));
   await page.reload();

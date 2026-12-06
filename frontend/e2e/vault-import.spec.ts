@@ -81,6 +81,8 @@ test("an edited vault brings notes back: vault-only edits saved, conflicts chose
   const name = `Round trip ${Date.now()}`;
   await add.getByLabel("Name of the new map").fill(name);
   await add.getByRole("button", { name: "Add" }).click();
+  // The map exists only once the request is answered; navigating earlier can cancel it (seen under the full suite, slice 3.11).
+  await expect(add.getByTestId("add-to-map-status").getByRole("link")).toBeVisible();
   await page.goto(artistUrl(OZZY));
   await add.locator("summary").click();
   await add.getByRole("combobox", { name: "Map" }).selectOption({ label: `${name} (1)` });
