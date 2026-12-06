@@ -932,9 +932,85 @@
     "listView": "Lijstweergave",
     "listViewHint": "Toon de verbindingen als lijst (L)",
     "menu": "Menu",
-    "lens": "Lens: {lens}"
+    "lens": "Lens: {lens}",
+    "help": "Help"
   },
   "common": {
     "newTab": "(opent in een nieuw tabblad)"
+  },
+  "help": {
+    "metaTitle": "{guide} — Help — Sonstellation",
+    "metaIndexTitle": "Help — Sonstellation",
+    "eyebrow": "Help",
+    "title": "Help",
+    "lead": "Hoe Sonstellation werkt, stap voor stap: elke functie, je account, beheer en de architectuur, met een woordenlijst en de releasenotes.",
+    "guidesNav": "Handleidingen",
+    "onThisPage": "Op deze pagina",
+    "contents": "Inhoud",
+    "openContents": "Handleidingen en inhoud",
+    "print": "Afdrukken of opslaan als pdf",
+    "printNote": "Afgedrukt uit de help van Sonstellation.",
+    "groups": {
+      "start": "Begin hier",
+      "functions": "Handleidingen per functie",
+      "reference": "Naslag"
+    },
+    "guide": {
+      "howto": "Hoe doe ik",
+      "explore": "De hemel verkennen",
+      "lenses": "Lenzen en filters",
+      "time": "Tijd en bezetting",
+      "paths": "Routes en verhalen",
+      "ask": "Stel een vraag",
+      "maps": "Kaarten, sporen en delen",
+      "notes": "Notities, links en tags",
+      "obsidian": "Obsidian",
+      "listen": "Luisteren",
+      "privacy": "Je gegevens en privacy",
+      "ai": "AI en je notities",
+      "account": "Je account",
+      "administration": "Beheer",
+      "architecture": "Architectuur",
+      "glossary": "Woordenlijst",
+      "releases": "Releasenotes"
+    },
+    "glossarySummary": "Elk begrip dat Sonstellation gebruikt, wat het betekent en waar het wordt uitgelegd.",
+    "releasesSummary": "Wat er nieuw, verbeterd en opgelost is in elke release.",
+    "search": {
+      "label": "Zoeken in de help",
+      "placeholder": "Zoek in alle handleidingen…",
+      "hint": "↑↓ om te kiezen · Enter om te openen · Esc om te sluiten",
+      "loading": "De index wordt geladen…",
+      "results": "{count, plural, =0 {Niets gevonden} one {# resultaat} other {# resultaten}}",
+      "error": "Zoeken is nu niet beschikbaar."
+    },
+    "helpWith": "Help: {topic}",
+    "topic": {
+      "artist": "de artiestpagina",
+      "path": "routes en verhalen",
+      "admin": "de instellingen",
+      "time": "het tijdpaneel"
+    },
+    "diagramText": "Het diagram in woorden",
+    "glossary": {
+      "filter": "Begrippen filteren",
+      "filterPlaceholder": "Typ een woord…",
+      "letters": "Letters",
+      "explainedIn": "Uitgelegd in",
+      "seeAlso": "Zie ook",
+      "shown": "{shown} van {total} begrippen",
+      "none": "Geen begrip gevonden."
+    },
+    "releases": {
+      "all": "Alle releases",
+      "version": "Versie",
+      "date": "Datum",
+      "highlights": "Hoogtepunten",
+      "group": {
+        "new": "Nieuw",
+        "improved": "Verbeterd",
+        "fixed": "Opgelost"
+      }
+    }
   }
 }
