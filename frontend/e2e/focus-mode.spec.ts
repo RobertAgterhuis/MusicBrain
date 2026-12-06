@@ -1,4 +1,5 @@
-// Slice 1.7: mobile focus mode (FR-101) — one hop at a time, swipe or arrows, travel; no WebGL sky on narrow screens.
+// Slice 1.7: mobile focus mode (FR-101) — one hop at a time, swipe or arrows, travel. Slice 4.0e (design 07, D-47): the sky shows above
+// the card in the reduced tier and rings the artist on the card; the panel is a bottom sheet.
 import { expect, test } from "@playwright/test";
 import { artistUrl, expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
 
@@ -8,7 +9,8 @@ test("steps through neighbours with arrows, keys and a swipe, then travels (FR-1
   await page.goto(artistUrl(KINGS_X));
   const focus = page.getByRole("region", { name: "Connections of King’s X, one at a time" });
   await expect(focus).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
+  const sky = page.getByTestId("sky");
+  await expect(sky).toHaveAttribute("data-sky-phase", /ready|unavailable/, { timeout: 30_000 });
 
   const position = focus.locator("[aria-live]");
   await expect(position).toContainText(/^1 of \d+/);
@@ -17,6 +19,13 @@ test("steps through neighbours with arrows, keys and a swipe, then travels (FR-1
 
   await focus.getByRole("button", { name: "Next connection" }).click();
   await expect(position).toContainText(/^2 of /);
+  if ((await sky.getAttribute("data-sky-phase")) === "ready") {
+    await expect(sky).toHaveAttribute("data-sky-tier", /reduced|static/);
+    const shown = (await focus.getByRole("link", { name: /^Travel to / }).getAttribute("href"))!;
+    const focusedId = await sky.getAttribute("data-focused");
+    expect(focusedId).toBeTruthy();
+    expect(shown).toContain(focusedId!);
+  }
   await focus.getByRole("button", { name: "Previous connection" }).click();
   await focus.getByRole("button", { name: "Previous connection" }).click();
   await expect(position).toContainText(new RegExp(`^${total} of `));
@@ -39,4 +48,29 @@ test("steps through neighbours with arrows, keys and a swipe, then travels (FR-1
   await travel.click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`trail=.*${KINGS_X}`));
+});
+
+test("the panel is a bottom sheet on phones: tabs first, a tab opens it, Escape closes it; no sideways scrolling (design 07)", async ({
+  page,
+}) => {
+  await page.goto(artistUrl(KINGS_X));
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
+  const sheet = page.getByTestId("artist-panel");
+  await expect(sheet).toHaveAttribute("data-sheet", "closed");
+  await expect(page.getByTestId("panel-tab-about")).toBeVisible();
+  await expect(page.getByTestId("panel-about")).toBeHidden();
+
+  await page.getByTestId("panel-tab-facts").click();
+  await expect(sheet).toHaveAttribute("data-sheet", "open");
+  await expect(page.getByTestId("panel-facts")).toBeVisible();
+  await expect(page.getByTestId("sheet-handle")).toHaveAttribute("aria-expanded", "true");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveAttribute("data-sheet", "closed");
+  await page.getByTestId("sheet-handle").click();
+  await expect(sheet).toHaveAttribute("data-sheet", "open");
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });

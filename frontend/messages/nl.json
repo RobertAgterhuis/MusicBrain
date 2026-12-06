@@ -863,7 +863,9 @@
       "lineup": "Bezetting",
       "discography": "Discografie",
       "links": "Links"
-    }
+    },
+    "sheetOpen": "Toon de details",
+    "sheetClose": "Verberg de details"
   },
   "facts": {
     "title": "Feiten",

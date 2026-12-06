@@ -13,7 +13,7 @@ import { primaryTypeOf } from "@/sky/graph-model";
 import { runLayout } from "@/sky/layout-client";
 import { keyboardOrder, webglAvailable, type SkyEdge, type SkyGraph, type SkyLayout, type SkyRenderer, type SkyTier } from "@/sky/port";
 import { artistHref, trailAfterTravel, type Lens } from "@/state/url-state";
-import { PANEL_TOGGLED } from "@/lib/panel";
+import { PANEL_TOGGLED, SKY_FOCUS } from "@/lib/panel";
 
 type Phase = "layout" | "loading" | "ready" | "unavailable";
 
@@ -132,13 +132,25 @@ export function SkyHost({
     return () => mq.removeEventListener("change", update);
   }, []);
 
-  // 2. Renderer: lazily imported once the layout is known and the page is idle (not on narrow screens: focus mode).
+  // The mobile focus card names the artist it shows (design 07); remembered, so a renderer that starts later still rings it.
+  const cardFocus = useRef<string | null>(null);
   useEffect(() => {
-    if (!layout || !hostRef.current || narrow) return;
+    const onFocusCard = (e: Event) => {
+      cardFocus.current = (e as CustomEvent<{ id: string | null }>).detail?.id ?? null;
+      rendererRef.current?.focus(cardFocus.current);
+    };
+    window.addEventListener(SKY_FOCUS, onFocusCard);
+    return () => window.removeEventListener(SKY_FOCUS, onFocusCard);
+  }, []);
+
+  // 2. Renderer: lazily imported once the layout is known and the page is idle. Narrow screens (design 07, D-47) get the sky too, in the
+  // reduced tier (no spikes, no photons), with the focus card below steering the focus ring.
+  useEffect(() => {
+    if (!layout || !hostRef.current) return;
     const host = hostRef.current;
     let disposed = false;
     const mq = window.matchMedia(reducedMotionQuery);
-    const tierNow = (): SkyTier => (mq.matches ? "static" : "full");
+    const tierNow = (): SkyTier => (mq.matches ? "static" : narrow ? "reduced" : "full");
     const wide = window.matchMedia(panelQuery);
     const applyInset = () => rendererRef.current?.setViewInset(wide.matches && panelOpen.current ? (panelInset ?? 0) : 0);
     const onPanel = (e: Event) => {
@@ -147,6 +159,7 @@ export function SkyHost({
     };
     wide.addEventListener("change", applyInset);
     window.addEventListener(PANEL_TOGGLED, onPanel);
+
     const start = async () => {
       if (!webglAvailable()) {
         setPhase("unavailable");
@@ -177,6 +190,7 @@ export function SkyHost({
         renderer.on("hover", ({ target }) => setHoverEdge(target?.kind === "edge" ? { id: target.id, x: target.x, y: target.y } : null));
         renderer.on("focusChange", ({ nodeId }) => setFocused(nodeId));
         renderer.setGraph(drawnRef.current, layout);
+        if (cardFocus.current) renderer.focus(cardFocus.current);
         applyInset();
         setTier(tierNow());
         setPhase("ready");
@@ -195,6 +209,7 @@ export function SkyHost({
       mq.removeEventListener("change", onMotion);
       wide.removeEventListener("change", applyInset);
       window.removeEventListener(PANEL_TOGGLED, onPanel);
+
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
@@ -260,7 +275,7 @@ export function SkyHost({
   const words = { present: tp("present"), unknown: tp("unknown") };
 
   return (
-    <div className="absolute inset-0 max-md:hidden">
+    <div className="absolute inset-0">
       <div
         ref={hostRef}
         className="sky-host"

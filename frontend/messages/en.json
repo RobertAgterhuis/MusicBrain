@@ -863,7 +863,9 @@
       "lineup": "Line-up",
       "discography": "Discography",
       "links": "Links"
-    }
+    },
+    "sheetOpen": "Show the details",
+    "sheetClose": "Hide the details"
   },
   "facts": {
     "title": "Facts",

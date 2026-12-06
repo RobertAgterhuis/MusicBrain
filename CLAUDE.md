@@ -583,4 +583,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     ICU plurals ("… join", "… komen erbij").
     - Found: the panel's text runs together in `textContent` ("joinAll years"), so assert on `time-caption`, not on the panel.
     - Verified: Vitest 278; Playwright + axe 78 passed (three runs in a row); screenshot next to design 05.
+48. 2026-12-06 — **Slice 4.0e mobile (D-47, design 07).** Phones now get the sky too (Claude's choice, to match the design; slice 1.7 had
+    left it out): tier `reduced` (no spikes, no photons; `static` under reduced motion), sky 52 svh with a fade, title centred under it,
+    the focus card right below the title. The card steers the sky's focus ring through the window event `SKY_FOCUS` (remembered, so a
+    renderer that starts later still rings it). `ArtistPanel` below `md` is a bottom sheet (`data-sheet`): only the handle and tabs until a
+    tab or the handle opens it (≤ 85 svh), Escape closes it. Mobile breadcrumbs at the top of the sky. Not done: the one-row header (4.0g).
+    - Found: the page scrolled sideways on phones (scrollWidth 645 at 390): the relations table's `sr-only` spans are `absolute` and escaped
+      the unpositioned `overflow-x-auto` wrapper — wrapper now `relative`; the mobile spec asserts no sideways scrolling.
+    - Verified: Vitest 278; Playwright + axe 79 passed (twice); screenshot next to design 07 at 390×844.
 

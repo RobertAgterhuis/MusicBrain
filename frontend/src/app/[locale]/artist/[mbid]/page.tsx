@@ -214,11 +214,11 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
           {tsur("button")}
         </Link>
       </SiteHeader>
-      <main id="main">
+      <main id="main" className="max-md:pb-28">
         <TrailRecorder artist={mbid} lens={lens} year={at} />
         {/* Design 03 (D-47): from `lg` the sky fills the screen under the header and the panel lies over its right side. */}
         <section aria-labelledby="artist-name" className="relative lg:h-[calc(100vh-64px)] lg:min-h-[680px] lg:overflow-hidden">
-          <div className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
+          <div className="relative h-[52svh] min-h-[360px] overflow-hidden md:h-[min(74vh,760px)] md:min-h-[540px] lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
             <PersonalSky
               graph={withLineupMarks(graph, changes)}
               seed={seed}
@@ -227,14 +227,18 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
               centreName={a.name}
               panelInset={PANEL_INSET_PX}
             />
-            <div className="absolute inset-x-4 bottom-4 md:hidden">
-              <FocusMode items={focusItems} centreName={a.name} />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-sky-950 md:hidden"
+            />
+            <div className="absolute left-4 right-4 top-3 md:hidden">
+              <Breadcrumbs crumbs={crumbs} current={a.name} lens={lens} />
             </div>
             <div className="pointer-events-none absolute bottom-4 right-6 max-md:hidden lg:bottom-auto lg:right-[528px] lg:top-6">
               <EdgeLegend />
             </div>
           </div>
-          <div className="pointer-events-none absolute left-6 top-6 max-w-[580px] lg:left-8">
+          <div className="pointer-events-none relative z-[1] -mt-14 px-6 text-center md:absolute md:left-6 md:top-6 md:mt-0 md:max-w-[580px] md:px-0 md:text-left lg:left-8">
             <p className="eyebrow text-text-secondary tabular">
               {kind}
               {years ? ` · ${years}` : ""}
@@ -272,7 +276,11 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
                 </Link>
               </p>
             ) : null}
-            <div className="pointer-events-auto mt-4 w-[min(560px,calc(100vw-3rem))] max-w-[560px]">
+            {/* Design 07 (D-47): on phones one connection at a time under the title; the sky above rings it. */}
+            <div className="pointer-events-auto -mx-2 mt-5 text-left md:hidden">
+              <FocusMode items={focusItems} centreName={a.name} />
+            </div>
+            <div className="pointer-events-auto mx-auto mt-4 w-[min(560px,calc(100vw-3rem))] max-w-[560px] text-left md:mx-0">
               <FilterPanel
                 mbid={mbid}
                 lens={lens}

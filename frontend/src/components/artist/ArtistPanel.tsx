@@ -2,7 +2,8 @@
 
 // Design screen 03 (D-47): the artist's side panel over the right of the sky, with tabs. Every tab's content is server-rendered (indexable,
 // works before hydration as the first tab); switching keeps the choice in `?tab=` without a server round trip. WAI-ARIA tabs pattern:
-// arrows/Home/End move between tabs, the panel follows. Below `lg` the panel is an ordinary block under the sky.
+// arrows/Home/End move between tabs, the panel follows. Between `md` and `lg` the panel is an ordinary block under the sky; on phones
+// (design 07) it is a bottom sheet that shows only its tabs until a tab or the handle opens it.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { PANEL_TABS, PANEL_TOGGLED, type PanelTab } from "@/lib/panel";
@@ -19,6 +20,7 @@ export function ArtistPanel({ initial, header, tabs }: ArtistPanelProps) {
   const available = PANEL_TABS.filter((id) => tabs[id] !== undefined);
   const [active, setActive] = useState<PanelTab>(available.includes(initial) ? initial : (available[0] ?? "about"));
   const [open, setOpen] = useState(true);
+  const [sheet, setSheet] = useState(false);
   const tabRefs = useRef(new Map<PanelTab, HTMLButtonElement>());
 
   useEffect(() => {
@@ -27,6 +29,7 @@ export function ArtistPanel({ initial, header, tabs }: ArtistPanelProps) {
 
   function choose(id: PanelTab, focus = false) {
     setActive(id);
+    setSheet(true);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", id);
     window.history.replaceState(window.history.state, "", url);
@@ -66,11 +69,27 @@ export function ArtistPanel({ initial, header, tabs }: ArtistPanelProps) {
   return (
     <aside
       aria-label={t("label")}
-      className="artist-panel relative z-10 flex flex-col overflow-hidden rounded-panel glass-strong max-lg:mx-4 max-lg:mt-6 md:max-lg:mx-6 lg:absolute lg:bottom-6 lg:right-6 lg:top-6 lg:w-[480px]"
+      className={`artist-panel relative z-10 flex flex-col overflow-hidden rounded-panel glass-strong md:max-lg:mx-6 md:max-lg:mt-6 lg:absolute lg:bottom-6 lg:right-6 lg:top-6 lg:w-[480px] max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:rounded-b-none max-md:rounded-t-[28px] max-md:bg-sky-950/95 ${
+        sheet ? "max-md:max-h-[85svh]" : ""
+      }`}
       data-testid="artist-panel"
       data-tab={active}
+      data-sheet={sheet ? "open" : "closed"}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && sheet) setSheet(false);
+      }}
     >
-      <div className="relative px-6 pb-2 pt-5">
+      <button
+        type="button"
+        onClick={() => setSheet((v) => !v)}
+        aria-expanded={sheet}
+        aria-label={sheet ? t("sheetClose") : t("sheetOpen")}
+        className="mx-auto mt-2 grid h-6 w-16 place-items-center md:hidden"
+        data-testid="sheet-handle"
+      >
+        <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-text-muted/60" />
+      </button>
+      <div className={`relative px-6 pb-2 pt-5 ${sheet ? "" : "max-md:hidden"}`}>
         {header}
         <button
           type="button"
@@ -122,7 +141,7 @@ export function ArtistPanel({ initial, header, tabs }: ArtistPanelProps) {
           aria-labelledby={`${base}-tab-${id}`}
           hidden={active !== id}
           tabIndex={0}
-          className="panel-body flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 focus-visible:outline-none"
+          className={`panel-body flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5 focus-visible:outline-none ${sheet ? "" : "max-md:hidden"}`}
           data-testid={`panel-${id}`}
         >
           {tabs[id]}

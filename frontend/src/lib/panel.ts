@@ -13,3 +13,6 @@ export function parsePanelTab(value: string | string[] | undefined): PanelTab | 
   const v = Array.isArray(value) ? value[0] : value;
   return PANEL_TABS.includes(v as PanelTab) ? (v as PanelTab) : null;
 }
+
+/** Window event (detail `{ id }`): the mobile focus card shows this artist, so the sky puts its focus ring there (design 07). */
+export const SKY_FOCUS = "sonstellation:sky-focus";

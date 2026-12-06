@@ -49,7 +49,7 @@ export async function RelationsTable({
           {filtered ? t("emptyFiltered") : t("empty")}
         </p>
       ) : (
-        <ArrowKeyList className="mt-6 overflow-x-auto">
+        <ArrowKeyList className="relative mt-6 overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left text-small">
             <thead>
               <tr className="eyebrow text-text-muted">
