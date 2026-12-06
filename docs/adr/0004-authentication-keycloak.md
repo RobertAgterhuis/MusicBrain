@@ -162,3 +162,18 @@ The API runs the OIDC flow and issues its own cookie; Next.js forwards the cooki
 - **Header:** every page shows sign in / signed in as … / Admin (admins only) / sign out. The status comes from `GET /api/account` in the web
   tier (sealed cookie only, `private, no-store`, never a token), fetched by the browser so the static landing pages stay static.
 
+## Amendment (2026-12-06, slice 3.2): a read-only share link without an account (D-41)
+
+- `GET /api/v1/shared/maps/{token}` is the only anonymous endpoint that reads personal data. The token is the authorisation: 128 random bits
+  from the operating system's generator (`ISecretGenerator`), checked for shape before any query, then matched by the database policy
+  `map_shared_read` (the API session sets `app.share_token`; nothing else of the owner is visible). The answer has `Cache-Control: no-store`
+  (a revoke works at once), `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`; the web page adds the same as metadata.
+- The owner's map routes stay behind the `SignedIn` policy; another person's map answers 404, never 403, so map ids reveal nothing.
+- The web tier's personal BFF routes (`/api/me/trail`, `/api/me/maps`) accept same-origin requests only (`Sec-Fetch-Site`) and use the
+  session cookie's token server-side; the map pages use server actions (origin checked by Next.js). `proxy.ts` refreshes tokens on `/me` and
+  `/map` page loads, as for the admin screen.
+- Security review (sub-agent, slice 3.2), fixed: the token was stored in traces (`url.path` of the API span; the page path and fetch URL in
+  the web tier) — now replaced by `{token}` in the API (`EnrichWithHttpRequest`) and in a web span processor before export; the shared read
+  has its own rate-limit window (`RateLimiting:SharedPermitPerMinutePerIp`, default 60 per minute per address) because each read expands
+  the map's relations.
+

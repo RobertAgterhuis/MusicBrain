@@ -18,6 +18,12 @@ public interface IIdGenerator
     Guid NewId();
 }
 
+/// <summary>Cryptographically secure random bytes for secrets such as share-link tokens (D-41); never seeded, never logged.</summary>
+public interface ISecretGenerator
+{
+    byte[] NewBytes(int count);
+}
+
 /// <summary>ADR 0004: the authenticated caller, from a validated OIDC token. Anonymous for public endpoints.</summary>
 public interface ICurrentUser
 {

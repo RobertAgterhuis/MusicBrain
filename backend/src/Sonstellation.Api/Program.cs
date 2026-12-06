@@ -69,12 +69,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 // NFR-05: rate limiting on public endpoints, per client IP.
 var permitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinutePerIp", 300);
+var sharedPermitPerMinute = builder.Configuration.GetValue("RateLimiting:SharedPermitPerMinutePerIp", 60);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("public", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = permitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // D-41: a shared map is an anonymous read with a bounded but real graph expansion; it gets its own, tighter window.
+    o.AddPolicy(SharedRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = sharedPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // NFR-04: liveness = the process runs; readiness = dependencies (database checks are added with the Postgres adapter in Phase 1).
@@ -105,6 +110,11 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 // FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.TrailRetentionJob>();
+builder.Services.AddSingleton<Sonstellation.Application.Ports.ISecretGenerator, Sonstellation.Infrastructure.Platform.CryptoSecretGenerator>();
+// NFR-06 / D-38: daily trail retention (not while the build-time OpenAPI generator starts the host).
+if (!isOpenApiGeneration) builder.Services.AddHostedService<Sonstellation.Api.Endpoints.TrailRetentionWorker>();
 
 // FR-052 / ADR 0007: narration (model adapters, cache, ledger) and the anonymous quota bucket key.
 builder.Services.AddSonstellationNarration(builder.Configuration);
@@ -167,6 +177,7 @@ var api = app.MapGroup("/api/v1")
 api.MapCatalog();
 api.MapDiscovery();
 api.MapPersonal();
+api.MapShared();
 api.MapAdmin();
 
 app.Run();

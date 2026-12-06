@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Application.Ports;
@@ -13,4 +14,55 @@ public interface IPersonalAccountStore
     /// safe under concurrency: two first requests of the same person end with one account.
     /// </summary>
     Task<User> EnsureAsync(OidcIdentity identity, Guid newId, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+/// <summary>A map as stored (FR-091): artists in the owner's order, a version for optimistic concurrency, the share token when shared (D-41).</summary>
+public sealed record MapRecord(
+    Guid Id, UserId Owner, string Name, string? Description, int Version, string? ShareToken, IReadOnlyList<Guid> Artists,
+    DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+public sealed record MapListItem(Guid Id, string Name, int ArtistCount, bool IsShared, DateTimeOffset UpdatedAt);
+
+/// <summary>A trail (FR-091): its distinct artists in first-visit order, and the map it was kept as.</summary>
+public sealed record TrailRecord(Guid Id, DateTimeOffset StartedAt, DateTimeOffset LastStepAt, int StepCount, Guid? KeptMapId, IReadOnlyList<Guid> Artists);
+
+/// <summary>A new or changed map: validated by <see cref="Domain.Personal.MapRules"/> before it reaches the store.</summary>
+public sealed record MapDraft(string Name, string? Description, IReadOnlyList<Guid> Artists);
+
+public enum MapUpdateOutcome { Updated, NotFound, Conflict }
+
+/// <summary>
+/// FR-091 / D-38 / D-41: trails and maps in schema <c>personal</c>. Every owner method runs under row-level security as its <c>owner</c>;
+/// <see cref="GetSharedMapAsync"/> sees only the map whose share token it is given; <see cref="DeleteExpiredTrailsAsync"/> may delete only
+/// unkept trails older than the cut-off (a database policy, not just this code).
+/// </summary>
+public interface IPersonalMapStore
+{
+    /// <summary>Appends a step under rule trail-session-v1 (one transaction, serialised per owner); returns the trail it landed in.</summary>
+    Task<TrailHead> RecordStepAsync(UserId owner, EntityRef entity, string lens, int? year, DateTimeOffset now, Guid newTrailId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TrailRecord>> ListTrailsAsync(UserId owner, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Keeps a trail as a new map; when it is already kept, returns that map. Null when the trail is not the owner's.</summary>
+    Task<Guid?> KeepTrailAsync(UserId owner, Guid trailId, MapDraft draft, Guid newMapId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<TrailRecord?> GetTrailAsync(UserId owner, Guid trailId, CancellationToken cancellationToken);
+
+    Task CreateMapAsync(UserId owner, Guid id, MapDraft draft, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<MapListItem>> ListMapsAsync(UserId owner, CancellationToken cancellationToken);
+
+    Task<MapRecord?> GetMapAsync(UserId owner, Guid id, CancellationToken cancellationToken);
+
+    Task<MapUpdateOutcome> UpdateMapAsync(UserId owner, Guid id, int expectedVersion, MapDraft draft, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<bool> DeleteMapAsync(UserId owner, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Sets (or with null, revokes) the share token. False when the map is not the owner's.</summary>
+    Task<bool> SetShareTokenAsync(UserId owner, Guid id, string? token, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<MapRecord?> GetSharedMapAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every trail not kept as a map whose last step is before <paramref name="cutoff"/>; returns how many.</summary>
+    Task<int> DeleteExpiredTrailsAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 }

@@ -103,6 +103,8 @@ test("Phase 2 demo: a narrated route from Bo Diddley to QOTSA, then Deep Purple 
   await expect(members.getByRole("link", { name: "Steve Morse", exact: true }).first()).toBeVisible();
   await expect(members.getByRole("link", { name: "Ritchie Blackmore", exact: true })).toHaveCount(0);
   const bandUrl = page.url();
+  // After a client-side year change the sky may still show the previous layout for a moment; load the URL itself for the reference hash.
+  await page.goto(bandUrl);
   const bandHash = await layoutHash(page);
   const bandMembers = (await members.getByRole("link").allTextContents()).map((s) => s.trim());
 

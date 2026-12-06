@@ -85,3 +85,8 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | MusicBrainz and Wikimedia pipelines drop their staging schema after finalise, as Discogs does (3.5 GB `ingest_stage` stays until the next run) | Slice 2.8 disk incident | Kept today for debugging the last run |
 | Least-privilege database login for the API (separate from the migrator; catalog read-only, admin/narration/personal read-write) | Slice 3.1 | Today the API connects as the image superuser; the personal layer is protected by `SET LOCAL ROLE`. Decide with hosting (D-20) |
 | URL-state e2e flake: in one full run a `not.toHaveURL` check (in `filters.spec` or `time.spec`, after "Clear filters" / "All years") saw the old URL; not reproduced in two more full runs | Slice 3.1 | Watch; wait for hydration or the settled URL if it recurs |
+| Maps: add artists by search on the map page; pinned star positions; releases on a map | Slice 3.2 | Claude kept Phase 3 maps to artists in map order |
+| `trail.kept_map_id` is a single-column FK | Slice 3.2 | The owner match is enforced by RLS, not by the key; a composite FK with SET NULL would also null `owner_id` |
+| Saving a map drops artists that have left the catalogue | Slice 3.2 | The view no longer lists them, so a save sends the list without them; keep unknown ids if catalogue removals become common |
+| Per-user daily cap on trail steps | Slice 3.2 security review (Low) | Within the per-address rate limit a script can still write many 500-step trails, kept 90 days; add a cap or quota if abuse appears |
+| Cache the shared-map view per (map, version, data version) | Slice 3.2 security review (Low) | Each anonymous read expands up to 20,000 adjacency rows; a tighter rate limit is in place |

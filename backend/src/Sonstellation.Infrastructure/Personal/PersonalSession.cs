@@ -30,6 +30,21 @@ public sealed class PersonalSession(PersonalDbContext db)
         return RunAsync([("app.issuer", identity.Issuer), ("app.subject", identity.Subject)], work, cancellationToken);
     }
 
+    /// <summary>D-41: run <paramref name="work"/> as an anonymous viewer of the map whose share token is <paramref name="token"/>.</summary>
+    public Task<T> AsShareViewerAsync<T>(string token, Func<PersonalDbContext, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        return RunAsync([("app.share_token", token)], work, cancellationToken);
+    }
+
+    /// <summary>
+    /// NFR-06 / D-38: run the trail retention. The database lets this purpose see and delete only trails not kept as a map whose last step is
+    /// before <paramref name="cutoff"/>.
+    /// </summary>
+    public Task<T> AsTrailRetentionAsync<T>(DateTimeOffset cutoff, Func<PersonalDbContext, CancellationToken, Task<T>> work, CancellationToken cancellationToken) =>
+        RunAsync([("app.purpose", "trail-retention"), ("app.retention_cutoff", cutoff.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture))],
+            work, cancellationToken);
+
     private async Task<T> RunAsync<T>(
         IReadOnlyList<(string Key, string Value)> settings, Func<PersonalDbContext, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {

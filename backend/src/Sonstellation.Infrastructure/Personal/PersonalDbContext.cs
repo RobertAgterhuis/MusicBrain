@@ -15,6 +15,10 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
     public const string MigrationsHistoryTable = "__ef_migrations_history";
 
     public DbSet<UserAccountRow> Accounts => Set<UserAccountRow>();
+    public DbSet<TrailRow> Trails => Set<TrailRow>();
+    public DbSet<TrailStepRow> TrailSteps => Set<TrailStepRow>();
+    public DbSet<MapRow> Maps => Set<MapRow>();
+    public DbSet<MapNodeRow> MapNodes => Set<MapNodeRow>();
 
     /// <summary>True while <see cref="PersonalSession"/> runs a unit of work; <see cref="PersonalSessionGuard"/> refuses commands otherwise.</summary>
     internal bool InSession { get; set; }
@@ -33,6 +37,57 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
             e.Property(x => x.Subject).HasMaxLength(Domain.Personal.OidcIdentity.MaxLength);
             e.HasIndex(x => new { x.Issuer, x.Subject }).IsUnique().HasDatabaseName("ux_user_account_issuer_subject");
         });
+
+        // Children carry owner_id and reference (parent id, owner id): a row can never hang under someone else's trail or map, even though
+        // foreign-key checks bypass row-level security.
+        modelBuilder.Entity<TrailRow>(e =>
+        {
+            e.ToTable("trail");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasAlternateKey(x => new { x.Id, x.OwnerId }).HasName("ak_trail_id_owner");
+            e.Property(x => x.LastEntityKind).HasMaxLength(20);
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            // Deleting a map deletes the trail it was kept from (slice 3.2): an unkept old trail would otherwise vanish later through retention.
+            e.HasOne<MapRow>().WithMany().HasForeignKey(x => x.KeptMapId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.OwnerId, x.LastStepAt }).HasDatabaseName("ix_trail_owner_last_step");
+            e.HasIndex(x => x.LastStepAt).HasFilter("kept_map_id IS NULL").HasDatabaseName("ix_trail_unkept_last_step");
+        });
+
+        modelBuilder.Entity<TrailStepRow>(e =>
+        {
+            e.ToTable("trail_step");
+            e.HasKey(x => new { x.TrailId, x.Ordinal });
+            e.Property(x => x.EntityKind).HasMaxLength(20);
+            e.Property(x => x.Lens).HasMaxLength(20);
+            e.HasOne<TrailRow>().WithMany().HasForeignKey(x => new { x.TrailId, x.OwnerId }).HasPrincipalKey(t => new { t.Id, t.OwnerId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MapRow>(e =>
+        {
+            e.ToTable("map");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasAlternateKey(x => new { x.Id, x.OwnerId }).HasName("ak_map_id_owner");
+            e.Property(x => x.Name).HasMaxLength(Domain.Personal.MapRules.MaxName);
+            e.Property(x => x.Description).HasMaxLength(Domain.Personal.MapRules.MaxDescription);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.Property(x => x.ShareToken).HasMaxLength(22);
+            e.HasIndex(x => x.ShareToken).IsUnique().HasFilter("share_token IS NOT NULL").HasDatabaseName("ux_map_share_token");
+            e.HasIndex(x => new { x.OwnerId, x.UpdatedAt }).HasDatabaseName("ix_map_owner_updated");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MapNodeRow>(e =>
+        {
+            e.ToTable("map_node");
+            e.HasKey(x => new { x.MapId, x.Ordinal });
+            e.Property(x => x.EntityKind).HasMaxLength(20);
+            e.HasIndex(x => new { x.MapId, x.EntityId }).IsUnique().HasDatabaseName("ux_map_node_map_entity");
+            e.HasOne<MapRow>().WithMany().HasForeignKey(x => new { x.MapId, x.OwnerId }).HasPrincipalKey(m => new { m.Id, m.OwnerId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     internal static void Configure(DbContextOptionsBuilder builder, Npgsql.NpgsqlDataSource? dataSource) =>
@@ -49,6 +104,54 @@ public sealed class UserAccountRow
     public required string Issuer { get; set; }
     public required string Subject { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>FR-091: a trail; the last entity is kept on the row so trail-session-v1 can tell a repeat without reading the steps.</summary>
+public sealed class TrailRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset LastStepAt { get; set; }
+    public int StepCount { get; set; }
+    public required string LastEntityKind { get; set; }
+    public Guid LastEntityId { get; set; }
+    public Guid? KeptMapId { get; set; }
+}
+
+public sealed class TrailStepRow
+{
+    public Guid TrailId { get; set; }
+    public int Ordinal { get; set; }
+    public Guid OwnerId { get; set; }
+    public required string EntityKind { get; set; }
+    public Guid EntityId { get; set; }
+    public required string Lens { get; set; }
+    public int? Year { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+/// <summary>FR-091 / D-41: a map; <see cref="ShareToken"/> is the secret of its read-only link (null: private).</summary>
+public sealed class MapRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public int Version { get; set; }
+    public string? ShareToken { get; set; }
+    public DateTimeOffset? SharedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class MapNodeRow
+{
+    public Guid MapId { get; set; }
+    public int Ordinal { get; set; }
+    public Guid OwnerId { get; set; }
+    public required string EntityKind { get; set; }
+    public Guid EntityId { get; set; }
 }
 
 internal sealed class PersonalDbContextDesignFactory : IDesignTimeDbContextFactory<PersonalDbContext>

@@ -46,6 +46,13 @@ export function AccountMenu() {
       <span className="hidden max-w-[22ch] truncate text-text-secondary lg:inline" data-testid="account-name">
         {status.name ? t("signedInAs", { name: status.name }) : t("signedIn")}
       </span>
+      <a
+        href={`/${locale}/me/maps`}
+        className="rounded-pill px-3 py-1 text-text-secondary hover:text-text-primary"
+        data-testid="account-maps"
+      >
+        {t("myMaps")}
+      </a>
       {status.isAdmin ? (
         <a
           href={`/${locale}/admin`}

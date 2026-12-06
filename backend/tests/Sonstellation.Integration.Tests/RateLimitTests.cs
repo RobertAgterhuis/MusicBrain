@@ -24,4 +24,21 @@ public sealed class RateLimitTests(ApiFactory api) : IClassFixture<ApiFactory>
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
     }
+
+    [Fact]
+    public async Task The_shared_map_read_has_its_own_tighter_window_d41()
+    {
+        await using var factory = api.WithWebHostBuilder(b => b.UseSetting("RateLimiting:SharedPermitPerMinutePerIp", "2"));
+        using var client = factory.CreateClient();
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < 3; i++)
+        {
+            using var response = await client.GetAsync(new Uri("/api/v1/shared/maps/AAAAAAAAAAAAAAAAAAAAAA", UriKind.Relative));
+            statuses.Add(response.StatusCode);
+        }
+
+        Assert.Equal([HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.TooManyRequests], statuses);
+        using var other = await client.GetAsync(new Uri("/api/v1/search?q=Kings", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+    }
 }

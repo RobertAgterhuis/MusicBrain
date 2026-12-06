@@ -11,7 +11,35 @@ public sealed record QueryResponse(JsonElement InterpretedQuery, IReadOnlyList<A
 /// <summary>FR-090: the signed-in account. No name or e-mail: the personal layer stores neither (NFR-06).</summary>
 public sealed record MeResponse(Guid Id, DateTimeOffset CreatedAt, bool IsAdministrator);
 
+/// <summary>FR-091: a map in the owner's list. Visibility: private or shared_link (D-41).</summary>
 public sealed record MapSummaryDto(Guid Id, string Name, int NodeCount, string Visibility, DateTimeOffset UpdatedAt);
+
+/// <summary>FR-091: a signed-in visit to an artist page, recorded as a trail step (rule trail-session-v1).</summary>
+public sealed record TrailStepRequest(Guid Artist, string Lens, int? Year);
+
+public sealed record TrailStepResponse(Guid TrailId, int StepCount);
+
+/// <summary>FR-091: a trail with its distinct artists in first-visit order; keptMapId when it was kept as a map.</summary>
+public sealed record TrailDto(Guid Id, DateTimeOffset StartedAt, DateTimeOffset LastStepAt, int StepCount, Guid? KeptMapId, IReadOnlyList<ArtistSummaryDto> Artists);
+
+public sealed record KeepTrailRequest(string? Name, string? Description);
+
+/// <summary>FR-091: create a map (no version) or change one (the version you loaded; a stale one answers 409).</summary>
+public sealed record MapRequest(string? Name, string? Description, IReadOnlyList<Guid>? Artists, int? Version);
+
+public sealed record MapCreatedResponse(Guid Id);
+
+/// <summary>FR-091 / FR-100: a map with its artists and the catalog relations among them; shareToken only for the owner (D-41).</summary>
+public sealed record MapResponse(
+    Guid Id, string Name, string? Description, int Version, string Visibility, string? ShareToken, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations, bool RelationsComplete, string DataVersion);
+
+/// <summary>D-41: a shared map as anyone with the link sees it: read-only, nothing about the owner.</summary>
+public sealed record SharedMapResponse(
+    string Name, string? Description, DateTimeOffset UpdatedAt, IReadOnlyList<ArtistSummaryDto> Artists, IReadOnlyList<RelationDto> Relations,
+    bool RelationsComplete, string DataVersion);
+
+public sealed record ShareResponse(string Token);
 
 public sealed record NoteDto(Guid Id, string TargetKind, Guid TargetId, string Markdown, int Version, DateTimeOffset UpdatedAt);
 

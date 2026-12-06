@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { AddToMap } from "@/components/artist/AddToMap";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
@@ -11,6 +12,7 @@ import { FilterPanel } from "@/components/artist/FilterPanel";
 import { Lineup } from "@/components/artist/Lineup";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
+import { TrailRecorder } from "@/components/artist/TrailRecorder";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -163,6 +165,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} />
       </SiteHeader>
       <main id="main">
+        <TrailRecorder artist={mbid} lens={lens} year={at} />
         <section aria-labelledby="artist-name" className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden">
           <SkyHost graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} />
           <div className="pointer-events-none absolute left-6 top-6 max-w-[560px] lg:left-8">
@@ -205,6 +208,9 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
             >
               {tsur("button")}
             </Link>
+            <div className="block">
+              <AddToMap artist={mbid} artistName={a.name} />
+            </div>
             {surpriseFrom && surpriseFromName ? (
               <p className="pointer-events-auto mt-3 text-caption text-text-muted tabular" data-testid="surprise-landed">
                 {tsur("landed", { from: surpriseFromName, seed: String(surprise) })}

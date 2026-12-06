@@ -16,7 +16,7 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206092332_InitialPersonal";
+    public override string LastMigrationId => "20261206101645_KeptTrailFollowsMap";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,205 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapNodeRow", b =>
+            {
+                b.Property<Guid>("MapId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("map_id");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer")
+                    .HasColumnName("ordinal");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entity_id");
+
+                b.Property<string>("EntityKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("entity_kind");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.HasKey("MapId", "Ordinal")
+                    .HasName("pk_map_node");
+
+                b.HasIndex("MapId", "EntityId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_map_node_map_entity");
+
+                b.HasIndex("MapId", "OwnerId")
+                    .HasDatabaseName("ix_map_node_map_id_owner_id");
+
+                b.ToTable("map_node", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("ShareToken")
+                    .HasMaxLength(22)
+                    .HasColumnType("character varying(22)")
+                    .HasColumnName("share_token");
+
+                b.Property<DateTimeOffset?>("SharedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("shared_at");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.HasKey("Id")
+                    .HasName("pk_map");
+
+                b.HasAlternateKey("Id", "OwnerId")
+                    .HasName("ak_map_id_owner");
+
+                b.HasIndex("ShareToken")
+                    .IsUnique()
+                    .HasDatabaseName("ux_map_share_token")
+                    .HasFilter("share_token IS NOT NULL");
+
+                b.HasIndex("OwnerId", "UpdatedAt")
+                    .HasDatabaseName("ix_map_owner_updated");
+
+                b.ToTable("map", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("KeptMapId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("kept_map_id");
+
+                b.Property<Guid>("LastEntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("last_entity_id");
+
+                b.Property<string>("LastEntityKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("last_entity_kind");
+
+                b.Property<DateTimeOffset>("LastStepAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_step_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<int>("StepCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("step_count");
+
+                b.HasKey("Id")
+                    .HasName("pk_trail");
+
+                b.HasAlternateKey("Id", "OwnerId")
+                    .HasName("ak_trail_id_owner");
+
+                b.HasIndex("KeptMapId")
+                    .HasDatabaseName("ix_trail_kept_map_id");
+
+                b.HasIndex("LastStepAt")
+                    .HasDatabaseName("ix_trail_unkept_last_step")
+                    .HasFilter("kept_map_id IS NULL");
+
+                b.HasIndex("OwnerId", "LastStepAt")
+                    .HasDatabaseName("ix_trail_owner_last_step");
+
+                b.ToTable("trail", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailStepRow", b =>
+            {
+                b.Property<Guid>("TrailId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("trail_id");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("integer")
+                    .HasColumnName("ordinal");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<Guid>("EntityId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("entity_id");
+
+                b.Property<string>("EntityKind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("entity_kind");
+
+                b.Property<string>("Lens")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("lens");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<int?>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.HasKey("TrailId", "Ordinal")
+                    .HasName("pk_trail_step");
+
+                b.HasIndex("TrailId", "OwnerId")
+                    .HasDatabaseName("ix_trail_step_trail_id_owner_id");
+
+                b.ToTable("trail_step", "personal");
+            });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.UserAccountRow", b =>
             {
@@ -58,6 +257,54 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ux_user_account_issuer_subject");
 
                 b.ToTable("user_account", "personal");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapNodeRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.MapRow", null)
+                    .WithMany()
+                    .HasForeignKey("MapId", "OwnerId")
+                    .HasPrincipalKey("Id", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_map_node_map_map_id_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.MapRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_map_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.MapRow", null)
+                    .WithMany()
+                    .HasForeignKey("KeptMapId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("fk_trail_maps_kept_map_id");
+
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_trail_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TrailStepRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.TrailRow", null)
+                    .WithMany()
+                    .HasForeignKey("TrailId", "OwnerId")
+                    .HasPrincipalKey("Id", "OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_trail_step_trail_trail_id_owner_id");
             });
 #pragma warning restore 612, 618
     }

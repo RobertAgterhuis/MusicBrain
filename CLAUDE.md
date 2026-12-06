@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1 done; 3.2 trails/maps/share link next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1 and 3.2 done; 3.3 notes next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -348,3 +348,25 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change; Vitest 189; Playwright + axe full suite 54 passed, 5 skipped
       (twice); account + admin journeys 15/15 in four of five runs (one unreproduced failure; a URL-state flake once in an earlier full run →
       BACKLOG).
+32. 2026-12-06 — **Slice 3.2 trails, maps, share link (FR-091, FR-070, NFR-06, D-38, D-41; ADR 0004 amendment).**
+    - Domain `MapRules.cs`: rule `trail-session-v1` (a 30-minute gap, 500 steps or keeping the trail ends it; the same artist twice in a row is one step),
+      `trail-retention-v1` (90 days), map validation (name 1–100, description ≤ 1,000, ≤ 200 distinct artists, no control or text-direction
+      characters), `ShareToken` (16 random bytes, base64url, 22 characters).
+    - Infrastructure: migrations `TrailsAndMaps` + `KeptTrailFollowsMap` (`trail`, `trail_step`, `map`, `map_node`; forced RLS; child rows keyed
+      by `(id, owner_id)`; extra `PersonalSession` modes: share viewer (`app.share_token`, one map read-only) and trail retention (expired unkept
+      trails only)); `PostgresPersonalMapStore` (advisory lock per user for steps, version check on update).
+    - API: `/me/trail/steps`, `/me/trails`, `/me/trails/{id}/keep`, `/me/maps` CRUD, `/me/maps/{id}/share` on/off; anonymous
+      `GET /shared/maps/{token}` (no-store, noindex, no-referrer, own rate-limit window of 60/min); `TrailRetentionWorker` runs daily. Map view =
+      the catalogue relations among the map's artists (≤ 500, 20,000-row read budget, `relationsComplete`).
+    - Web: `TrailRecorder` (browser posts one step per artist/lens/year after load), "Add to map" on the artist page, `/[locale]/me/maps`
+      (maps, recent trails, keep as map), `/[locale]/map/[id]` (sky with `map-layout-v1`, lists, rename, remove artist, share/revoke, delete),
+      `/[locale]/shared/[token]` (read-only), "My maps" in the account menu; en/nl.
+    - Security review by a sub-agent: share token in traces (Medium) → redacted in API and web spans; deleting a kept map could let retention
+      remove its trail later → the trail is deleted with the map; anonymous shared reads → tighter rate limit; control/bidi characters → refused
+      in the domain; trail list capped at 50 artists per trail. Per-user step cap and a shared-view cache → BACKLOG.
+    - Found: the unreproduced account/admin e2e failure of 3.1 was two "Sign out" buttons (header + admin page) once the account menu had
+      loaded; the demo spec read the layout hash before the sky caught up with a client-side year change. Both tests fixed.
+    - Verified: .NET Domain 381, Application 191, Architecture 8, Integration 288; coverage gate passed (Critical 100 %); Stryker 100 %;
+      oasdiff no breaking change; Vitest 209; Playwright + axe full suite 57 passed, 5 skipped (three runs after the fixes); no pending model
+      changes; local DB migrated.
+

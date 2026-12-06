@@ -53,6 +53,107 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
     }
 
+    private const string Melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
+    private const string Nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
+    private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46";
+
+    [Fact]
+    public async Task A_trail_is_recorded_kept_as_a_map_shared_read_only_and_revoked_fr091_d41()
+    {
+        var token = TestTokens.User("trail-" + Guid.NewGuid());
+        foreach (var artist in new[] { Melvins, Nirvana, Melvins })
+        {
+            using var step = await Send(token, "POST", "/api/v1/me/trail/steps", new { artist, lens = "people", year = (int?)null });
+            Assert.Equal(HttpStatusCode.OK, step.StatusCode);
+        }
+
+        var trails = await JsonAsync(token, "GET", "/api/v1/me/trails");
+        var trail = Assert.Single(trails.EnumerateArray());
+        Assert.Equal(3, trail.GetProperty("stepCount").GetInt32());
+        Assert.Equal([Melvins, Nirvana], trail.GetProperty("artists").EnumerateArray().Select(a => a.GetProperty("mbid").GetString()));
+
+        using var kept = await Send(token, "POST", $"/api/v1/me/trails/{trail.GetProperty("id").GetGuid()}/keep", new { name = "Seattle", description = "" });
+        Assert.Equal(HttpStatusCode.Created, kept.StatusCode);
+        var mapId = (await kept.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var map = await JsonAsync(token, "GET", $"/api/v1/me/maps/{mapId}");
+        Assert.Equal(("Seattle", "private", 1), (map.GetProperty("name").GetString(), map.GetProperty("visibility").GetString(), map.GetProperty("version").GetInt32()));
+        Assert.NotEmpty(map.GetProperty("relations").EnumerateArray());
+        Assert.All(map.GetProperty("relations").EnumerateArray(), r =>
+            Assert.Subset(new HashSet<string?> { Melvins, Nirvana }, new HashSet<string?> { r.GetProperty("from").GetString(), r.GetProperty("to").GetString() }));
+
+        var share = (await JsonAsync(token, "PUT", $"/api/v1/me/maps/{mapId}/share")).GetProperty("token").GetString()!;
+        Assert.Equal(share, (await JsonAsync(token, "PUT", $"/api/v1/me/maps/{mapId}/share")).GetProperty("token").GetString());
+        using (var anonymous = await Send(null, "GET", $"/api/v1/shared/maps/{share}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
+            Assert.Equal("noindex", anonymous.Headers.GetValues("X-Robots-Tag").Single());
+            Assert.Equal("no-referrer", anonymous.Headers.GetValues("Referrer-Policy").Single());
+            Assert.Equal("no-store", anonymous.Headers.CacheControl?.ToString());
+            var shared = await anonymous.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("Seattle", shared.GetProperty("name").GetString());
+            // Nothing about the owner or the map's private handles.
+            Assert.False(shared.TryGetProperty("id", out _));
+            Assert.False(shared.TryGetProperty("shareToken", out _));
+        }
+
+        using var revoked = await Send(token, "DELETE", $"/api/v1/me/maps/{mapId}/share");
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(null, "GET", $"/api/v1/shared/maps/{share}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Someone_elses_map_is_not_found_and_a_stale_version_is_a_conflict()
+    {
+        var owner = TestTokens.User("owner-" + Guid.NewGuid());
+        var other = TestTokens.User("other-" + Guid.NewGuid());
+        using var created = await Send(owner, "POST", "/api/v1/me/maps", new { name = "Mine", artists = new[] { KingsX } });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var mapId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "GET", $"/api/v1/me/maps/{mapId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "PUT", $"/api/v1/me/maps/{mapId}/share")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(other, "DELETE", $"/api/v1/me/maps/{mapId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await Send(other, "PUT", $"/api/v1/me/maps/{mapId}", new { name = "Taken", artists = Array.Empty<string>(), version = 1 })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await Send(owner, "PUT", $"/api/v1/me/maps/{mapId}", new { name = "Renamed", artists = new[] { KingsX, Melvins }, version = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await Send(owner, "PUT", $"/api/v1/me/maps/{mapId}", new { name = "Stale", artists = new[] { KingsX }, version = 1 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(owner, "DELETE", $"/api/v1/me/maps/{mapId}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"artist":"c8f5272e-8a94-4807-9099-70181e92fc46","lens":"facts"}""", "/api/v1/me/trail/steps", "step")]
+    [InlineData("""{"artist":"c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b","lens":"people"}""", "/api/v1/me/trail/steps", "step")]
+    [InlineData("""{"name":"","artists":[]}""", "/api/v1/me/maps", "name")]
+    [InlineData("""{"name":"M","artists":["c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b"]}""", "/api/v1/me/maps", "artists")]
+    public async Task Invalid_input_is_refused_per_field(string json, string path, string field)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(path, UriKind.Relative))
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.User("invalid-" + Guid.NewGuid()));
+        using var response = await factory.CreateClient().SendAsync(request);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty(field, out _));
+    }
+
+    [Theory]
+    [InlineData("not-a-token")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAA")]
+    public async Task An_unknown_or_malformed_share_link_is_not_found(string token) =>
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(null, "GET", $"/api/v1/shared/maps/{token}")).StatusCode);
+
+    private async Task<JsonElement> JsonAsync(string token, string method, string path)
+    {
+        using var response = await Send(token, method, path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
     private async Task<JsonElement> MeAsync(string token)
     {
         using var response = await Send(token, "GET", "/api/v1/me");
@@ -60,10 +161,11 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task<HttpResponseMessage> Send(string? token, string method, string path)
+    private async Task<HttpResponseMessage> Send(string? token, string method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = JsonContent.Create(body);
         return await factory.CreateClient().SendAsync(request);
     }
 }
