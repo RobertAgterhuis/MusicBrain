@@ -34,3 +34,15 @@ test("the landing speaks Dutch and passes axe; reduced motion draws one still sk
   await expect(page.getByTestId("landing-surprise")).toHaveAttribute("href", /^\/nl\/surprise\?from=/);
   await expectNoSeriousA11yViolations(page);
 });
+
+// Slice 4.0j (D-48, design 01): the catalogue counts in the footer follow the language (D-06). Patterns, not exact counts: the data version changes.
+test("the footer shows the catalogue counts in the page's language", async ({ page }) => {
+  await page.goto("/en");
+  await expect(page.getByTestId("landing-count-artists")).toHaveText(/^\d{1,3}(,\d{3})+ artists$/);
+  await expect(page.getByTestId("landing-count-connections")).toHaveText(/^\d+(\.\d)?[KMB] connections$/);
+
+  await page.goto("/nl");
+  await expect(page.getByTestId("landing-count-artists")).toHaveText(/^\d{1,3}(\.\d{3})+ artiesten$/);
+  await expect(page.getByTestId("landing-count-connections")).toHaveText(/^\d+(,\d)?\u00a0(mln\.|mld\.|K) verbindingen$/);
+  await expectNoSeriousA11yViolations(page);
+});

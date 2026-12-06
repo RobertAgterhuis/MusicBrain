@@ -7,9 +7,14 @@ import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { getCatalogStats } from "@/lib/api-server";
 import { genreColour } from "@/lib/genre";
 import { TRY_ARTISTS } from "@/lib/landing-stars";
 import { artistHref, pathHref } from "@/state/url-state";
+
+// The footer counts change only with a new data version (D-48): the static landing is regenerated at most once an hour (ISR). Next needs a
+// literal here; keep it equal to CATALOG_STATS_REVALIDATE_SECONDS.
+export const revalidate = 3600;
 
 // Landing / search (screen 01, FR-001; D-47). The title is the LCP: the living sky is a 2D canvas started when the page is idle.
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
@@ -17,6 +22,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const t = await getTranslations("landing");
+  const stats = await getCatalogStats();
   const { kingsX, boDiddley, qotsa, bjork } = TRY_ARTISTS;
   const dot = (genre: string) => (
     <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: genreColour(genre) }} />
@@ -147,6 +153,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </a>{" "}
           (CC0) · {t("aiNote")}
         </p>
+        {stats && (
+          <p className="tabular" data-testid="landing-counts">
+            <span data-testid="landing-count-artists">{t("counts.artists", { count: stats.artists })}</span> ·{" "}
+            <span data-testid="landing-count-connections">{t("counts.connections", { count: stats.connections })}</span>
+          </p>
+        )}
       </footer>
     </div>
   );

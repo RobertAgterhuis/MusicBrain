@@ -14,6 +14,10 @@
     "lead": "Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.",
     "factsFrom": "Facts from",
     "aiNote": "AI explains, never invents.",
+    "counts": {
+      "artists": "{count, plural, one {# artist} other {# artists}}",
+      "connections": "{count, number, ::compact-short .#} connections"
+    },
     "askLink": "Or ask a question in plain language",
     "pageNav": "On this page",
     "howLink": "How it works",
