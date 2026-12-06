@@ -72,7 +72,7 @@ public static class JobChain
     /// <summary>The chain for the given sources (duplicates ignored, order fixed), ending with maintenance. Empty input → empty chain.</summary>
     public static IReadOnlyList<JobPlan> Plan(IEnumerable<DataSource> sources)
     {
-        ArgumentNullException.ThrowIfNull(sources);
+        // A null input throws ArgumentNullException from LINQ itself.
         var wanted = sources.ToHashSet();
         var plan = new List<JobPlan>();
         foreach (var source in SourceOrder.Where(wanted.Contains))
@@ -88,14 +88,12 @@ public static class JobChain
     /// <summary>Whether a job may start: every earlier job of the chain has succeeded.</summary>
     public static bool IsReady(IEnumerable<JobState> earlier)
     {
-        ArgumentNullException.ThrowIfNull(earlier);
         return earlier.All(s => s == JobState.Succeeded);
     }
 
     /// <summary>Whether a queued job can never start: an earlier job of its chain failed or was cancelled.</summary>
     public static bool IsBlocked(IEnumerable<JobState> earlier)
     {
-        ArgumentNullException.ThrowIfNull(earlier);
         return earlier.Any(s => s is JobState.Failed or JobState.Cancelled);
     }
 }

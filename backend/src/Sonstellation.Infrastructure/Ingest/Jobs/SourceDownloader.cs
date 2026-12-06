@@ -44,6 +44,8 @@ public sealed class SourceDownloader(HttpClient http, WorkerOptions options)
     /// <summary>A small text resource (LATEST, a checksum list, a listing), at most <paramref name="maxBytes"/> bytes of UTF-8.</summary>
     public async Task<string> GetTextAsync(Uri uri, int maxBytes, CancellationToken cancellationToken)
     {
+        using var timeout = SmallRequestTimeout(cancellationToken);
+        cancellationToken = timeout.Token;
         using var response = await SendAsync(uri, HttpMethod.Get, null, cancellationToken).ConfigureAwait(false);
         Expect(response, HttpStatusCode.OK);
         if (response.Content.Headers.ContentLength > maxBytes) throw TooLarge(uri);
@@ -63,6 +65,8 @@ public sealed class SourceDownloader(HttpClient http, WorkerOptions options)
     /// <summary>The file's length from a HEAD request; refused above the size cap.</summary>
     public async Task<long> GetLengthAsync(Uri uri, CancellationToken cancellationToken)
     {
+        using var timeout = SmallRequestTimeout(cancellationToken);
+        cancellationToken = timeout.Token;
         using var response = await SendAsync(uri, HttpMethod.Head, null, cancellationToken).ConfigureAwait(false);
         Expect(response, HttpStatusCode.OK);
         var length = response.Content.Headers.ContentLength
@@ -200,6 +204,14 @@ public sealed class SourceDownloader(HttpClient http, WorkerOptions options)
         await file.FlushAsync(cancellationToken).ConfigureAwait(false);
         await progress(have).ConfigureAwait(false);
         if (have != length) throw new IOException($"{Describe(uri)}: the connection ended after {have} of {length} bytes.");
+    }
+
+    /// <summary>A listing, checksum list or HEAD gets a minute; a stalled server then fails the job instead of holding it forever.</summary>
+    private static CancellationTokenSource SmallRequestTimeout(CancellationToken cancellationToken)
+    {
+        var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(1));
+        return timeout;
     }
 
     private async Task<HttpResponseMessage> SendAsync(Uri uri, HttpMethod method, Action<HttpRequestMessage>? configure, CancellationToken cancellationToken)

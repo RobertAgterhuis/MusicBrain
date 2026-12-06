@@ -56,6 +56,12 @@ public sealed partial class DownloadJobRunner(
                 cancellationToken).ConfigureAwait(false);
         }
 
+        // The release comes back from the job row on a resume: its names become paths, so they are checked again (security review 4.1).
+        if (!SafeName().IsMatch(release.Version) || release.Files.Count == 0 || release.Files.Any(f => !SafeName().IsMatch(f.Name)))
+        {
+            throw new JobFailedException(JobErrorCodes.SourceUnavailable, "The stored release names an unsafe file or folder.");
+        }
+
         var directory = DataPaths.Resolve(options.DataRoot, DataPaths.Relative(folder, release.Version));
         Directory.CreateDirectory(directory);
         var total = release.Files.Sum(f => f.Size);
@@ -168,6 +174,9 @@ public sealed partial class DownloadJobRunner(
         await lease.LogAsync(JobLogLevel.Info, $"Extracted {MusicBrainzArchive.Tables.Count} tables ({DataPaths.Gib(written)} GiB).", cancellationToken)
             .ConfigureAwait(false);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]{0,199}\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex SafeName();
 
     private async Task WikimediaAsync(IJobLease lease, CancellationToken cancellationToken)
     {

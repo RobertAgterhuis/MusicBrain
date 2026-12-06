@@ -12,7 +12,8 @@
       "**/Narration/ModelCallPolicy.cs",
       "**/Query/QueryReader.cs",
       "**/Query/QueryRules.cs",
-      "**/Paths/PathAlternatives.cs"
+      "**/Paths/PathAlternatives.cs",
+      "**/Ops/**/*.cs"
     ],
     "reporters": [
       "progress",
