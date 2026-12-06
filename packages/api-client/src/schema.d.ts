@@ -949,7 +949,7 @@ export interface components {
             index: number | string;
             relation: components["schemas"]["RelationDto"];
         };
-        /** @description FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). */
+        /** @description FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). alternatives: up to 3 of them after the chosen one, in order alternativesRule; fewer when the selection ran out of budget. */
         PathResponse: {
             pathId: string;
             outcome: string;
@@ -963,6 +963,13 @@ export interface components {
             alternativeCount: number | string;
             ruleVersion: string;
             dataVersion: string;
+            alternatives: components["schemas"]["PathRouteDto"][];
+            alternativesRule: string;
+        };
+        /** @description FR-050: one further shortest route, in the shape of the chosen one (nodes in walking order, one more than hops). */
+        PathRouteDto: {
+            nodes: components["schemas"]["ArtistSummaryDto"][];
+            hops: components["schemas"]["PathHopDto"][];
         };
         /** @description A partial date as text: "1979", "1979-06" or "1979-06-21". */
         PeriodDto: {

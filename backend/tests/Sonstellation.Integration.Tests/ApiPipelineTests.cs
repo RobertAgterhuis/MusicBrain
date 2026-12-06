@@ -444,6 +444,30 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Other_routes_of_equal_length_come_after_the_chosen_one_path_alternatives_v1()
+    {
+        // Melvins → Nirvana with writer credits: two one-hop credits, so one alternative in the shape of the chosen route.
+        const string melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
+        const string nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
+        var query = $"/api/v1/paths?from={melvins}&to={nirvana}&types=credit&maxHops=1";
+
+        var without = await _client.GetFromJsonAsync<JsonElement>(new Uri(query, UriKind.Relative));
+        var with = await _client.GetFromJsonAsync<JsonElement>(new Uri(query + "&writerCredits=true", UriKind.Relative));
+        var again = await _client.GetFromJsonAsync<JsonElement>(new Uri(query + "&writerCredits=true", UriKind.Relative));
+
+        Assert.Equal("path-alternatives-v1", with.GetProperty("alternativesRule").GetString());
+        Assert.Empty(without.GetProperty("alternatives").EnumerateArray());
+        var alternative = Assert.Single(with.GetProperty("alternatives").EnumerateArray());
+        Assert.Equal([melvins, nirvana], alternative.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()));
+        var hop = Assert.Single(alternative.GetProperty("hops").EnumerateArray());
+        Assert.Equal(0, hop.GetProperty("index").GetInt32());
+        Assert.NotEqual(
+            with.GetProperty("hops")[0].GetProperty("relation").GetProperty("id").GetString(),
+            hop.GetProperty("relation").GetProperty("id").GetString());
+        Assert.Equal(with.GetProperty("alternatives").GetRawText(), again.GetProperty("alternatives").GetRawText());
+    }
+
+    [Fact]
     public async Task A_path_to_a_two_hop_neighbour_walks_from_start_to_target_fr_050()
     {
         var target = await TwoHopNeighbourAsync();
