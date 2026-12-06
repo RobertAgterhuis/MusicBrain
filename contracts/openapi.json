@@ -390,6 +390,50 @@
         }
       }
     },
+    "/api/v1/catalog/stats": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "How many artists and connections the catalogue holds (landing footer); counted once per data version.",
+        "operationId": "getCatalogStats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogStatsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/paths": {
       "get": {
         "tags": [
@@ -3919,6 +3963,36 @@
         },
         "description": "FR-110 audit: who, when, what, old → new. Credential rows never carry values."
       },
+      "CatalogStatsResponse": {
+        "required": [
+          "artists",
+          "connections",
+          "dataVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "artists": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "connections": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "dataVersion": {
+            "type": "string"
+          }
+        },
+        "description": "Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show."
+      },
       "ClusterDto": {
         "required": [
           "relationType",
@@ -5708,6 +5782,9 @@
     },
     {
       "name": "Artists"
+    },
+    {
+      "name": "Catalog"
     },
     {
       "name": "Discovery"

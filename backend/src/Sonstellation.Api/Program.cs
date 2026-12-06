@@ -116,6 +116,7 @@ builder.Services.AddSingleton<IIdGenerator, GuidV7IdGenerator>();
 builder.Services.AddSingleton<IRandomSource, SplitMixRandomSource>();
 builder.Services.AddSingleton<Sonstellation.Application.Paths.PathFinder>();
 builder.Services.AddSingleton<Sonstellation.Application.Exploration.SurpriseFinder>();
+builder.Services.AddSingleton<Sonstellation.Application.Exploration.CatalogStatsReader>();
 
 // ADR 0004: resource server for Keycloak (or any OIDC provider) access tokens; FR-110 admin settings behind the AdminOnly policy.
 var authorityConfigured = builder.Services.AddSonstellationAuthentication(builder.Configuration, builder.Environment.IsDevelopment());

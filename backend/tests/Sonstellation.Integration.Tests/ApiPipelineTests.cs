@@ -537,6 +537,46 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(HttpStatusCode.NotModified, (await _client.SendAsync(again)).StatusCode);
     }
 
+    [Fact]
+    public async Task Catalog_stats_count_every_artist_and_relation_of_the_data_version_d48()
+    {
+        using var response = await _client.GetAsync(new Uri("/api/v1/catalog/stats", UriKind.Relative));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        await using var connection = new Npgsql.NpgsqlConnection(factory.Database.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new Npgsql.NpgsqlCommand(
+            "SELECT (SELECT count(*) FROM catalog.artist), (SELECT count(*) FROM catalog.relation), (SELECT value FROM catalog.data_version WHERE id = 1)",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(reader.GetInt64(0) > 0 && reader.GetInt64(1) > 0);
+        Assert.Equal(reader.GetInt64(0), body.GetProperty("artists").GetInt64());
+        Assert.Equal(reader.GetInt64(1), body.GetProperty("connections").GetInt64());
+        Assert.Equal(reader.GetString(2), body.GetProperty("dataVersion").GetString());
+        Assert.Equal(["artists", "connections", "dataVersion"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("public, max-age=3600", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task Catalog_stats_answer_304_for_the_etag_of_the_current_data_version()
+    {
+        var uri = new Uri("/api/v1/catalog/stats", UriKind.Relative);
+        using var first = await _client.GetAsync(uri);
+        using var second = await _client.GetAsync(uri);
+        Assert.NotNull(first.Headers.ETag);
+        Assert.Equal(first.Headers.ETag, second.Headers.ETag);
+
+        using var again = new HttpRequestMessage(HttpMethod.Get, uri);
+        again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var notModified = await _client.SendAsync(again);
+
+        Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
+        Assert.Equal("public, max-age=3600", notModified.Headers.CacheControl?.ToString());
+    }
+
     /// <summary>The smallest MBID in King's X's depth-2 neighbourhood that is not directly related to King's X.</summary>
     private async Task<string> TwoHopNeighbourAsync()
     {
