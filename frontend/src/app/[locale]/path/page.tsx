@@ -11,6 +11,7 @@ import { NarrationPanel } from "@/components/path/NarrationPanel";
 import { PathPicker } from "@/components/path/PathPicker";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { SiteHeader } from "@/components/SiteHeader";
+import { HelpLink } from "@/components/help/HelpLink";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getArtist, getPath, type PathResponse } from "@/lib/api-server";
@@ -113,7 +114,10 @@ export default async function PathPage({ params, searchParams }: { params: Param
             <ViaChips view={view} />
             {!ready ? (
               <section className="mt-12 max-w-2xl">
-                <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-tight text-text-primary">{t("pickTitle")}</h1>
+                <div className="flex items-start gap-4">
+                  <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-tight text-text-primary">{t("pickTitle")}</h1>
+                  <HelpLink guide="paths" section="find-route" topic="path" className="mt-3" />
+                </div>
                 <p className="mt-3 text-body text-text-secondary">
                   {(view.from && !fromName) || (view.to && !toName) ? t("unknownArtist") : t("pickIntro")}
                 </p>
@@ -246,7 +250,10 @@ async function Found({
 
       <div className="pointer-events-none absolute left-4 right-4 top-4 md:left-6 lg:left-8 lg:right-[528px]">
         <ViaChips view={view} />
-        <p className="eyebrow mt-6 text-text-muted">{t("eyebrow")}</p>
+        <div className="mt-6 flex items-center gap-3">
+          <p className="eyebrow text-text-muted">{t("eyebrow")}</p>
+          <HelpLink guide="paths" section="find-route" topic="path" className="pointer-events-auto" />
+        </div>
         <h1 id="route-title" className="mt-2 font-display text-[clamp(36px,4.6vw,64px)] leading-[1.02] text-text-primary">
           {fromName} <em className="text-accent-starlight">{t("titleConnector")}</em>
           <br />

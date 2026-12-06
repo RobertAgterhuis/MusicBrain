@@ -7,7 +7,7 @@ import { ListViewButton } from "@/components/ListViewButton";
 /**
  * Top bar: logo, an optional centre slot (search, lens), the account menu (FR-090) and the language switch, which keeps the current page
  * (`href`). Below `md` (design 07) it is one row: the logo mark, the centre slot, an optional lens button and a menu button holding the
- * list view, the language switch and the account entries.
+ * list view, Help (D-55), the language switch and the account entries.
  */
 export async function SiteHeader({
   href,
@@ -84,11 +84,28 @@ export async function SiteHeader({
         whenOpen={<AccountMenu variant="menu" />}
       >
         {listViewHref ? <ListViewButton href={listViewHref} variant="item" /> : null}
+        <Link
+          href="/help"
+          className="flex min-h-11 items-center gap-3 rounded-card px-3 text-body text-text-primary hover:bg-glass-fill"
+          data-testid="header-help-menu"
+        >
+          <HelpIcon />
+          {th("help")}
+        </Link>
         {language("menu")}
       </HeaderPopover>
       <div className="ml-auto flex shrink-0 items-center gap-3 max-md:hidden">
         {listViewHref ? <ListViewButton href={listViewHref} variant="icon" /> : null}
         {links}
+        <Link
+          href="/help"
+          aria-label={th("help")}
+          title={th("help")}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full glass text-text-secondary hover:text-text-primary"
+          data-testid="header-help"
+        >
+          <HelpIcon />
+        </Link>
         <AccountMenu />
         {language("bar")}
       </div>
@@ -125,6 +142,17 @@ function LensIcon({ lens }: { lens: "people" | "sound" | "credits" }) {
       <circle cx="7" cy="6.5" r="2.5" />
       <circle cx="13.5" cy="7" r="2" />
       <path d="M2.5 16c.5-3 2.3-4.6 4.5-4.6s4 1.6 4.5 4.6M12 11.8c.5-.3 1-.4 1.6-.4 2 0 3.4 1.5 3.9 4.2" />
+    </svg>
+  );
+}
+
+/** Help in the phone menu (D-55): a circled question mark. Decorative; the link says "Help". */
+function HelpIcon() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M7.8 7.6a2.3 2.3 0 0 1 4.4.9c0 1.5-2.2 1.9-2.2 3.2" strokeLinecap="round" />
+      <circle cx="10" cy="14.3" r=".6" fill="currentColor" stroke="none" />
     </svg>
   );
 }

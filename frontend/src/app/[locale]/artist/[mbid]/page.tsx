@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AddToMap } from "@/components/artist/AddToMap";
+import { HelpLink } from "@/components/help/HelpLink";
 import { ArtistPanel } from "@/components/artist/ArtistPanel";
 import { About, ExternalLinks, Facts, Sources } from "@/components/artist/ArtistSections";
 import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
@@ -196,6 +197,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         >
           {tpath("fromHere")}
         </Link>
+        <HelpLink guide="explore" section="panel" topic="artist" />
       </div>
       <AddToMap artist={mbid} artistName={a.name} />
     </div>

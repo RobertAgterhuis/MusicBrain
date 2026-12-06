@@ -1,0 +1,91 @@
+/* The help (D-55, kit rule 09 adapted): anchors land 1 rem below the top; print gives one light column on A4 with a numbered contents. */
+
+.help-anchor {
+  scroll-margin-top: 1rem;
+}
+
+.help-figure {
+  break-inside: avoid;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+
+  /* Dark on screen, light on paper: the design tokens turn light inside the help, so every utility and SVG diagram follows. */
+  html,
+  body,
+  .help-root {
+    background: #fff !important;
+    color-scheme: light;
+  }
+
+  .help-root {
+    --color-sky-950: #ffffff;
+    --color-sky-900: #f4f5f9;
+    --color-sky-800: #eef0f6;
+    --color-sky-700: #e2e6f0;
+    --color-text-primary: #10121f;
+    --color-text-secondary: #2c3044;
+    --color-text-muted: #5b6075;
+    --color-glass-border: #c9cddb;
+    --color-glass-fill: #f1f2f7;
+    --color-accent-starlight: #8a5a00;
+    --color-personal-aurora: #a3366f;
+    color: #10121f;
+  }
+
+  .help-root .help-no-print,
+  .help-no-print,
+  a[href="#main"] {
+    display: none !important;
+  }
+
+  .help-print-only {
+    display: block !important;
+  }
+
+  .help-root > div {
+    display: block !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .help-main {
+    max-width: none !important;
+  }
+
+  .glass,
+  .glass-strong {
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .help-section {
+    margin-top: 1.5rem !important;
+  }
+
+  .help-table,
+  .help-note,
+  .help-steps li {
+    break-inside: avoid;
+  }
+
+  /* The diagram in words is on screen behind a disclosure; on paper the SVG carries it. */
+  .help-diagram-text {
+    display: none;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: underline;
+  }
+}

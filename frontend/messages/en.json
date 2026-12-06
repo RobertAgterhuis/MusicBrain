@@ -932,9 +932,85 @@
     "listView": "List view",
     "listViewHint": "Show the connections as a list (L)",
     "menu": "Menu",
-    "lens": "Lens: {lens}"
+    "lens": "Lens: {lens}",
+    "help": "Help"
   },
   "common": {
     "newTab": "(opens in a new tab)"
+  },
+  "help": {
+    "metaTitle": "{guide} — Help — Sonstellation",
+    "metaIndexTitle": "Help — Sonstellation",
+    "eyebrow": "Help",
+    "title": "Help",
+    "lead": "How Sonstellation works, step by step: every function, your account, administration and the architecture, with a glossary and the release notes.",
+    "guidesNav": "Guides",
+    "onThisPage": "On this page",
+    "contents": "Contents",
+    "openContents": "Guides and contents",
+    "print": "Print or save as PDF",
+    "printNote": "Printed from the Sonstellation help.",
+    "groups": {
+      "start": "Start here",
+      "functions": "Guides per function",
+      "reference": "Reference"
+    },
+    "guide": {
+      "howto": "How to",
+      "explore": "Exploring the sky",
+      "lenses": "Lenses and filters",
+      "time": "Time and line-up",
+      "paths": "Routes and stories",
+      "ask": "Ask a question",
+      "maps": "Maps, trails and sharing",
+      "notes": "Notes, links and tags",
+      "obsidian": "Obsidian",
+      "listen": "Listening",
+      "privacy": "Your data and privacy",
+      "ai": "AI and your notes",
+      "account": "Your account",
+      "administration": "Administration",
+      "architecture": "Architecture",
+      "glossary": "Glossary",
+      "releases": "Release notes"
+    },
+    "glossarySummary": "Every term Sonstellation uses, what it means and where it is explained.",
+    "releasesSummary": "What is new, improved and fixed in each release.",
+    "search": {
+      "label": "Search the help",
+      "placeholder": "Search all guides…",
+      "hint": "↑↓ to choose · Enter to open · Esc to close",
+      "loading": "Loading the index…",
+      "results": "{count, plural, =0 {Nothing found} one {# result} other {# results}}",
+      "error": "The search is unavailable right now."
+    },
+    "helpWith": "Help: {topic}",
+    "topic": {
+      "artist": "the artist page",
+      "path": "routes and stories",
+      "admin": "the settings",
+      "time": "the time panel"
+    },
+    "diagramText": "The diagram in words",
+    "glossary": {
+      "filter": "Filter the terms",
+      "filterPlaceholder": "Type a word…",
+      "letters": "Letters",
+      "explainedIn": "Explained in",
+      "seeAlso": "See also",
+      "shown": "{shown} of {total} terms",
+      "none": "No term matches."
+    },
+    "releases": {
+      "all": "All releases",
+      "version": "Version",
+      "date": "Date",
+      "highlights": "Highlights",
+      "group": {
+        "new": "New",
+        "improved": "Improved",
+        "fixed": "Fixed"
+      }
+    }
   }
 }

@@ -9,6 +9,7 @@ import { DeletionRow } from "@/components/admin/DeletionRow";
 import { CREDENTIAL_KINDS, type CredentialKind } from "@/lib/admin-kinds";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { SiteHeader } from "@/components/SiteHeader";
+import { HelpLink } from "@/components/help/HelpLink";
 import { routing } from "@/i18n/routing";
 import { loadAdminView, type AuditEntry } from "@/lib/admin-server";
 import { authEnv } from "@/lib/auth/session";
@@ -40,7 +41,10 @@ export default async function AdminPage({ params }: { params: Params }) {
       <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6 lg:px-8">
         <p className="eyebrow text-text-muted">{t("eyebrow")}</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-tight text-text-primary">{t("title")}</h1>
+          <div className="flex items-center gap-4">
+            <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-tight text-text-primary">{t("title")}</h1>
+            <HelpLink guide="administration" section="ai-settings" topic="admin" />
+          </div>
           {view && view.state !== "signedOut" ? (
             <form method="post" action="/api/auth/logout" className="flex items-center gap-3 text-small text-text-secondary">
               <span data-testid="signed-in-as">{t("signedInAs", { name: view.session.name ?? view.session.sub })}</span>
