@@ -25,6 +25,8 @@
     { "pattern": "Sonstellation.Application.Personal.VaultArchive*", "why": "Byte-identical Obsidian export (FR-096, NFR-02)" },
     { "pattern": "Sonstellation.Application.Ai.PersonalDataConsent*", "why": "MayIncludePersonalData predicate (ADR 0011 §9)" },
     { "pattern": "Sonstellation.Domain.Common.Secret", "why": "Secret never rendered (ADR 0009 §3)" },
+    { "pattern": "Sonstellation.Domain.Query.QueryReader*", "why": "Rule query-schema-v1: nothing but the published query shape reaches the executor (FR-080, AI-04)" },
+    { "pattern": "Sonstellation.Domain.Query.QueryRules*", "why": "Rule query-validate-v1: semantic limits before a model-made query runs (FR-080, AI-04)" },
     { "pattern": "Sonstellation.Api.Authorization.*", "why": "AdminOnly / SignedIn policies (ADR 0004 §5)" }
   ]
 }

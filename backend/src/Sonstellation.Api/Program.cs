@@ -70,6 +70,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // NFR-05: rate limiting on public endpoints, per client IP.
 var permitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinutePerIp", 300);
 var sharedPermitPerMinute = builder.Configuration.GetValue("RateLimiting:SharedPermitPerMinutePerIp", 60);
+var queryPermitPerMinute = builder.Configuration.GetValue("RateLimiting:QueryPermitPerMinutePerIp", 20);
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -80,6 +81,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(SharedRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = sharedPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // FR-080: questions and edited queries run real database work; per address, and per /64 for IPv6 (security review 3.7, H1).
+    o.AddPolicy(QueryRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        NarrationCallers.Network(ctx.Connection.RemoteIpAddress),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = queryPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // NFR-04: liveness = the process runs; readiness = dependencies (database checks are added with the Postgres adapter in Phase 1).
@@ -120,6 +125,7 @@ builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalDataService>();
+builder.Services.AddScoped<Sonstellation.Application.Query.QueryService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.TrailRetentionJob>();
 builder.Services.AddSingleton<Sonstellation.Application.Ports.ISecretGenerator, Sonstellation.Infrastructure.Platform.CryptoSecretGenerator>();
 // NFR-06 / D-38: daily trail retention (not while the build-time OpenAPI generator starts the host).

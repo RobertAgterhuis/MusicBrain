@@ -9,7 +9,9 @@
       "**/Personal/**/*.cs",
       "**/Common/Secret.cs",
       "**/Narration/NarrationModel.cs",
-      "**/Narration/ModelCallPolicy.cs"
+      "**/Narration/ModelCallPolicy.cs",
+      "**/Query/QueryReader.cs",
+      "**/Query/QueryRules.cs"
     ],
     "reporters": [
       "progress",

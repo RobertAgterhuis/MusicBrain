@@ -1,0 +1,41 @@
+{
+  "id": "jazz-born-before-1930",
+  "version": 1,
+  "kind": "query",
+  "question": "Jazz musicians born before 1930",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "person"
+        },
+        {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Jazz"
+        },
+        {
+          "field": "beginYear",
+          "op": "lte",
+          "value": 1929
+        }
+      ]
+    },
+    {
+      "all": [
+        {
+          "field": "genreFamily",
+          "op": "eq",
+          "value": "Jazz"
+        },
+        {
+          "field": "beginYear",
+          "op": "lte",
+          "value": 1929
+        }
+      ]
+    }
+  ]
+}

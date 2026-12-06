@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-41): 3.1–3.6 done; 3.7 NL questions next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.7 done; 3.8 AI consent next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -446,3 +446,25 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 464, Application 242, Architecture 10, Integration 310 (export holds every personal table; delete leaves no row
       in any of them; resolve clean-up); coverage gate passed; Stryker 100 %; oasdiff no breaking change; Vitest 241; Playwright + axe full
       suite 64 passed, 5 skipped (twice); no pending model changes for either context.
+37. 2026-12-06 — **Slice 3.7 natural-language questions (FR-080, AI-04, AI-06, NFR-08; ADR 0007 amendment 3.7).**
+    - Domain `Query/`: `QueryReader` = rule `query-schema-v1` (strict reader of `contracts/query-schema.json`, paths in errors, at most 20),
+      `QueryRules` = `query-validate-v1` (relation depth ≤ 3, ≤ 16 predicates, known values, `label` refused), `QueryWriter` (canonical
+      JSON); both Critical, Stryker 100 %, parity test with the JSON schema.
+    - Infrastructure: `QuerySql` = `query-execute-v1` (parameterised EXISTS per relation, `strpos` for contains), `PostgresQueryExecutor`
+      (read-only, 3 s, no parallel workers, cap 50 + 1, at most 4 at once → `busy`); parity-tested against a reference evaluator on
+      Testcontainers (36 queries × 4 orders).
+    - Application: `QueryService` (ledger kind `query`, quota `QueriesPerUserPerDay`, `ModelCallSettlement` extracted from `PathNarrator`),
+      prompt `nl-query-v1`; the model's schema had to be unrolled to one relation level ("compiled grammar is too large" beyond that).
+    - API `POST /api/v1/query` live (was 501): question or edited query, outcome found / cannot_express / invalid / timed_out, 429/503 with a
+      code; own rate-limit window `RateLimiting__QueryPermitPerMinutePerIp` (20; raise it for local e2e), 16 KB body limit.
+    - Evals `evals/query` (16 scenarios incl. 3 injections), runner `query-check` / `query-record`, CI step. Live: Haiku 5.5 16/16 → stays.
+    - Web: `/[locale]/ask` (examples, chips with editable values and remove, free re-run, `?query=` shareable, refusals explained), BFF
+      `/api/query` (same origin, 8 KB, shape check), `lib/auth/bearer.ts` shared with narration, link on the landing page; en/nl.
+    - Security review by a sub-agent: H1 (edited queries could hold the database) and M1 (body size, error amplification) fixed as above;
+      L1 lone surrogate → error not 500; L2 docs corrected (query values do reach the visitor, the model's reason never); L3 anonymous
+      budget drain → BACKLOG. **Incident:** a heredoc edit script emptied the untracked `QueryReader.cs`; restored from the session
+      transcript and verified (tests, Stryker). Lesson: edit untracked files with the Edit tool, not heredoc scripts with backslashes.
+    - `gate-demo` hop check gets 15 s (server render under the full parallel suite, as the Phase 2 demo in 3.5).
+    - Verified: .NET Domain 569, Application 258, Architecture 10, Integration 360; coverage gate passed (Critical 100 %); Stryker 100 %;
+      oasdiff no breaking change (pre-live `/query` changes ignored); eval checks exit 0; Vitest 248; Playwright + axe 69 passed, 5 skipped
+      (twice); no pending model changes.

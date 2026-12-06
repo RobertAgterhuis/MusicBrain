@@ -13,7 +13,8 @@
     "eyebrow": "Every artist is a star · every connection a story",
     "lead": "Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.",
     "factsFrom": "Facts from",
-    "aiNote": "AI explains, never invents."
+    "aiNote": "AI explains, never invents.",
+    "askLink": "Or ask a question in plain language"
   },
   "search": {
     "label": "Search an artist or band",
@@ -602,6 +603,119 @@
       "duplicate": "You already linked these artists; rename that link instead.",
       "invalid": "A link needs two different artists and a label of at most 60 characters, without control characters.",
       "error": "Something went wrong. Try again."
+    }
+  },
+  "ask": {
+    "metaTitle": "Ask a question — Sonstellation",
+    "title": "Ask a question",
+    "lead": "Ask in plain language. AI turns your question into a query you can see and change; the answer comes from the catalogue, never from the AI.",
+    "formLabel": "Ask a question",
+    "label": "Your question",
+    "placeholder": "e.g. British post-punk bands",
+    "ask": "Ask",
+    "try": "Try:",
+    "exampleBands": "Krautrock bands from Germany",
+    "exampleDrummers": "Drummers who played in metal bands",
+    "exampleJazz": "Jazz musicians born before 1930",
+    "costNote": "Each question counts towards your daily AI questions. Running a changed query is free.",
+    "busy": "Working out your question…",
+    "outcome": {
+      "found": "Your question as a query",
+      "cannot_express": "This question cannot be asked of the catalogue yet: it covers artists, their countries, genres, years and relations — not albums, songs, charts or sales.",
+      "invalid": "The query could not be run",
+      "timed_out": "The catalogue took too long for this query. Make it narrower and run it again."
+    },
+    "error": {
+      "quota_exceeded": "You have used today's AI questions. A changed query still runs.",
+      "global_cap_reached": "This month's AI budget is used up. A changed query still runs.",
+      "provider_unavailable": "The AI is not available right now. Try again later.",
+      "rate_limited": "Too many requests. Wait a moment and try again.",
+      "failed": "Something went wrong. Try again.",
+      "busy": "Many questions are running right now. Try again in a moment."
+    },
+    "chipsLabel": "Conditions of the query",
+    "not": "not",
+    "remove": "Remove this condition",
+    "valueOf": "Value of {field}",
+    "runAgain": "Run the changed query",
+    "runAgainNote": "No AI involved: free.",
+    "noResults": "No artists match.",
+    "truncated": "Showing the first {count}; there are more. Narrow the query to see others.",
+    "interpretedBy": "Interpreted by AI ({model}).",
+    "editedQuery": "Your own query, no AI.",
+    "rules": "Rules: {rules}.",
+    "dataVersion": "Data {version}",
+    "orderBy": "Ordered by {fields}",
+    "order": {
+      "prominence": "how well known",
+      "name": "name",
+      "beginYear": "start year"
+    },
+    "direction": {
+      "asc": "ascending",
+      "desc": "descending"
+    },
+    "group": {
+      "all": "all of these:",
+      "any": "any of these:"
+    },
+    "field": {
+      "kind": "kind",
+      "name": "name",
+      "country": "country",
+      "genreFamily": "genre family",
+      "genre": "genre",
+      "beginYear": "start year",
+      "endYear": "end year",
+      "label": "label"
+    },
+    "op": {
+      "eq": "is",
+      "neq": "is not",
+      "in": "is one of",
+      "contains": "contains",
+      "gte": "from",
+      "lte": "up to",
+      "between": "between"
+    },
+    "target": {
+      "person": "person",
+      "group": "group",
+      "any": "artist"
+    },
+    "relation": {
+      "member_of": {
+        "outgoing": "member of a",
+        "incoming": "with as a member a"
+      },
+      "side_project": {
+        "outgoing": "side project of a",
+        "incoming": "with as a side project a"
+      },
+      "solo_project": {
+        "outgoing": "solo project of a",
+        "incoming": "with as a solo project a"
+      },
+      "collaboration": {
+        "outgoing": "collaborated with a",
+        "incoming": "collaborated with a"
+      },
+      "featured_on": {
+        "outgoing": "featured on work by a",
+        "incoming": "featuring a"
+      },
+      "credit": {
+        "outgoing": "credited on work by a",
+        "incoming": "with work credited to a"
+      },
+      "similar_to": {
+        "outgoing": "similar to a",
+        "incoming": "similar to a"
+      },
+      "influenced_by": {
+        "outgoing": "influenced by a",
+        "incoming": "an influence on a"
+      }
     }
   }
 }

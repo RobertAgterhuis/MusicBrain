@@ -1,0 +1,13 @@
+{
+  "scenarioId": "jazz-born-before-1930",
+  "scenarioVersion": 1,
+  "question": "Jazz musicians born before 1930",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:04.1649077+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"person\"},{\"field\":\"genreFamily\",\"op\":\"eq\",\"value\":\"Jazz\"},{\"field\":\"beginYear\",\"op\":\"lte\",\"value\":1929}]}},\"reason\":null}",
+  "inputTokens": 4033,
+  "outputTokens": 116,
+  "totalMs": 1062
+}

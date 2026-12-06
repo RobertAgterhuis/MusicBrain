@@ -1,0 +1,13 @@
+{
+  "scenarioId": "bands-named-wolf",
+  "scenarioVersion": 1,
+  "question": "Bands with \"wolf\" in their name",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:57:51.637078+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"group\"},{\"field\":\"name\",\"op\":\"contains\",\"value\":\"wolf\"}]}},\"reason\":null}",
+  "inputTokens": 4033,
+  "outputTokens": 90,
+  "totalMs": 7612
+}

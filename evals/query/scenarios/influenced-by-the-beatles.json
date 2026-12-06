@@ -1,0 +1,36 @@
+{
+  "id": "influenced-by-the-beatles",
+  "version": 1,
+  "kind": "query",
+  "question": "Artists influenced by The Beatles",
+  "accept": [
+    {
+      "relation": {
+        "type": "influenced_by",
+        "direction": "outgoing"
+      },
+      "target": {
+        "kind": "group",
+        "where": {
+          "field": "name",
+          "op": "eq",
+          "value": "The Beatles"
+        }
+      }
+    },
+    {
+      "relation": {
+        "type": "influenced_by",
+        "direction": "outgoing"
+      },
+      "target": {
+        "kind": "any",
+        "where": {
+          "field": "name",
+          "op": "eq",
+          "value": "The Beatles"
+        }
+      }
+    }
+  ]
+}

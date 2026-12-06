@@ -13,7 +13,8 @@
     "eyebrow": "Elke artiest een ster · elke verbinding een verhaal",
     "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
     "factsFrom": "Feiten van",
-    "aiNote": "AI legt uit, verzint nooit."
+    "aiNote": "AI legt uit, verzint nooit.",
+    "askLink": "Of stel een vraag in gewone taal"
   },
   "search": {
     "label": "Zoek een artiest of band",
@@ -602,6 +603,119 @@
       "duplicate": "Je hebt deze artiesten al verbonden; hernoem die link.",
       "invalid": "Een link heeft twee verschillende artiesten en een label van hoogstens 60 tekens nodig, zonder stuurtekens.",
       "error": "Er ging iets mis. Probeer het opnieuw."
+    }
+  },
+  "ask": {
+    "metaTitle": "Stel een vraag — Sonstellation",
+    "title": "Stel een vraag",
+    "lead": "Vraag het in gewone taal. AI maakt van je vraag een zoekopdracht die je ziet en kunt aanpassen; het antwoord komt uit de catalogus, nooit van de AI.",
+    "formLabel": "Stel een vraag",
+    "label": "Je vraag",
+    "placeholder": "bijv. Britse postpunkbands",
+    "ask": "Vraag",
+    "try": "Probeer:",
+    "exampleBands": "Krautrockbands uit Duitsland",
+    "exampleDrummers": "Drummers die in metalbands speelden",
+    "exampleJazz": "Jazzmusici geboren voor 1930",
+    "costNote": "Elke vraag telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "busy": "Je vraag wordt uitgezocht…",
+    "outcome": {
+      "found": "Je vraag als zoekopdracht",
+      "cannot_express": "Deze vraag kan de catalogus nog niet beantwoorden: die kent artiesten, hun landen, genres, jaren en relaties — geen albums, nummers, hitlijsten of verkoopcijfers.",
+      "invalid": "De zoekopdracht kon niet worden uitgevoerd",
+      "timed_out": "De catalogus deed te lang over deze zoekopdracht. Maak hem smaller en draai hem opnieuw."
+    },
+    "error": {
+      "quota_exceeded": "Je AI-vragen van vandaag zijn op. Een aangepaste zoekopdracht werkt nog wel.",
+      "global_cap_reached": "Het AI-budget van deze maand is op. Een aangepaste zoekopdracht werkt nog wel.",
+      "provider_unavailable": "De AI is nu niet bereikbaar. Probeer het later opnieuw.",
+      "rate_limited": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
+      "failed": "Er ging iets mis. Probeer het opnieuw.",
+      "busy": "Er lopen nu veel vragen tegelijk. Probeer het zo opnieuw."
+    },
+    "chipsLabel": "Voorwaarden van de zoekopdracht",
+    "not": "niet",
+    "remove": "Deze voorwaarde verwijderen",
+    "valueOf": "Waarde van {field}",
+    "runAgain": "Aangepaste zoekopdracht draaien",
+    "runAgainNote": "Zonder AI: gratis.",
+    "noResults": "Geen artiesten gevonden.",
+    "truncated": "De eerste {count} worden getoond; er zijn er meer. Maak de zoekopdracht smaller om andere te zien.",
+    "interpretedBy": "Uitgelegd door AI ({model}).",
+    "editedQuery": "Je eigen zoekopdracht, zonder AI.",
+    "rules": "Regels: {rules}.",
+    "dataVersion": "Data {version}",
+    "orderBy": "Gesorteerd op {fields}",
+    "order": {
+      "prominence": "bekendheid",
+      "name": "naam",
+      "beginYear": "beginjaar"
+    },
+    "direction": {
+      "asc": "oplopend",
+      "desc": "aflopend"
+    },
+    "group": {
+      "all": "al deze:",
+      "any": "een van deze:"
+    },
+    "field": {
+      "kind": "soort",
+      "name": "naam",
+      "country": "land",
+      "genreFamily": "genrefamilie",
+      "genre": "genre",
+      "beginYear": "beginjaar",
+      "endYear": "eindjaar",
+      "label": "label"
+    },
+    "op": {
+      "eq": "is",
+      "neq": "is niet",
+      "in": "is een van",
+      "contains": "bevat",
+      "gte": "vanaf",
+      "lte": "tot en met",
+      "between": "tussen"
+    },
+    "target": {
+      "person": "persoon",
+      "group": "groep",
+      "any": "artiest"
+    },
+    "relation": {
+      "member_of": {
+        "outgoing": "lid van een",
+        "incoming": "met als lid een"
+      },
+      "side_project": {
+        "outgoing": "zijproject van een",
+        "incoming": "met als zijproject een"
+      },
+      "solo_project": {
+        "outgoing": "soloproject van een",
+        "incoming": "met als soloproject een"
+      },
+      "collaboration": {
+        "outgoing": "werkte samen met een",
+        "incoming": "werkte samen met een"
+      },
+      "featured_on": {
+        "outgoing": "te gast bij werk van een",
+        "incoming": "met als gast een"
+      },
+      "credit": {
+        "outgoing": "vermeld op werk van een",
+        "incoming": "met werk vermeld bij een"
+      },
+      "similar_to": {
+        "outgoing": "lijkt op een",
+        "incoming": "lijkt op een"
+      },
+      "influenced_by": {
+        "outgoing": "beïnvloed door een",
+        "incoming": "een invloed op een"
+      }
     }
   }
 }

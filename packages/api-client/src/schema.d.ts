@@ -128,7 +128,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Natural-language question → interpreted query (shown and editable) → deterministic results. */
+        /** Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call. */
         post: operations["query"];
         delete?: never;
         options?: never;
@@ -897,19 +897,22 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
-        /** @description FR-080: an NL question, or an edited interpreted query to run again. */
+        /** @description FR-080: an NL question (at most 300 characters), or an edited interpreted query to run again — exactly one of the two. */
         QueryRequest: {
             question: null | string;
             interpretedQuery: null | components["schemas"]["JsonElement"];
         };
-        /** @description The interpreted query is always shown to the user (FR-080); it conforms to contracts/query-schema.json. */
+        /** @description FR-080: outcome found, cannot_express, invalid (errors say why; nothing ran) or timed_out. The interpreted query (contracts/query-schema.json, canonical form) is shown to the visitor and can be edited; null when none was read. Of the model's answer only the validated query (its values included) is returned, never its reason. */
         QueryResponse: {
-            interpretedQuery: components["schemas"]["JsonElement"];
+            outcome: string;
+            interpretedQuery: null | components["schemas"]["JsonElement"];
             results: components["schemas"]["ArtistSummaryDto"][];
             truncated: boolean;
-            model: string;
-            promptVersion: string;
-            dataVersion: string;
+            errors: string[];
+            model: null | string;
+            promptVersion: null | string;
+            dataVersion: null | string;
+            rules: string[];
         };
         /** @description FR-011 / FR-014 / R-02: a typed, sourced, dated relation. */
         RelationDto: {
@@ -1568,6 +1571,15 @@ export interface operations {
             };
             /** @description Not Implemented */
             501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

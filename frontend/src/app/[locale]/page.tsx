@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
+import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 
 // Landing / search (screen 01, FR-001). CSS-only sky so the LCP is the title, not WebGL.
@@ -23,6 +24,13 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <div className="mt-10 flex w-full justify-center">
           <SearchBox variant="hero" />
         </div>
+        <Link
+          href="/ask"
+          className="mt-6 text-small text-text-secondary underline underline-offset-4 hover:text-text-primary"
+          data-testid="ask-link"
+        >
+          {t("askLink")}
+        </Link>
       </main>
       <footer className="flex flex-wrap items-center justify-between gap-2 px-8 py-5 text-caption text-text-muted">
         <p>

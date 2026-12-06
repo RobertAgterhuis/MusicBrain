@@ -730,7 +730,7 @@
         "tags": [
           "Query"
         ],
-        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results.",
+        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call.",
         "operationId": "query",
         "requestBody": {
           "content": {
@@ -775,6 +775,16 @@
           },
           "501": {
             "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4555,21 +4565,34 @@
             ]
           }
         },
-        "description": "FR-080: an NL question, or an edited interpreted query to run again."
+        "description": "FR-080: an NL question (at most 300 characters), or an edited interpreted query to run again — exactly one of the two."
       },
       "QueryResponse": {
         "required": [
+          "outcome",
           "interpretedQuery",
           "results",
           "truncated",
+          "errors",
           "model",
           "promptVersion",
-          "dataVersion"
+          "dataVersion",
+          "rules"
         ],
         "type": "object",
         "properties": {
+          "outcome": {
+            "type": "string"
+          },
           "interpretedQuery": {
-            "$ref": "#/components/schemas/JsonElement"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
           },
           "results": {
             "type": "array",
@@ -4580,17 +4603,38 @@
           "truncated": {
             "type": "boolean"
           },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "model": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "promptVersion": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "dataVersion": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
-        "description": "The interpreted query is always shown to the user (FR-080); it conforms to contracts/query-schema.json."
+        "description": "FR-080: outcome found, cannot_express, invalid (errors say why; nothing ran) or timed_out. The interpreted query (contracts/query-schema.json, canonical form) is shown to the visitor and can be edited; null when none was read. Of the model's answer only the validated query (its values included) is returned, never its reason."
       },
       "RelationDto": {
         "required": [

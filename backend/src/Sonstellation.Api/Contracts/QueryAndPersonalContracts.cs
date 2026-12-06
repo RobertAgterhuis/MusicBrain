@@ -2,11 +2,20 @@ using System.Text.Json;
 
 namespace Sonstellation.Api.Contracts;
 
-/// <summary>FR-080: an NL question, or an edited interpreted query to run again.</summary>
+/// <summary>FR-080: an NL question (at most 300 characters), or an edited interpreted query to run again — exactly one of the two.</summary>
 public sealed record QueryRequest(string? Question, JsonElement? InterpretedQuery);
 
-/// <summary>The interpreted query is always shown to the user (FR-080); it conforms to contracts/query-schema.json.</summary>
-public sealed record QueryResponse(JsonElement InterpretedQuery, IReadOnlyList<ArtistSummaryDto> Results, bool Truncated, string Model, string PromptVersion, string DataVersion);
+/// <summary>FR-080: outcome found, cannot_express, invalid (errors say why; nothing ran) or timed_out. The interpreted query (contracts/query-schema.json, canonical form) is shown to the visitor and can be edited; null when none was read. Of the model's answer only the validated query (its values included) is returned, never its reason.</summary>
+public sealed record QueryResponse(
+    string Outcome,
+    JsonElement? InterpretedQuery,
+    IReadOnlyList<ArtistSummaryDto> Results,
+    bool Truncated,
+    IReadOnlyList<string> Errors,
+    string? Model,
+    string? PromptVersion,
+    string? DataVersion,
+    IReadOnlyList<string> Rules);
 
 /// <summary>FR-090: the signed-in account. No name or e-mail: the personal layer stores neither (NFR-06).</summary>
 public sealed record MeResponse(Guid Id, DateTimeOffset CreatedAt, bool IsAdministrator);

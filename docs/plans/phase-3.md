@@ -127,7 +127,15 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   After the security review: at most 5,000 tagged artists per user, and the sky drops personal links as soon as the visitor is signed out.
 - **Spotify scope `playlist-modify-private` only**; no listening history, no library access.
 - **NL→query model by evals**, as in slice 2.4: Haiku 5.5 first (D-09, cheaper and faster), Sonnet 5.5 if Haiku fails the deterministic
-  gates.
+  gates. **Outcome (slice 3.7):** Haiku 5.5 passed 16/16 scenarios (median ≈ 1.2 s) and stays.
+- **NL questions (slice 3.7):** one endpoint takes a question *or* an edited query; an edited query never calls the model. The model's
+  schema is unrolled to one relation level with one and/or level and no `timing` — the most the provider's grammar compiler accepted
+  (measured); deeper questions get `cannot_express`, an edited query may go to the validator's full depth (ADR 0007 amendment 3.7). The
+  `label` field is refused until there is label data. Results capped at 50 and ordered by the query's order, then prominence, then MBID
+  (deterministic). The web page `/[locale]/ask` shows the query as chips: a field's value can be changed and any condition removed, then
+  run again for free; the canonical query goes into `?query=` so an answer can be shared and runs on arrival without AI. Questions are
+  not stored (a cache → BACKLOG). After the security review: own rate-limit window (20/min per address, per /64 for IPv6), at most 4
+  queries at once (`busy`), 3 s statement time-out without parallel workers, 16 KB body limit, at most 20 errors reported.
 - **Signed-in e2e journeys run locally only** (D-34; CI has no Keycloak); owner scoping and RLS stay covered in CI by Testcontainers tests.
 
 ## Assumptions (to verify in the slice that needs them)

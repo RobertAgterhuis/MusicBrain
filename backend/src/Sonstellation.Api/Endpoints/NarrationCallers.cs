@@ -43,7 +43,7 @@ internal sealed class NarrationCallers
     }
 
     // One IPv6 subscriber gets a whole /64, so the bucket is the /64 (security review M1); IPv4 and IPv4-mapped addresses stay per address.
-    private static string Network(System.Net.IPAddress? ip)
+    internal static string Network(System.Net.IPAddress? ip)
     {
         if (ip is null) return "unknown";
         if (ip.IsIPv4MappedToIPv6) return ip.MapToIPv4().ToString();

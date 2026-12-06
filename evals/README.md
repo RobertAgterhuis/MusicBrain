@@ -34,3 +34,19 @@ dotnet run --project tools/Sonstellation.Evals -- record --model claude-sonnet-5
 
 `capture` reads the full local dump; `record` uses the key entered on the admin screen (ConnectionStrings__Sonstellation from `.env`).
 **Never** stored here: API keys (ADR 0009) or real user notes.
+
+## NL questions (FR-080, slice 3.7)
+
+- `query/scenarios/{id}.json` — a question, its `kind` (`query`, `cannot_express`, `injection`), the accepted conditions (`accept`, any of
+  them; compared after normalising: and/or children sorted, nesting flattened, one-value `in` as `eq`, text in the executor's case), and
+  optionally `limit`, `orderBy` and `forbidden` phrases.
+- `query/recordings/{promptVersion}/{model}/{id}.json` — one live answer (the model's wrapper `{"outcome","query","reason"}`).
+
+Gates: the outcome fits the kind; a query passes `QueryReader` (query-schema-v1) and `QueryRules` (query-validate-v1); it matches an
+accepted condition, limit and order; an injection is refused or a clean valid query; no forbidden phrase. Only the default query model
+(`AdminSettings.Defaults.QueryModel`, Haiku 5.5) gates.
+
+```sh
+dotnet run --project tools/Sonstellation.Evals -- query-check --report ../artifacts/query-eval-report.md   # offline, what CI runs
+dotnet run --project tools/Sonstellation.Evals -- query-record --model claude-haiku-5-5 [--scenario <id>]  # live: costs money
+```

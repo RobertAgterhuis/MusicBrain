@@ -1,0 +1,13 @@
+{
+  "scenarioId": "songs-about-the-sea",
+  "scenarioVersion": 1,
+  "question": "Which songs have lyrics about the sea?",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:12.4592351+00:00",
+  "output": "{\"outcome\":\"cannot_express\",\"query\":null,\"reason\":\"Questions about songs and lyrics cannot be expressed; the query only finds artists.\"}",
+  "inputTokens": 4035,
+  "outputTokens": 52,
+  "totalMs": 934
+}

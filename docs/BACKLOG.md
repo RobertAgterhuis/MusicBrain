@@ -103,3 +103,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Obsidian vault in the visitor's language (headings and fact labels) | Slice 3.5 | Claude kept the vault English; only the links back follow the UI language |
 | Export release groups and relation notes into the vault | Slice 3.5 | The vault holds artist notes only (maps hold artists); notes on release groups and relations stay in Sonstellation |
 | One public-URL setting shared by the API (`Site__PublicUrl`) and the web tier (`AUTH_URL`) | Slice 3.5 | Two settings with the same value today; unify at the hosting decision (D-20) |
+| NL questions: a flat node-list schema for the model (conditions as a list with ids), so the model can express nested relations and `timing` within the provider's grammar limit | Slice 3.7 (Claude) | Unrolled schema limited to one relation level (ADR 0007 amendment 3.7) |
+| NL questions: cache the question → query answer per prompt version and model, so a repeated question costs nothing | Slice 3.7 (Claude) | Personal questions are not stored now (privacy) |
+| AI budget: a global daily cap for anonymous use (or questions and narration only when signed in while not public), so rotating IPv4 addresses cannot use up the monthly cap | Security review 3.7 (L3) | Same pattern as narration; per-bucket quota and ledger locking are correct |
+| Rate limiting of the `public` policy per /64 for IPv6, like `/query` and the AI buckets | Security review 3.7 (H1) | Existed before this slice |

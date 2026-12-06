@@ -1,0 +1,13 @@
+{
+  "scenarioId": "influenced-by-the-beatles",
+  "scenarioVersion": 1,
+  "question": "Artists influenced by The Beatles",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:57:58.3310811+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"relation\":{\"type\":\"influenced_by\",\"direction\":\"outgoing\"},\"target\":{\"kind\":\"any\",\"where\":{\"field\":\"name\",\"op\":\"eq\",\"value\":\"The Beatles\"}}}},\"reason\":null}",
+  "inputTokens": 4033,
+  "outputTokens": 106,
+  "totalMs": 1136
+}

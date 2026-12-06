@@ -29,7 +29,6 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Theory]
-    [InlineData("POST", "/api/v1/query", """{"question":"who played with Kyuss?"}""", "FR-080")]
     [InlineData("GET", "/api/v1/me/notes", null, "FR-092")]
     public async Task Later_phases_answer_501_with_the_requirement_and_phase(string method, string path, string? json, string requirement)
     {

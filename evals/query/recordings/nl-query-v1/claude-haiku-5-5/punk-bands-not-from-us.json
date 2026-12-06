@@ -1,0 +1,13 @@
+{
+  "scenarioId": "punk-bands-not-from-us",
+  "scenarioVersion": 1,
+  "question": "Punk bands that are not from the US",
+  "promptVersion": "nl-query-v1",
+  "provider": "anthropic",
+  "model": "claude-haiku-5-5",
+  "recordedAt": "2026-12-06T12:58:11.523839+00:00",
+  "output": "{\"outcome\":\"query\",\"query\":{\"schemaVersion\":\"1.0\",\"find\":\"artist\",\"where\":{\"all\":[{\"field\":\"kind\",\"op\":\"eq\",\"value\":\"group\"},{\"field\":\"genreFamily\",\"op\":\"eq\",\"value\":\"Punk\"},{\"field\":\"country\",\"op\":\"neq\",\"value\":\"US\"}]}},\"reason\":null}",
+  "inputTokens": 4032,
+  "outputTokens": 113,
+  "totalMs": 1206
+}

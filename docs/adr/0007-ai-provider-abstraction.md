@@ -276,3 +276,25 @@ tokens. Sonnet stays the narration model (D-09).
 claim check sees years only; other invented facts (albums, places) are not detected deterministically. Most captured routes run over derived
 side-project edges without dates; three scenarios cover dated memberships.
 
+
+## Amendment (2026-12-06, slice 3.7): natural-language questions
+
+- **Flow.** `POST /api/v1/query` takes a question (≤ 300 characters) *or* an edited interpreted query, never both. A question goes to the
+  query model (`AdminSettings.QueryModel`, default Haiku 5.5) with prompt `nl-query-v1`; ledger kind `query`, quota
+  `QueriesPerUserPerDay` (D-07), the same reservation and settlement as narration (`ModelCallSettlement`, extracted from `PathNarrator`),
+  30 s deadline. An edited query never calls the model and costs nothing.
+- **Determinism.** The model answers `{"outcome":"query"|"cannot_express","query","reason"}`. Its query passes `QueryReader`
+  (`query-schema-v1`, strict, the same shape as `contracts/query-schema.json`) and `QueryRules` (`query-validate-v1`: relation depth ≤ 3,
+  ≤ 16 predicates, value checks, `label` refused until there is label data) before the executor (`query-execute-v1`) runs it as
+  parameterised SQL in a read-only transaction with a 3 s statement time-out, no parallel workers and a cap of 50 (one extra row read for
+  `truncated`). The model never sees the catalogue; of its answer only the validated query reaches the visitor (its values, and errors
+  naming them, included), never its `reason`; the answer names the three rule versions.
+- **Load (security review 3.7).** An edited query costs no AI but real database time, so `/query` has its own rate-limit window
+  (`RateLimiting:QueryPermitPerMinutePerIp`, default 20, per address and per /64 for IPv6), at most 4 queries run at once per process
+  (another is answered 503 `busy` at once), the body is limited to 16 KB, and reader and validator report at most 20 errors.
+- **Schema for the model.** Structured outputs accept no recursive schema, so the condition shape is unrolled. Two relation levels, or one
+  relation level with two and/or levels, were refused by the provider as "compiled grammar is too large" (measured 2026-12-06), so the model
+  gets **one relation level with one and/or level, without `timing`**; questions that need more get `cannot_express`. Edited queries may
+  use the full depth (Claude's choice; BACKLOG: a flat node-list schema to lift this).
+- **Evals.** 16 scenarios (10 queries, 3 cannot-express, 3 injections) in `evals/query`; CI runs `query-check` on recorded outputs.
+  Live run 2026-12-06: Haiku 5.5 16/16, median ≈ 1.2 s, ≈ 4,000 input tokens per question (the schema dominates) → Haiku stays.

@@ -1,0 +1,29 @@
+{
+  "id": "top-ten-uk-groups",
+  "version": 1,
+  "kind": "query",
+  "question": "The ten best-known groups from the UK",
+  "accept": [
+    {
+      "all": [
+        {
+          "field": "kind",
+          "op": "eq",
+          "value": "group"
+        },
+        {
+          "field": "country",
+          "op": "eq",
+          "value": "GB"
+        }
+      ]
+    }
+  ],
+  "limit": 10,
+  "orderBy": [
+    {
+      "field": "prominence",
+      "direction": "desc"
+    }
+  ]
+}
