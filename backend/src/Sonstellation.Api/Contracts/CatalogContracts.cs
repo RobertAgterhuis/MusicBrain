@@ -76,6 +76,9 @@ public sealed record YearRangeDto(int First, int Last, bool StillGoing);
 
 public sealed record LineupMemberDto(ArtistSummaryDto Member, IReadOnlyList<RelationDto> Memberships);
 
+/// <summary>Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show.</summary>
+public sealed record CatalogStatsResponse(long Artists, long Connections, string DataVersion);
+
 /// <summary>FR-031: members of a group over the years, in order <c>OrderRule</c> (earliest known start first, then name, then id).</summary>
 public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion, string OrderRule);
 

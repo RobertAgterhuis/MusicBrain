@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Sonstellation.Api.Contracts;
+using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
@@ -44,8 +45,28 @@ internal static class CatalogEndpoints
         api.MapGet("/groups/{mbid:guid}/lineup", GetLineup).WithName("getLineup").WithTags("Artists")
             .WithSummary("Members of a group over the years: every membership period, deterministically ordered.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
+        api.MapGet("/catalog/stats", GetStats).WithName("getCatalogStats").WithTags("Catalog")
+            .WithSummary("How many artists and connections the catalogue holds (landing footer); counted once per data version.")
+            .Produces(StatusCodes.Status304NotModified);
         return api;
     }
+
+    /// <summary>Design 01 / D-48: the landing footer counts. The counts change only with the data version, so clients may keep them an hour.</summary>
+    private static async Task<Results<Ok<CatalogStatsResponse>, StatusCodeHttpResult>> GetStats(
+        CatalogStatsReader stats, IGraphReadModel graph, HttpContext context, CancellationToken cancellationToken = default)
+    {
+        var version = await graph.GetDataVersionAsync(cancellationToken);
+        var notModified = Etag.NotModified(context, Etag.For(version.Value, context.Request));
+        context.Response.Headers.CacheControl = StatsCacheControl;
+        if (notModified) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+
+        var counts = await stats.GetAsync(cancellationToken);
+        // An import may have finished between the two reads: the ETag follows the version the counts belong to.
+        if (counts.DataVersion != version) context.Response.Headers.ETag = Etag.For(counts.DataVersion.Value, context.Request);
+        return TypedResults.Ok(new CatalogStatsResponse(counts.Artists, counts.Connections, counts.DataVersion.Value));
+    }
+
+    internal const string StatsCacheControl = "public, max-age=3600";
 
     /// <summary>FR-001. Ordered by score, then prominence, then MBID (deterministic).</summary>
     private static async Task<Results<Ok<SearchResponse>, ValidationProblem>> Search(

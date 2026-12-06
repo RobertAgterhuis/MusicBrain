@@ -114,3 +114,30 @@ export const getSurprise = cache(async (from: string, seed: number, lens: string
   if (!data) throw new UpstreamError(response.status, `GET surprise ${from} #${seed} failed with ${response.status}`);
   return data;
 });
+
+/** Landing footer counts (design 01, D-48). The API's int64 fields may arrive as JSON numbers or strings; both become numbers here. */
+export type CatalogStats = { artists: number; connections: number; dataVersion: string };
+
+/** How long the landing keeps the counts: they change only when a new data version is imported. */
+export const CATALOG_STATS_REVALIDATE_SECONDS = 3600;
+
+/**
+ * The catalogue counts for the landing footer, or null when the API is unset, unreachable, slow or answers something else: the footer then
+ * simply leaves them out. No visitor headers, so the landing stays static (ISR); Next caches the answer for an hour.
+ */
+export async function getCatalogStats(): Promise<CatalogStats | null> {
+  try {
+    const client = createSonstellationClient({
+      baseUrl: apiBaseUrl(),
+      requestInitExt: { next: { revalidate: CATALOG_STATS_REVALIDATE_SECONDS } },
+    });
+    const { data } = await client.GET("/api/v1/catalog/stats", { signal: AbortSignal.timeout(3000) });
+    if (!data) return null;
+    const artists = Number(data.artists);
+    const connections = Number(data.connections);
+    if (![artists, connections].every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
+    return { artists, connections, dataVersion: data.dataVersion };
+  } catch {
+    return null;
+  }
+}

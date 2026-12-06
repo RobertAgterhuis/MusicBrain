@@ -14,6 +14,10 @@
     "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
     "factsFrom": "Feiten van",
     "aiNote": "AI legt uit, verzint nooit.",
+    "counts": {
+      "artists": "{count, plural, one {# artiest} other {# artiesten}}",
+      "connections": "{count, number, ::compact-short .#} verbindingen"
+    },
     "askLink": "Of stel een vraag in gewone taal",
     "pageNav": "Op deze pagina",
     "howLink": "Hoe het werkt",
