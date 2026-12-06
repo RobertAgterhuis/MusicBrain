@@ -645,3 +645,6 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       link to another website (sources, licences, MusicBrainz, listen links, external-link chips, note Markdown; mailto stays); e2e guard
       `external-links.spec.ts` over landing, artist tabs and path page, incl. a popup click without `window.opener`.
     - Verified: .NET Domain 636, Application 319, Architecture 10, Integration 409; Vitest 328; Playwright + axe 93 passed twice in a row.
+53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check ("alles ok ga verder met 4.1"). Next: 4.1 worker and job
+    queue (ADR 0018) in lane `lane-worker`, with 4.5 help system in parallel in lane `lane-help` (frontend only; the setup, update and
+    maintenance guides follow once 4.2–4.4 exist).
