@@ -1,7 +1,7 @@
 // FR-031: the line-up chart model (lib/lineup.ts) and FR-030 URL year (?at=).
 import { describe, expect, it } from "vitest";
 import type { components } from "@sonstellation/api-client";
-import { changesIn, decadeTicks, lineupChart } from "@/lib/lineup";
+import { changesIn, decadeTicks, lineupChart, lineupEvents, nextPlayYear } from "@/lib/lineup";
 import { artistHref, loadArtistView } from "@/state/url-state";
 
 type Lineup = components["schemas"]["LineupResponse"];
@@ -81,10 +81,28 @@ describe("lineupChart", () => {
   });
 
   it("names who joins and who leaves in a year", () => {
-    expect(changesIn(chart, 2010)).toEqual({ joins: ["Mike Mangini"], leaves: ["Mike Portnoy"] });
-    expect(changesIn(chart, 2023)).toEqual({ joins: ["Mike Portnoy"], leaves: ["Mike Mangini"] });
+    expect(changesIn(chart, 2010)).toMatchObject({ joins: ["Mike Mangini"], leaves: ["Mike Portnoy"] });
+    expect(changesIn(chart, 2023)).toMatchObject({ joins: ["Mike Portnoy"], leaves: ["Mike Mangini"] });
+    const ids = changesIn(chart, 2010);
+    expect(ids.joinIds).toEqual([chart.rows.find((r) => r.name === "Mike Mangini")!.mbid]);
+    expect(ids.leaveIds).toEqual([chart.rows.find((r) => r.name === "Mike Portnoy")!.mbid]);
     // An end on an unknown date is not a "leaves" in any year.
     expect(changesIn(chart, 1985).leaves).toEqual([]);
+  });
+
+  it("lists every year with a change once, in year order, with its counts (design 05 event dots)", () => {
+    const events = lineupEvents(chart);
+    expect(events.map((e) => e.year)).toEqual([...events.map((e) => e.year)].sort((p, q) => p - q));
+    expect(new Set(events.map((e) => e.year)).size).toBe(events.length);
+    expect(events.find((e) => e.year === 2010)).toEqual({ year: 2010, joins: 1, leaves: 1 });
+    expect(events.every((e) => e.joins + e.leaves > 0)).toBe(true);
+  });
+
+  it("plays from the first year, one year at a time, and stops at the last", () => {
+    expect(nextPlayYear(null, 1985, 2026)).toBe(1985);
+    expect(nextPlayYear(1985, 1985, 2026)).toBe(1986);
+    expect(nextPlayYear(1970, 1985, 2026)).toBe(1985);
+    expect(nextPlayYear(2026, 1985, 2026)).toBeNull();
   });
 
   it("places decade ticks inside the span", () => {

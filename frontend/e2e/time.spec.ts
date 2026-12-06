@@ -20,7 +20,7 @@ test("scrubbing Deep Purple 1968 → 1984 → 2022 changes the line-up, the year
   await expect(slider).toHaveAttribute("data-at", "1984");
   await expect(members(page).getByRole("link", { name: "Ian Gillan", exact: true }).first()).toBeVisible();
   await expect(members(page).getByRole("link", { name: "Rod Evans", exact: true })).toHaveCount(0);
-  await expect(slider).toContainText("joins");
+  await expect(slider.getByTestId("time-caption")).toHaveText(/ join$/);
 
   await page.getByRole("slider", { name: "Year" }).fill("2022");
   await expect(page).toHaveURL(/[?&]at=2022/, { timeout: 15_000 });
@@ -71,4 +71,28 @@ test("the line-up chart has a table alternative and passes axe, in Dutch too (FR
   await expect(page.getByRole("heading", { name: "Bezetting door de jaren" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Jaar" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
+});
+
+test("the time panel plays one year at a time, marks line-up changes on the axis and opens the line-up strip (design 05, D-47)", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto(artistUrl(DEEP_PURPLE, "?at=1984"));
+  await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
+  const panel = page.getByTestId("time-slider");
+  await expect(panel.getByTestId("time-caption")).toContainText("Ian Gillan");
+  await expect(panel.getByTestId("time-caption")).toContainText(/ join$/);
+  await expect(panel.locator('[data-testid="time-events"] [data-year="1984"]')).toHaveCount(1);
+  await expect(panel.getByTestId("lineup-strip")).toBeVisible();
+
+  await panel.getByTestId("time-play").click();
+  await expect(panel.getByTestId("time-play")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/[?&]at=1985/, { timeout: 15_000 });
+  await panel.getByTestId("time-play").click();
+  await expect(panel).toHaveAttribute("data-playing", "false");
+  await expectNoSeriousA11yViolations(page);
+
+  await panel.getByRole("button", { name: "All years" }).click();
+  await expect(page).not.toHaveURL(/[?&]at=/, { timeout: 15_000 });
+  await expect(panel.getByTestId("lineup-strip")).toHaveCount(0);
 });

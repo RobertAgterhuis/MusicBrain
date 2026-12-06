@@ -126,3 +126,67 @@ export async function Lineup({ lineup, at, now, lens }: { lineup: LineupResponse
     </section>
   );
 }
+
+const STRIP_ROW = 14;
+const STRIP_LABEL = 290;
+
+/**
+ * The compact line-up of the time panel (design 05): one thin bar per membership, members active in `at` in full white, the year as a
+ * gold line. Decorative next to the panel's caption and the Line-up tab's table, which say the same in text.
+ */
+export async function LineupStrip({ lineup, at, now }: { lineup: LineupResponse; at: number; now: number }) {
+  const t = await getTranslations("lineup");
+  const chart = lineupChart(lineup, now);
+  const span = chart.span;
+  if (!span) return null;
+  const rows = chart.rows.filter((r) => r.bars.length > 0);
+  const plot = WIDTH - STRIP_LABEL - 8;
+  const x = (y: number) => STRIP_LABEL + ((y - span.first) / Math.max(1, span.last + 1 - span.first)) * plot;
+  const height = rows.length * STRIP_ROW + 4;
+  const active = (row: (typeof rows)[number]) => row.bars.some((b) => b.from <= at && at <= b.to);
+  return (
+    <svg
+      role="img"
+      aria-label={t("stripTitle", { year: at })}
+      viewBox={`0 0 ${WIDTH} ${height}`}
+      className="w-full"
+      data-testid="lineup-strip"
+    >
+      {rows.map((row, i) => {
+        const cy = i * STRIP_ROW + STRIP_ROW / 2 + 2;
+        const on = active(row);
+        return (
+          <g key={row.mbid} data-active={on}>
+            <text x={0} y={cy + 4} className={`text-[11px] ${on ? "fill-text-primary" : "fill-text-muted"}`}>
+              {row.name.length > 24 ? `${row.name.slice(0, 23)}…` : row.name}
+              {row.roles[0] ? (
+                <tspan className="fill-text-muted"> · {shortRole(row.roles[0], 34 - Math.min(24, row.name.length))}</tspan>
+              ) : null}
+            </text>
+            {row.bars.map((b) => (
+              <rect
+                key={b.relationId}
+                x={x(b.from)}
+                y={cy - 2.5}
+                width={Math.max(4, x(b.to + 1) - x(b.from))}
+                height={5}
+                rx={2.5}
+                className={on ? "fill-text-primary" : "fill-text-muted"}
+                opacity={b.endUnknown ? 0.35 : on ? 0.85 : 0.5}
+              />
+            ))}
+          </g>
+        );
+      })}
+      {at >= span.first && at <= span.last ? (
+        <line x1={x(at) + 1} x2={x(at) + 1} y1={0} y2={height} stroke="#F5C56B" strokeWidth="2" />
+      ) : null}
+    </svg>
+  );
+}
+
+/** The first role, cut to what fits next to the name in the strip (the Line-up tab lists every role). */
+function shortRole(role: string, room: number): string {
+  const first = role.split(/[,(]/)[0]!.trim();
+  return first.length > room ? `${first.slice(0, Math.max(1, room - 1))}…` : first;
+}

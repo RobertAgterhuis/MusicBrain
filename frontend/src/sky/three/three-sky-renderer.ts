@@ -18,6 +18,9 @@ export interface ThreeSkyOptions {
   labels: {
     cameFrom: string;
     more: (relationType: string, count: number) => string;
+    /** Words on the joins/leaves rings of the time view (design 05). */
+    joins?: string;
+    leaves?: string;
     /** Label the centre too (the path page has no heading on the star). */ centre?: boolean;
   };
 }
@@ -39,6 +42,8 @@ const STARLIGHT = tokens.color.accent.starlight;
 const AURORA = tokens.color.personal.aurora;
 /** Half-width of the soft band under the centre's rays and under a route (world units; the sky spans about ±1). */
 const RAY_WIDTH = 0.016;
+const MARK_JOINS = "#6EE7B7";
+const MARK_LEAVES = "#F27A93";
 const ROUTE_WIDTH = 0.05;
 
 type Ribbon = { a: number[]; b: number[]; col: THREE.Color; tint?: number; width?: number };
@@ -940,6 +945,28 @@ class ThreeSkyRenderer extends SkyRendererBase {
         ctx.fillStyle = STARLIGHT;
         ctx.strokeText(this.labels.cameFrom, lx, ly + 14);
         ctx.fillText(this.labels.cameFrom, lx, ly + 14);
+      }
+    }
+
+    // Design 05: members who join or leave in the chosen year get a ring and a word (the time panel says the same in text).
+    ctx.globalAlpha = progress;
+    for (const node of graph.nodes) {
+      if (!node.mark) continue;
+      const s = this.project(node.id);
+      if (!s) continue;
+      const colour = node.mark === "joins" ? MARK_JOINS : MARK_LEAVES;
+      const word = node.mark === "joins" ? this.labels.joins : this.labels.leaves;
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(s[0], s[1], 34, 0, Math.PI * 2);
+      ctx.stroke();
+      if (word) {
+        ctx.font = "600 11px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = colour;
+        ctx.fillText(word, s[0], s[1] - 22);
+        ctx.textAlign = "start";
       }
     }
 

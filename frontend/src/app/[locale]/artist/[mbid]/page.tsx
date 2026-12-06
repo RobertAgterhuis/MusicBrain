@@ -11,7 +11,7 @@ import { FocusMode, type FocusItem } from "@/components/artist/FocusMode";
 import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
 import { FilterPanel } from "@/components/artist/FilterPanel";
-import { Lineup } from "@/components/artist/Lineup";
+import { Lineup, LineupStrip } from "@/components/artist/Lineup";
 import { RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
 import { TrailRecorder } from "@/components/artist/TrailRecorder";
@@ -28,10 +28,10 @@ import { getArtist, getLineup, getNeighborhood, type Neighborhood } from "@/lib/
 import { embedsFor } from "@/lib/embeds";
 import { PANEL_INSET_PX, parsePanelTab } from "@/lib/panel";
 import { formatPeriodYears, localeTag, toNumber } from "@/lib/format";
-import { changesIn, lineupChart } from "@/lib/lineup";
+import { changesIn, lineupChart, lineupEvents } from "@/lib/lineup";
 import { genreColour, genreFamily } from "@/lib/genre";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts, type KnownRelationType } from "@/lib/relations";
-import { toSkyGraph } from "@/sky/graph-model";
+import { toSkyGraph, withLineupMarks } from "@/sky/graph-model";
 import {
   activeFilterCount,
   artistHref,
@@ -139,14 +139,16 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         last: hood.years.stillGoing ? Math.max(toNumber(hood.years.last), now) : toNumber(hood.years.last),
       }
     : null;
-  const changes = at !== null && lineup ? changesIn(lineupChart(lineup, now), at) : null;
+  const chart = lineup ? lineupChart(lineup, now) : null;
+  const changes = at !== null && chart ? changesIn(chart, at) : null;
+  const events = chart ? lineupEvents(chart) : [];
   const caption =
     at === null
       ? null
       : changes && (changes.joins.length > 0 || changes.leaves.length > 0)
         ? [
-            changes.joins.length > 0 ? tt("joins", { names: changes.joins.join(", ") }) : null,
-            changes.leaves.length > 0 ? tt("leaves", { names: changes.leaves.join(", ") }) : null,
+            changes.joins.length > 0 ? tt("joins", { names: changes.joins.join(", "), count: changes.joins.length }) : null,
+            changes.leaves.length > 0 ? tt("leaves", { names: changes.leaves.join(", "), count: changes.leaves.length }) : null,
           ]
             .filter(Boolean)
             .join(" · ")
@@ -217,7 +219,14 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         {/* Design 03 (D-47): from `lg` the sky fills the screen under the header and the panel lies over its right side. */}
         <section aria-labelledby="artist-name" className="relative lg:h-[calc(100vh-64px)] lg:min-h-[680px] lg:overflow-hidden">
           <div className="relative h-[min(74vh,760px)] min-h-[540px] overflow-hidden lg:absolute lg:inset-0 lg:h-auto lg:min-h-0">
-            <PersonalSky graph={graph} seed={seed} lens={lens} trail={trail} centreName={a.name} panelInset={PANEL_INSET_PX} />
+            <PersonalSky
+              graph={withLineupMarks(graph, changes)}
+              seed={seed}
+              lens={lens}
+              trail={trail}
+              centreName={a.name}
+              panelInset={PANEL_INSET_PX}
+            />
             <div className="absolute inset-x-4 bottom-4 md:hidden">
               <FocusMode items={focusItems} centreName={a.name} />
             </div>
@@ -290,6 +299,8 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
                   last={range.last}
                   caption={caption}
                   filters={filters}
+                  events={events}
+                  lineup={lineup && at !== null ? <LineupStrip lineup={lineup} at={at} now={now} /> : undefined}
                 />
               </div>
             ) : null}

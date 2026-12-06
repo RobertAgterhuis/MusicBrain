@@ -145,3 +145,19 @@ export function primaryTypeOf(graph: SkyGraph, nodeId: string): string | null {
   const types = any.map((e) => e.type).sort((a, b) => (DEPTH_BY_TYPE[b] ?? 0) - (DEPTH_BY_TYPE[a] ?? 0) || (a < b ? -1 : 1));
   return types[0] ?? null;
 }
+
+/**
+ * Design 05: ring the members who join or leave in the chosen year. Only nodes in the sky get a mark; joining wins when a member both
+ * leaves one stint and starts another in the same year. The layout does not depend on marks (NFR-02).
+ */
+export function withLineupMarks(graph: SkyGraph, changes: { joinIds: string[]; leaveIds: string[] } | null): SkyGraph {
+  if (!changes || (changes.joinIds.length === 0 && changes.leaveIds.length === 0)) return graph;
+  const joins = new Set(changes.joinIds.map((id) => id.toLowerCase()));
+  const leaves = new Set(changes.leaveIds.map((id) => id.toLowerCase()));
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) =>
+      n.id === graph.centre ? n : joins.has(n.id) ? { ...n, mark: "joins" } : leaves.has(n.id) ? { ...n, mark: "leaves" } : n,
+    ),
+  };
+}

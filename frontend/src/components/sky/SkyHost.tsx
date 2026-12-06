@@ -109,6 +109,8 @@ export function SkyHost({
     labelRef.current = clusterLabel;
   });
   const cameFrom = t("cameFrom");
+  const joinsWord = t("joins");
+  const leavesWord = t("leaves");
 
   // 1. Layout in the worker (independent of WebGL, so the determinism hook works everywhere).
   useEffect(() => {
@@ -162,7 +164,13 @@ export function SkyHost({
         if (disposed) return;
         const renderer = createThreeSkyRenderer(host, {
           tier: tierNow(),
-          labels: { cameFrom, more: (type, count) => labelRef.current(type, count), centre: labelCentre },
+          labels: {
+            cameFrom,
+            more: (type, count) => labelRef.current(type, count),
+            centre: labelCentre,
+            joins: joinsWord,
+            leaves: leavesWord,
+          },
         });
         rendererRef.current = renderer;
         renderer.on("select", ({ nodeId }) => travel.current(nodeId));
@@ -190,7 +198,7 @@ export function SkyHost({
       rendererRef.current?.dispose();
       rendererRef.current = null;
     };
-  }, [graph, layout, cameFrom, narrow, labelCentre, panelInset]);
+  }, [graph, layout, cameFrom, joinsWord, leavesWord, narrow, labelCentre, panelInset]);
 
   // Personal links arrive after the page (they need the visitor's session): redraw without re-creating the renderer or the layout.
   useEffect(() => {

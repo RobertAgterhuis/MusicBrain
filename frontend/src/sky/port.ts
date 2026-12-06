@@ -19,6 +19,8 @@ export interface SkyNode {
   prominence: number;
   /** For cluster nodes: the relation type and how many artists are hidden behind "+N more" (FR-013). */
   cluster?: { relationType: string; hiddenCount: number };
+  /** FR-030/FR-031, design 05: this member joins or leaves the group in the chosen year — a ring with a word in the sky. */
+  mark?: "joins" | "leaves";
 }
 
 export interface SkyEdge {

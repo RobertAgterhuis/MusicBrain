@@ -182,7 +182,9 @@
     "listView": "Lijstweergave",
     "breadcrumbs": "Jouw spoor",
     "current": "huidige artiest",
-    "personalLink": "Je eigen link"
+    "personalLink": "Je eigen link",
+    "joins": "komt erbij",
+    "leaves": "vertrekt"
   },
   "edge": {
     "title": "{type}",
@@ -409,9 +411,11 @@
     "allYears": "Alle jaren",
     "allYearsShort": "Alle",
     "hint": "Schuif door de jaren: relaties waarvan de datums het jaar uitsluiten verdwijnen; ongedateerde blijven staan, gemarkeerd met „datum onbekend”.",
-    "joins": "{names} komt erbij",
-    "leaves": "{names} vertrekt",
-    "undatedKept": "{count, plural, one {# relatie zonder aantoonbare datum blijft staan, gemarkeerd} other {# relaties zonder aantoonbare datum blijven staan, gemarkeerd}}"
+    "joins": "{count, plural, one {{names} komt erbij} other {{names} komen erbij}}",
+    "leaves": "{count, plural, one {{names} vertrekt} other {{names} vertrekken}}",
+    "undatedKept": "{count, plural, one {# relatie zonder aantoonbare datum blijft staan, gemarkeerd} other {# relaties zonder aantoonbare datum blijven staan, gemarkeerd}}",
+    "play": "Speel door de tijd",
+    "pause": "Pauze"
   },
   "lineup": {
     "title": "Bezetting door de jaren",
@@ -423,7 +427,8 @@
     "dateUnknown": "datum onbekend",
     "noDates": "Nog geen enkel lidmaatschap heeft een bekend beginjaar.",
     "undatedNote": "{count, plural, one {# lidmaatschap heeft geen bekend beginjaar; het staat alleen in de tabel.} other {# lidmaatschappen hebben geen bekend beginjaar; ze staan alleen in de tabel.}}",
-    "source": "Bron: MusicBrainz (CC0)"
+    "source": "Bron: MusicBrainz (CC0)",
+    "stripTitle": "Bezetting in {year}"
   },
   "filters": {
     "title": "Filters",

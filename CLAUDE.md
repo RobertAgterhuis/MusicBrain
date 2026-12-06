@@ -575,4 +575,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     rays" BACKLOG item of 4.0a. **`path-layout-v2`**: narrower (span 1.6) and on a baseline at −0.2, so the route stays clear of the title.
     Not done: the "other routes" card (the API only counts alternatives) and numbered badges in the sky (BACKLOG).
     - Verified: Vitest 274; Playwright + axe 77 passed; screenshot next to design 04.
+47. 2026-12-06 — **Slice 4.0d time panel (D-47, design 05).** `TimeSlider` is now the time panel at the bottom of the sky: *Play through
+    time* (one year per 1.2 s after the previous render, stops at the last year; `nextPlayYear`), the year large, the joins/leaves caption,
+    event dots per year with a line-up change (`lineupEvents`; green joins, rose leaves, gold both; pointer shortcut out of the tab order —
+    caption and Line-up table carry the same), and with a year chosen the server-rendered `LineupStrip`. Sky: `SkyNode.mark` +
+    `withLineupMarks` ring the members who join or leave, with the word (renderer overlay; not part of the layout, NFR-02). Captions use
+    ICU plurals ("… join", "… komen erbij").
+    - Found: the panel's text runs together in `textContent` ("joinAll years"), so assert on `time-caption`, not on the panel.
+    - Verified: Vitest 278; Playwright + axe 78 passed (three runs in a row); screenshot next to design 05.
 

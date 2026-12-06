@@ -182,7 +182,9 @@
     "listView": "List view",
     "breadcrumbs": "Your trail",
     "current": "current artist",
-    "personalLink": "Your link"
+    "personalLink": "Your link",
+    "joins": "joins",
+    "leaves": "leaves"
   },
   "edge": {
     "title": "{type}",
@@ -409,9 +411,11 @@
     "allYears": "All years",
     "allYearsShort": "All",
     "hint": "Scrub through the years: relations whose dates exclude the year disappear; undated ones stay, marked “date unknown”.",
-    "joins": "{names} joins",
-    "leaves": "{names} leaves",
-    "undatedKept": "{count, plural, one {# relation without a provable date is kept, marked} other {# relations without a provable date are kept, marked}}"
+    "joins": "{count, plural, one {{names} joins} other {{names} join}}",
+    "leaves": "{count, plural, one {{names} leaves} other {{names} leave}}",
+    "undatedKept": "{count, plural, one {# relation without a provable date is kept, marked} other {# relations without a provable date are kept, marked}}",
+    "play": "Play through time",
+    "pause": "Pause"
   },
   "lineup": {
     "title": "Line-up through the years",
@@ -423,7 +427,8 @@
     "dateUnknown": "date unknown",
     "noDates": "No membership has a known start year yet.",
     "undatedNote": "{count, plural, one {# membership has no known start year; it is listed in the table only.} other {# memberships have no known start year; they are listed in the table only.}}",
-    "source": "Source: MusicBrainz (CC0)"
+    "source": "Source: MusicBrainz (CC0)",
+    "stripTitle": "Line-up in {year}"
   },
   "filters": {
     "title": "Filters",
