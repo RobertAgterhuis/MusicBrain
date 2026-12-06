@@ -49,7 +49,7 @@ FR-111. Last reviewed: 2026-12-06 (slice 3.8).
 | Processor | What it receives | When |
 |---|---|---|
 | Anthropic (Claude API), or the OpenAI-compatible provider set on the admin screen (D-09) | Public catalogue facts of the route being narrated (D-13). **Personal content only as in §6** (consent per scope, confirmed agreement); never a name, e-mail address, account id or subject | When someone asks for a narration or a question |
-| Spotify | Only after the person connects Spotify for a playlist export (slice 3.9; entry added then) | — |
+| Spotify, YouTube, Deezer | Nothing from the API. A listening-list link (FR-095) or an embed (FR-041) the person clicks opens the service in their own browser | Only on the person's click |
 
 A data processing agreement check for the AI provider is part of the hosting decision (D-20, ADR 0011). Until an administrator ticks
 "A data processing agreement with this provider is confirmed" on the admin screen, no personal content is sent, whatever a person consented

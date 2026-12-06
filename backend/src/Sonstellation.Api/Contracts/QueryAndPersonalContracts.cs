@@ -103,3 +103,12 @@ public sealed record ConsentOverviewResponse(
 
 /// <summary>FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never).</summary>
 public sealed record ConsentStateDto(string Scope, bool Active, Guid? ConsentId, DateTimeOffset? GrantedAt, DateTimeOffset? RevokedAt);
+
+/// <summary>FR-095: a map as a playlist, one list per service (rule playlist-v1); links open the service's own artist page.</summary>
+public sealed record MapPlaylistResponse(Guid MapId, string MapName, string Rule, IReadOnlyList<ProviderPlaylistDto> Providers);
+
+/// <summary>One service's list in map order; <c>missing</c> names the map's artists without a page on it.</summary>
+public sealed record ProviderPlaylistDto([property: Description("youtube, spotify or deezer (D-05 order).")] string Provider, IReadOnlyList<PlaylistEntryDto> Entries, IReadOnlyList<Guid> Missing);
+
+/// <summary>An artist's page on one service, rebuilt from the parsed id.</summary>
+public sealed record PlaylistEntryDto(Guid Artist, string Name, string Url);

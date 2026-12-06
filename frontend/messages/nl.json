@@ -539,6 +539,14 @@
       "signedOut": "Je sessie is verlopen. Log opnieuw in om te exporteren.",
       "notFound": "Deze kaart bestaat niet meer.",
       "failed": "De export is mislukt. Probeer het opnieuw."
+    },
+    "playlistTitle": "Meeluisteren",
+    "playlist": {
+      "intro": "Je kaart als luisterlijst, één per dienst, in de volgorde van de kaart. Elke link opent de artiest bij die dienst in een nieuw tabblad; hier speelt niets af en diensten worden nooit in één wachtrij gemengd. De links komen uit MusicBrainz en worden door de community bijgehouden.",
+      "onProvider": "{provider} ({count, plural, one {# artiest} other {# artiesten}})",
+      "open": "{artist} op {provider} (opent in een nieuw tabblad)",
+      "missing": "{count, plural, one {# artiest op deze kaart heeft} other {# artiesten op deze kaart hebben}} geen {provider}-pagina in MusicBrainz.",
+      "unavailable": "De luisterlijst is nu niet beschikbaar."
     }
   },
   "notes": {

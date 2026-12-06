@@ -401,6 +401,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/maps/{mapId}/playlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your map as a playlist (FR-095, playlist-v1): per service, in map order, the artist pages it has and the artists it lacks. */
+        get: operations["getMapPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/maps/{mapId}/export/obsidian": {
         parameters: {
             query?: never;
@@ -786,6 +803,14 @@ export interface components {
             artist: string;
             body: string;
         };
+        /** @description FR-095: a map as a playlist, one list per service (rule playlist-v1); links open the service's own artist page. */
+        MapPlaylistResponse: {
+            /** Format: uuid */
+            mapId: string;
+            mapName: string;
+            rule: string;
+            providers: components["schemas"]["ProviderPlaylistDto"][];
+        };
         /** @description FR-091: create a map (no version) or change one (the version you loaded; a stale one answers 409). */
         MapRequest: {
             name: null | string;
@@ -953,6 +978,13 @@ export interface components {
             to: string;
             label: null | string;
         };
+        /** @description An artist's page on one service, rebuilt from the parsed id. */
+        PlaylistEntryDto: {
+            /** Format: uuid */
+            artist: string;
+            name: string;
+            url: string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -960,6 +992,13 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        /** @description One service's list in map order; `missing` names the map's artists without a page on it. */
+        ProviderPlaylistDto: {
+            /** @description youtube, spotify or deezer (D-05 order). */
+            provider: string;
+            entries: components["schemas"]["PlaylistEntryDto"][];
+            missing: string[];
         };
         /** @description FR-080: an NL question (at most 300 characters), or an edited interpreted query to run again — exactly one of the two. */
         QueryRequest: {
@@ -3063,6 +3102,62 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getMapPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPlaylistResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Too Many Requests */
             429: {

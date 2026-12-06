@@ -106,6 +106,39 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task A_maps_playlist_lists_each_services_artist_pages_in_map_order_and_only_for_the_owner()
+    {
+        var owner = TestTokens.User("listener-" + Guid.NewGuid());
+        string[] order = [Nirvana, Melvins, KingsX];
+        using var created = await Send(owner, "POST", "/api/v1/me/maps", new { name = "Listen", artists = order });
+        var mapId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using var response = await Send(owner, "GET", $"/api/v1/me/maps/{mapId}/playlist");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("playlist-v1", body.GetProperty("rule").GetString());
+        var providers = body.GetProperty("providers").EnumerateArray().ToList();
+        Assert.Equal(["youtube", "spotify", "deezer"], providers.Select(p => p.GetProperty("provider").GetString()));
+        var hosts = new Dictionary<string, string> { ["youtube"] = "www.youtube.com", ["spotify"] = "open.spotify.com", ["deezer"] = "www.deezer.com" };
+        var anyEntry = false;
+        foreach (var provider in providers)
+        {
+            var entries = provider.GetProperty("entries").EnumerateArray().Select(e => (e.GetProperty("artist").GetString()!, e.GetProperty("url").GetString()!)).ToList();
+            var missing = provider.GetProperty("missing").EnumerateArray().Select(m => m.GetString()!).ToList();
+            // Entries and missing together are the map's artists, each list keeping the map order.
+            Assert.Equal(order.Length, entries.Count + missing.Count);
+            Assert.Equal(order.Where(a => entries.Any(e => e.Item1 == a)), entries.Select(e => e.Item1));
+            Assert.Equal(order.Where(missing.Contains), missing);
+            Assert.All(entries, e => Assert.Equal(hosts[provider.GetProperty("provider").GetString()!], new Uri(e.Item2).Host));
+            anyEntry |= entries.Count > 0;
+        }
+
+        Assert.True(anyEntry, "the fixture has streaming links for at least one of these artists");
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(TestTokens.User("other-" + Guid.NewGuid()), "GET", $"/api/v1/me/maps/{mapId}/playlist")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(null, "GET", $"/api/v1/me/maps/{mapId}/playlist")).StatusCode);
+    }
+
+    [Fact]
     public async Task Someone_elses_map_is_not_found_and_a_stale_version_is_a_conflict()
     {
         var owner = TestTokens.User("owner-" + Guid.NewGuid());

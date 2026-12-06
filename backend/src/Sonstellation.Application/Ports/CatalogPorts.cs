@@ -67,6 +67,12 @@ public sealed record ArtistDetail(Artist Artist, IReadOnlyList<GenreVote> Genres
 
 public sealed record GenreVote(string Name, GenreFamily Family, int Votes, LicenseId License);
 
+/// <summary>FR-095: the sourced streaming links (YouTube, Spotify, Deezer) of several artists in one read, each list ordered by kind then URL (ordinal).</summary>
+public interface IArtistLinks
+{
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<ExternalLink>>> GetLinksAsync(IReadOnlyList<Guid> artists, CancellationToken cancellationToken);
+}
+
 /// <summary>FR-092: whether a catalogue entity exists (artist, release group or relation), so personal data only attaches to real targets.</summary>
 public interface ICatalogLookup
 {

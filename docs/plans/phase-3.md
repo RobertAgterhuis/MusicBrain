@@ -51,7 +51,11 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
 - **D-36 Registration: invite only** while Sonstellation is not public — realm registration off; the admin creates accounts (Keycloak
   admin console or the provision script). Revisit with the hosting decision (D-20).
 - **D-37 Spotify playlist export in Phase 3.** The user registers a Spotify developer app and enters its client id/secret on the admin
-  screen; development mode allows at most 25 manually added users.
+  screen; development mode allows at most 25 manually added users. **Revised by D-43.**
+- **D-43 Playlist builder only, no Spotify export** (2026-12-06, at the start of slice 3.9). Spotify's development-mode rules changed in
+  2026 (February migration guide, quota-modes page): at most 5 allow-listed users, the app owner needs Premium, `GET /artists/{id}/top-tracks`
+  removed, extended quota only for organisations (≥ 250 k MAU). Creating a playlist (`POST /me/playlists`) and adding items
+  (`POST /playlists/{id}/items`) still work. The user chose the playlist builder without OAuth or export; the export is on the BACKLOG.
 - **D-38 Trail retention: 90 days** for trails not kept as a map; maps, notes, links and tags stay until the user deletes them.
 - **D-39 Vault re-import (FR-097) in Phase 3**, as the last feature slice.
 - **D-40 Order: risk first** (as D-25).
@@ -125,7 +129,13 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   the layout**, so the sky's layout stays the same for everyone (NFR-02). The map page filters its artist list by "favourites only" or one
   tag (`?only=favourites`, `?tag=`); the sky keeps every artist. An architecture rule keeps the personal and catalog adapters apart.
   After the security review: at most 5,000 tagged artists per user, and the sky drops personal links as soon as the visitor is signed out.
-- **Spotify scope `playlist-modify-private` only**; no listening history, no library access.
+- ~~Spotify scope `playlist-modify-private` only~~ — no Spotify OAuth in Phase 3 (D-43).
+- **Playlist builder (slice 3.9, rule `playlist-v1`):** per map, one listening list per service in D-05 order (YouTube → Spotify →
+  Deezer), artists in map order, each a link to the service's own artist page in a new tab — never an embed or one queue across services
+  (RK-18). An artist is on a list when one of its MusicBrainz links has that service's exact artist-page shape (the same shapes as the
+  embeds, FR-041); the URL is rebuilt from the parsed id on the canonical host and checked again in the web tier. Maps only: a trail is
+  kept as a map first (FR-091). Not on the shared view (Claude: the owner's choice of listening services stays theirs). Coverage of the
+  top 10 k artists on the full dump (any link of that kind): Spotify 88.5 %, Deezer 79.8 %, YouTube 55.4 %.
 - **NL→query model by evals**, as in slice 2.4: Haiku 5.5 first (D-09, cheaper and faster), Sonnet 5.5 if Haiku fails the deterministic
   gates. **Outcome (slice 3.7):** Haiku 5.5 passed 16/16 scenarios (median ≈ 1.2 s) and stays.
 - **NL questions (slice 3.7):** one endpoint takes a question *or* an edited query; an edited query never calls the model. The model's
@@ -146,9 +156,8 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
 
 ## Assumptions (to verify in the slice that needs them)
 
-- Spotify's Web API still offers, for a development-mode app, creating a private playlist and adding tracks, and a way to pick tracks for an
-  artist (e.g. the artist's top tracks); Spotify restricted several endpoints for new apps in 2024 — checked against the current docs in 3.9.
-- MusicBrainz external links give a Spotify artist id for enough artists to make playlists useful (coverage measured on the full dump in 3.9).
+- ~~Spotify's Web API still offers … the artist's top tracks~~ — checked in 3.9: top tracks removed for development mode (D-43).
+- MusicBrainz external links give a Spotify artist id for enough artists — measured in 3.9: 88.5 % of the top 10 k.
 - Obsidian opens the exported folder as a vault with resolved wikilinks and a graph view without plugins (checked by the user in 3.11).
 - ~~Keycloak's admin REST API can delete a user from the API~~ — not used: removal is a documented manual step (D-42, slice 3.6).
 
@@ -156,7 +165,7 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
 
 - **Vault notes in English only** (headings, fact labels); purely numeric tags are not tags in Obsidian (it ignores `#1994`).
 - **Playlists only for artists with a Spotify link** in MusicBrainz; other providers stay "open on …" links (RK-18: never a combined queue).
-- **Spotify development mode: at most 25 users**, each added by hand in the Spotify dashboard; a public launch needs Spotify's extended quota.
+- **No playlist export to a service (D-43)**: the listening list links to artist pages; it does not pick tracks or create playlists.
 - **NL questions are limited to the fields of `query-schema.json`** (artists by kind, name, country, genre family, genre, begin/end year,
   label, plus relation predicates); `label` has no data yet (FR-021 limitation). Other questions get a polite "cannot express this"
   instead of a guess.

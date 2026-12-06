@@ -539,6 +539,14 @@
       "signedOut": "Your session ended. Sign in again to export.",
       "notFound": "This map is gone.",
       "failed": "The export did not work. Try again."
+    },
+    "playlistTitle": "Listen along",
+    "playlist": {
+      "intro": "Your map as a listening list, one per service, in map order. Each link opens the artist on that service in a new tab; nothing plays here and services are never mixed into one queue. Links come from MusicBrainz, edited by its community.",
+      "onProvider": "{provider} ({count, plural, one {# artist} other {# artists}})",
+      "open": "{artist} on {provider} (opens in a new tab)",
+      "missing": "{count, plural, one {# artist on this map has} other {# artists on this map have}} no {provider} page in MusicBrainz.",
+      "unavailable": "The listening list is not available right now."
     }
   },
   "notes": {

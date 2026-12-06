@@ -122,6 +122,7 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PlaylistService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalConsentService>();

@@ -2455,6 +2455,71 @@
         }
       }
     },
+    "/api/v1/me/maps/{mapId}/playlist": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your map as a playlist (FR-095, playlist-v1): per service, in map order, the artist pages it has and the artists it lacks.",
+        "operationId": "getMapPlaylist",
+        "parameters": [
+          {
+            "name": "mapId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPlaylistResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/maps/{mapId}/export/obsidian": {
       "post": {
         "tags": [
@@ -4138,6 +4203,34 @@
         },
         "description": "FR-092: the map owner's note on one of the map's artists (Markdown as written; render it sanitised)."
       },
+      "MapPlaylistResponse": {
+        "required": [
+          "mapId",
+          "mapName",
+          "rule",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mapName": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderPlaylistDto"
+            }
+          }
+        },
+        "description": "FR-095: a map as a playlist, one list per service (rule playlist-v1); links open the service's own artist page."
+      },
       "MapRequest": {
         "required": [
           "name",
@@ -4775,6 +4868,27 @@
         },
         "description": "FR-093: create a link between two artists with your own label (1–60 characters)."
       },
+      "PlaylistEntryDto": {
+        "required": [
+          "artist",
+          "name",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "artist": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "description": "An artist's page on one service, rebuilt from the parsed id."
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -4812,6 +4926,34 @@
             ]
           }
         }
+      },
+      "ProviderPlaylistDto": {
+        "required": [
+          "provider",
+          "entries",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "youtube, spotify or deezer (D-05 order)."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaylistEntryDto"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "description": "One service's list in map order; `missing` names the map's artists without a page on it."
       },
       "QueryRequest": {
         "required": [

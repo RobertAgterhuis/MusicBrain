@@ -62,6 +62,8 @@ internal static class PersonalEndpoints
         me.MapPut("/artists/{mbid:guid}/marks", SetMarks).WithName("setArtistMarks")
             .WithSummary("Replace your favourite flag and tags on an artist (FR-094, tag-v1); tags left without artists are removed.");
         me.MapGet("/tags", ListTags).WithName("listTags").WithSummary("Your tags with the number of artists carrying each (FR-094).");
+        me.MapGet("/maps/{mapId:guid}/playlist", GetMapPlaylist).WithName("getMapPlaylist")
+            .WithSummary("Your map as a playlist (FR-095, playlist-v1): per service, in map order, the artist pages it has and the artists it lacks.");
         me.MapPost("/maps/{mapId:guid}/export/obsidian", ExportObsidian).WithName("exportObsidian")
             .WithSummary("Export one of your maps as an Obsidian vault ZIP (FR-096, obsidian-export-v1); exportedAt=false gives the same bytes for the same map.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
@@ -78,6 +80,12 @@ internal static class PersonalEndpoints
             .WithSummary("Delete your account and every row you own in one transaction (NFR-06); repeating it is harmless. Sign out afterwards.");
         return api;
     }
+
+    private static async Task<Results<Ok<MapPlaylistResponse>, NotFound>> GetMapPlaylist(PlaylistService playlists, Guid mapId, CancellationToken ct) =>
+        await playlists.ForMapAsync(mapId, ct) is { } p
+            ? TypedResults.Ok(new MapPlaylistResponse(p.MapId, p.MapName, PlaylistRules.RuleVersion, [.. p.Providers.Select(l => new ProviderPlaylistDto(
+                PlaylistRules.WireName(l.Provider), [.. l.Entries.Select(e => new PlaylistEntryDto(e.Artist, e.Name, e.Page.AbsoluteUri))], l.Missing))]))
+            : TypedResults.NotFound();
 
     private static async Task<Ok<ConsentOverviewResponse>> GetConsents(PersonalConsentService consents, CancellationToken ct) =>
         TypedResults.Ok(ToDto(await consents.GetAsync(ct)));

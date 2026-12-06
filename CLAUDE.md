@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.8 done; 3.9 Spotify playlist export next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.9 done (3.9 = playlist builder only, D-43); 3.10 vault re-import next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -77,6 +77,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-40 | Phase 3 order | **Risk first** (as D-25) | |
 | D-41 | Sharing a map | **Read-only secret link**, revocable, no account needed to view | |
 | D-42 | Keycloak account after "delete my account" (NFR-06) | **Removed by hand by an admin** (user, 2026-12-06): the API gets no Keycloak admin rights; the admin screen lists deleted accounts (issuer + subject) to remove in Keycloak | Claude recommended this; `docs/privacy/processing-register.md` |
+| D-43 | Spotify export (revises D-37) | **Playlist builder only** (user, 2026-12-06): per map a listening list per service with links to each service's artist page; no Spotify OAuth or export | Spotify's 2026 development-mode rules: 5 users, owner needs Premium, artist top tracks removed, extended quota only for organisations with ≥ 250 k MAU; export → BACKLOG |
 
 ## Requirements added after the brief
 
@@ -487,3 +488,16 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       narration over SSE incl. other listener and withdrawal); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change;
       eval check exit 0; Vitest 256; Playwright + axe full suite 71 passed, 5 skipped (five runs; `marks.spec` journey gets 60 s — it took
       25–35 s under the full parallel suite); no pending model changes.
+39. 2026-12-06 — **Slice 3.9 playlist builder (FR-095, D-43; Spotify export → BACKLOG).**
+    - **D-43 (user):** Spotify's 2026 development-mode rules (5 users, owner needs Premium, artist top tracks removed, extended quota only for
+      organisations ≥ 250 k MAU) made the export a poor fit; the user chose the playlist builder only. D-37 revised; plan and BACKLOG updated.
+    - Domain `PlaylistRules.cs` = rule `playlist-v1`: per service in D-05 order the map's artists in map order, an entry only for a link of
+      the exact artist-page shape (as the embeds), URL rebuilt from the parsed id on the canonical host; `missing` lists the rest.
+    - Port `IArtistLinks` (one `ANY(@ids)` read, streaming kinds only), `PlaylistService` (map through `GetMapAsync`, owner-access-v1);
+      API `GET /me/maps/{id}/playlist` (contract additive). Web: "Listen along" section on the map page — links in a new tab, no player,
+      never one queue (RK-18), `safePlaylistUrl` re-checks host and scheme; en/nl. Not on the shared view (Claude).
+    - Coverage on the full dump, top 10 k artists with a link of that kind: Spotify 88.5 %, Deezer 79.8 %, YouTube 55.4 %.
+    - Security review by a sub-agent: no High/Medium; Lows fixed (`\z` anchors, only streaming kinds read, unknown kind/source skipped,
+      "links from MusicBrainz" in the intro); the double map read per page view → BACKLOG.
+    - Verified: .NET Domain 590, Application 272, Architecture 10, Integration 371; coverage gate passed; Stryker 100 % (PlaylistRules);
+      oasdiff no breaking change; Vitest 259; Playwright + axe full suite 72 passed, 5 skipped (three runs); no migrations.

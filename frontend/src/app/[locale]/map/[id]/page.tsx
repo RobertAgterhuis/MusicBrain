@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { MapContents } from "@/components/maps/MapContents";
 import { DeleteMap, RemoveArtist, RenameForm, ShareControls } from "@/components/maps/MapForms";
 import { MapSky } from "@/components/maps/MapSky";
+import { MapPlaylist, type PlaylistData } from "@/components/maps/MapPlaylist";
 import { VaultExport } from "@/components/maps/VaultExport";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Link } from "@/i18n/navigation";
@@ -30,12 +31,23 @@ async function resolve(params: Params) {
   return { locale, id: id.toLowerCase() };
 }
 
-async function load(id: string): Promise<{ state: "signedOut" } | { state: "ready"; map: MapDetail } | null> {
+async function load(
+  id: string,
+): Promise<{ state: "signedOut" } | { state: "ready"; map: MapDetail; playlist: PlaylistData | null } | null> {
   const token = await pageToken();
   if (!token) return { state: "signedOut" };
-  const { data, response } = await (await meApi(token)).GET("/api/v1/me/maps/{mapId}", { params: { path: { mapId: id } } });
+  const api = await meApi(token);
+  const path = { params: { path: { mapId: id } } };
+  // FR-095: the playlist is read alongside the map; when it fails the rest of the page still works.
+  const [{ data, response }, playlist] = await Promise.all([
+    api.GET("/api/v1/me/maps/{mapId}", path),
+    api.GET("/api/v1/me/maps/{mapId}/playlist", path).then(
+      (r) => r.data ?? null,
+      () => null,
+    ),
+  ]);
   if (response.status === 401) return { state: "signedOut" };
-  return data ? { state: "ready", map: data } : null;
+  return data ? { state: "ready", map: data, playlist } : null;
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -141,6 +153,14 @@ export default async function MapPage({ params, searchParams }: { params: Params
               </h2>
               <div className="mt-3">
                 <VaultExport mapId={id} locale={locale} outcome={exportOutcome(one(search.export))} />
+              </div>
+            </section>
+            <section aria-labelledby="map-playlist-title" className="rounded-card glass p-4 md:col-span-2">
+              <h2 id="map-playlist-title" className="font-display text-h3 text-text-primary">
+                {t("playlistTitle")}
+              </h2>
+              <div className="mt-3">
+                <MapPlaylist playlist={view.playlist} />
               </div>
             </section>
           </div>
