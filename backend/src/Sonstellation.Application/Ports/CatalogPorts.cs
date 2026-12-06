@@ -88,3 +88,9 @@ public interface ICatalogStatistics
 
 /// <summary><see cref="Connections"/>: every relation the sky can show (all rows of the relation table the neighbourhood reads).</summary>
 public sealed record CatalogCounts(long Artists, long Connections, DataVersion DataVersion);
+
+/// <summary>The catalogue's data version straight from the store; read through <c>CatalogDataVersion</c>, which keeps it a few seconds.</summary>
+public interface IDataVersionSource
+{
+    Task<DataVersion> ReadDataVersionAsync(CancellationToken cancellationToken);
+}

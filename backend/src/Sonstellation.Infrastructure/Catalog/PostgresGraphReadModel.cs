@@ -1,5 +1,6 @@
 using Npgsql;
 using NpgsqlTypes;
+using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
@@ -11,7 +12,7 @@ namespace Sonstellation.Infrastructure.Catalog;
 /// ADR 0002: the read side of the source graph on PostgreSQL. Deterministic (NFR-02): every ordering ends in a unique key, the time filter is
 /// the SQL twin of <see cref="Period.StatusIn"/> (parity-tested), and the node cap follows <see cref="Lenses.CapPriority"/>.
 /// </summary>
-public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraphReadModel
+public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource, CatalogDataVersion? versions = null) : IGraphReadModel, IDataVersionSource
 {
     internal const string ArtistColumns =
         "a.mbid, a.kind, a.name, a.sort_name, a.disambiguation, a.country_code, a.begin_year, a.begin_month, a.begin_day, a.end_year, a.end_month, "
@@ -87,7 +88,11 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
         ORDER BY 1, 3 DESC, 2;
         """;
 
-    public async Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken)
+    /// <summary>Through <see cref="CatalogDataVersion"/> when registered (the API), so a request costs at most one version read; directly otherwise.</summary>
+    public Task<DataVersion> GetDataVersionAsync(CancellationToken cancellationToken) =>
+        versions is null ? ReadDataVersionAsync(cancellationToken) : versions.GetAsync(cancellationToken);
+
+    public async Task<DataVersion> ReadDataVersionAsync(CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("SELECT value FROM catalog.data_version WHERE id = 1");
         var value = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
@@ -105,8 +110,9 @@ public sealed class PostgresGraphReadModel(NpgsqlDataSource dataSource) : IGraph
     {
         ArgumentNullException.ThrowIfNull(query);
         var types = query.Types.OrderBy(Lenses.CapPriority).ToArray();
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        // Before the connection opens: the version read never holds a second pooled connection next to this one.
         var version = await GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
 
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(NeighborhoodSql, connection, transaction);
