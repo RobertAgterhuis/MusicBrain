@@ -1,0 +1,364 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - link "Sonstellation home" [ref=e5] [cursor=pointer]:
+        - /url: /en
+        - generic [ref=e8]: Sonstellation
+      - generic [ref=e9]:
+        - generic [ref=e10]:
+          - generic [ref=e11]: Search an artist or band
+          - combobox "Search an artist or band" [ref=e16]
+          - paragraph [ref=e17]: ↑↓ to choose · Enter to travel · Esc to close
+          - status [ref=e18]
+        - navigation "Lens" [ref=e19]:
+          - link "People" [ref=e20] [cursor=pointer]:
+            - /url: /en/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+          - link "Sound" [ref=e21] [cursor=pointer]:
+            - /url: /en/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2?lens=sound
+          - link "Credits" [ref=e22] [cursor=pointer]:
+            - /url: /en/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2?lens=credits
+      - navigation "Language" [ref=e24]:
+        - link "EN" [ref=e25] [cursor=pointer]:
+          - /url: /en/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+        - link "NL" [ref=e26] [cursor=pointer]:
+          - /url: /nl/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+    - main [ref=e27]:
+      - region "Ronnie James Dio" [ref=e28]:
+        - generic [ref=e29]:
+          - application "Constellation of Ronnie James Dio. Use the arrow keys to move between artists, Enter to travel, Escape to leave." [ref=e30]
+          - status [ref=e31]
+          - paragraph [aria-hidden]: Lighting up the sky…
+        - generic:
+          - paragraph: Person · 1942 – 2010
+          - heading "Ronnie James Dio" [level=1]
+          - paragraph:
+            - generic: US ·
+            - text: Metal
+          - paragraph: 9 connections
+          - link "Skip to the list of connections" [ref=e32] [cursor=pointer]:
+            - /url: "#connections"
+          - link "Find a route from here" [ref=e33] [cursor=pointer]:
+            - /url: /en/path?from=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+          - link "Surprise me" [ref=e34] [cursor=pointer]:
+            - /url: /en/surprise?from=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+        - list [ref=e35]:
+          - listitem [ref=e36]: Member of
+          - listitem [ref=e38]: Side project
+          - listitem [ref=e41]: Collaboration
+          - listitem [ref=e43]: Sounds like
+          - listitem [ref=e45]: Influenced by
+          - listitem [ref=e48]: Credit
+      - group [ref=e51]:
+        - generic "Filters" [ref=e52] [cursor=pointer]
+        - option "Any start" [selected]
+        - option "1900s"
+        - option "1910s"
+        - option "1920s"
+        - option "1930s"
+        - option "1940s"
+        - option "1950s"
+        - option "1960s"
+        - option "1970s"
+        - option "1980s"
+        - option "1990s"
+        - option "2000s"
+        - option "2010s"
+        - option "2020s"
+        - option "Any end" [selected]
+        - option "1900s"
+        - option "1910s"
+        - option "1920s"
+        - option "1930s"
+        - option "1940s"
+        - option "1950s"
+        - option "1960s"
+        - option "1970s"
+        - option "1980s"
+        - option "1990s"
+        - option "2000s"
+        - option "2010s"
+        - option "2020s"
+      - generic [ref=e54]:
+        - generic [ref=e55]: Year
+        - status [ref=e56]: All
+        - slider "Year" [ref=e57]: "2010"
+        - generic [aria-hidden] [ref=e58]: 1970 – 2010
+        - button "All years" [disabled] [ref=e59]
+        - paragraph [ref=e60]: "Scrub through the years: relations whose dates exclude the year disappear; undated ones stay, marked “date unknown”."
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - region "About" [ref=e63]:
+            - heading "About" [level=2] [ref=e64]
+            - paragraph [ref=e65]: No biography is available for this artist yet.
+            - heading "Genres" [level=3] [ref=e66]
+            - list [ref=e67]:
+              - listitem [ref=e68]: metal
+          - region "Listen" [ref=e69]:
+            - heading "Listen" [level=2] [ref=e70]
+            - group "Player" [ref=e71]:
+              - button "Spotify" [pressed] [ref=e72]
+              - button "Deezer" [ref=e73]
+            - generic [ref=e74]:
+              - paragraph [ref=e75]: The Spotify player is loaded only when you ask for it. Loading it connects your browser to Spotify, which may set cookies.
+              - button "Load Spotify player" [ref=e76]
+            - paragraph [ref=e77]:
+              - link "Open on Spotify" [ref=e78] [cursor=pointer]:
+                - /url: https://open.spotify.com/artist/4M3c7tg4BzLQ5pIOupZL65
+          - region "Discography" [ref=e79]:
+            - heading "Discography" [level=2] [ref=e80]
+            - generic [ref=e81]:
+              - heading "Albums (1)" [level=3] [ref=e82]
+              - list [ref=e83]:
+                - listitem [ref=e84]:
+                  - generic [ref=e85]: —
+                  - link "San Josè California 30/10/83" [ref=e86] [cursor=pointer]:
+                    - /url: https://musicbrainz.org/release-group/63905928-1b61-483f-b094-6f47ea445ec3
+            - group [ref=e87]:
+              - generic "Singles (1)" [ref=e88] [cursor=pointer]
+            - group [ref=e89]:
+              - generic "Broadcasts (1)" [ref=e90] [cursor=pointer]
+            - paragraph [ref=e91]: "Releases: MusicBrainz (CC0). Titles link to MusicBrainz."
+          - region "Sources" [ref=e92]:
+            - heading "Sources" [level=2] [ref=e93]
+            - paragraph [ref=e94]: Every fact on this page carries its source and licence.
+            - list [ref=e95]:
+              - listitem [ref=e96]:
+                - link "MusicBrainz (CC0)." [ref=e97] [cursor=pointer]:
+                  - /url: https://musicbrainz.org/artist/fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                - link "CC0" [ref=e98] [cursor=pointer]:
+                  - /url: https://creativecommons.org/publicdomain/zero/1.0/
+              - listitem [ref=e99]:
+                - link "MusicBrainz (CC BY-NC-SA 3.0)." [ref=e100] [cursor=pointer]:
+                  - /url: https://musicbrainz.org/genres
+                - link "CC BY-NC-SA 3.0" [ref=e101] [cursor=pointer]:
+                  - /url: https://creativecommons.org/licenses/by-nc-sa/3.0/
+            - heading "Links" [level=3] [ref=e102]
+            - list [ref=e103]:
+              - listitem [ref=e104]:
+                - link "deezer.com" [ref=e105] [cursor=pointer]:
+                  - /url: https://www.deezer.com/artist/1381283
+              - listitem [ref=e106]:
+                - link "discogs.com" [ref=e107] [cursor=pointer]:
+                  - /url: https://www.discogs.com/artist/291557
+              - listitem [ref=e108]:
+                - link "discogs.com" [ref=e109] [cursor=pointer]:
+                  - /url: https://www.discogs.com/artist/312416
+              - listitem [ref=e110]:
+                - link "ronniejamesdio.com" [ref=e111] [cursor=pointer]:
+                  - /url: http://www.ronniejamesdio.com/
+              - listitem [ref=e112]:
+                - link "open.spotify.com" [ref=e113] [cursor=pointer]:
+                  - /url: https://open.spotify.com/artist/4M3c7tg4BzLQ5pIOupZL65
+              - listitem [ref=e114]:
+                - link "wikidata.org" [ref=e115] [cursor=pointer]:
+                  - /url: https://www.wikidata.org/wiki/Q185151
+            - paragraph [ref=e116]: Data version dc-20261201-7e3325632e7b4ca0.cadee196+mb-5b87831217831ed6+wm-ca1233f43829d0d3.c8d94d1d
+        - region "Connections" [ref=e117]:
+          - heading "Connections" [level=2] [ref=e118]
+          - paragraph [ref=e119]: 9 connections · grouped by type
+          - paragraph [ref=e120]: ↑↓ move · Home/End · Enter travels to that star
+          - table [ref=e122]:
+            - rowgroup [ref=e123]:
+              - row [ref=e124]:
+                - columnheader "Artist" [ref=e125]
+                - columnheader "Role" [ref=e126]
+                - columnheader "Period" [ref=e127]
+                - columnheader "Source" [ref=e128]
+                - columnheader "Confidence" [ref=e129]
+            - rowgroup [ref=e130]:
+              - row [ref=e131]:
+                - columnheader "Member of · 12" [ref=e132]:
+                  - text: Member of
+                  - generic [ref=e133]: · 12
+              - row [ref=e134]:
+                - cell "Elf Group" [ref=e135]:
+                  - generic [ref=e136]:
+                    - link "Elf" [ref=e138] [cursor=pointer]:
+                      - /url: /en/artist/57e0e9f3-24b5-46a6-be00-be793ca26e21?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e139]: Group
+                - cell "lead vocals, original" [ref=e140]
+                - cell "1970 – 1975" [ref=e141]
+                - cell [ref=e142]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e143] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e144]':
+                  - generic [aria-hidden] [ref=e145]: ●●●●●
+              - row [ref=e147]:
+                - cell "Rainbow Group" [ref=e148]:
+                  - generic [ref=e149]:
+                    - link "Rainbow" [ref=e151] [cursor=pointer]:
+                      - /url: /en/artist/e3cb4543-210f-499a-b0d1-3882c312dfb9?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e152]: Group
+                - cell "—" [ref=e153]
+                - cell "1975 – 1978" [ref=e154]
+                - cell [ref=e155]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e156] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e157]':
+                  - generic [aria-hidden] [ref=e158]: ●●●●●
+              - row [ref=e160]:
+                - cell "Black Sabbath Group" [ref=e161]:
+                  - generic [ref=e162]:
+                    - link "Black Sabbath" [ref=e164] [cursor=pointer]:
+                      - /url: /en/artist/5182c1d9-c7d2-4dad-afa0-ccfeada921a8?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e165]: Group
+                - cell "lead vocals" [ref=e166]
+                - cell "1979 – 1982" [ref=e167]
+                - cell [ref=e168]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e169] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e170]':
+                  - generic [aria-hidden] [ref=e171]: ●●●●●
+              - row [ref=e173]:
+                - cell "Dio Group" [ref=e174]:
+                  - generic [ref=e175]:
+                    - link "Dio" [ref=e177] [cursor=pointer]:
+                      - /url: /en/artist/c55193fb-f5d2-4839-a263-4c044fca1456?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e178]: Group
+                - cell "eponymous, lead vocals, original" [ref=e179]
+                - cell "1982 – 1991" [ref=e180]
+                - cell [ref=e181]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e182] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e183]':
+                  - generic [aria-hidden] [ref=e184]: ●●●●●
+              - row [ref=e186]:
+                - cell "Black Sabbath Group" [ref=e187]:
+                  - generic [ref=e188]:
+                    - link "Black Sabbath" [ref=e190] [cursor=pointer]:
+                      - /url: /en/artist/5182c1d9-c7d2-4dad-afa0-ccfeada921a8?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e191]: Group
+                - cell "lead vocals" [ref=e192]
+                - cell "1991 – 1992" [ref=e193]
+                - cell [ref=e194]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e195] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e196]':
+                  - generic [aria-hidden] [ref=e197]: ●●●●●
+              - row [ref=e199]:
+                - cell "Dio Group" [ref=e200]:
+                  - generic [ref=e201]:
+                    - link "Dio" [ref=e203] [cursor=pointer]:
+                      - /url: /en/artist/c55193fb-f5d2-4839-a263-4c044fca1456?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e204]: Group
+                - cell "eponymous, lead vocals, original" [ref=e205]
+                - cell "1993 – 2010" [ref=e206]
+                - cell [ref=e207]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e208] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e209]':
+                  - generic [aria-hidden] [ref=e210]: ●●●●●
+              - row [ref=e212]:
+                - cell "Heaven & Hell Group" [ref=e213]:
+                  - generic [ref=e214]:
+                    - link "Heaven & Hell" [ref=e216] [cursor=pointer]:
+                      - /url: /en/artist/484a1d40-0fb9-4768-acff-b570cedaacb4?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e217]: Group
+                - cell "keyboard, original" [ref=e218]
+                - cell "2006 – 2010" [ref=e219]
+                - cell [ref=e220]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e221] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e222]':
+                  - generic [aria-hidden] [ref=e223]: ●●●●●
+              - row [ref=e225]:
+                - cell "Heaven & Hell Group" [ref=e226]:
+                  - generic [ref=e227]:
+                    - link "Heaven & Hell" [ref=e229] [cursor=pointer]:
+                      - /url: /en/artist/484a1d40-0fb9-4768-acff-b570cedaacb4?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e230]: Group
+                - cell "lead vocals, original" [ref=e231]
+                - cell "2006 – 2010" [ref=e232]
+                - cell [ref=e233]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e234] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e235]':
+                  - generic [aria-hidden] [ref=e236]: ●●●●●
+              - row [ref=e238]:
+                - cell "Ronnie Dio and the Prophets Group" [ref=e239]:
+                  - generic [ref=e240]:
+                    - link "Ronnie Dio and the Prophets" [ref=e242] [cursor=pointer]:
+                      - /url: /en/artist/9f6c4063-ce0a-4b71-a7b7-a32c91997260?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e243]: Group
+                - cell "eponymous, original" [ref=e244]
+                - cell "—" [ref=e245]
+                - cell [ref=e246]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e247] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e248]':
+                  - generic [aria-hidden] [ref=e249]: ●●●●●
+              - row [ref=e251]:
+                - cell "Ronnie Dio and the Red Caps Group" [ref=e252]:
+                  - generic [ref=e253]:
+                    - link "Ronnie Dio and the Red Caps" [ref=e255] [cursor=pointer]:
+                      - /url: /en/artist/883871a1-f154-4df8-a7f7-558ea456dd0a?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e256]: Group
+                - cell "eponymous, original" [ref=e257]
+                - cell "—" [ref=e258]
+                - cell [ref=e259]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e260] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e261]':
+                  - generic [aria-hidden] [ref=e262]: ●●●●●
+              - row [ref=e264]:
+                - cell "The Elves Group" [ref=e265]:
+                  - generic [ref=e266]:
+                    - link "The Elves" [ref=e268] [cursor=pointer]:
+                      - /url: /en/artist/d9183aad-b36e-4554-892d-e26e8854c79d?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e269]: Group
+                - cell "bass guitar, original" [ref=e270]
+                - cell "—" [ref=e271]
+                - cell [ref=e272]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e273] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e274]':
+                  - generic [aria-hidden] [ref=e275]: ●●●●●
+              - row [ref=e277]:
+                - cell "The Elves Group" [ref=e278]:
+                  - generic [ref=e279]:
+                    - link "The Elves" [ref=e281] [cursor=pointer]:
+                      - /url: /en/artist/d9183aad-b36e-4554-892d-e26e8854c79d?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e282]: Group
+                - cell "lead vocals, original" [ref=e283]
+                - cell "—" [ref=e284]
+                - cell [ref=e285]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e286] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e287]':
+                  - generic [aria-hidden] [ref=e288]: ●●●●●
+            - rowgroup [ref=e290]:
+              - row [ref=e291]:
+                - columnheader "Collaborations · 1" [ref=e292]:
+                  - text: Collaborations
+                  - generic [ref=e293]: · 1
+              - row [ref=e294]:
+                - cell "Hear ’n Aid Group" [ref=e295]:
+                  - generic [ref=e296]:
+                    - link "Hear ’n Aid" [ref=e298] [cursor=pointer]:
+                      - /url: /en/artist/647001b4-9484-4a7a-a630-32e6ffaac53e?trail=fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2
+                    - generic [ref=e299]: Group
+                - cell "—" [ref=e300]
+                - cell "—" [ref=e301]
+                - cell [ref=e302]:
+                  - text: MusicBrainz ·
+                  - link "CC0" [ref=e303] [cursor=pointer]:
+                    - /url: https://creativecommons.org/publicdomain/zero/1.0/
+                - 'cell "Confidence: high" [ref=e304]':
+                  - generic [aria-hidden] [ref=e305]: ●●●●●
+  - generic [ref=e309]:
+    - generic [ref=e310]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - button "Open Next.js Dev Tools" [ref=e313]
