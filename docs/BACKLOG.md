@@ -80,6 +80,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | ListenBrainz similar artists → `similar_to` (Sound lens), once MetaBrainz publishes a dump or a stable API (D-26 allows the data) | Slice 2.8, D-31 | Only the labs endpoint exists today |
 | Discogs labels (label filter FR-021) from `discogs_*_labels.xml.gz` + release labels | Slice 2.8 | ADR 0017 known limitation |
 
-| Path cost model that ranks Discogs writer credits on covers below collaborations (or credits off by default for routes) | Slice 2.8 | Bo Diddley → QOTSA became 2 hops via a cover; decide at the Phase 2 gate |
+| e2e journeys in CI on the fixture (tagged subset, Compose stack in the job) | Phase 2 gate G2-3 | User chose local only (D-34); revisit when the UI gets contributors or hosting |
 | Translated labels for Discogs credit roles (`performer`, `writer`, `producer`, `engineer`) in the relations table | Slice 2.8 | Shown as the raw category today, like MusicBrainz roles |
 | MusicBrainz and Wikimedia pipelines drop their staging schema after finalise, as Discogs does (3.5 GB `ingest_stage` stays until the next run) | Slice 2.8 disk incident | Kept today for debugging the last run |

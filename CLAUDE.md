@@ -11,12 +11,12 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — planned (`docs/plans/phase-2.md`, D-25..D-28), slices 2.1 (paths), 2.2 (admin backend + web sign-in and admin screen) 2.3 (narration backend + panel, measured live), 2.4 (evals), 2.5 (time slider + line-up), 2.6 (lenses + filters), 2.7 (*Surprise me*), 2.8 (Discogs credits; ListenBrainz deferred, D-31) and 2.9 (verification) done;
-   ⛔ **Phase 2 gate** waiting for the user (`docs/reports/phase-2-gate.md`, G2-1..G2-4) on branch `phase-2`. Still open: OQ-14
-   SonarQube/Sigrid tokens. OQ-12 closed (D-26 revised: ListenBrainz allowed).
+1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`). Follow-up before Phase 3: **path-rule-v2** (D-33, writer
+   credits out of routes by default), then merge `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
-3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20).
+3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
+   tokens (OQ-14, D-35).
 
 ## Relation to the FabricSuite kit
 
@@ -66,6 +66,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
 | D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
 | D-31 | ListenBrainz in Phase 2 | **Not now** (user, 2026-12-05): no downloadable similar-artists dataset exists (only the labs endpoint, not declared ready for external use); Discogs goes ahead alone in slice 2.8 | BACKLOG until MetaBrainz publishes a dump or a stable API; the Sound lens stays at Wikidata influences |
+| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06: answered "Akkoord" on the gate questions) | `docs/reports/phase-2-gate.md` |
+| D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
+| D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
+| D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
 
 ## Requirements added after the brief
 

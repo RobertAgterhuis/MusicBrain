@@ -5,7 +5,8 @@ Data: full MusicBrainz dump of 2026-12-02, Wikimedia top-10 k snapshot and the D
 `dc-20261201-7e3325632e7b4ca0.cadee196+mb-5b87831217831ed6+wm-ca1233f43829d0d3.c8d94d1d`. The local database was rebuilt from these dumps on
 2026-12-06 after a Docker disk loss (CLAUDE.md note 27); the MusicBrainz data version is the same as before.
 
-⛔ **Waiting for the user's decision** (§6).
+✅ **Gate approved** by the user on 2026-12-06: G2-1 approve, G2-2 option (c) writer credits out of routes by default, G2-3 option (b)
+e2e stays local, G2-4 deferred to the hosting decision (CLAUDE.md D-32..D-35).
 
 ## 1. Requirements — what Phase 2 delivers
 
