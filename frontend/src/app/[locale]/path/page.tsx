@@ -18,7 +18,7 @@ import { confidenceDisplay, formatPeriodDetail, licence, sourceName } from "@/li
 import { PANEL_INSET_PX } from "@/lib/panel";
 import { knownType } from "@/lib/relations";
 import { toPathSkyGraph } from "@/sky/path-layout";
-import { artistHref, loadPathView, PATH_TYPES, pathHref, toggleVia, type PathViewState } from "@/state/url-state";
+import { artistHref, loadPathView, PATH_TYPES, pathHref, selectedRoute, toggleVia, type PathViewState } from "@/state/url-state";
 
 type Params = Promise<{ locale: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -77,7 +77,7 @@ export default async function PathPage({ params, searchParams }: { params: Param
         initialText={fromName ?? ""}
       />
       <Link
-        href={pathHref({ ...view, from: view.to, to: view.from })}
+        href={pathHref({ ...view, from: view.to, to: view.from, route: 1 })}
         className="rounded-pill glass px-3 py-1.5 text-text-secondary hover:text-text-primary"
         aria-label={t("swap")}
         title={t("swap")}
@@ -160,7 +160,7 @@ async function ViaChips({ view }: { view: PathViewState }) {
             return (
               <li key={type}>
                 <Link
-                  href={pathHref({ ...view, via: toggleVia(view.via, type) })}
+                  href={pathHref({ ...view, via: toggleVia(view.via, type), route: 1 })}
                   aria-current={on ? "true" : undefined}
                   className={chip(on)}
                   data-testid={`via-${type}`}
@@ -175,7 +175,7 @@ async function ViaChips({ view }: { view: PathViewState }) {
           {view.via.includes("credit") ? (
             <li>
               <Link
-                href={pathHref({ ...view, writers: !view.writers })}
+                href={pathHref({ ...view, writers: !view.writers, route: 1 })}
                 aria-current={view.writers ? "true" : undefined}
                 className={chip(view.writers)}
                 data-testid="via-writer-credits"
@@ -202,7 +202,8 @@ function narrationQueryOf(view: PathViewState): string {
 }
 
 // Design 04 (D-47): the route fills the screen as a golden band across the sky; the story and the sourced steps sit in a panel on the
-// right, the steps again as a strip along the bottom. Below `lg` everything stacks under the sky.
+// right, the steps again as a strip along the bottom, the other routes of equal length in a card bottom left. `?route=N` picks which
+// of the returned routes (path-alternatives-v1) is drawn and listed. Below `lg` everything stacks under the sky.
 async function Found({
   path,
   view,
@@ -220,7 +221,10 @@ async function Found({
   const tr = await getTranslations("relations");
   const tp = await getTranslations("period");
   const locale = await getLocale();
-  const graph = toPathSkyGraph(path);
+  const routes = [{ nodes: path.nodes, hops: path.hops }, ...path.alternatives];
+  const index = selectedRoute(view.route, routes.length);
+  const route = routes[index - 1]!;
+  const graph = toPathSkyGraph(route);
   const order = graph.nodes.map((n) => n.id);
   const words = { present: tp("present"), unknown: tp("unknown") };
   return (
@@ -250,6 +254,7 @@ async function Found({
           {Number(path.alternativeCount) >= 2147483647
             ? t("alternativesMany")
             : t("alternatives", { count: Number(path.alternativeCount) })}
+          {routes.length > 1 ? <span data-testid="route-of"> · {t("routeOf", { index, count: routes.length })}</span> : null}
         </p>
       </div>
 
@@ -258,18 +263,20 @@ async function Found({
         aria-label={t("stepsTitle")}
         data-testid="route-strip"
       >
-        {path.hops.map((hop, i) => (
+        {route.hops.map((hop, i) => (
           <li key={hop.relation.id} className="min-w-[150px] flex-1">
             <a href={`#step-${i + 1}`} className="block rounded-card px-3 py-2 hover:bg-glass-fill">
               <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent-starlight" />
                 {i + 1} · {tr(`type.${knownType(hop.relation.type)}`)}
               </span>
-              <span className="mt-0.5 block truncate text-small text-text-primary">{path.nodes[i + 1]!.name}</span>
+              <span className="mt-0.5 block truncate text-small text-text-primary">{route.nodes[i + 1]!.name}</span>
             </a>
           </li>
         ))}
       </ol>
+
+      {routes.length > 1 ? <OtherRoutes routes={routes} index={index} view={view} /> : null}
 
       <aside
         aria-label={t("panelLabel")}
@@ -277,21 +284,39 @@ async function Found({
         data-testid="route-panel"
       >
         <div className="panel-body flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
-          <NarrationPanel
-            key={query}
-            query={query}
-            locale={locale}
-            steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))}
-          />
+          {index === 1 ? (
+            <NarrationPanel
+              key={query}
+              query={query}
+              locale={locale}
+              steps={path.hops.map((h, step) => ({ relationId: h.relation.id, index: step }))}
+            />
+          ) : (
+            <section aria-labelledby="narration-title" className="rounded-panel glass p-5" data-testid="narration-other-route">
+              <h2 id="narration-title" className="eyebrow text-text-muted">
+                {t("narration.title")}
+              </h2>
+              <p className="mt-2 text-small text-text-secondary">
+                {t("narration.routeOneOnly")}{" "}
+                <Link
+                  href={pathHref({ ...view, route: 1 })}
+                  className="underline hover:text-text-primary"
+                  data-testid="narration-route-one"
+                >
+                  {t("narration.routeOneLink")}
+                </Link>
+              </p>
+            </section>
+          )}
           <section aria-labelledby="steps-title">
             <h2 id="steps-title" className="eyebrow text-text-muted">
               {t("stepsTitle")}
             </h2>
             <ol className="mt-3 flex flex-col gap-3" data-testid="route-steps">
-              {path.hops.map((hop, i) => {
+              {route.hops.map((hop, i) => {
                 const r = hop.relation;
-                const a = path.nodes[i]!;
-                const b = path.nodes[i + 1]!;
+                const a = route.nodes[i]!;
+                const b = route.nodes[i + 1]!;
                 const conf = confidenceDisplay(r.confidence);
                 const period = formatPeriodDetail(locale, r.period, words);
                 return (
@@ -327,5 +352,69 @@ async function Found({
         </div>
       </aside>
     </section>
+  );
+}
+
+type Route = { nodes: PathResponse["nodes"]; hops: PathResponse["hops"] };
+
+/**
+ * Design 04: every returned route of equal length (path-alternatives-v1), the one on screen marked, the others links to `?route=N`.
+ * A route is named by its first artist between the ends; the second line shows how it arrives at the destination.
+ */
+async function OtherRoutes({ routes, index, view }: { routes: readonly Route[]; index: number; view: PathViewState }) {
+  const t = await getTranslations("path");
+  const tr = await getTranslations("relations");
+  const hops = routes[0]!.hops.length;
+  return (
+    <nav
+      aria-labelledby="other-routes-title"
+      className="relative z-10 mx-4 mt-4 rounded-panel glass-strong px-4 py-3 md:mx-6 lg:absolute lg:bottom-[108px] lg:left-8 lg:mx-0 lg:mt-0 lg:w-[360px]"
+      data-testid="other-routes"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="other-routes-title" className="eyebrow text-text-muted">
+          {t("otherRoutes.title")}
+        </h2>
+        <span className="text-caption text-text-muted tabular">{t("otherRoutes.stepsEach", { hops })}</span>
+      </div>
+      <ol className="mt-2 flex flex-col gap-1">
+        {routes.map((route, i) => {
+          const n = i + 1;
+          const current = n === index;
+          const inner = route.nodes.slice(1, -1);
+          const destination = route.nodes[route.nodes.length - 1]!;
+          const title =
+            inner.length > 0
+              ? t("otherRoutes.via", { name: inner[0]!.name })
+              : t("otherRoutes.direct", { type: tr(`type.${knownType(route.hops[0]!.relation.type)}`) });
+          const tail = inner.length > 0 ? `… → ${inner[inner.length - 1]!.name} → ${destination.name}` : `… → ${destination.name}`;
+          const body = (
+            <>
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="truncate text-small font-medium text-text-primary">{title}</span>
+                <span className={`shrink-0 text-caption ${current ? "text-accent-starlight" : "text-text-muted"}`}>
+                  {current ? t("otherRoutes.showing") : t("otherRoutes.show")}
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-caption text-text-secondary">{tail}</span>
+            </>
+          );
+          const box = "block rounded-card border px-3 py-1.5";
+          return (
+            <li key={n} data-testid={`other-route-${n}`}>
+              {current ? (
+                <div aria-current="true" className={`${box} border-accent-starlight/60 bg-accent-starlight/10`}>
+                  {body}
+                </div>
+              ) : (
+                <Link href={pathHref({ ...view, route: n })} className={`${box} border-glass-border hover:bg-glass-fill`}>
+                  {body}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

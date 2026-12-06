@@ -288,9 +288,20 @@
         "path_not_found": "Er is geen route om te vertellen.",
         "network": "Het verhaal stopte voordat het af was."
       },
-      "personal": "Met je eigen notities — alleen voor jou bewaard"
+      "personal": "Met je eigen notities — alleen voor jou bewaard",
+      "routeOneOnly": "Het verhaal wordt verteld voor route 1, de gekozen route.",
+      "routeOneLink": "Toon route 1"
     },
-    "panelLabel": "Het verhaal van deze route en de stappen"
+    "panelLabel": "Het verhaal van deze route en de stappen",
+    "routeOf": "route {index} van {count}",
+    "otherRoutes": {
+      "title": "Andere routes van gelijke lengte",
+      "stepsEach": "{hops, plural, one {# stap} other {# stappen}} elk",
+      "via": "Via {name}",
+      "direct": "Direct · {type}",
+      "showing": "Getoond",
+      "show": "Toon"
+    }
   },
   "admin": {
     "metaTitle": "Instellingen — Sonstellation",

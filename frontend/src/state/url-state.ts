@@ -244,12 +244,27 @@ export const parseAsPathTypes = createParser<PathType[]>({
   eq: (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
 });
 
+/** The API returns the chosen route and at most three more of the same length (rule path-alternatives-v1). */
+export const MAX_PATH_ROUTES = 4;
+
+/** Which of the returned routes is shown, 1-based; anything but a plain 1 … MAX_PATH_ROUTES falls back to the default (route 1). */
+export const parseAsRoute = createParser<number>({
+  parse: (value) => {
+    if (!/^[1-9][0-9]?$/.test(value)) return null;
+    const n = Number(value);
+    return n <= MAX_PATH_ROUTES ? n : null;
+  },
+  serialize: (n) => String(n),
+});
+
 export const pathViewParsers = {
   from: parseAsMbid,
   to: parseAsMbid,
   via: parseAsPathTypes.withDefault([...PATH_TYPES]),
   /** D-33 (path-rule-v2): Discogs writer credits are left out of a route unless `writers=true`. */
   writers: parseAsBoolean.withDefault(false),
+  /** Design 04: which route of equal length is drawn and listed; 1 (the chosen route) is left out of the URL. */
+  route: parseAsRoute.withDefault(1),
 };
 
 export interface PathViewState {
@@ -257,17 +272,29 @@ export interface PathViewState {
   to: string | null;
   via: PathType[];
   writers: boolean;
+  route: number;
 }
 
 export const loadPathView = createLoader(pathViewParsers);
 
 const serializePath = createSerializer(pathViewParsers, { clearOnDefault: true });
 
-/** Locale-less href of the path page. All types = no `via` parameter. */
+/**
+ * Locale-less href of the path page. All types = no `via` parameter; route 1 = no `route` parameter. Parameters in a fixed order
+ * (from, to, via, writers, route), so one view has one URL. A different start, destination or selection is a different set of
+ * routes: callers pass `route: 1` (or leave it out) when they change any of those.
+ */
 export function pathHref(state: Partial<PathViewState>): string {
   const via =
     state.via && state.via.length > 0 && state.via.length < PATH_TYPES.length ? PATH_TYPES.filter((t) => state.via!.includes(t)) : null;
-  return serializePath("/path", { from: state.from ?? null, to: state.to ?? null, via, writers: state.writers ? true : null });
+  const route =
+    state.route !== undefined && Number.isInteger(state.route) && state.route > 1 && state.route <= MAX_PATH_ROUTES ? state.route : null;
+  return serializePath("/path", { from: state.from ?? null, to: state.to ?? null, via, writers: state.writers ? true : null, route });
+}
+
+/** The route to show: the one asked for when the API returned that many, else route 1. */
+export function selectedRoute(route: number, available: number): number {
+  return Number.isInteger(route) && route >= 1 && route <= available ? route : 1;
 }
 
 /** The selection with `type` switched on or off; the last type cannot be switched off (a path needs at least one). */
