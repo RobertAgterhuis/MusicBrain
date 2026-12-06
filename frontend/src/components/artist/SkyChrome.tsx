@@ -41,23 +41,30 @@ export async function LensSwitch({
   trail,
   at = null,
   filters = NO_FILTERS,
+  layout = "bar",
 }: {
   mbid: string;
   lens: Lens;
   trail: string[];
   at?: number | null;
   filters?: ArtistFilters;
+  /** `menu`: stacked, 44 px targets, for the phone header's lens popover (design 07). */
+  layout?: "bar" | "menu";
 }) {
   const t = await getTranslations("lens");
+  const menu = layout === "menu";
   return (
-    <nav aria-label={t("label")} className="flex shrink-0 items-center rounded-pill border border-glass-border p-1 text-small">
+    <nav
+      aria-label={t("label")}
+      className={menu ? "flex flex-col gap-1" : "flex shrink-0 items-center rounded-pill border border-glass-border p-1 text-small"}
+    >
       {LENSES.map((l) => (
         <Link
           key={l}
           // The year and the neighbour filters carry over; the relation types belong to a lens and are reset.
           href={artistHref(mbid, { lens: l, trail, at, ...filters, types: null })}
           aria-current={l === lens ? "page" : undefined}
-          className={`rounded-pill px-4 py-1.5 ${l === lens ? "bg-accent-starlight font-medium text-sky-950" : "text-text-secondary hover:text-text-primary"}`}
+          className={`${menu ? "flex min-h-11 items-center rounded-card px-3 text-body" : "rounded-pill px-4 py-1.5"} ${l === lens ? "bg-accent-starlight font-medium text-sky-950" : "text-text-secondary hover:text-text-primary"}`}
         >
           {t(l)}
         </Link>

@@ -12,7 +12,8 @@ import { Discography } from "@/components/artist/Discography";
 import { ListenPanel } from "@/components/artist/ListenPanel";
 import { FilterPanel } from "@/components/artist/FilterPanel";
 import { Lineup, LineupStrip } from "@/components/artist/Lineup";
-import { RelationsTable } from "@/components/artist/RelationsTable";
+import { ListView } from "@/components/artist/ListView";
+import { connectionsModel, RelationsTable } from "@/components/artist/RelationsTable";
 import { TimeSlider } from "@/components/artist/TimeSlider";
 import { TrailRecorder } from "@/components/artist/TrailRecorder";
 import { Breadcrumbs, EdgeLegend, LensSwitch } from "@/components/artist/SkyChrome";
@@ -100,7 +101,7 @@ async function crumbsFor(trail: string[], hood: Neighborhood, locale: string) {
 export default async function ArtistPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { locale, mbid } = await resolve(params);
   setRequestLocale(locale);
-  const { lens, trail: rawTrail, at, surprise, types, genre, country, era } = await loadArtistView(searchParams);
+  const { lens, trail: rawTrail, at, surprise, types, genre, country, era, view } = await loadArtistView(searchParams);
   const trail = rawTrail.filter((id) => id !== mbid);
   const filters = { types, genre, country, era };
   const [detail, hood] = await Promise.all([getArtist(mbid, locale), getNeighborhood(mbid, lens, at, filters)]);
@@ -128,6 +129,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
   const years = formatPeriodYears(a.lifeSpan, { present: tp("present"), unknown: tp("unknown") });
   const kind = tk.has(a.kind as "person") ? tk(a.kind as "person") : tk("other");
   const currentHref = artistHref(mbid, { lens, trail, at, surprise, ...filters });
+  const listViewHref = artistHref(mbid, { lens, trail, at, surprise, ...filters, view: "list" });
   const tsur = await getTranslations("surprise");
   // FR-060: the jump that led here started at the last trail entry; its seeded URL reproduces it.
   const surpriseFrom = surprise !== null && trail.length > 0 ? trail[trail.length - 1]! : null;
@@ -166,6 +168,9 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
     href: artistHref(row.other.mbid, { lens, trail: trailAfterTravel(trail, mbid, row.other.mbid) }),
   }));
 
+  const connections = await connectionsModel({ groups, hidden, centre: mbid, lens, trail, dateUnknown: hood.dateUnknownEdges });
+  const tl = await getTranslations("lens");
+
   const tabParam = parsePanelTab((await searchParams).tab);
   const hasLineup = lineup !== null && lineup.members.length > 0;
   const initialTab = tabParam ?? "about";
@@ -198,9 +203,20 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
 
   return (
     <div className="min-h-screen bg-sky-950">
-      <SiteHeader href={currentHref} locale={locale}>
+      <SiteHeader
+        href={currentHref}
+        locale={locale}
+        listViewHref={listViewHref}
+        lens={{
+          label: tl(lens),
+          current: lens,
+          menu: <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} layout="menu" />,
+        }}
+      >
         <SearchBox variant="bar" />
-        <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} />
+        <div className="shrink-0 max-md:hidden">
+          <LensSwitch mbid={mbid} lens={lens} trail={trail} at={at} filters={filters} />
+        </div>
         <Link
           href={surpriseHref({ from: mbid, lens })}
           prefetch={false}
@@ -344,16 +360,23 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
         </section>
 
         <div className="mx-auto max-w-[1400px] px-4 py-10 md:px-6 lg:px-8">
-          <RelationsTable
-            groups={groups}
-            hidden={hidden}
-            centre={mbid}
-            lens={lens}
-            trail={trail}
-            dateUnknown={hood.dateUnknownEdges}
-            filtered={activeFilterCount(filters) > 0}
-          />
+          <RelationsTable model={connections} filtered={activeFilterCount(filters) > 0} />
         </div>
+        {/* Keyed by the centre: travelling from the list lands in the sky of the next artist (the URL drops `view`). */}
+        <ListView
+          key={mbid}
+          mbid={mbid}
+          name={a.name}
+          kindLine={[kind, detail.origin].filter(Boolean).join(" · ")}
+          genre={{ label: tg(family), colour }}
+          lens={lens}
+          lensLabel={tl(lens)}
+          trail={trail}
+          year={at}
+          model={connections}
+          initialOpen={view === "list"}
+          closeHref={currentHref}
+        />
       </main>
     </div>
   );
