@@ -1,0 +1,51 @@
+# Sonstellation — releasenotes
+
+Elke release van Sonstellation, nieuwste eerst: wat nieuw is, wat beter werd en wat is opgelost, in de woorden die je op het scherm ziet.
+De eerste genummerde versie komt als het project daar klaar voor is; tot dan staat alles onder *Nog niet uitgebracht*.
+
+| Versie | Datum | Hoogtepunten |
+|---|---|---|
+| Nog niet uitgebracht | Nog niet uitgebracht | De muziekhemel, routes met verhalen, reizen door de tijd, kaarten en notities die naar Obsidian gaan, en deze help |
+
+## Nog niet uitgebracht
+*Nog niet uitgebracht*
+
+Alles wat tot nu toe gebouwd is: verken de muziekwereld als een nachtelijke hemel, vind de route tussen twee artiesten en hoor het verhaal
+erachter, reis door de tijd en bewaar je ontdekkingstochten als kaarten met je eigen notities en verbindingen — elk feit met een bron,
+en de AI legt alleen uit, verzint nooit iets.
+
+### Nieuw
+- **De hemel**: typ een artiest en de leden, zijprojecten, samenwerkingen, credits en verwante klanken lichten eromheen op als sterren;
+  klik op een ster om verder te reizen.
+- **Artiestenpaneel**: de tabs **Luisteren**, **Over**, **Feiten**, **Bezetting**, **Discografie** en **Links**, met bron en licentie
+  bij elk feit.
+- **Lenzen en filters**: kijk door **Mensen**, **Klank** of **Credits** en beperk de buren op genre, land en tijdperk.
+- **Tijdpaneel**: schuif door de jaren of kies **Speel door de tijd** en zie leden komen en gaan; de **Bezetting** toont een groep door
+  de jaren heen.
+- **Lijstweergave**: dezelfde verbindingen als lijst die goed met het toetsenbord werkt (druk op **L**).
+- **Routes**: de kortste route tussen twee artiesten, met de chips **Reizen via**, andere routes van dezelfde lengte en een bron bij elke
+  stap.
+- **Het verhaal van deze route**: een door AI verteld verhaal waarin elk deel de stappen noemt waarop het rust.
+- **Verras me**: een sprong naar een minder bekende artiest twee tot vier stappen verderop, met een link die je kunt delen.
+- **Stel een vraag**: vraag het in gewone taal; je ziet de zoekopdracht en kunt die aanpassen, en het antwoord komt uit de catalogus.
+- **Credits uit Discogs**: producers, technici, muzikanten en schrijvers op releases verbinden ook artiesten.
+- **Aanmelden, kaarten en sporen**: elke artiest die je opent wordt een stap van een spoor; bewaar een spoor als **kaart**, voeg
+  artiesten toe en deel de kaart met een **alleen-lezen link**.
+- **Notities, verbindingen, tags en favorieten**: je eigen Markdown-notities, je eigen verbindingen gestippeld in roze, tags en favorieten.
+- **Obsidian**: **Exporteer naar Obsidian** als vault, en **Notities terughalen uit Obsidian**.
+- **Meeluisteren**: een kaart als luisterlijst per streamingdienst.
+- **Je gegevens**: download alles wat voor je bewaard wordt, of verwijder je account.
+- **AI en je notities**: kies of verhalen over routes je eigen notities en verbindingen mogen gebruiken.
+- **Instellingen voor beheerders**: AI-aanbieder en modellen, budget en daglimieten, prijzen, sleutels die je alleen kunt schrijven, een
+  wijzigingslog en de lijst met verwijderde accounts die nog uit de aanmeldservice moeten.
+- **Help**: deze handleidingen, stap-voor-stapinstructies met schermafbeeldingen, een woordenlijst, zoeken en afdrukken, in het Engels
+  en het Nederlands.
+
+### Verbeterd
+- **Het uiterlijk van elk scherm** past nu bij de ontwerpen: het zijpaneel over een volledige hemel, de levende hemel op de startpagina,
+  de route over het scherm, het tijdpaneel, de telefoonweergave met een uitschuifpaneel en de kaartpagina tussen twee panelen.
+- **Snelheid**: artiestpagina's, omgevingen en herhaalde routes antwoorden sneller.
+- **Links naar andere websites** openen in een eigen tabblad en zeggen dat ook.
+
+### Opgelost
+- **Pagina's die op telefoons zijwaarts scrolden** — ze passen nu op het scherm.
