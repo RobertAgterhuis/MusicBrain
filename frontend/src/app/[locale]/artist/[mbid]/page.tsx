@@ -225,7 +225,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
               <EdgeLegend />
             </div>
           </div>
-          <div className="pointer-events-none absolute left-6 top-6 max-w-[520px] lg:left-8">
+          <div className="pointer-events-none absolute left-6 top-6 max-w-[580px] lg:left-8">
             <p className="eyebrow text-text-secondary tabular">
               {kind}
               {years ? ` · ${years}` : ""}
@@ -263,7 +263,7 @@ export default async function ArtistPage({ params, searchParams }: { params: Par
                 </Link>
               </p>
             ) : null}
-            <div className="pointer-events-auto mt-4 max-w-[420px]">
+            <div className="pointer-events-auto mt-4 w-[min(560px,calc(100vw-3rem))] max-w-[560px]">
               <FilterPanel
                 mbid={mbid}
                 lens={lens}

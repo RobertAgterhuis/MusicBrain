@@ -14,7 +14,35 @@
     "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
     "factsFrom": "Feiten van",
     "aiNote": "AI legt uit, verzint nooit.",
-    "askLink": "Of stel een vraag in gewone taal"
+    "askLink": "Of stel een vraag in gewone taal",
+    "pageNav": "Op deze pagina",
+    "howLink": "Hoe het werkt",
+    "sourcesLink": "Bronnen",
+    "try": "Probeer",
+    "to": "naar",
+    "howTitle": "Hoe het werkt",
+    "how": {
+      "search": {
+        "title": "Typ een artiest",
+        "body": "Zoek in de volledige MusicBrainz-catalogus. De artiest wordt de heldere ster in het midden van een eigen hemel."
+      },
+      "travel": {
+        "title": "Reis langs de lijnen",
+        "body": "Leden, zijprojecten, credits en invloeden lichten eromheen op. Klik op een ster om te reizen, schuif door de jaren of vraag de route tussen twee artiesten."
+      },
+      "keep": {
+        "title": "Bewaar je reizen",
+        "body": "Log in om een spoor als kaart te bewaren, notities en eigen links te schrijven, en alles mee te nemen naar Obsidian."
+      }
+    },
+    "sourcesTitle": "Bronnen",
+    "sourcesBody": "Elk feit heeft een bron en een licentie. AI legt alleen uit wat deze bronnen zeggen en voegt nooit eigen feiten toe.",
+    "source": {
+      "musicbrainz": "artiesten, groepen, lidmaatschappen en uitgaven",
+      "wikidata": "invloeden en links",
+      "wikipedia": "korte introducties",
+      "discogs": "credits op uitgaven"
+    }
   },
   "search": {
     "label": "Zoek een artiest of band",

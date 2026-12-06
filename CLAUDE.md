@@ -560,3 +560,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - e2e: `openPanelTab` fixture; discography, listen, line-up and personal-link journeys open their tab. **`.env` sets
       `SONSTELLATION_API_URL=` empty, which beats the Playwright default** — export `SONSTELLATION_API_URL=http://127.0.0.1:8080` before e2e.
     - Verified: Vitest 274; Playwright + axe 75 passed, 8 skipped (opt-in); screenshot next to design 02/03 (`artifacts/design-gap/`).
+45. 2026-12-06 — **Slice 4.0b landing (D-47, design 01).** `LandingSky`: a 2D canvas (not WebGL, started when idle so the title stays the
+    LCP) with seeded twinkling dust, faint constellation lines and twelve named stars of well-known artists (`lib/landing-stars.ts`, real
+    MBIDs; names are links out of the tab order), pointer parallax, one still frame under reduced motion. *Surprise me* inside the hero
+    search (`SearchBox.trailing`; random named start chosen at the click), "Try" chips (King's X, Bo Diddley → QOTSA, Björk), header links
+    How it works / Sources (`SiteHeader.links`) to two new sections, Discogs in the footer; en/nl. Not done: the artist/connection counts in
+    the footer (need a new API read) — question for 4.0g. Filter panel on the artist page widened to 560 px.
+    - e2e `landing.spec.ts`; URL and vault-import checks get 15 s under the full suite, and the vault upload waits for hydration.
+    - Verified: Vitest 274; Playwright + axe 77 passed, 8 skipped, twice in a row; screenshot next to design 01.

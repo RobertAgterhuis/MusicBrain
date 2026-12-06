@@ -110,10 +110,13 @@ test("an edited vault brings notes back: vault-only edits saved, conflicts chose
   }
   edited.set("attachments/cover.txt", "not a note");
 
+  // The import button only works once the page has hydrated (the account menu leaves "loading" then).
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
   const importer = page.getByTestId("vault-import");
   await importer.locator('input[type="file"]').setInputFiles({ name: "vault.zip", mimeType: "application/zip", buffer: zip(edited) });
   await importer.getByRole("button", { name: "Import notes" }).click();
-  await expect(importer.getByTestId("vault-import-status")).toHaveAttribute("data-state", "done");
+  // Upload and three-way decisions; under the full parallel suite this can pass 5 s (4.0b).
+  await expect(importer.getByTestId("vault-import-status")).toHaveAttribute("data-state", "done", { timeout: 15_000 });
   await expect(importer.getByTestId("vault-import-summary")).toContainText("1 note updated · 1 conflict");
   await expect(importer.getByTestId("vault-import-applied")).toContainText("ozzy-osbourne");
   expect(await note(page, OZZY)).toEqual(["Blizzard of Ozz.", 1]);

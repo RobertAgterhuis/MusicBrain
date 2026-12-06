@@ -3,7 +3,18 @@ import { Link } from "@/i18n/navigation";
 import { AccountMenu } from "@/components/AccountMenu";
 
 /** Top bar: logo, an optional centre slot (search, lens), the account menu (FR-090) and the language switch, which keeps the current page (`href`). */
-export async function SiteHeader({ href, locale, children }: { href: string; locale: string; children?: React.ReactNode }) {
+export async function SiteHeader({
+  href,
+  locale,
+  children,
+  links,
+}: {
+  href: string;
+  locale: string;
+  children?: React.ReactNode;
+  /** Page links on the right, before the account menu (design 01: How it works, Sources). */
+  links?: React.ReactNode;
+}) {
   const t = await getTranslations("nav");
   return (
     <header className="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 md:h-16 md:flex-nowrap md:px-6 md:py-0 lg:px-8">
@@ -18,6 +29,7 @@ export async function SiteHeader({ href, locale, children }: { href: string; loc
         {children}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-3">
+        {links}
         <AccountMenu />
         <nav aria-label={t("language")} className="flex shrink-0 items-center rounded-pill border border-glass-border px-1 py-1 text-small">
           {(["en", "nl"] as const).map((l) => (

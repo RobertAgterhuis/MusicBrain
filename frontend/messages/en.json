@@ -14,7 +14,35 @@
     "lead": "Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.",
     "factsFrom": "Facts from",
     "aiNote": "AI explains, never invents.",
-    "askLink": "Or ask a question in plain language"
+    "askLink": "Or ask a question in plain language",
+    "pageNav": "On this page",
+    "howLink": "How it works",
+    "sourcesLink": "Sources",
+    "try": "Try",
+    "to": "to",
+    "howTitle": "How it works",
+    "how": {
+      "search": {
+        "title": "Type an artist",
+        "body": "Search the full MusicBrainz catalogue. The artist becomes the bright star in the middle of its own sky."
+      },
+      "travel": {
+        "title": "Travel along the lines",
+        "body": "Members, side projects, credits and influences glow around it. Click a star to travel; scrub through the years; ask for the route between any two artists."
+      },
+      "keep": {
+        "title": "Keep your journeys",
+        "body": "Sign in to keep a trail as a map, write notes and your own links, and take it all to Obsidian."
+      }
+    },
+    "sourcesTitle": "Sources",
+    "sourcesBody": "Every fact carries its source and licence. AI only explains what these sources say, and never adds facts of its own.",
+    "source": {
+      "musicbrainz": "artists, groups, memberships and releases",
+      "wikidata": "influences and links",
+      "wikipedia": "short introductions",
+      "discogs": "credits on releases"
+    }
   },
   "search": {
     "label": "Search an artist or band",

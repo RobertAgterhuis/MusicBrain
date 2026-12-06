@@ -12,7 +12,7 @@ Branch `phase-4` (draft PR from the first commit, D-46). Decisions: D-45 (scope:
 | # | Slice | Done when |
 |---|---|---|
 | 4.0a | **Artist page: side panel + sky** — done 2026-12-06 — right-hand panel with tabs Listen · About · Facts · Line-up · Discography · Links (`?tab=`, WAI-ARIA tabs), personal content and add-to-map in the panel, larger centre star and radial layout per relation group, time strip at the bottom of the sky, Surprise me in the header | screenshot next to 02/03 at 1440×900; e2e + axe green; list view still server-rendered below |
-| 4.0b | **Landing** — ambient sky of well-known artists, Surprise me in the search bar, "Try" chips, How it works / Sources, counts in the footer | screenshot next to 01; LCP not worse than now |
+| 4.0b | **Landing** — done 2026-12-06 except the footer counts (they need a new API read; open for 4.0g) — ambient sky of well-known artists, Surprise me in the search bar, "Try" chips, How it works / Sources, counts in the footer | screenshot next to 01; LCP not worse than now |
 | 4.0c | **Path** — golden route with numbered stops, narration panel on the right, step strip, pickers in the header | screenshot next to 04 |
 | 4.0d | **Time** — time panel with play, event dots and swimlane; joins/leaves rings in the sky | screenshot next to 05 |
 | 4.0e | **Mobile** — sky on top, bottom sheet with the same tabs | screenshot next to 07 at 390×844 |
