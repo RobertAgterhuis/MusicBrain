@@ -613,4 +613,23 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     snapshots, console logs, screenshots of the local app, never signed in; checked: no personal data, gitleaks clean) and Prettier failed on
     its YAML. Untracked and git-ignored; history left as is (nothing sensitive, public repo). Lesson: after each push check `gh pr checks`,
     not only local tests; `npm run format:check` from the repo root is what CI runs.
-
+51. 2026-12-06 — **Slices 4.0h–4.0k in three parallel lanes (D-48; user: "met multiple agents").** Worktrees `MusicBrain-wt/lane-a|b|c`,
+    merged `--no-ff` into `phase-4` (B, C, A); then an independent + security review of the merged diff.
+    - 4.0h list view (06): modal `<dialog>` over the sky at `?view=list` (header icon or `L`), mini map, "Show" chips, key legend, gold focus
+      ring; the table stays at `#connections` without JavaScript. 4.0i: one-row phone header with lens and menu popovers (`<details>`).
+    - 4.0j: `GET /api/v1/catalog/stats` (every `catalog.relation` row = 13,507,047 connections, 3,058,617 artists on the full dump; counted
+      once per data version, ~2.2 s cold, then ms) and the landing footer counts en/nl. No Privacy link (no page yet).
+    - 4.0k: `alternatives` on `GET /paths` (`path-alternatives-v1`, Domain `PathAlternatives`, Critical tier + Stryker), `?route=N`, the
+      "other routes" card, narration on route 1 only; **`path-layout-v3`** (zigzag 0.18, baseline −0.02) keeps the start clear of the card.
+      k6-style 50 pairs: p95 first call 215 ms, warm 117 ms (unchanged main routes, path ids and counts).
+    - Integration (Claude): `route-label-v1` names a route by the artist that sets it apart, plus the relation where routes over the same
+      artists differ (Discogs producer/performer twins); `?route=N` beyond the answer redirects to the canonical URL.
+    - Review fixes: the stats count is shared and no longer runs on the request's token (aborted requests restarted the full scan); ETags
+      include the API build's module version id (a deploy that changes a response shape never revalidates an old body); `L` ignores held
+      keys and ARIA text fields and closes open header popovers; the dialog's native `close` keeps state, URL and focus in step.
+      `PathFinder` 500 when an import swaps data mid-request and the doubled connections payload on the artist page → BACKLOG.
+    - e2e under the heavier suite: signed-in waits get 15 s; the vault import reloads the map page after the export download (the page
+      sometimes never hydrated after the form-post download under load).
+    - The running API locks `bin/Release`: stop it before `dotnet build`, restart after.
+    - User request (2026-12-06): adopt FabricSuite SQL patterns for speed. Research found GeoFabric's version-keyed cache with single-flight,
+      a dedicated size-limited cache and one-round-trip reads; slice **4.0l** runs in lane `lane-perf` (see the plan).

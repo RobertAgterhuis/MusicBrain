@@ -89,11 +89,15 @@ export function ListView(props: ListViewProps) {
   useEffect(() => {
     const onOpen = (e: Event) => show((e as CustomEvent<ListViewOpenDetail>).detail?.returnFocus ?? null);
     const onKey = (e: KeyboardEvent) => {
-      const { key, ctrlKey, metaKey, altKey } = e;
-      if (e.defaultPrevented || !togglesListView({ key, ctrlKey, metaKey, altKey, target: e.target as HTMLElement | null })) return;
+      const { key, ctrlKey, metaKey, altKey, repeat } = e;
+      if (e.defaultPrevented || !togglesListView({ key, ctrlKey, metaKey, altKey, repeat, target: e.target as HTMLElement | null })) return;
       e.preventDefault();
       if (dialog.current?.open) hide();
-      else show(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      else {
+        // An open header popover (<details>) would stay open behind the modal.
+        document.querySelectorAll("details[open]").forEach((d) => d.removeAttribute("open"));
+        show(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      }
     };
     window.addEventListener(LIST_VIEW_OPEN, onOpen);
     window.addEventListener("keydown", onKey);
@@ -112,6 +116,11 @@ export function ListView(props: ListViewProps) {
       onCancel={(e) => {
         e.preventDefault();
         hide();
+      }}
+      // The browser may close a modal without a cancelable cancel event (close watchers); keep state, URL and focus in step.
+      // Ignored while the dialog is open again: the hydration effect closes and re-opens it modally, and that close event arrives later.
+      onClose={() => {
+        if (open && !dialog.current?.open) hide();
       }}
       className="list-view fixed inset-0 z-50 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto border-0 bg-sky-950/70 p-0 text-text-primary backdrop-blur-[3px]"
       data-testid="list-view"

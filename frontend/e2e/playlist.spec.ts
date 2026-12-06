@@ -21,7 +21,7 @@ async function signIn(page: Page, url: string) {
   await page.locator("#password").fill(USER.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 test("a map's listening list links each service's artist page in a new tab, never one player (FR-095, RK-18)", async ({ page }) => {

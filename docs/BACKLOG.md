@@ -118,3 +118,7 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Numbered stop badges on the route in the sky (design 04) | Slice 4.0c | The step strip and the panel carry the numbers; badges need projected positions from the renderer port |
 | Replay trail on the map page (design 08): animate the kept trail's steps in the sky | Slice 4.0f | The strip lists the steps; replay needs a timed focus walk through the renderer port |
 | Public hosting (former Phase 4.1–4.7 of D-45): hosting target and region, least-privilege DB login, SonarQube/Sigrid tokens, backups, legal | D-49 | The user chose the self-hosted Docker variant first (2026-12-06) |
+| Paths and surprise: read a BFS level's batches in parallel on separate connections, merged in batch order (deterministic) | Slice 4.0l research | Paths p95 210 ms against a 1.5 s SLO; budget accounting must stay per level |
+| In-memory index of the notable search terms (kit rule 19 D) with a parity test against search-ranking-v2 | Slice 4.0l research | Search p95 80 ms against 150 ms; only worth it if search becomes the bottleneck |
+| `PathFinder`: an import that swaps the data between the search and the fetch can answer 500 (dictionary lookup); re-check the data version or answer `budget_exceeded` | Review of 4.0k | Pre-existing; more ids are fetched since alternatives |
+| Artist page: the connections model is in the HTML twice (server table + list-view props) | Review of 4.0h | Page weight only, bounded by the neighbourhood cap |

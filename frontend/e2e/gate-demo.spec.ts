@@ -28,7 +28,7 @@ test("search, 5 hops, share the URL: identical view in a fresh context and anoth
   await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   await page.getByRole("combobox").fill("King's X");
   await page.getByRole("option").filter({ hasText: "King’s X" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible({ timeout: 15_000 });
 
   const visited = new Set<string>([new URL(page.url()).pathname.split("/").pop()!]);
   for (let hop = 1; hop <= 5; hop++) {

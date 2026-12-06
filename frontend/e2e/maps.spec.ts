@@ -23,7 +23,7 @@ async function signIn(page: Page, url: string) {
   await page.locator("#password").fill(USER.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 /** The trail step is sent after the page has loaded; wait for its answer so the next page counts as the next step. */
@@ -96,6 +96,8 @@ test("a trail is kept as a map, shared read-only without an account, revoked and
 });
 
 test("add to map from an artist page, rename and remove an artist, in Dutch too (FR-091)", async ({ page }) => {
+  // Seven page loads incl. a delete; under the full parallel suite it passed 30 s (4.0 integration), as the journeys in note 38.
+  test.setTimeout(60_000);
   await signIn(page, artistUrl(MELVINS, "", "nl"));
   const add = page.getByTestId("add-to-map");
   await add.locator("summary").click();

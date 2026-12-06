@@ -21,17 +21,22 @@ export interface ShortcutEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   altKey: boolean;
-  target: { tagName?: string; isContentEditable?: boolean } | null;
+  /** A held key repeats; only the first press toggles (review of 4.0h: holding L made the dialog flicker). */
+  repeat?: boolean;
+  target: { tagName?: string; isContentEditable?: boolean; getAttribute?: (name: string) => string | null } | null;
 }
 
 const TYPING = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+/** Custom text fields (ARIA) count as typing too. */
+const TYPING_ROLES = new Set(["textbox", "combobox", "searchbox", "spinbutton"]);
 
 /** The `L` shortcut opens and closes the list view — never while typing in a field and never with a modifier (browser shortcuts). */
 export function togglesListView(e: ShortcutEvent): boolean {
   if (e.key !== "l" && e.key !== "L") return false;
-  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
   const t = e.target;
   if (t && (TYPING.has((t.tagName ?? "").toUpperCase()) || t.isContentEditable)) return false;
+  if (t && TYPING_ROLES.has(t.getAttribute?.("role") ?? "")) return false;
   return true;
 }
 

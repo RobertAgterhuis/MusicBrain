@@ -42,6 +42,14 @@ describe("the L shortcut", () => {
     expect(togglesListView(key("l", undefined, { altKey: true }))).toBe(false);
     expect(togglesListView(key("k"))).toBe(false);
   });
+
+  it("ignores a held key and custom text fields (review of 4.0h)", () => {
+    expect(togglesListView(key("l", undefined, { repeat: true }))).toBe(false);
+    const role = (r: string) => ({ tagName: "DIV", isContentEditable: false, getAttribute: (n: string) => (n === "role" ? r : null) });
+    expect(togglesListView({ ...key("l"), target: role("combobox") })).toBe(false);
+    expect(togglesListView({ ...key("l"), target: role("textbox") })).toBe(false);
+    expect(togglesListView({ ...key("l"), target: role("button") })).toBe(true);
+  });
 });
 
 describe("SHOW chips", () => {

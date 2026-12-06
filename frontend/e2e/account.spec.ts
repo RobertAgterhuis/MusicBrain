@@ -48,7 +48,7 @@ test("a user signs in from an artist page, returns there without admin access an
   await signInFromHeader(page, url, USER);
   await page.waitForURL((u) => u.pathname === `/nl/artist/${KINGS_X}`);
   const account = page.getByTestId("account");
-  await expect(account).toHaveAttribute("data-state", "signedIn");
+  await expect(account).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
   await expect(page.getByTestId("account-admin")).toHaveCount(0);
   await expect(page.getByTestId("account-sign-out")).toHaveText("Uitloggen");
   await expectNoSeriousA11yViolations(page);

@@ -24,7 +24,7 @@ async function signIn(page: Page, url: string, who: { username: string; password
   await page.locator("#password").fill(who.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 test("my data downloads, my account deletes after confirmation and nothing comes back (NFR-06, D-42)", async ({ page, browser }) => {

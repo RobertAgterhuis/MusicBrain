@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Dots } from "@/components/Dots";
 import { PathSky } from "@/components/path/PathSky";
 import { NarrationPanel } from "@/components/path/NarrationPanel";
@@ -17,6 +17,7 @@ import { getArtist, getPath, type PathResponse } from "@/lib/api-server";
 import { confidenceDisplay, formatPeriodDetail, licence, sourceName } from "@/lib/format";
 import { PANEL_INSET_PX } from "@/lib/panel";
 import { knownType } from "@/lib/relations";
+import { routeLabelIndexes, routeRelationHops } from "@/lib/route-labels";
 import { toPathSkyGraph } from "@/sky/path-layout";
 import { artistHref, loadPathView, PATH_TYPES, pathHref, selectedRoute, toggleVia, type PathViewState } from "@/state/url-state";
 
@@ -223,6 +224,8 @@ async function Found({
   const locale = await getLocale();
   const routes = [{ nodes: path.nodes, hops: path.hops }, ...path.alternatives];
   const index = selectedRoute(view.route, routes.length);
+  // One view, one URL (FR-070): a route number this answer does not have (data changed, or typed by hand) goes to the canonical URL.
+  if (index !== view.route) redirect(`/${locale}${pathHref({ ...view, route: index })}`);
   const route = routes[index - 1]!;
   const graph = toPathSkyGraph(route);
   const order = graph.nodes.map((n) => n.id);
@@ -359,12 +362,14 @@ type Route = { nodes: PathResponse["nodes"]; hops: PathResponse["hops"] };
 
 /**
  * Design 04: every returned route of equal length (path-alternatives-v1), the one on screen marked, the others links to `?route=N`.
- * A route is named by its first artist between the ends; the second line shows how it arrives at the destination.
+ * A route is named by the artist that sets it apart (`route-label-v1`); the second line shows how it arrives at the destination.
  */
 async function OtherRoutes({ routes, index, view }: { routes: readonly Route[]; index: number; view: PathViewState }) {
   const t = await getTranslations("path");
   const tr = await getTranslations("relations");
   const hops = routes[0]!.hops.length;
+  const labels = routeLabelIndexes(routes);
+  const relationHops = routeRelationHops(routes);
   return (
     <nav
       aria-labelledby="other-routes-title"
@@ -383,10 +388,14 @@ async function OtherRoutes({ routes, index, view }: { routes: readonly Route[]; 
           const current = n === index;
           const inner = route.nodes.slice(1, -1);
           const destination = route.nodes[route.nodes.length - 1]!;
-          const title =
-            inner.length > 0
-              ? t("otherRoutes.via", { name: inner[0]!.name })
+          const label = labels[i];
+          const base =
+            label != null
+              ? t("otherRoutes.via", { name: route.nodes[label]!.name })
               : t("otherRoutes.direct", { type: tr(`type.${knownType(route.hops[0]!.relation.type)}`) });
+          const differing = relationHops[i];
+          const relation = differing != null ? route.hops[differing]!.relation : null;
+          const title = relation ? `${base} · ${relation.role ?? tr(`type.${knownType(relation.type)}`)}` : base;
           const tail = inner.length > 0 ? `… → ${inner[inner.length - 1]!.name} → ${destination.name}` : `… → ${destination.name}`;
           const body = (
             <>

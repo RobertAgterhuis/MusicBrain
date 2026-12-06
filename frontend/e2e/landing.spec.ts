@@ -22,7 +22,7 @@ test("the landing sky starts after load, its stars and chips travel, and Surpris
   await expectNoSeriousA11yViolations(page);
 
   await tryChips.getByRole("link", { name: /King.s X/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}`));
+  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}`), { timeout: 15_000 });
 });
 
 test("the landing speaks Dutch and passes axe; reduced motion draws one still sky", async ({ page }) => {

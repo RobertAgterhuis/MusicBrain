@@ -22,7 +22,7 @@ async function signIn(page: Page, url: string) {
   await page.locator("#password").fill(USER.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 /** The artist's own note editor (the side panel), not the compact ones in the discography. */

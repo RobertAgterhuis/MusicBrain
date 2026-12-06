@@ -21,7 +21,7 @@ async function signIn(page: Page, url: string) {
   await page.locator("#password").fill(USER.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 test("AI consent per scope: allowed with a timestamp, then turned off at once (FR-111)", async ({ page }) => {

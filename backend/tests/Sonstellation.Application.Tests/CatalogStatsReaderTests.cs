@@ -13,7 +13,7 @@ public sealed class CatalogStatsReaderTests
     public async Task The_counts_are_counted_once_per_data_version()
     {
         var catalog = new Catalog { Version = "mb-1", Artists = 10, Connections = 30 };
-        using var reader = new CatalogStatsReader(catalog, catalog);
+        var reader = new CatalogStatsReader(catalog, catalog);
 
         var first = await reader.GetAsync(CancellationToken.None);
         var second = await reader.GetAsync(CancellationToken.None);
@@ -27,7 +27,7 @@ public sealed class CatalogStatsReaderTests
     public async Task A_new_data_version_is_counted_again()
     {
         var catalog = new Catalog { Version = "mb-1", Artists = 10, Connections = 30 };
-        using var reader = new CatalogStatsReader(catalog, catalog);
+        var reader = new CatalogStatsReader(catalog, catalog);
         await reader.GetAsync(CancellationToken.None);
 
         catalog.Version = "mb-2";
@@ -44,7 +44,7 @@ public sealed class CatalogStatsReaderTests
     {
         var release = new TaskCompletionSource();
         var catalog = new Catalog { Version = "mb-1", Artists = 1, Connections = 2, Gate = release.Task };
-        using var reader = new CatalogStatsReader(catalog, catalog);
+        var reader = new CatalogStatsReader(catalog, catalog);
 
         var requests = Enumerable.Range(0, 8).Select(_ => Task.Run(() => reader.GetAsync(CancellationToken.None))).ToArray();
         await Task.Delay(50);
@@ -59,7 +59,7 @@ public sealed class CatalogStatsReaderTests
     public async Task A_cancelled_count_is_not_cached()
     {
         var catalog = new Catalog { Version = "mb-1", Artists = 1, Connections = 2 };
-        using var reader = new CatalogStatsReader(catalog, catalog);
+        var reader = new CatalogStatsReader(catalog, catalog);
         catalog.Fail = true;
         await Assert.ThrowsAsync<OperationCanceledException>(() => reader.GetAsync(CancellationToken.None));
 
@@ -68,6 +68,29 @@ public sealed class CatalogStatsReaderTests
 
         Assert.Equal(1, counts.Artists);
         Assert.Equal(2, catalog.Counts);
+    }
+
+    [Fact]
+    public async Task A_request_that_gives_up_does_not_cancel_the_shared_count()
+    {
+        // Review of 4.0j: aborted anonymous requests must not restart the full scan again and again.
+        var release = new TaskCompletionSource();
+        var catalog = new Catalog { Version = "mb-1", Artists = 5, Connections = 6, Gate = release.Task };
+        var reader = new CatalogStatsReader(catalog, catalog);
+
+        using (var aborted = new CancellationTokenSource())
+        {
+            var first = reader.GetAsync(aborted.Token);
+            await aborted.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        }
+
+        var second = reader.GetAsync(CancellationToken.None);
+        release.SetResult();
+        var counts = await second;
+
+        Assert.Equal(5, counts.Artists);
+        Assert.Equal(1, catalog.Counts);
     }
 
     private sealed class Catalog : IGraphReadModel, ICatalogStatistics

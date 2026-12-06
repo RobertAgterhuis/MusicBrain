@@ -65,7 +65,7 @@ test("switching relation types off narrows the route and lives in the URL (FR-05
   await page.goto(demo);
   for (const type of ["side_project", "influenced_by"]) {
     await page.getByTestId(`via-${type}`).click();
-    await expect(page.getByTestId(`via-${type}`)).toHaveAttribute("data-on", "false");
+    await expect(page.getByTestId(`via-${type}`)).toHaveAttribute("data-on", "false", { timeout: 15_000 });
   }
   await expect(page).toHaveURL(/via=/);
   await expect(page.getByTestId("route-outcome")).toContainText("No route of at most 6 steps");

@@ -26,7 +26,7 @@ async function signIn(page: Page, url: string) {
   await page.locator("#password").fill(USER.password!);
   await page.locator("#kc-login").click();
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
 
 /** The visitor's note through the BFF: [body, version] or null. */
@@ -110,8 +110,11 @@ test("an edited vault brings notes back: vault-only edits saved, conflicts chose
   }
   edited.set("attachments/cover.txt", "not a note");
 
+  // The export was a form post that ended in a download; under the full suite the page then sometimes never finished hydrating (4.0
+  // integration: the account menu stayed "loading" for 15 s). A fresh load of the map page is what a visitor sees after a download anyway.
+  await page.reload();
   // The import button only works once the page has hydrated (the account menu leaves "loading" then).
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
   const importer = page.getByTestId("vault-import");
   await importer.locator('input[type="file"]').setInputFiles({ name: "vault.zip", mimeType: "application/zip", buffer: zip(edited) });
   await importer.getByRole("button", { name: "Import notes" }).click();

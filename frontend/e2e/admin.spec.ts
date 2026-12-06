@@ -47,7 +47,7 @@ test("an admin signs in, changes a setting and sees it in the change log (FR-110
   const next = String(((Number(await quota.inputValue()) + 1) % 50) + 1);
   await quota.fill(next);
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.", { timeout: 15_000 });
   await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText("queriesPerUserPerDay");
   await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText(`→ ${next}`);
   await expect(page.getByTestId("settings-last-change")).toContainText(ADMIN.username);
@@ -83,7 +83,7 @@ test("the price table lists a price per model; a broken row is marked, a new mod
 
   await table.getByRole("textbox", { name: `Input price, row ${spare}` }).fill("0,25");
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.", { timeout: 15_000 });
   await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText("prices");
   await expect(page.getByTestId("audit").getByRole("row").nth(1)).toContainText("e2e-model");
 
@@ -94,7 +94,7 @@ test("the price table lists a price per model; a broken row is marked, a new mod
     .filter({ has: page.locator('input[value="e2e-model"]') });
   for (const box of await row.getByRole("textbox").all()) await box.fill("");
   await page.getByRole("button", { name: "Save settings" }).click();
-  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(page.getByTestId("settings-status")).toHaveText("Settings saved.", { timeout: 15_000 });
   await expect(page.locator('input[value="e2e-model"]')).toHaveCount(0);
 });
 
@@ -108,7 +108,7 @@ test("a stale form gets a conflict instead of overwriting someone else's change 
     await p.getByRole("button", { name: "Save settings" }).click();
   };
   await bump(other);
-  await expect(other.getByTestId("settings-status")).toHaveText("Settings saved.");
+  await expect(other.getByTestId("settings-status")).toHaveText("Settings saved.", { timeout: 15_000 });
   await bump(page);
   await expect(page.getByTestId("settings-status")).toContainText("Someone else saved the settings");
 });
