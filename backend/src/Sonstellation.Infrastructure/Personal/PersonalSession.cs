@@ -45,6 +45,14 @@ public sealed class PersonalSession(PersonalDbContext db)
         RunAsync([("app.purpose", "trail-retention"), ("app.retention_cutoff", cutoff.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture))],
             work, cancellationToken);
 
+    /// <summary>
+    /// Slice 4.0l: every setting and the role switch in one statement (one round trip). <c>set_config('role', …, true)</c> is
+    /// <c>SET LOCAL ROLE</c>; the role is listed last. Keys and values are bound parameters; only the constant role name is in the text.
+    /// </summary>
+    internal static string SettingsSql(int count) =>
+        "SELECT " + string.Concat(Enumerable.Range(0, count).Select(i => $"set_config({{{2 * i}}}, {{{(2 * i) + 1}}}, true), "))
+        + $"set_config('role', '{Role}', true)";
+
     private async Task<T> RunAsync<T>(
         IReadOnlyList<(string Key, string Value)> settings, Func<PersonalDbContext, CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
@@ -58,12 +66,8 @@ public sealed class PersonalSession(PersonalDbContext db)
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            foreach (var (key, value) in settings)
-            {
-                await db.Database.ExecuteSqlAsync($"SELECT set_config({key}, {value}, true)", cancellationToken).ConfigureAwait(false);
-            }
-
-            await db.Database.ExecuteSqlRawAsync("SET LOCAL ROLE " + Role, cancellationToken).ConfigureAwait(false);
+            await db.Database.ExecuteSqlRawAsync(SettingsSql(settings.Count), [.. settings.SelectMany(s => new object[] { s.Key, s.Value })], cancellationToken)
+                .ConfigureAwait(false);
             var result = await work(db, cancellationToken).ConfigureAwait(false);
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
