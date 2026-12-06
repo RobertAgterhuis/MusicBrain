@@ -21,12 +21,19 @@ describe("url state", () => {
   });
 
   it("decodes defaults when the query is empty", () => {
-    expect(loadArtistView("https://x.test/en/artist/a")).toEqual({ lens: "people", trail: [], at: null, surprise: null, ...NO_FILTERS });
+    expect(loadArtistView("https://x.test/en/artist/a")).toEqual({
+      lens: "people",
+      trail: [],
+      at: null,
+      surprise: null,
+      view: null,
+      ...NO_FILTERS,
+    });
   });
 
   it("decodes lens and trail, dropping invalid ids and duplicates", () => {
     const state = loadArtistView(`https://x.test/en/artist/a?lens=credits&trail=${DOUG},nonsense,${TY},${DOUG}`);
-    expect(state).toEqual({ lens: "credits", trail: [TY, DOUG], at: null, surprise: null, ...NO_FILTERS });
+    expect(state).toEqual({ lens: "credits", trail: [TY, DOUG], at: null, surprise: null, view: null, ...NO_FILTERS });
   });
 
   it("falls back to the default lens for an unknown lens", () => {
@@ -52,8 +59,16 @@ describe("url state", () => {
       trail: [KINGS_X, TY],
       at: null,
       surprise: null,
+      view: null,
       ...NO_FILTERS,
     });
+  });
+
+  it("keeps the list view (FR-100) as ?view=list, last in the query, and drops unknown views", () => {
+    expect(loadArtistView(`https://x.test/?view=list`).view).toBe("list");
+    expect(loadArtistView(`https://x.test/?view=grid`).view).toBeNull();
+    expect(artistHref(KINGS_X, { lens: "sound", at: 1990, view: "list" })).toBe(`/artist/${KINGS_X}?lens=sound&at=1990&view=list`);
+    expect(artistHref(KINGS_X, { view: null })).toBe(`/artist/${KINGS_X}`);
   });
 
   it("appends the old centre when travelling forward", () => {

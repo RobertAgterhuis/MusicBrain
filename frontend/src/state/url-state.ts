@@ -133,6 +133,10 @@ export function randomSeed(): number {
   return (hi! & 0x1fffff) * 0x1_0000_0000 + lo!;
 }
 
+/** FR-100 (design 06): the list view over the sky; absent = the sky. Last in the query, so it never reorders the other parameters. */
+export const ARTIST_VIEWS = ["list"] as const;
+export type ArtistView = (typeof ARTIST_VIEWS)[number];
+
 export const artistViewParsers = {
   lens: parseAsStringLiteral(LENSES).withDefault(DEFAULT_LENS),
   trail: parseAsTrail.withDefault([]),
@@ -142,6 +146,7 @@ export const artistViewParsers = {
   genre: parseAsSubset(GENRE_FAMILIES),
   country: parseAsCountries,
   era: parseAsEra,
+  view: parseAsStringLiteral(ARTIST_VIEWS),
 };
 
 /** FR-021 neighbour filters; null = not filtered. */
@@ -160,6 +165,8 @@ export interface ArtistViewState extends ArtistFilters {
   at: number | null;
   /** FR-060: the seed of the surprise jump that led here (the jump started at the last trail entry), or null. */
   surprise: number | null;
+  /** FR-100: "list" when the list view is open over the sky, or null. */
+  view: ArtistView | null;
 }
 
 export const NO_FILTERS: ArtistFilters = { types: null, genre: null, country: null, era: null };
@@ -190,6 +197,7 @@ export function artistHref(mbid: string, state: Partial<ArtistViewState> = {}): 
     genre: list(state.genre),
     country: list(state.country),
     era: state.era ?? null,
+    view: state.view ?? null,
   });
 }
 

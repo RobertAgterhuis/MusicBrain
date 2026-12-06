@@ -905,5 +905,33 @@
     "prominence": "Prominence",
     "prominenceHint": "How widely this artist is connected and listed, from 0 to 1 (metric v1).",
     "externalLinks": "Elsewhere"
+  },
+  "listView": {
+    "dialog": "List view of the connections of {name}",
+    "eyebrow": "List view · you are at",
+    "lensLine": "lens <b>{lens}</b>",
+    "miniMap": "Mini map · highlighted: focused row",
+    "show": "Show",
+    "chipCount": "{count, plural, one {# connection} other {# connections}}",
+    "subtitle": "{shown} of {total, plural, one {# connection} other {# connections}} · grouped by type · {years}",
+    "allYears": "all years",
+    "inYear": "in {year}",
+    "back": "Back to the sky",
+    "keysMove": "move",
+    "keysTravel": "travel to that star",
+    "keysBack": "back to the sky",
+    "keysOr": "or",
+    "keysLegend": "Keys",
+    "yourLinks": "Your links",
+    "onlyYou": "only visible to you",
+    "onlyYouSource": "Only visible to you",
+    "yours": "yours",
+    "empty": "No connections are known for this lens yet."
+  },
+  "header": {
+    "listView": "List view",
+    "listViewHint": "Show the connections as a list (L)",
+    "menu": "Menu",
+    "lens": "Lens: {lens}"
   }
 }

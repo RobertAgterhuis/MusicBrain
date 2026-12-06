@@ -905,5 +905,33 @@
     "prominence": "Bekendheid",
     "prominenceHint": "Hoe breed deze artiest verbonden en vermeld is, van 0 tot 1 (maat v1).",
     "externalLinks": "Elders"
+  },
+  "listView": {
+    "dialog": "Lijstweergave van de verbindingen van {name}",
+    "eyebrow": "Lijstweergave · je bent bij",
+    "lensLine": "lens <b>{lens}</b>",
+    "miniMap": "Minikaart · gemarkeerd: geselecteerde rij",
+    "show": "Toon",
+    "chipCount": "{count, plural, one {# verbinding} other {# verbindingen}}",
+    "subtitle": "{shown} van {total, plural, one {# verbinding} other {# verbindingen}} · gegroepeerd per soort · {years}",
+    "allYears": "alle jaren",
+    "inYear": "in {year}",
+    "back": "Terug naar de hemel",
+    "keysMove": "verplaatsen",
+    "keysTravel": "reis naar die ster",
+    "keysBack": "terug naar de hemel",
+    "keysOr": "of",
+    "keysLegend": "Toetsen",
+    "yourLinks": "Je eigen links",
+    "onlyYou": "alleen zichtbaar voor jou",
+    "onlyYouSource": "Alleen zichtbaar voor jou",
+    "yours": "van jou",
+    "empty": "Voor deze lens zijn nog geen verbindingen bekend."
+  },
+  "header": {
+    "listView": "Lijstweergave",
+    "listViewHint": "Toon de verbindingen als lijst (L)",
+    "menu": "Menu",
+    "lens": "Lens: {lens}"
   }
 }
