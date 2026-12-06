@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Paths;
 using Sonstellation.Domain.Exploration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -146,24 +147,26 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     public void An_unknown_licence_code_fails_loudly_instead_of_defaulting() =>
         Assert.Throws<InvalidDataException>(() => CatalogMapping.License("CC-BY-4.0"));
 
+    private static readonly Traversal MembersOnly = new(new HashSet<RelationType> { RelationType.MemberOf }, WriterCredits: false);
+
     [Fact]
     public async Task Path_expansion_walks_relations_in_both_directions_fr_050()
     {
         // The members point at King's X ("member of"): expanding King's X reaches them against the stored direction.
         var members = (await Graph.GetLineupAsync(KingsX, CancellationToken.None)).SelectMany(m => m.Memberships).ToList();
-        var edges = await PathGraph.ExpandAsync([KingsX.Value], new HashSet<RelationType> { RelationType.MemberOf }, CancellationToken.None);
+        var edges = await PathGraph.ExpandAsync([KingsX.Value], MembersOnly, CancellationToken.None);
 
         Assert.All(edges, e => Assert.Equal(KingsX.Value, e.Node));
         Assert.Equal(members.Select(m => m.From.Id).Order(), edges.Select(e => e.Other).Order());
 
-        var back = await PathGraph.ExpandAsync([members[0].From.Id], new HashSet<RelationType> { RelationType.MemberOf }, CancellationToken.None);
+        var back = await PathGraph.ExpandAsync([members[0].From.Id], MembersOnly, CancellationToken.None);
         Assert.Contains(back, e => e.Other == KingsX.Value && e.Relation == members[0].Id.Value);
     }
 
     [Fact]
     public async Task Bounded_expansion_returns_at_most_the_asked_rows_fr_060()
     {
-        var types = new HashSet<RelationType> { RelationType.MemberOf };
+        var types = MembersOnly;
         var all = await PathGraph.ExpandAsync([KingsX.Value], types, CancellationToken.None);
         Assert.True(all.Count > 2);
 
@@ -184,7 +187,7 @@ public sealed class CatalogReadModelTests(CatalogDatabase db) : IClassFixture<Ca
     [Fact]
     public async Task Path_expansion_refuses_more_than_one_batch() =>
         await Assert.ThrowsAsync<ArgumentException>(() => PathGraph.ExpandAsync(
-            [.. Enumerable.Range(0, IPathGraph.MaxBatch + 1).Select(_ => Guid.NewGuid())], PathQueryTypes.All, CancellationToken.None));
+            [.. Enumerable.Range(0, IPathGraph.MaxBatch + 1).Select(_ => Guid.NewGuid())], new Traversal(PathQueryTypes.All, WriterCredits: false), CancellationToken.None));
 
     [Fact]
     public async Task Path_records_load_by_id()

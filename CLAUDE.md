@@ -11,8 +11,8 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`). Follow-up before Phase 3: **path-rule-v2** (D-33, writer
-   credits out of routes by default), then merge `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
+1. **Phase 2** — ✅ approved 2026-12-06 (D-32, `docs/reports/phase-2-gate.md`); follow-up `path-rule-v2` (D-33) done. Next: merge
+   `phase-2` (draft PR #10) and plan Phase 3 (accounts, saved maps, notes, NL questions).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
@@ -307,3 +307,14 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       are not traced (no Npgsql instrumentation).
     - Local `next start` needs `SONSTELLATION_TRUSTED_PROXY_HOPS=0` (missing from `.env`; the user was asked to add it).
     - Verified: Playwright + axe full suite on the full dump incl. the demo; .NET 725 and Vitest 168 unchanged since slice 2.8.
+29. 2026-12-06 — **path-rule-v2 (D-33, Phase 2 gate G2-2).**
+    - Domain: `Traversal(Types, WriterCredits)` with `Allows` (MC/DC tests); `PathQuery.WriterCredits` (default false) is part of the
+      `PathId`; `PathRules.Version` = `path-rule-v2` (ordering unchanged). The `IPathGraph` expansions take a `Traversal`; the SQL twin in
+      `PostgresPathGraph` is parity-tested against `Allows` on the Discogs fixture. `SurpriseFinder` walks every credit (surprise-v1 unchanged).
+    - API: `writerCredits` (bool, default false) on `GET /paths` and the narration stream; contract additive (oasdiff: no breaking change).
+    - Web: `writers=true` in the URL, a "Writer credits" chip next to "Credit" (only when credits are on), a one-line hint, the role shown in
+      each route step (`data-role`); the narration BFF forwards `writerCredits=true` only. en/nl.
+    - Full dump: Bo Diddley → QOTSA default 2 hops via Dana G. Smart (producer 2008, performer 2010); with writer credits via the Dwarves cover.
+      50 pairs: 46 connect either way; hops 2/3/4 = 8/21/14 (was 9/27/7 with writers). k6 paths p95 201 ms.
+    - Verified: .NET Domain 332, Application 151, Architecture 8, Integration 245; Vitest 171; Playwright + axe 50 passed, 5 skipped.
+      Note: with the key set locally, the path spec's narration test makes one live call per new route (then cached).

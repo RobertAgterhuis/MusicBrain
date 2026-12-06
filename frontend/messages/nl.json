@@ -232,6 +232,8 @@
     "unknownArtist": "Die artiest staat niet in de huidige data.",
     "viaOn": "aan",
     "viaOff": "uit",
+    "writerCredits": "Schrijverscredits",
+    "writerCreditsHint": "Schrijverscredits op covers verbinden een songwriter met elke act die het nummer opnam; daarom staan ze uit tot je ze aanzet.",
     "narration": {
       "title": "Het verhaal van deze route",
       "disclaimer": "Verteld door een AI-model op basis van de stappen met bronnen hieronder. Elk deel noemt de stappen waarop het steunt; delen die niet aan een stap te koppelen zijn, worden weggelaten. Het kan nog steeds fout zijn — de stappen zijn de bron.",

@@ -2,6 +2,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
+using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Infrastructure.Catalog;
 
@@ -11,38 +12,43 @@ namespace Sonstellation.Infrastructure.Catalog;
 /// </summary>
 public sealed class PostgresPathGraph(NpgsqlDataSource dataSource) : IPathGraph
 {
-    private const string ExpandSql = """
+    // The writer-credit condition is the SQL twin of Traversal.Allows (D-33, path-rule-v2); a parity test keeps them equal.
+    private const string Allowed = "r.type = ANY(@types) AND (@writer_credits OR NOT (r.type = 'credit' AND r.source = 'Discogs' AND r.role = @writer_role))";
+
+    private const string ExpandSql = $"""
         SELECT r.from_id, r.to_id, r.id, r.confidence FROM catalog.relation r
-        WHERE r.from_id = ANY(@ids) AND r.type = ANY(@types) AND r.to_id <> r.from_id
+        WHERE r.from_id = ANY(@ids) AND {Allowed} AND r.to_id <> r.from_id
         UNION ALL
         SELECT r.to_id, r.from_id, r.id, r.confidence FROM catalog.relation r
-        WHERE r.to_id = ANY(@ids) AND r.type = ANY(@types) AND r.to_id <> r.from_id
+        WHERE r.to_id = ANY(@ids) AND {Allowed} AND r.to_id <> r.from_id
         """;
 
     public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(
-        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken) =>
-        ReadAdjacencyAsync(nodes, types, null, cancellationToken);
+        IReadOnlyCollection<Guid> nodes, Traversal traversal, CancellationToken cancellationToken) =>
+        ReadAdjacencyAsync(nodes, traversal, null, cancellationToken);
 
     public Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
-        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> nodes, Traversal traversal, int maxRows, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
-        return ReadAdjacencyAsync(nodes, types, maxRows, cancellationToken);
+        return ReadAdjacencyAsync(nodes, traversal, maxRows, cancellationToken);
     }
 
     private async Task<IReadOnlyList<AdjacentRelation>> ReadAdjacencyAsync(
-        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int? maxRows, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> nodes, Traversal traversal, int? maxRows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(nodes);
-        ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(traversal);
         if (nodes.Count > IPathGraph.MaxBatch) throw new ArgumentException($"At most {IPathGraph.MaxBatch} nodes per batch.", nameof(nodes));
         await using var command = dataSource.CreateCommand(maxRows is null ? ExpandSql : $"SELECT * FROM ({ExpandSql}) adjacency LIMIT @max_rows");
         if (maxRows is { } max) command.Parameters.AddWithValue("max_rows", max);
         command.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = nodes.ToArray() });
         command.Parameters.Add(new NpgsqlParameter("types", NpgsqlDbType.Array | NpgsqlDbType.Text)
         {
-            Value = types.Select(t => t.WireName()).ToArray(),
+            Value = traversal.Types.Select(t => t.WireName()).ToArray(),
         });
+        command.Parameters.AddWithValue("writer_credits", traversal.WriterCredits);
+        command.Parameters.AddWithValue("writer_role", Traversal.WriterRole);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var list = new List<AdjacentRelation>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

@@ -438,6 +438,15 @@
               "format": "int32",
               "default": 6
             }
+          },
+          {
+            "name": "writerCredits",
+            "in": "query",
+            "description": "Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -544,6 +553,15 @@
               "type": "integer",
               "format": "int32",
               "default": 6
+            }
+          },
+          {
+            "name": "writerCredits",
+            "in": "query",
+            "description": "Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],

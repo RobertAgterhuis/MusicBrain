@@ -6,13 +6,13 @@ import { KINGS_X, TY, DOUG } from "./fixtures/neighborhood";
 
 describe("path url state", () => {
   it("defaults to every relation type and no artists", () => {
-    expect(loadPathView("https://x.test/en/path")).toEqual({ from: null, to: null, via: [...PATH_TYPES] });
+    expect(loadPathView("https://x.test/en/path")).toEqual({ from: null, to: null, via: [...PATH_TYPES], writers: false });
   });
 
   it("round-trips start, destination and a narrowed selection in a canonical order", () => {
     const href = pathHref({ from: KINGS_X, to: TY, via: ["credit", "member_of"] });
     expect(href).toBe(`/path?from=${KINGS_X}&to=${TY}&via=member_of,credit`);
-    expect(loadPathView(`https://x.test/en${href}`)).toEqual({ from: KINGS_X, to: TY, via: ["member_of", "credit"] });
+    expect(loadPathView(`https://x.test/en${href}`)).toEqual({ from: KINGS_X, to: TY, via: ["member_of", "credit"], writers: false });
   });
 
   it("leaves via out when every type is on, so one route has one URL", () => {
@@ -20,12 +20,25 @@ describe("path url state", () => {
   });
 
   it("drops invalid artists and unknown types; an empty selection falls back to every type", () => {
-    expect(loadPathView("https://x.test/en/path?from=kings-x&via=best_friends")).toEqual({ from: null, to: null, via: [...PATH_TYPES] });
+    expect(loadPathView("https://x.test/en/path?from=kings-x&via=best_friends")).toEqual({
+      from: null,
+      to: null,
+      via: [...PATH_TYPES],
+      writers: false,
+    });
     expect(loadPathView(`https://x.test/en/path?to=${TY.toUpperCase()}&via=credit,credit,nope`)).toEqual({
       from: null,
       to: TY,
       via: ["credit"],
+      writers: false,
     });
+  });
+
+  it("keeps writer credits out unless writers=true, and puts the choice in the URL only when on (D-33)", () => {
+    expect(pathHref({ from: KINGS_X, to: TY, writers: true })).toBe(`/path?from=${KINGS_X}&to=${TY}&writers=true`);
+    expect(pathHref({ from: KINGS_X, to: TY, writers: false })).toBe(`/path?from=${KINGS_X}&to=${TY}`);
+    expect(loadPathView(`https://x.test/en/path?from=${KINGS_X}&writers=true`).writers).toBe(true);
+    expect(loadPathView(`https://x.test/en/path?from=${KINGS_X}&writers=yes`).writers).toBe(false);
   });
 
   it("toggles a type on and off but never switches off the last one", () => {

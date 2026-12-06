@@ -426,13 +426,31 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task A_route_leaves_out_discogs_writer_credits_unless_asked_d33()
+    {
+        // Melvins → Nirvana: one Discogs performer credit and one writer credit (fixture), both one hop.
+        const string melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
+        const string nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
+        var query = $"/api/v1/paths?from={melvins}&to={nirvana}&types=credit&maxHops=1";
+
+        var without = await _client.GetFromJsonAsync<JsonElement>(new Uri(query, UriKind.Relative));
+        var with = await _client.GetFromJsonAsync<JsonElement>(new Uri(query + "&writerCredits=true", UriKind.Relative));
+
+        Assert.Equal("found", without.GetProperty("outcome").GetString());
+        Assert.Equal(0, without.GetProperty("alternativeCount").GetInt32());
+        Assert.NotEqual("writer", without.GetProperty("hops")[0].GetProperty("relation").GetProperty("role").GetString());
+        Assert.Equal(1, with.GetProperty("alternativeCount").GetInt32());
+        Assert.NotEqual(without.GetProperty("pathId").GetString(), with.GetProperty("pathId").GetString());
+    }
+
+    [Fact]
     public async Task A_path_to_a_two_hop_neighbour_walks_from_start_to_target_fr_050()
     {
         var target = await TwoHopNeighbourAsync();
         var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/paths?from={KingsX}&to={target}", UriKind.Relative));
 
         Assert.Equal("found", body.GetProperty("outcome").GetString());
-        Assert.Equal("path-rule-v1", body.GetProperty("ruleVersion").GetString());
+        Assert.Equal("path-rule-v2", body.GetProperty("ruleVersion").GetString());
         Assert.Matches("^[0-9a-f]{32}$", body.GetProperty("pathId").GetString());
         var nodes = body.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()).ToList();
         var hops = body.GetProperty("hops").EnumerateArray().ToList();

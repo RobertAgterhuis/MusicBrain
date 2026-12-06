@@ -18,8 +18,12 @@ export function narrationQuery(params: URLSearchParams): URLSearchParams | strin
     return "types must be relation types the route may travel over.";
   }
 
+  const writers = params.get("writerCredits");
+  if (writers !== null && writers !== "true" && writers !== "false") return "writerCredits must be true or false.";
+
   const query = new URLSearchParams({ from, to });
   if (types.length > 0) query.set("types", types.join(","));
+  if (writers === "true") query.set("writerCredits", "true");
   return query;
 }
 

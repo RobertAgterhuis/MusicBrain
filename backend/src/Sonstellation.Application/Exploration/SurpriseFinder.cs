@@ -2,6 +2,7 @@ using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Exploration;
+using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Application.Exploration;
 
@@ -72,6 +73,8 @@ public sealed class SurpriseFinder(IPathGraph graph, IGraphReadModel readModel, 
     /// </summary>
     private async Task<Dictionary<Guid, int>> WalkAsync(Guid centre, IReadOnlySet<RelationType> types, SurpriseBudget limits, CancellationToken cancellationToken)
     {
+        // surprise-v1 walks every relation of the asked types, writer credits included (D-33 is about routes).
+        var walk = new Traversal(types, WriterCredits: true);
         var distance = new Dictionary<Guid, int> { [centre] = 0 };
         List<Guid> frontier = [centre];
         long rows = 0;
@@ -82,7 +85,7 @@ public sealed class SurpriseFinder(IPathGraph graph, IGraphReadModel readModel, 
             {
                 var remaining = limits.AdjacencyRows - rows;
                 if (remaining <= 0) return distance;
-                var edges = await graph.ExpandBoundedAsync(batch, types, (int)Math.Min(remaining + 1, int.MaxValue), cancellationToken).ConfigureAwait(false);
+                var edges = await graph.ExpandBoundedAsync(batch, walk, (int)Math.Min(remaining + 1, int.MaxValue), cancellationToken).ConfigureAwait(false);
                 rows += edges.Count;
                 if (rows > limits.AdjacencyRows) return distance;
                 foreach (var other in edges.Select(e => e.Other))

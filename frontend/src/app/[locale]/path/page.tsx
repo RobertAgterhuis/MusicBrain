@@ -58,7 +58,7 @@ export default async function PathPage({ params, searchParams }: { params: Param
   const tr = await getTranslations("relations");
   const { fromName, toName } = await names(view, locale);
   const ready = view.from && view.to && view.from !== view.to && fromName && toName;
-  const path = ready ? await getPath(view.from!, view.to!, view.via) : null;
+  const path = ready ? await getPath(view.from!, view.to!, view.via, view.writers) : null;
   const current = pathHref(view);
 
   return (
@@ -126,7 +126,26 @@ export default async function PathPage({ params, searchParams }: { params: Param
                 </li>
               );
             })}
+            {view.via.includes("credit") ? (
+              <li>
+                <Link
+                  href={pathHref({ ...view, writers: !view.writers })}
+                  aria-current={view.writers ? "true" : undefined}
+                  className={`inline-block rounded-pill border px-3 py-1 text-small ${
+                    view.writers
+                      ? "border-accent-starlight/60 bg-accent-starlight/15 text-text-primary"
+                      : "border-glass-border text-text-muted line-through"
+                  }`}
+                  data-testid="via-writer-credits"
+                  data-on={view.writers}
+                >
+                  {t("writerCredits")}
+                  <span className="sr-only">{view.writers ? ` (${t("viaOn")})` : ` (${t("viaOff")})`}</span>
+                </Link>
+              </li>
+            ) : null}
           </ul>
+          <p className="mt-2 text-caption text-text-muted">{t("writerCreditsHint")}</p>
         </nav>
 
         {!ready ? (
@@ -144,10 +163,11 @@ export default async function PathPage({ params, searchParams }: { params: Param
   );
 }
 
-/** The narration asks for exactly the route on screen: same ends, same allowed relation types. */
+/** The narration asks for exactly the route on screen: same ends, same allowed relation types, same writer-credit choice (D-33). */
 function narrationQueryOf(view: PathViewState): string {
   const q = new URLSearchParams({ from: view.from!, to: view.to! });
   if (view.via.length < PATH_TYPES.length) q.set("types", view.via.join(","));
+  if (view.writers) q.set("writerCredits", "true");
   return q.toString();
 }
 
@@ -210,9 +230,10 @@ async function Found({ path, fromName, toName, query }: { path: PathResponse; fr
             const conf = confidenceDisplay(r.confidence);
             const period = formatPeriodDetail(locale, r.period, words);
             return (
-              <li key={r.id} id={`step-${i + 1}`} className="scroll-mt-6 rounded-card glass p-4">
+              <li key={r.id} id={`step-${i + 1}`} data-role={r.role ?? undefined} className="scroll-mt-6 rounded-card glass p-4">
                 <p className="text-caption text-text-muted tabular">
                   {t("step", { index: i + 1 })} · {tr(`type.${knownType(r.type)}`)}
+                  {r.role ? ` · ${r.role}` : null}
                   {r.derived ? <span className="ml-2 rounded-chip border border-glass-border px-1.5">{t("derivedNote")}</span> : null}
                 </p>
                 <p className="mt-1 text-body text-text-primary">

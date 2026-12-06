@@ -1,7 +1,7 @@
 // Shareable view state (FR-070, ADR 0005 §5): the URL is the single source of truth. The centre artist lives in the path
 // (/[locale]/artist/{mbid}); the lens, the breadcrumb trail and the time-slider year live in the query. Pure functions of the URL: same
 // URL → same view.
-import { createLoader, createParser, createSerializer, parseAsStringLiteral } from "nuqs/server";
+import { createLoader, createParser, createSerializer, parseAsBoolean, parseAsStringLiteral } from "nuqs/server";
 import { GENRE_FAMILIES, type GenreFamily } from "@/lib/genre";
 import { fnv1a } from "@/sky/prng";
 
@@ -248,12 +248,15 @@ export const pathViewParsers = {
   from: parseAsMbid,
   to: parseAsMbid,
   via: parseAsPathTypes.withDefault([...PATH_TYPES]),
+  /** D-33 (path-rule-v2): Discogs writer credits are left out of a route unless `writers=true`. */
+  writers: parseAsBoolean.withDefault(false),
 };
 
 export interface PathViewState {
   from: string | null;
   to: string | null;
   via: PathType[];
+  writers: boolean;
 }
 
 export const loadPathView = createLoader(pathViewParsers);
@@ -264,7 +267,7 @@ const serializePath = createSerializer(pathViewParsers, { clearOnDefault: true }
 export function pathHref(state: Partial<PathViewState>): string {
   const via =
     state.via && state.via.length > 0 && state.via.length < PATH_TYPES.length ? PATH_TYPES.filter((t) => state.via!.includes(t)) : null;
-  return serializePath("/path", { from: state.from ?? null, to: state.to ?? null, via });
+  return serializePath("/path", { from: state.from ?? null, to: state.to ?? null, via, writers: state.writers ? true : null });
 }
 
 /** The selection with `type` switched on or off; the last type cannot be switched off (a path needs at least one). */

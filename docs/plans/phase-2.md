@@ -145,7 +145,8 @@ sources last.
 - **The graph is sparse at six hops** (found in slice 2.1): of 49 pairs drawn from the 10,000 most prominent artists, only 13 have a route
   of at most 6 hops over all relation types (independently confirmed with a SQL search); the rest answer `no_path` quickly. Whether to allow
   more hops, or to add relation types (Discogs credits, D-27), is a question for the gate. Since slice 2.8 the 12.4 M Discogs credits
-  make routes shorter (the demo pair is 2 hops, via a writer credit on a cover); the e2e demo story pins the types without credits.
+  make routes shorter (the demo pair is 2 hops, via a writer credit on a cover); the e2e demo story pins the types without credits. After the gate (D-33) writer credits are out of routes by default
+  (`path-rule-v2`): Bo Diddley → QOTSA is then 2 hops via Dana G. Smart (producer and performer credits).
 - Narration is in English only (D-06).
 - **Surprise starts a fresh trail:** the jump keeps only its start on the trail, not the trail that led there (the seeded link must not
   depend on history). Over popular artists the frontier cap is reached at distance 3–4, so the pool is drawn from the first 2,000 nodes by

@@ -911,6 +911,8 @@ export interface operations {
                 types?: string;
                 /** @description Maximum number of hops (1–6). */
                 maxHops?: number;
+                /** @description Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2). */
+                writerCredits?: boolean;
             };
             header?: never;
             path?: never;
@@ -983,6 +985,8 @@ export interface operations {
                 types?: string;
                 /** @description Maximum number of hops (1–6). */
                 maxHops?: number;
+                /** @description Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2). */
+                writerCredits?: boolean;
             };
             header?: never;
             path?: never;

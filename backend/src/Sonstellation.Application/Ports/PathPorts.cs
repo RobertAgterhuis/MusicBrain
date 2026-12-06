@@ -1,4 +1,5 @@
 using Sonstellation.Domain.Catalog;
+using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Application.Ports;
 
@@ -12,10 +13,10 @@ public interface IPathGraph
     const int MaxBatch = 1000;
 
     /// <summary>
-    /// Every relation of the given types touching one of <paramref name="nodes"/>, seen from that node (relations are walked in both
-    /// directions). Self-relations are left out. Order does not matter: the search orders its own choices.
+    /// Every relation the <paramref name="traversal"/> allows touching one of <paramref name="nodes"/>, seen from that node (relations are
+    /// walked in both directions). Self-relations are left out. Order does not matter: the search orders its own choices.
     /// </summary>
-    Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, Traversal traversal, CancellationToken cancellationToken);
 
     /// <summary>
     /// As <see cref="ExpandAsync"/>, but returns at most
@@ -23,7 +24,7 @@ public interface IPathGraph
     /// answer as "over budget", never as the adjacency (NFR-05: one hub cannot make one call unbounded).
     /// </summary>
     Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
-        IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken);
+        IReadOnlyCollection<Guid> nodes, Traversal traversal, int maxRows, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Relation>> GetRelationsAsync(IReadOnlyCollection<Guid> relationIds, CancellationToken cancellationToken);
 

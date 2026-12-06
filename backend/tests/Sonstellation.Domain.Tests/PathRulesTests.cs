@@ -95,6 +95,7 @@ public sealed class PathRulesTests
         Assert.NotEqual(PathId.For(ab, v1), PathId.For(ab, new DataVersion("v2")));
         Assert.NotEqual(PathId.For(ab, v1), PathId.For(new PathQuery(B, A, ab.Types), v1));
         Assert.NotEqual(PathId.For(ab, v1), PathId.For(new PathQuery(A, B, ab.Types, 3), v1));
+        Assert.NotEqual(PathId.For(ab, v1), PathId.For(new PathQuery(A, B, ab.Types, writerCredits: true), v1));
         Assert.Matches("^[0-9a-f]{32}$", PathId.For(ab, v1).Value);
         Assert.Equal(PathId.For(ab, v1).Value, PathId.For(ab, v1).ToString());
     }
@@ -104,4 +105,31 @@ public sealed class PathRulesTests
         Assert.Equal(Enum.GetValues<RelationType>().Length, PathQuery.AllTypes.Count);
 
     private static Guid G(int n) => new($"00000000-0000-0000-0000-{n:D12}");
+
+    [Fact]
+    public void Rule_version_two_leaves_writer_credits_out_of_a_route_by_default_d33()
+    {
+        Assert.Equal("path-rule-v2", PathRules.Version);
+        var query = new PathQuery(A, B, PathQuery.AllTypes);
+        Assert.False(query.WriterCredits);
+        Assert.False(query.Traversal.WriterCredits);
+        Assert.Same(PathQuery.AllTypes, query.Traversal.Types);
+        Assert.True(new PathQuery(A, B, PathQuery.AllTypes, writerCredits: true).Traversal.WriterCredits);
+        Assert.Equal("writer", Traversal.WriterRole);
+    }
+
+    // MC/DC over Traversal.Allows: each condition flips the outcome on its own.
+    [Theory]
+    [InlineData(RelationType.Credit, SourceId.Discogs, "writer", false, false)] // the excluded case
+    [InlineData(RelationType.Credit, SourceId.Discogs, "writer", true, true)] // asked for writer credits
+    [InlineData(RelationType.Credit, SourceId.Discogs, "producer", false, true)] // another role
+    [InlineData(RelationType.Credit, SourceId.MusicBrainz, "writer", false, true)] // another source
+    [InlineData(RelationType.Collaboration, SourceId.Discogs, "writer", false, true)] // another type
+    [InlineData(RelationType.Credit, SourceId.Discogs, null, false, true)] // no role
+    public void A_traversal_skips_only_discogs_writer_credits_unless_asked_d33(RelationType type, SourceId source, string? role, bool writers, bool allowed) =>
+        Assert.Equal(allowed, new Traversal(PathQuery.AllTypes, writers).Allows(type, source, role));
+
+    [Fact]
+    public void A_traversal_never_allows_a_type_that_was_not_asked_for() =>
+        Assert.False(new Traversal(new HashSet<RelationType> { RelationType.MemberOf }, true).Allows(RelationType.Credit, SourceId.Discogs, "producer"));
 }

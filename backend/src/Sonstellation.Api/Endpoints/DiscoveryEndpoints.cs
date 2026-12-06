@@ -46,6 +46,7 @@ internal static class DiscoveryEndpoints
         [Description("Comma-separated relation types, e.g. member_of,collaboration. Empty = every type.")]
         [RegularExpression(CatalogEndpoints.TypesPattern)] string? types = null,
         [Description("Maximum number of hops (1–6).")][Range(1, PathQuery.MaxMaxHops)] int maxHops = PathQuery.DefaultMaxHops,
+        [Description("Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).")] bool writerCredits = false,
         CancellationToken cancellationToken = default)
     {
         if (from == Guid.Empty || to == Guid.Empty) return PhaseZero.Invalid("from", "Both from and to are required.");
@@ -67,7 +68,7 @@ internal static class DiscoveryEndpoints
             }
         }
 
-        var result = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops), cancellationToken);
+        var result = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), cancellationToken);
         return TypedResults.Ok(new PathResponse(
             result.Id.Value,
             result.Outcome switch { PathOutcome.Found => "found", PathOutcome.NoPath => "no_path", _ => "budget_exceeded" },
@@ -92,6 +93,7 @@ internal static class DiscoveryEndpoints
         [Description("Comma-separated relation types, as for GET /paths.")]
         [RegularExpression(CatalogEndpoints.TypesPattern)] string? types = null,
         [Description("Maximum number of hops (1–6).")][Range(1, PathQuery.MaxMaxHops)] int maxHops = PathQuery.DefaultMaxHops,
+        [Description("Also walk Discogs writer credits (mostly songwriters of covers); off by default (D-33, path-rule-v2).")] bool writerCredits = false,
         CancellationToken cancellationToken = default)
     {
         if (from == Guid.Empty || to == Guid.Empty) return PhaseZero.Invalid("from", "Both from and to are required.");
@@ -111,7 +113,7 @@ internal static class DiscoveryEndpoints
             }
         }
 
-        var path = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops), cancellationToken);
+        var path = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), cancellationToken);
         var caller = callers.For(user, context);
         var events = path.Outcome == PathOutcome.Found
             ? narrator.NarrateAsync(path, caller, cancellationToken)

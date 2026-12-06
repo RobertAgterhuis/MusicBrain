@@ -65,7 +65,9 @@ Faithful, but tens of millions of edges between the same pairs; the graph and th
   - The 10.6 GB dump is streamed once per run (tens of minutes).
   - Writer credits on cover versions connect a songwriter to every act that recorded the song, so routes get much shorter: Bo Diddley →
     Queens of the Stone Age is now 2 hops (Bo Diddley wrote songs the Dwarves recorded; the Dwarves share members with QOTSA) instead of 4.
-    The path page lets the user switch credits off; a cost model that ranks covers lower is on the BACKLOG.
+    **Amendment 2026-12-06 (D-33, Phase 2 gate):** `path-rule-v2` leaves Discogs writer credits out of a route unless the user switches
+    them on (`writerCredits=true`, chip on the path page); performer, producer and engineer credits stay. On the 50 fixed pairs
+    connectivity stays at 46, routes get slightly longer (3 hops: 21, 4 hops: 14). *Surprise me* still walks every credit.
 - **Measured on the full dump (2026-12-06, after a rebuild of the local database):** filters v1 keep **12,385,481** relations (performer
   5,387,263; writer 3,699,511; producer 1,909,319; engineer 1,389,388) of the 14,280,174 the first run made; 14 min for the first run,
   10.7 min for the second, which changed nothing (same data version). k6 with the credits loaded: neighbourhood p95 23 ms, filtered 24 ms,

@@ -32,6 +32,25 @@ test("with Discogs credits on, the route is shorter and one step names Discogs a
   await expect(page.getByTestId("via-credit")).toHaveAttribute("data-on", "true");
 });
 
+test("writer credits stay out of the route until switched on, and the choice lives in the URL (D-33, FR-070)", async ({ page }) => {
+  await page.goto(demoAllTypes);
+  const chip = page.getByTestId("via-writer-credits");
+  await expect(chip).toHaveAttribute("data-on", "false");
+  const steps = page.getByTestId("route-steps").getByRole("listitem");
+  await expect(steps.first()).toBeVisible();
+  await expect(page.locator('[data-testid="route-steps"] li[data-role="writer"]')).toHaveCount(0);
+
+  await chip.click();
+  await expect(page).toHaveURL(/[?&]writers=true/);
+  await expect(page.getByTestId("via-writer-credits")).toHaveAttribute("data-on", "true");
+  await expect(page.locator('[data-testid="route-steps"] li[data-role="writer"]').first()).toBeVisible();
+
+  // Without the credit type the writer chip has nothing to switch.
+  await page.getByTestId("via-credit").click();
+  await expect(page.getByTestId("via-writer-credits")).toHaveCount(0);
+  await expectNoSeriousA11yViolations(page);
+});
+
 test("the same URL gives the same route in another browser context (FR-070, NFR-02)", async ({ page, browser }) => {
   await page.goto(demo);
   const first = await page.getByTestId("route-steps").innerText();

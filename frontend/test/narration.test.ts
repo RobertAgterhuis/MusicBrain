@@ -17,7 +17,17 @@ describe("narrationQuery (BFF boundary)", () => {
     expect((narrationQuery(new URLSearchParams(`from=${A}&to=${B}`)) as URLSearchParams).has("types")).toBe(false);
   });
 
+  it("forwards writerCredits=true and drops false (D-33)", () => {
+    expect((narrationQuery(new URLSearchParams(`from=${A}&to=${B}&writerCredits=true`)) as URLSearchParams).get("writerCredits")).toBe(
+      "true",
+    );
+    expect((narrationQuery(new URLSearchParams(`from=${A}&to=${B}&writerCredits=false`)) as URLSearchParams).has("writerCredits")).toBe(
+      false,
+    );
+  });
+
   it.each([
+    [`from=${A}&to=${B}&writerCredits=1`],
     [`from=${A}`],
     [`from=x&to=${B}`],
     [`from=${A}&to=${A}`],

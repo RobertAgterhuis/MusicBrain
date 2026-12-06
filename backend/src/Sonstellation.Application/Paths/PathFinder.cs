@@ -46,7 +46,7 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
                 var other = ReferenceEquals(side, search.Forward) ? search.Backward : search.Forward;
                 if (side.Frontier.Count == 0) return Empty(id, PathOutcome.NoPath, version);
 
-                if (!await ExpandAsync(search, side, query.Types, linked.Token).ConfigureAwait(false))
+                if (!await ExpandAsync(search, side, query.Traversal, linked.Token).ConfigureAwait(false))
                 {
                     return Empty(id, PathOutcome.BudgetExceeded, version);
                 }
@@ -70,13 +70,13 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
     }
 
     /// <summary>Expands one level; false as soon as a budget would be exceeded (before the next batch is read, and while adding).</summary>
-    private async Task<bool> ExpandAsync(Search search, Side side, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+    private async Task<bool> ExpandAsync(Search search, Side side, Traversal traversal, CancellationToken cancellationToken)
     {
         var depth = side.Depth + 1;
         var next = new List<Guid>();
         foreach (var batch in side.Frontier.Chunk(IPathGraph.MaxBatch))
         {
-            var edges = await graph.ExpandAsync(batch, types, cancellationToken).ConfigureAwait(false);
+            var edges = await graph.ExpandAsync(batch, traversal, cancellationToken).ConfigureAwait(false);
             search.AdjacencyRows += edges.Count;
             if (search.AdjacencyRows > search.Budget.AdjacencyRows) return false;
             foreach (var e in edges)

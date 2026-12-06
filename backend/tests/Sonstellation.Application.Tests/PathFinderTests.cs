@@ -228,29 +228,51 @@ public sealed class PathFinderTests
         Assert.Equal(long.MaxValue - 1, result.AlternativeCount);
     }
 
+    [Fact]
+    public async Task A_route_takes_a_discogs_writer_credit_only_when_asked_d33()
+    {
+        // 1 → 2 is a writer credit on a cover; the other way round is two real hops.
+        var g = new Graph()
+            .Link(1, 2, 0.8, relation: 1, type: RelationType.Credit, source: SourceId.Discogs, role: "writer")
+            .Link(1, 3, relation: 2)
+            .Link(3, 2, relation: 3);
+
+        var route = await g.FindAsync(1, 2);
+        Assert.Equal([R(2), R(3)], route.Hops.Select(h => h.Id.Value));
+        Assert.All(g.Traversals, t => Assert.False(t.WriterCredits));
+
+        var withWriters = await g.FindAsync(1, 2, writerCredits: true);
+        Assert.Equal([R(1)], withWriters.Hops.Select(h => h.Id.Value));
+        Assert.NotEqual(route.Id, withWriters.Id);
+    }
+
     internal static Guid N(int n) => new($"00000000-0000-0000-0000-{n:D12}");
 
     private static Guid R(int n) => new($"ffffffff-0000-0000-0000-{n:D12}");
 
     internal sealed class Graph : IPathGraph, IGraphReadModel
     {
-        private readonly List<(Guid From, Guid To, Guid Id, double Confidence, RelationType Type)> _relations = [];
+        private readonly List<(Guid From, Guid To, Guid Id, double Confidence, RelationType Type, SourceId Source, string? Role)> _relations = [];
         private int _nextRelation = 1;
 
         public List<int> BatchSizes { get; } = [];
 
         public int LargestBatch => BatchSizes.Max();
 
-        public Graph Link(int from, int to, double confidence = 1.0, int? relation = null, RelationType type = RelationType.MemberOf)
+        public Graph Link(int from, int to, double confidence = 1.0, int? relation = null, RelationType type = RelationType.MemberOf,
+            SourceId source = SourceId.MusicBrainz, string? role = null)
         {
-            _relations.Add((N(from), N(to), R(relation ?? 500_000 + _nextRelation++), confidence, type));
+            _relations.Add((N(from), N(to), R(relation ?? 500_000 + _nextRelation++), confidence, type, source, role));
             return this;
         }
 
         public Task<PathResult> FindAsync(int from, int to, int maxHops = PathQuery.DefaultMaxHops, IReadOnlySet<RelationType>? types = null,
-            PathBudget? budget = null, CancellationToken cancellationToken = default) =>
+            PathBudget? budget = null, bool writerCredits = false, CancellationToken cancellationToken = default) =>
             new PathFinder(this, this, TimeProvider.System).FindAsync(
-                new PathQuery(new Mbid(N(from)), new Mbid(N(to)), types ?? All, maxHops), cancellationToken, budget);
+                new PathQuery(new Mbid(N(from)), new Mbid(N(to)), types ?? All, maxHops, writerCredits), cancellationToken, budget);
+
+        /// <summary>Every traversal an expansion was asked for, in call order.</summary>
+        public List<Traversal> Traversals { get; } = [];
 
         /// <summary>Called before each expansion batch; tests use it to simulate a slow store.</summary>
         public Func<CancellationToken, Task>? BeforeExpand { get; set; }
@@ -259,27 +281,29 @@ public sealed class PathFinderTests
         public List<int> RowLimits { get; } = [];
 
         public async Task<IReadOnlyList<AdjacentRelation>> ExpandBoundedAsync(
-            IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, int maxRows, CancellationToken cancellationToken)
+            IReadOnlyCollection<Guid> nodes, Traversal traversal, int maxRows, CancellationToken cancellationToken)
         {
             RowLimits.Add(maxRows);
-            return [.. (await ExpandAsync(nodes, types, cancellationToken)).Take(maxRows)];
+            return [.. (await ExpandAsync(nodes, traversal, cancellationToken)).Take(maxRows)];
         }
 
-        public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+        public Task<IReadOnlyList<AdjacentRelation>> ExpandAsync(IReadOnlyCollection<Guid> nodes, Traversal traversal, CancellationToken cancellationToken)
         {
             BatchSizes.Add(nodes.Count);
-            if (BeforeExpand is { } hook) return ExpandAfterAsync(hook, nodes, types, cancellationToken);
+            Traversals.Add(traversal);
+            if (BeforeExpand is { } hook) return ExpandAfterAsync(hook, nodes, traversal, cancellationToken);
             var set = nodes.ToHashSet();
+            var allowed = _relations.Where(r => traversal.Allows(r.Type, r.Source, r.Role)).ToList();
             IReadOnlyList<AdjacentRelation> edges =
             [
-                .. _relations.Where(r => types.Contains(r.Type) && set.Contains(r.From)).Select(r => new AdjacentRelation(r.From, r.To, r.Id, r.Confidence)),
-                .. _relations.Where(r => types.Contains(r.Type) && set.Contains(r.To)).Select(r => new AdjacentRelation(r.To, r.From, r.Id, r.Confidence)),
+                .. allowed.Where(r => set.Contains(r.From)).Select(r => new AdjacentRelation(r.From, r.To, r.Id, r.Confidence)),
+                .. allowed.Where(r => set.Contains(r.To)).Select(r => new AdjacentRelation(r.To, r.From, r.Id, r.Confidence)),
             ];
             return Task.FromResult(edges);
         }
 
         private async Task<IReadOnlyList<AdjacentRelation>> ExpandAfterAsync(
-            Func<CancellationToken, Task> hook, IReadOnlyCollection<Guid> nodes, IReadOnlySet<RelationType> types, CancellationToken cancellationToken)
+            Func<CancellationToken, Task> hook, IReadOnlyCollection<Guid> nodes, Traversal traversal, CancellationToken cancellationToken)
         {
             await hook(cancellationToken);
             var saved = BeforeExpand;
@@ -287,7 +311,8 @@ public sealed class PathFinderTests
             try
             {
                 BatchSizes.RemoveAt(BatchSizes.Count - 1);
-                return await ExpandAsync(nodes, types, cancellationToken);
+                Traversals.RemoveAt(Traversals.Count - 1);
+                return await ExpandAsync(nodes, traversal, cancellationToken);
             }
             finally
             {

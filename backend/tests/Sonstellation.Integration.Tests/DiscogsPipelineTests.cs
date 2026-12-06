@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Sonstellation.Domain.Catalog;
+using Sonstellation.Domain.Paths;
+using Sonstellation.Infrastructure.Catalog;
 using Sonstellation.Infrastructure.Ingest.Discogs;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
 
@@ -81,6 +84,34 @@ public sealed class DiscogsPipelineTests(CatalogDatabase db) : IClassFixture<Cat
     public async Task A_file_that_is_not_a_dated_releases_dump_is_refused() =>
         await Assert.ThrowsAsync<ArgumentException>(() =>
             db.Services.GetRequiredService<DiscogsPipeline>().RunAsync(FixturePath.Wikimedia, CancellationToken.None));
+
+    [Fact]
+    public async Task Route_expansion_leaves_out_discogs_writer_credits_unless_asked_and_matches_the_domain_rule_d33()
+    {
+        var graph = new PostgresPathGraph(db.Services.GetRequiredService<NpgsqlDataSource>());
+        var credits = new HashSet<RelationType> { RelationType.Credit };
+        var melvins = Guid.Parse(Melvins);
+        var writer = await db.ScalarAsync<Guid>(
+            $"SELECT id FROM catalog.relation WHERE source = 'Discogs' AND from_id = '{Melvins}' AND to_id = '{Nirvana}' AND role = 'writer'");
+
+        var without = await graph.ExpandAsync([melvins], new Traversal(credits, WriterCredits: false), CancellationToken.None);
+        var with = await graph.ExpandAsync([melvins], new Traversal(credits, WriterCredits: true), CancellationToken.None);
+
+        Assert.DoesNotContain(without, e => e.Relation == writer);
+        Assert.Contains(with, e => e.Relation == writer);
+        Assert.Equal(with.Count - 1, without.Count);
+
+        // Parity: over every relation touching the Discogs artists, SQL keeps exactly what Traversal.Allows keeps.
+        var nodes = new[] { Kyuss, BrantBjork, Qotsa, Mudhoney, Nirvana, FooFighters, Melvins }.Select(Guid.Parse).ToList();
+        foreach (var writers in new[] { false, true })
+        {
+            var traversal = new Traversal(PathQuery.AllTypes, writers);
+            var sql = (await graph.ExpandAsync(nodes, traversal, CancellationToken.None)).Select(e => e.Relation).ToHashSet();
+            var relations = await graph.GetRelationsAsync([.. (await graph.ExpandAsync(nodes, new Traversal(PathQuery.AllTypes, true), CancellationToken.None)).Select(e => e.Relation).Distinct()], CancellationToken.None);
+            var domain = relations.Where(r => traversal.Allows(r.Type, r.Source, r.Role)).Select(r => r.Id.Value).ToHashSet();
+            Assert.Equal(domain.Order(), sql.Order());
+        }
+    }
 
     private Task<long> Count(string from, string to, string role, string where) =>
         db.ScalarAsync<long>(

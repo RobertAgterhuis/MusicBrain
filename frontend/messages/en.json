@@ -232,6 +232,8 @@
     "unknownArtist": "That artist is not in the current data.",
     "viaOn": "on",
     "viaOff": "off",
+    "writerCredits": "Writer credits",
+    "writerCreditsHint": "Writer credits on covers connect a songwriter to every act that recorded the song, so they are off unless you switch them on.",
     "narration": {
       "title": "The story of this route",
       "disclaimer": "Told by an AI model from the sourced steps below. Every part names the steps it rests on; parts that cannot be tied to a step are left out. It can still be wrong — the steps are the record.",

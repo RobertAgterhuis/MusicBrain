@@ -3,11 +3,12 @@ namespace Sonstellation.Domain.Paths;
 /// <summary>
 /// FR-050 tie-break (domain model): among the paths with the fewest hops, the lowest total cost Σ(1 − confidence) wins; then the
 /// lexicographically smallest sequence of node ids; then of relation ids. Pure and versioned: changing a rule changes <see cref="Version"/>,
-/// which is part of every <see cref="PathId"/>.
+/// which is part of every <see cref="PathId"/>. v2 (D-33): Discogs writer credits are out of a route unless the query asks for them
+/// (<see cref="Traversal"/>); the ordering itself is unchanged.
 /// </summary>
 public static class PathRules
 {
-    public const string Version = "path-rule-v1";
+    public const string Version = "path-rule-v2";
 
     /// <summary>
     /// Cost of one hop in integer thousandths, so a sum never depends on floating-point addition order: confidence 1.0 → 0, 0.8 → 200.
