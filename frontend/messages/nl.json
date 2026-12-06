@@ -933,5 +933,8 @@
     "listViewHint": "Toon de verbindingen als lijst (L)",
     "menu": "Menu",
     "lens": "Lens: {lens}"
+  },
+  "common": {
+    "newTab": "(opent in een nieuw tabblad)"
   }
 }

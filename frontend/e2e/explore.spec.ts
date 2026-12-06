@@ -129,7 +129,8 @@ test("the discography lists albums in release order and folds the long tail (FR-
   const disco = page.getByTestId("discography");
   await expect(disco.getByRole("heading", { name: "Discography" })).toBeVisible();
   await expect(disco.getByRole("heading", { name: /^Albums \(\d+\)$/ })).toBeVisible();
-  await expect(disco.getByRole("link").first()).toHaveText("Out of the Silent Planet");
+  // 4.0m: the link ends with a visually hidden "(opens in a new tab)".
+  await expect(disco.getByRole("link").first()).toHaveText(/^Out of the Silent Planet( |$)/);
   await expect(disco.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/musicbrainz\.org\/release-group\/[0-9a-f-]{36}$/);
   await expect(disco.locator("details").first()).not.toHaveAttribute("open", "");
   await expect(disco.getByText("Releases: MusicBrainz (CC0).", { exact: false })).toBeVisible();

@@ -26,6 +26,7 @@ export async function connectionsModel({
   dateUnknown?: readonly string[];
 }): Promise<ConnectionsModel> {
   const t = await getTranslations("relations");
+  const tc = await getTranslations("common");
   const tk = await getTranslations("kind");
   const tp = await getTranslations("period");
   const words = { present: tp("present"), unknown: tp("unknown") };
@@ -40,6 +41,7 @@ export async function connectionsModel({
       confidence: t("columnConfidence"),
       dateUnknown: t("dateUnknown"),
       termsOfUse: t("termsOfUse"),
+      newTab: tc("newTab"),
     },
     groups: groups.map((group) => {
       const more = hidden.find((h) => h.type === group.type)?.count ?? 0;

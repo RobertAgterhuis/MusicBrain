@@ -933,5 +933,8 @@
     "listViewHint": "Show the connections as a list (L)",
     "menu": "Menu",
     "lens": "Lens: {lens}"
+  },
+  "common": {
+    "newTab": "(opens in a new tab)"
   }
 }

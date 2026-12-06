@@ -2,6 +2,7 @@
 // page — opened in a new tab, never an embedded player here and never one queue across services (RK-18). Server-rendered, no JavaScript.
 import { getTranslations } from "next-intl/server";
 import { isPlaylistProvider, PROVIDER_NAMES, safePlaylistUrl } from "@/lib/playlist";
+import { ExternalAnchor } from "@/components/ExternalLink";
 
 export interface PlaylistData {
   providers: { provider: string; entries: { artist: string; name: string; url: string }[]; missing: string[] }[];
@@ -30,14 +31,10 @@ export async function MapPlaylist({ playlist }: { playlist: PlaylistData | null 
                 <ol aria-labelledby={`playlist-${provider}-title`} className="mt-2 list-decimal space-y-1 pl-6 text-small">
                   {entries.map((e) => (
                     <li key={e.artist}>
-                      <a
-                        href={e.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline text-text-secondary hover:text-text-primary"
-                      >
+                      {/* The visible text already says it opens a new tab, so no hidden suffix (4.0m). */}
+                      <ExternalAnchor href={e.href} className="underline text-text-secondary hover:text-text-primary">
                         {t("open", { artist: e.name, provider: name })}
-                      </a>
+                      </ExternalAnchor>
                     </li>
                   ))}
                 </ol>

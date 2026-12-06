@@ -38,7 +38,11 @@ function assertSafe(html: string) {
     expect(tag).not.toMatch(/\s(src|style|srcdoc|formaction)\s*=/i);
     if (name === "a") {
       expect(tag).toMatch(/href="(https?:|mailto:)/i);
-      expect(tag).toMatch(/rel="nofollow noopener noreferrer ugc"/);
+      const rel = /rel="([^"]*)"/.exec(tag)?.[1]?.split(" ").sort();
+      expect(rel).toEqual(["nofollow", "noopener", "noreferrer", "ugc"]);
+      // 4.0m: a web link opens in its own tab, a mail link does not.
+      if (/href="https?:/i.test(tag)) expect(tag).toMatch(/target="_blank"/);
+      else expect(tag).not.toMatch(/target=/);
     }
   }
   expect(html).not.toMatch(/href="\s*(javascript|vbscript|data):/i);
@@ -62,6 +66,15 @@ describe("NoteMarkdown (sanitiser)", () => {
     expect(html).toContain("<em>1994</em>");
     expect(html).toContain("<li>Paradiso</li>");
     expect(html).toContain('href="https://www.setlist.fm/x"');
+  });
+
+  it("opens web links in a new tab and says so; mail links stay in the page (4.0m)", () => {
+    const html = renderToStaticMarkup(
+      <NoteMarkdown body={"[setlist](https://www.setlist.fm/x) [mail](mailto:a@example.org)"} newTabLabel="(opens in a new tab)" />,
+    );
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('setlist<span class="sr-only"> (opens in a new tab)</span></a>');
+    expect(html).toMatch(/<a href="mailto:a@example.org" rel="nofollow noopener noreferrer ugc" class="underline">mail<\/a>/);
   });
 });
 

@@ -3,6 +3,7 @@
 import { getTranslations } from "next-intl/server";
 import type { ArtistDetail } from "@/lib/api-server";
 import { formatPeriodYears, licence, sourceName, toNumber } from "@/lib/format";
+import { ExternalLink } from "@/components/ExternalLink";
 
 type Attribution = ArtistDetail["attributions"][number];
 
@@ -50,17 +51,17 @@ export async function About({ detail }: { detail: ArtistDetail }) {
             {bio.attribution.url ? (
               <>
                 {" · "}
-                <a href={bio.attribution.url} rel="noopener" className="underline hover:text-text-secondary">
+                <ExternalLink href={bio.attribution.url} className="underline hover:text-text-secondary">
                   {t("revisionLink")}
-                </a>
+                </ExternalLink>
               </>
             ) : null}
             {lic ? (
               <>
                 {" · "}
-                <a href={lic.url} rel="license noopener" className="underline hover:text-text-secondary">
+                <ExternalLink href={lic.url} rel="license" className="underline hover:text-text-secondary">
                   {t("licenceLink")}
-                </a>
+                </ExternalLink>
               </>
             ) : null}
           </p>
@@ -148,18 +149,18 @@ export async function Sources({ detail }: { detail: ArtistDetail }) {
           return (
             <li key={`${attr.source}-${attr.license}-${attr.url ?? ""}`} className="text-text-secondary">
               {attr.url ? (
-                <a href={attr.url} rel="noopener" className="underline hover:text-text-primary">
+                <ExternalLink href={attr.url} className="underline hover:text-text-primary">
                   {attr.text}
-                </a>
+                </ExternalLink>
               ) : (
                 attr.text
               )}
               {lic ? (
                 <>
                   {" "}
-                  <a href={lic.url} rel="license noopener" className="text-caption text-text-muted underline">
+                  <ExternalLink href={lic.url} rel="license" className="text-caption text-text-muted underline">
                     {lic.label}
-                  </a>
+                  </ExternalLink>
                 </>
               ) : null}
             </li>
@@ -182,13 +183,14 @@ export async function ExternalLinks({ detail }: { detail: ArtistDetail }) {
       <ul className="mt-3 flex flex-wrap gap-2 text-caption">
         {detail.links.map((l) => (
           <li key={l.url}>
-            <a
+            <ExternalLink
               href={l.url}
-              rel="noopener nofollow"
+              rel="nofollow"
+              icon
               className="rounded-chip border border-glass-border px-2 py-0.5 text-text-secondary hover:text-text-primary"
             >
               {hostOf(l.url)}
-            </a>
+            </ExternalLink>
           </li>
         ))}
       </ul>
