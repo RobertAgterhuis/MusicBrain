@@ -43,3 +43,37 @@ export function forwardHeaders(request: Request): Record<string, string> {
   if (inm && inm.length <= 256) out["If-None-Match"] = inm;
   return out;
 }
+
+/**
+ * The request body as text, read as a stream and given up as soon as it passes `max` bytes (a missing or lying Content-Length cannot make
+ * the server buffer more). Null when too large or not valid UTF-8.
+ */
+export async function readBodyCapped(request: Request, max: number): Promise<string | null> {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && !(Number(declared) <= max)) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    bytes.set(c, offset);
+    offset += c.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}

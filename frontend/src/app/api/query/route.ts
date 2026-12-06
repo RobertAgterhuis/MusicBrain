@@ -3,7 +3,7 @@
 // (quota per user); otherwise the API charges the visitor's address bucket (NFR-08). Answers are never cached.
 import { apiBaseUrl } from "@/lib/api-server";
 import { optionalBearer } from "@/lib/auth/bearer";
-import { forwardHeaders, problem } from "@/lib/bff";
+import { forwardHeaders, problem, readBodyCapped } from "@/lib/bff";
 import { isSameSiteRequest } from "@/lib/narration";
 import { MAX_QUERY_BYTES, queryBody } from "@/lib/query";
 
@@ -11,16 +11,9 @@ export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-async function readCapped(request: Request): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_QUERY_BYTES) return null;
-  const text = await request.text();
-  return new TextEncoder().encode(text).length > MAX_QUERY_BYTES ? null : text;
-}
-
 export async function POST(request: Request): Promise<Response> {
   if (!isSameSiteRequest(request.headers)) return problem(403, "Questions are only asked from this site.");
-  const text = await readCapped(request);
+  const text = await readBodyCapped(request, MAX_QUERY_BYTES);
   if (text === null) return problem(413, "Too large");
   let raw: unknown;
   try {
