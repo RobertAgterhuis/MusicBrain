@@ -22,9 +22,11 @@ type State =
     }
   | { phase: "failed"; segments: NarrationSegment[]; code: NarrationErrorCode | "network"; firstMs: number | null };
 
-export function NarrationPanel({ query, steps }: { query: string; steps: readonly Step[] }) {
+export function NarrationPanel({ query, steps, locale }: { query: string; steps: readonly Step[]; locale: string }) {
   const t = useTranslations("path.narration");
+  const tc = useTranslations("consent");
   const [state, setState] = useState<State>({ phase: "idle" });
+  const [personal, setPersonal] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const stepOf = new Map(steps.map((s) => [s.relationId.toLowerCase(), s.index]));
 
@@ -40,6 +42,7 @@ export function NarrationPanel({ query, steps }: { query: string; steps: readonl
     let cached: boolean | null = null;
     let model: string | null = null;
     let firstMs: number | null = null;
+    setPersonal(false);
     setState({ phase: "streaming", segments, cached, firstMs });
     try {
       const response = await fetch(`/api/narration/path?${query}`, { signal: controller.signal, headers: { Accept: "text/event-stream" } });
@@ -58,6 +61,7 @@ export function NarrationPanel({ query, steps }: { query: string; steps: readonl
           if (event.type === "start") {
             cached = event.cached;
             model = event.model;
+            setPersonal(event.personalDataIncluded === true);
           } else if (event.type === "segment") {
             firstMs ??= Math.round(performance.now() - started);
             segments = [...segments, event.segment];
@@ -100,13 +104,26 @@ export function NarrationPanel({ query, steps }: { query: string; steps: readonl
         <h2 id="narration-title" className="eyebrow text-text-muted">
           {t("title")}
         </h2>
+        {state.phase !== "idle" && personal ? (
+          <span
+            className="rounded-chip border border-glass-border px-1.5 text-caption text-text-secondary"
+            data-testid="narration-personal"
+          >
+            {t("personal")}
+          </span>
+        ) : null}
         {state.phase === "done" && state.cached ? (
           <span className="rounded-chip border border-glass-border px-1.5 text-caption text-text-muted" data-testid="narration-cached">
             {t("cached")}
           </span>
         ) : null}
       </div>
-      <p className="mt-1 text-caption text-text-muted">{t("disclaimer")}</p>
+      <p className="mt-1 text-caption text-text-muted">
+        {t("disclaimer")}{" "}
+        <a className="underline hover:text-text-primary" href={`/${locale}/me/ai`} data-testid="narration-consent-link">
+          {tc("title")}
+        </a>
+      </p>
 
       {state.phase === "idle" ? (
         <button

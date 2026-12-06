@@ -27,6 +27,7 @@ const SETTING_FIELDS = [
   "monthlyCapEur",
   "narrationsPerUserPerDay",
   "queriesPerUserPerDay",
+  "providerDpaConfirmed",
 ] as const;
 
 export type CredentialState = { kind?: string; status: "idle" | "saved" | "kept" | "cleared" | "signedOut" | "error" };
@@ -73,6 +74,8 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
     narrationsPerUserPerDay: number(form, "narrationsPerUserPerDay"),
     queriesPerUserPerDay: number(form, "queriesPerUserPerDay"),
     version: Number(text(form, "version")),
+    // An unticked box is not sent at all: false, the fail-safe (FR-111).
+    providerDpaConfirmed: form.get("providerDpaConfirmed") === "on",
     // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
     prices: rows.map((r) => ({ model: r.model, inputEurPerMillion: decimal(r.input), outputEurPerMillion: decimal(r.output) })),
   };

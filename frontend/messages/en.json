@@ -257,7 +257,8 @@
         "validation_failed": "The AI answer could not be tied to the route's sources, so it is not shown.",
         "path_not_found": "There is no route to tell.",
         "network": "The story stopped before it was finished."
-      }
+      },
+      "personal": "Includes your own notes — kept for you only"
     }
   },
   "admin": {
@@ -317,7 +318,9 @@
         "inputRow": "Input price, row {row}",
         "outputRow": "Output price, row {row}",
         "error": "Each row needs a model name (letters, digits and . _ : / -) and two prices from 0 to 1,000 with at most four decimals; at most 20 models, each once."
-      }
+      },
+      "dpaLabel": "A data processing agreement with this provider is confirmed",
+      "dpaHint": "Required before any listener's notes or link labels may be sent (FR-111). Changing the provider or its base URL clears it."
     },
     "credentials": {
       "title": "Keys for external services",
@@ -452,7 +455,8 @@
     },
     "goodbyeTitle": "Your account is deleted",
     "goodbyeText": "Everything you kept in Sonstellation is gone and you are signed out. An administrator removes your sign-in shortly; if you sign in again before that, you start an empty account that is deleted with it.",
-    "goodbyeHome": "Back to the start"
+    "goodbyeHome": "Back to the start",
+    "aiLink": "AI and your notes"
   },
   "maps": {
     "metaTitle": "My maps — Sonstellation",
@@ -717,5 +721,43 @@
         "incoming": "an influence on a"
       }
     }
+  },
+  "consent": {
+    "metaTitle": "AI and your notes · Sonstellation",
+    "title": "AI and your notes",
+    "intro": "When you ask for the story of a route, Sonstellation can let the AI use what you wrote yourself. This is off unless you turn it on, per kind of content, and you can turn it off again at any moment.",
+    "signInFirst": "Sign in to choose whether the AI may use your notes and links.",
+    "signIn": "Sign in",
+    "unavailable": "Your choices are unavailable right now. Try again in a moment.",
+    "provider": "Your content would go to: {provider}.",
+    "providerName": {
+      "anthropic": "Anthropic (Claude), under its commercial API terms: no training on your content",
+      "openai-compatible": "the self-hosted or Azure model the administrator configured"
+    },
+    "inactive": "Not active yet: the administrator has not confirmed a data processing agreement with this provider. Until then nothing of yours is sent, whatever you choose here.",
+    "scope": {
+      "notes": {
+        "title": "Your notes",
+        "what": "The latest text of your notes on the artists of a route you ask to narrate (at most 2,000 characters per note)."
+      },
+      "personalLinks": {
+        "title": "Your personal links",
+        "what": "The labels you gave your own links between two artists of that route."
+      }
+    },
+    "how": "Only for routes you ask to narrate while signed in. Such a story is kept for you alone, never shared with other listeners, and deleted when you turn this off or delete your account. Your name, e-mail and account are never sent.",
+    "thirdParties": "You are responsible for what you write: please keep other people's personal details out of your notes.",
+    "on": "On since {date}",
+    "off": "Off",
+    "offSince": "Off since {date}",
+    "grant": "Allow",
+    "revoke": "Turn off",
+    "outcome": {
+      "granted": "Saved: allowed.",
+      "revoked": "Saved: turned off. Stories made with your content are deleted.",
+      "failed": "That did not work. Try again.",
+      "signedOut": "Your session ended. Sign in again and retry."
+    },
+    "back": "Your data and account"
   }
 }

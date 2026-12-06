@@ -1,6 +1,7 @@
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Personal;
+using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Application.Ports;
 
@@ -191,4 +192,32 @@ public interface IAccountDeletionStore
 
     /// <summary>The user's own AI usage rows as a JSON array (no other user's rows), for the data export.</summary>
     Task<string> ExportUsageAsync(string usageBucket, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// FR-111 / ADR 0011 §5: the caller's AI consents in <c>personal.ai_consent</c>. A grant is a new row; a revocation stamps the active row, so the
+/// rows are the record of consent (who, which scope, when given, when withdrawn).
+/// </summary>
+public interface IPersonalConsentStore
+{
+    /// <summary>Per scope the latest consent (active, or the last one revoked); a scope never consented to is absent.</summary>
+    Task<IReadOnlyList<ScopedConsent>> GetAsync(UserId owner, CancellationToken cancellationToken);
+
+    /// <summary>Grants <paramref name="scope"/>; an active consent for it is returned unchanged (repeating a grant is harmless).</summary>
+    Task<ScopedConsent> GrantAsync(UserId owner, ConsentScope scope, Guid newId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Revokes the active consent for <paramref name="scope"/> and, in the same transaction, deletes every narration made with the owner's
+    /// personal data (ADR 0011 §5). False when there was nothing to revoke (the narrations are deleted anyway).
+    /// </summary>
+    Task<bool> RevokeAsync(UserId owner, ConsentScope scope, DateTimeOffset now, CancellationToken cancellationToken);
+}
+
+/// <summary>ADR 0011 §5: narrations that included the owner's personal data, stored owner-scoped in <c>personal</c>; never in the shared cache.</summary>
+public interface IPersonalNarrationStore
+{
+    Task<StoredNarration?> FindAsync(UserId owner, NarrationCacheKey key, CancellationToken cancellationToken);
+
+    /// <summary>Stores a narration with the consent ids it was made under (AI-08); a record with the same key already stored wins.</summary>
+    Task SaveAsync(UserId owner, StoredNarration narration, IReadOnlyList<Guid> consentIds, CancellationToken cancellationToken);
 }

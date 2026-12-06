@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Admin;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
@@ -67,10 +68,35 @@ internal static class PersonalEndpoints
         me.MapPost("/export", ExportMyData).WithName("exportMyData")
             .WithSummary("Download all your personal data (NFR-06): every row you own in every personal table, your AI usage and your notes as Markdown.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
+        me.MapGet("/consents", GetConsents).WithName("getAiConsents")
+            .WithSummary("Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active.");
+        me.MapPut("/consents/{scope}", GrantConsent).WithName("grantAiConsent")
+            .WithSummary("Allow your notes (scope notes) or personal-link labels (scope personalLinks) in AI narrations of your routes (FR-111).");
+        me.MapDelete("/consents/{scope}", RevokeConsent).WithName("revokeAiConsent")
+            .WithSummary("Withdraw a consent at once (FR-111); narrations made with your personal data are deleted.");
         me.MapDelete("", DeleteMyAccount).WithName("deleteMyAccount")
             .WithSummary("Delete your account and every row you own in one transaction (NFR-06); repeating it is harmless. Sign out afterwards.");
         return api;
     }
+
+    private static async Task<Ok<ConsentOverviewResponse>> GetConsents(PersonalConsentService consents, CancellationToken ct) =>
+        TypedResults.Ok(ToDto(await consents.GetAsync(ct)));
+
+    private static async Task<Results<Ok<ConsentOverviewResponse>, ValidationProblem>> GrantConsent(
+        PersonalConsentService consents, string scope, CancellationToken ct) =>
+        PersonalDataConsent.FromWireName(scope) is { } parsed
+            ? TypedResults.Ok(ToDto(await consents.GrantAsync(parsed, ct)))
+            : PhaseZero.Invalid("scope", "One of: notes, personalLinks.");
+
+    private static async Task<Results<Ok<ConsentOverviewResponse>, ValidationProblem>> RevokeConsent(
+        PersonalConsentService consents, string scope, CancellationToken ct) =>
+        PersonalDataConsent.FromWireName(scope) is { } parsed
+            ? TypedResults.Ok(ToDto(await consents.RevokeAsync(parsed, ct)))
+            : PhaseZero.Invalid("scope", "One of: notes, personalLinks.");
+
+    private static ConsentOverviewResponse ToDto(ConsentOverview o) => new(
+        [.. o.Scopes.Select(c => new ConsentStateDto(PersonalDataConsent.WireName(c.Scope), c.Active, c.ConsentId, c.GrantedAt, c.RevokedAt))],
+        o.Provider.WireName(), o.ProviderDpaConfirmed, PersonalDataConsent.RuleVersion);
 
     private static async Task<Ok<MeResponse>> GetMe(PersonalAccountService accounts, CancellationToken ct)
     {

@@ -16,7 +16,7 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206105156_LinksTagsFavourites";
+    public override string LastMigrationId => "20261206133814_AiConsent";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,47 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiConsentRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("GrantedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("granted_at");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at");
+
+                b.Property<string>("Scope")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("scope");
+
+                b.HasKey("Id")
+                    .HasName("pk_ai_consent");
+
+                b.HasIndex("OwnerId", "Scope")
+                    .IsUnique()
+                    .HasDatabaseName("ux_ai_consent_active")
+                    .HasFilter("revoked_at IS NULL");
+
+                b.HasIndex("OwnerId", "Scope", "GrantedAt")
+                    .HasDatabaseName("ix_ai_consent_owner_scope_granted");
+
+                b.ToTable("ai_consent", "personal", t =>
+                    {
+                        t.HasCheckConstraint("ck_ai_consent_scope", "scope IN ('notes', 'personalLinks')");
+                    });
+            });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.ArtistTagRow", b =>
             {
@@ -300,6 +341,114 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("personal_link", "personal");
             });
 
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.PersonalNarrationRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("CacheKey")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("cache_key");
+
+                b.PrimitiveCollection<Guid[]>("ConsentIds")
+                    .IsRequired()
+                    .HasColumnType("uuid[]")
+                    .HasColumnName("consent_ids");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("DataVersion")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("data_version");
+
+                b.Property<double>("EvidenceCoverage")
+                    .HasColumnType("double precision")
+                    .HasColumnName("evidence_coverage");
+
+                b.Property<string>("InputHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("input_hash");
+
+                b.Property<long>("InputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("input_tokens");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("language");
+
+                b.Property<long>("LatencyMs")
+                    .HasColumnType("bigint")
+                    .HasColumnName("latency_ms");
+
+                b.Property<string>("Model")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("model");
+
+                b.Property<long>("OutputTokens")
+                    .HasColumnType("bigint")
+                    .HasColumnName("output_tokens");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("PromptVersion")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("prompt_version");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("provider");
+
+                b.Property<string>("Segments")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("segments");
+
+                b.Property<int>("SegmentsDropped")
+                    .HasColumnType("integer")
+                    .HasColumnName("segments_dropped");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_narration");
+
+                b.HasIndex("OwnerId", "CacheKey")
+                    .IsUnique()
+                    .HasDatabaseName("ux_narration_owner_cache_key");
+
+                b.ToTable("narration", "personal");
+            });
+
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TagRow", b =>
             {
                 b.Property<Guid>("Id")
@@ -469,6 +618,16 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("user_account", "personal");
             });
 
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiConsentRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ai_consent_user_account_owner_id");
+            });
+
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.ArtistTagRow", b =>
             {
                 b.HasOne("Sonstellation.Infrastructure.Personal.TagRow", null)
@@ -540,6 +699,16 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_personal_link_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.PersonalNarrationRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_narration_user_account_owner_id");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.TagRow", b =>

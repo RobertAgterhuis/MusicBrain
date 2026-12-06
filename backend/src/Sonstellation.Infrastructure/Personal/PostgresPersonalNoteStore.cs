@@ -51,6 +51,7 @@ public sealed class PostgresPersonalNoteStore(PersonalSession session) : IPerson
             // note-v1 keeps the newest KeptVersions versions (this one included); older history goes in the same transaction.
             var oldest = row.Version - NoteRules.KeptVersions;
             await db.NoteVersions.Where(v => v.NoteId == row.Id && v.Version <= oldest).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+            await PostgresPersonalNarrationStore.ForgetAsync(db, ct).ConfigureAwait(false);
             return new NoteWrite(NoteWriteOutcome.Done, Record(row));
         }, cancellationToken);
     }
@@ -59,7 +60,12 @@ public sealed class PostgresPersonalNoteStore(PersonalSession session) : IPerson
         session.AsOwnerAsync(owner, async (db, ct) =>
         {
             var deleted = await Of(db, target).Where(n => n.Version == expectedVersion).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-            if (deleted > 0) return NoteWriteOutcome.Done;
+            if (deleted > 0)
+            {
+                await PostgresPersonalNarrationStore.ForgetAsync(db, ct).ConfigureAwait(false);
+                return NoteWriteOutcome.Done;
+            }
+
             return await Of(db, target).AnyAsync(ct).ConfigureAwait(false) ? NoteWriteOutcome.Conflict : NoteWriteOutcome.NotFound;
         }, cancellationToken);
 

@@ -10,6 +10,9 @@ public static class NarrationPrompt
 {
     public const string PathVersion = "narration-v2";
 
+    /// <summary>FR-111: the prompt for a narration that includes the listener's consented notes or link labels (stored owner-scoped only).</summary>
+    public const string PersonalPathVersion = "narration-personal-v1";
+
     /// <summary>D-06: narration is English only for now; the language is part of the cache key so Dutch can be added without a collision.</summary>
     public const string Language = "en";
 
@@ -17,6 +20,8 @@ public static class NarrationPrompt
     public const int MaxOutputTokens = 4096;
 
     public static string PathSystemPrompt { get; } = Load("narration-v2.md");
+
+    public static string PersonalPathSystemPrompt { get; } = Load("narration-personal-v1.md");
 
     /// <summary>
     /// The JSON schema the model must answer with: contracts/narration-schema.json without the constraints structured outputs do not accept

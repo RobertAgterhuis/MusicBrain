@@ -44,7 +44,16 @@ export type NarrationSegment = {
 
 /** contracts/narration-schema.json, streamEvent. */
 export type NarrationEvent =
-  | { type: "start"; narrationId: string; model: string; promptVersion: string; dataVersion: string; cached: boolean }
+  | {
+      type: "start";
+      narrationId: string;
+      model: string;
+      promptVersion: string;
+      dataVersion: string;
+      cached: boolean;
+      /** FR-111: the story used the visitor's own notes or link labels (with their consent); it is kept for them only. */
+      personalDataIncluded?: boolean;
+    }
   | { type: "segment"; index: number; segment: NarrationSegment }
   | { type: "end"; segmentsEmitted: number; segmentsDropped: number; evidenceCoverage?: number }
   | { type: "error"; code: NarrationErrorCode; detail?: string };
@@ -101,7 +110,10 @@ export function parseEvent(data: string): NarrationEvent | null {
   const e = value as Record<string, unknown>;
   switch (e.type) {
     case "start":
-      return typeof e.narrationId === "string" && typeof e.model === "string" && typeof e.cached === "boolean"
+      return typeof e.narrationId === "string" &&
+        typeof e.model === "string" &&
+        typeof e.cached === "boolean" &&
+        (e.personalDataIncluded === undefined || typeof e.personalDataIncluded === "boolean")
         ? (e as NarrationEvent)
         : null;
     case "segment": {

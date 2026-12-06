@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Common;
+using Sonstellation.Domain.Narration;
 using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Integration.Tests;
@@ -67,6 +68,11 @@ public sealed class PersonalDataStoreTests(PersonalDatabase database) : IClassFi
         var marks = sp.GetRequiredService<IPersonalMarkStore>();
         await marks.CreateLinkAsync(me, Guid.NewGuid(), A, B, "kin", T0, default);
         await marks.SetMarksAsync(me, A, true, ["desert"], Guid.NewGuid, T0, default);
+        var consent = await sp.GetRequiredService<IPersonalConsentStore>().GrantAsync(me, ConsentScope.Notes, Guid.NewGuid(), T0, default);
+        await sp.GetRequiredService<IPersonalNarrationStore>().SaveAsync(me, new StoredNarration(Guid.NewGuid(), new NarrationCacheKey(new string('d', 64)),
+            "path-personal", "path-1", "anthropic", "claude-sonnet-5-5", "narration-personal-v1", "mb-1", "en", new string('e', 64),
+            [new NarrationSegment(0, "Alpha and Beta.", [new Sonstellation.Domain.Catalog.RelationId(Guid.NewGuid())])], 0, 1.0, 100, 20, 900, T0),
+            [consent.Id], default);
         return me;
     }
 

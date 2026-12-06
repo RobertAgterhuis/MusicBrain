@@ -12,7 +12,9 @@ public sealed record AdminSettingsResponse(
     int Version,
     string? UpdatedBy,
     DateTimeOffset? UpdatedAt,
-    IReadOnlyList<ModelPriceDto> Prices);
+    IReadOnlyList<ModelPriceDto> Prices,
+    [property: System.ComponentModel.Description("FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt.")]
+    bool ProviderDpaConfirmed);
 
 /// <summary>NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called.</summary>
 public sealed record ModelPriceDto(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
@@ -27,7 +29,9 @@ public sealed record AdminSettingsRequest(
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
     int Version,
-    IReadOnlyList<ModelPriceDto>? Prices = null);
+    IReadOnlyList<ModelPriceDto>? Prices = null,
+    [property: System.ComponentModel.Description("Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.")]
+    bool ProviderDpaConfirmed = false);
 
 /// <summary>ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters.</summary>
 public sealed record CredentialStatusDto(string Kind, bool IsSet, string? Hint, string? UpdatedBy, DateTimeOffset? UpdatedAt);

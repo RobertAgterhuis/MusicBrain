@@ -70,6 +70,10 @@ describe("SseReader", () => {
 describe("parseEvent", () => {
   it.each([
     ['{"type":"start","narrationId":"n","model":"m","promptVersion":"p","dataVersion":"d","cached":false}', "start"],
+    [
+      '{"type":"start","narrationId":"n","model":"m","promptVersion":"p","dataVersion":"d","cached":false,"personalDataIncluded":true}',
+      "start",
+    ],
     ['{"type":"error","code":"quota_exceeded"}', "error"],
     [`{"type":"segment","index":1,"segment":{"hopIndex":null,"text":"t","evidenceRelationIds":["${REL}"]}}`, "segment"],
   ])("accepts %s", (raw, type) => {
@@ -81,6 +85,7 @@ describe("parseEvent", () => {
     '{"type":"segment","index":1,"segment":{"hopIndex":0,"text":5,"evidenceRelationIds":[]}}',
     '{"type":"segment","index":1,"segment":{"hopIndex":0,"text":"t","evidenceRelationIds":[1]}}',
     '{"type":"start","narrationId":"n"}',
+    '{"type":"start","narrationId":"n","model":"m","promptVersion":"p","dataVersion":"d","cached":false,"personalDataIncluded":"yes"}',
     '{"type":"end","segmentsEmitted":1}',
     "null",
     "[]",

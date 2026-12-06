@@ -73,6 +73,11 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
                 </p>
               ) : null}
             </section>
+            <p className="mt-8 text-small">
+              <a className="underline text-text-secondary hover:text-text-primary" href={`/${locale}/me/ai`} data-testid="account-ai">
+                {t("aiLink")}
+              </a>
+            </p>
             <section aria-labelledby="account-delete" className="mt-8 rounded-card glass p-4">
               <h2 id="account-delete" className="font-display text-h3 text-text-primary">
                 {t("deleteTitle")}

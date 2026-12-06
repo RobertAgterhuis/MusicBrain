@@ -260,7 +260,12 @@ async function Found({ path, fromName, toName, query }: { path: PathResponse; fr
         </ol>
         <p className="mt-4 text-caption text-text-muted">{t("ruleNote", { rule: path.ruleVersion, version: path.dataVersion })}</p>
       </section>
-      <NarrationPanel key={query} query={query} steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))} />
+      <NarrationPanel
+        key={query}
+        query={query}
+        locale={locale}
+        steps={path.hops.map((h, index) => ({ relationId: h.relation.id, index }))}
+      />
     </>
   );
 }

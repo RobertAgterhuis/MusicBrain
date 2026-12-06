@@ -11,7 +11,7 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.7 done; 3.8 AI consent next. The user
+1. **Phase 3** — in progress on branch `phase-3` (`docs/plans/phase-3.md`, D-36..D-42): 3.1–3.8 done; 3.9 Spotify playlist export next. The user
    asked (2026-12-06) to run all slices back to back and to interrupt only for important questions. Phase 2 merged to `main` (c55e1cf, D-32).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
@@ -468,3 +468,22 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified: .NET Domain 569, Application 258, Architecture 10, Integration 360; coverage gate passed (Critical 100 %); Stryker 100 %;
       oasdiff no breaking change (pre-live `/query` changes ignored); eval checks exit 0; Vitest 248; Playwright + axe 69 passed, 5 skipped
       (twice); no pending model changes.
+38. 2026-12-06 — **Slice 3.8 AI consent (FR-111, ADR 0011 amendment 3.8).**
+    - Domain `ConsentRules.cs`: rule `personal-data-consent-v1` (`MayIncludePersonalData`: signed in, own content, active consent per scope
+      `notes` / `personalLinks`, `providerDpaConfirmed`; MC/DC, Stryker 100 %). `AdminSettings.ProviderDpaConfirmed` (audited; cleared when the
+      provider or base URL changes; missing = false).
+    - Application: `PersonalNarrationSource` (Critical tier; reads nothing without the rule), `PersonalConsentService`; `PathNarrator` builds
+      the bundle with `yourNotes` / `yourLinks` (note cut at 2,000 characters), prompt `narration-personal-v1`, key kind `path-personal` with
+      the input hash, stored only in the owner's store; start event `personalDataIncluded` (contract additive).
+    - Infrastructure: migration `AiConsent` (`personal.ai_consent` one row per grant, `revoked_at` stamped once by trigger, no DELETE for the
+      personal role; `personal.narration` with consent ids; forced RLS); a withdrawal or any note/link change deletes the owner's personal
+      narrations in the same transaction. Local DB migrated (the review's grant/trigger SQL applied by hand, as in the migration).
+    - API `GET /me/consents`, `PUT|DELETE /me/consents/{scope}`. Web `/[locale]/me/ai` ("AI and your notes": what is sent, provider, retention,
+      withdrawal, third parties; form posts to BFF `/api/me/consents`), badge and link in the narration panel, link on "Your data", admin
+      checkbox; en/nl. `docs/privacy/processing-register.md` §6 added.
+    - Security review by a sub-agent: no High; M1 docs (register, ADR amendment) done; Lows fixed (save under the withdrawal lock, consent
+      record immutable, narrations forgotten on note/link changes, no input hash of a personal bundle in logs); live evals with notes → BACKLOG.
+    - Verified: .NET Domain 577, Application 271, Architecture 10, Integration 370 (consent store, RLS/grants/trigger, end-to-end personal
+      narration over SSE incl. other listener and withdrawal); coverage gate passed (Critical 100 %); Stryker 100 %; oasdiff no breaking change;
+      eval check exit 0; Vitest 256; Playwright + axe full suite 71 passed, 5 skipped (five runs; `marks.spec` journey gets 60 s — it took
+      25–35 s under the full parallel suite); no pending model changes.

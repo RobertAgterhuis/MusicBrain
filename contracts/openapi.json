@@ -2581,6 +2581,197 @@
         }
       }
     },
+    "/api/v1/me/consents": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active.",
+        "operationId": "getAiConsents",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/consents/{scope}": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Allow your notes (scope notes) or personal-link labels (scope personalLinks) in AI narrations of your routes (FR-111).",
+        "operationId": "grantAiConsent",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Withdraw a consent at once (FR-111); narrations made with your personal data are deleted.",
+        "operationId": "revokeAiConsent",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentOverviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "tags": [
@@ -3247,6 +3438,11 @@
             "items": {
               "$ref": "#/components/schemas/ModelPriceDto"
             }
+          },
+          "providerDpaConfirmed": {
+            "type": "boolean",
+            "description": "Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.",
+            "default": false
           }
         },
         "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table."
@@ -3263,7 +3459,8 @@
           "version",
           "updatedBy",
           "updatedAt",
-          "prices"
+          "prices",
+          "providerDpaConfirmed"
         ],
         "type": "object",
         "properties": {
@@ -3332,6 +3529,10 @@
             "items": {
               "$ref": "#/components/schemas/ModelPriceDto"
             }
+          },
+          "providerDpaConfirmed": {
+            "type": "boolean",
+            "description": "FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt."
           }
         },
         "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
@@ -3603,6 +3804,77 @@
             "format": "int32"
           }
         }
+      },
+      "ConsentOverviewResponse": {
+        "required": [
+          "scopes",
+          "provider",
+          "providerDpaConfirmed",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentStateDto"
+            },
+            "description": "One entry per scope: notes, personalLinks."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The configured AI provider: anthropic or openai-compatible."
+          },
+          "providerDpaConfirmed": {
+            "type": "boolean",
+            "description": "False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent."
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that decides: personal-data-consent-v1."
+          }
+        },
+        "description": "FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement)."
+      },
+      "ConsentStateDto": {
+        "required": [
+          "scope",
+          "active",
+          "consentId",
+          "grantedAt",
+          "revokedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "consentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "grantedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never)."
       },
       "CredentialRequest": {
         "required": [

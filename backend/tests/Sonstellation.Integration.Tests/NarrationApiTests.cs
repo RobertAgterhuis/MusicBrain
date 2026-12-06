@@ -206,6 +206,65 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         await AdminPut(admin, kept, quota: 50);
     }
 
+    /// <summary>
+    /// FR-111 / ADR 0011 end to end: with a confirmed agreement and the notes consent, the listener's note on an artist of the route reaches the
+    /// prompt, the start event says so and the narration is stored in the owner's store only; after revoking, the next request is public again.
+    /// </summary>
+    [Fact]
+    public async Task A_consented_note_reaches_the_prompt_stays_out_of_the_shared_cache_and_stops_after_revocation()
+    {
+        var admin = TestTokens.Admin();
+        var settings = await AdminGet(admin);
+        await AdminPut(admin, settings, quota: settings.GetProperty("narrationsPerUserPerDay").GetInt32(), dpa: true);
+        try
+        {
+            var user = TestTokens.User("narrating-" + Guid.NewGuid());
+            var target = await TwoHopNeighbourAsync();
+            const string query = "types=member_of,side_project,collaboration&maxHops=5"; // its own route id: other tests narrate the default
+            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, $"/api/v1/me/notes/artist/{KingsX}", new { body = "MY-PRIVATE-MARKER" })).StatusCode);
+
+            var (_, before) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+            Assert.False(before[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+            Assert.DoesNotContain("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
+
+            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, "/api/v1/me/consents/notes", null)).StatusCode);
+            var (_, mine) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+            Assert.True(mine[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+            Assert.Equal(NarrationPrompt.PersonalPathVersion, mine[0].Data.GetProperty("promptVersion").GetString());
+            Assert.Contains("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
+            Assert.Equal(1L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
+            Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM narration.narration_record WHERE kind = 'path-personal'"));
+
+            // Another listener on the same route gets the public narration, never this one.
+            var (_, theirs) = await Narrate($"from={KingsX}&to={target}&{query}", TestTokens.User("other-" + Guid.NewGuid()));
+            Assert.False(theirs[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+
+            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Delete, "/api/v1/me/consents/notes", null)).StatusCode);
+            Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
+            var (_, after) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+            Assert.False(after[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+        }
+        finally
+        {
+            await AdminPut(admin, await AdminGet(admin), quota: settings.GetProperty("narrationsPerUserPerDay").GetInt32(), dpa: false);
+        }
+    }
+
+    private async Task<HttpResponseMessage> Personal(string token, HttpMethod method, string path, object? body)
+    {
+        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = JsonContent.Create(body, options: Web);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<long> ScalarAsync(string sql)
+    {
+        await using var connection = await _factory.Services.GetRequiredService<Npgsql.NpgsqlDataSource>().OpenConnectionAsync();
+        await using var command = new Npgsql.NpgsqlCommand(sql, connection);
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+
     private async Task<JsonElement> AdminGet(string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/v1/admin/settings", UriKind.Relative));
@@ -215,17 +274,17 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task AdminPut(string token, JsonElement current, int quota)
+    private async Task AdminPut(string token, JsonElement current, int quota, bool dpa = false)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, new Uri("/api/v1/admin/settings", UriKind.Relative))
         {
-            Content = JsonContent.Create(Body(current, quota, null), options: Web),
+            Content = JsonContent.Create(Body(current, quota, null, dpa), options: Web),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         (await _client.SendAsync(request)).EnsureSuccessStatusCode();
     }
 
-    private static object Body(JsonElement s, int quota, object? prices) => new
+    private static object Body(JsonElement s, int quota, object? prices, bool dpa = false) => new
     {
         provider = s.GetProperty("provider").GetString(),
         narrationModel = s.GetProperty("narrationModel").GetString(),
@@ -236,6 +295,7 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         queriesPerUserPerDay = s.GetProperty("queriesPerUserPerDay").GetInt32(),
         version = s.GetProperty("version").GetInt32(),
         prices,
+        providerDpaConfirmed = dpa,
     };
 
     /// <summary>Narrates each hop of the route in the prompt, citing that hop's relation, plus one invented citation (dropped).</summary>
@@ -247,9 +307,12 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
 
         public bool Fail { get; set; }
 
+        public string LastUserPrompt { get; private set; } = "";
+
         public async IAsyncEnumerable<ModelChunk> StreamAsync(LanguageModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
+            LastUserPrompt = request.UserPrompt;
             await Task.Yield();
             if (Fail) throw new LanguageModelException(LanguageModelFailure.Unavailable, "fake outage");
             var json = request.UserPrompt[(request.UserPrompt.IndexOf("<route>\n", StringComparison.Ordinal) + 8)..request.UserPrompt.IndexOf("\n</route>", StringComparison.Ordinal)];

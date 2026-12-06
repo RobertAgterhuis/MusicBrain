@@ -141,7 +141,7 @@ internal static class DiscoveryEndpoints
             var (type, payload) = e switch
             {
                 NarrationStarted s => ("start", JsonSerializer.Serialize(
-                    new NarrationStartEvent(s.NarrationId.ToString(), s.Model, s.PromptVersion, s.DataVersion, s.Cached), EventJson)),
+                    new NarrationStartEvent(s.NarrationId.ToString(), s.Model, s.PromptVersion, s.DataVersion, s.Cached, s.PersonalDataIncluded), EventJson)),
                 NarrationSegmentEmitted s => ("segment", JsonSerializer.Serialize(new NarrationSegmentEvent(s.Index, new NarrationSegmentDto(
                     s.Segment.HopIndex, s.Segment.Text, [.. s.Segment.EvidenceRelationIds.Select(r => r.Value)], s.Segment.EvidenceSnippetIds)),
                     EventJson)),

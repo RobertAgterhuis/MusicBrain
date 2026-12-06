@@ -1,0 +1,68 @@
+// Slice 3.8 journey: FR-111 — "AI and your notes": off by default per scope, allowed with a timestamp, turned off again at once; the provider
+// is named and an unconfirmed agreement is explained; reachable from the account page and the narration panel. axe en/nl. Needs the local
+// Keycloak (skipped otherwise, D-34). The model is never called here (D-28).
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./fixtures";
+
+const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const port = Number(process.env.E2E_PORT ?? 3100);
+
+test.skip(
+  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
+  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
+);
+test.use({ baseURL: `http://localhost:${port}` });
+
+async function signIn(page: Page, url: string) {
+  await page.goto(url);
+  await page.getByTestId("account-sign-in").click();
+  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
+  await page.locator("#username").fill(USER.username);
+  await page.locator("#password").fill(USER.password!);
+  await page.locator("#kc-login").click();
+  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
+}
+
+test("AI consent per scope: allowed with a timestamp, then turned off at once (FR-111)", async ({ page }) => {
+  await signIn(page, "/en/me/ai");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI and your notes");
+  await expect(page.getByTestId("consent-provider")).toContainText("Anthropic (Claude)");
+  const notes = page.getByTestId("consent-notes");
+  // The e2e user is shared between runs: start from "off".
+  if ((await notes.getAttribute("data-active")) === "true") {
+    await page.getByTestId("consent-notes-toggle").click();
+    await expect(page.getByTestId("consent-outcome")).toHaveAttribute("data-outcome", "revoked");
+  }
+  await expect(notes).toHaveAttribute("data-active", "false");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.getByTestId("consent-notes-toggle").click();
+  await expect(page.getByTestId("consent-outcome")).toHaveAttribute("data-outcome", "granted");
+  await expect(notes).toHaveAttribute("data-active", "true");
+  await expect(page.getByTestId("consent-notes-state")).toContainText("On since");
+  await expect(page.getByTestId("consent-personalLinks")).toHaveAttribute("data-active", "false");
+
+  await page.getByTestId("consent-notes-toggle").click();
+  await expect(page.getByTestId("consent-outcome")).toHaveAttribute("data-outcome", "revoked");
+  await expect(notes).toHaveAttribute("data-active", "false");
+  await expect(page.getByTestId("consent-notes-state")).toContainText("Off since");
+  await expectNoSeriousA11yViolations(page);
+
+  await page.goto("/en/me/account");
+  await page.getByTestId("account-ai").click();
+  await expect(page).toHaveURL(/\/en\/me\/ai$/);
+});
+
+test("the consent page in Dutch, and signed out it asks to sign in (FR-111, D-06)", async ({ page, browser }) => {
+  await signIn(page, "/nl/me/ai");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI en je notities");
+  await expect(page.getByTestId("consent-notes")).toContainText("Je notities");
+  await expectNoSeriousA11yViolations(page);
+
+  const context = await browser.newContext({ baseURL: `http://localhost:${port}` });
+  const anonymous = await context.newPage();
+  await anonymous.goto("/en/me/ai");
+  await expect(anonymous.getByTestId("consent-signed-out")).toBeVisible();
+  await context.close();
+});

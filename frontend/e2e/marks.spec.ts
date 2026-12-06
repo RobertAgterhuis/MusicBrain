@@ -52,6 +52,8 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   page,
   browser,
 }) => {
+  // A long journey (two languages, a map, a share link); under the full parallel suite it takes 25–35 s, alone about 9 s.
+  test.setTimeout(60_000);
   await signIn(page, artistUrl(MELVINS));
   await clean(page);
   await page.reload();

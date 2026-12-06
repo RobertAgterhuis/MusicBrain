@@ -136,6 +136,12 @@ export the demo needs, the GDPR functions, then the AI and the external integrat
   run again for free; the canonical query goes into `?query=` so an answer can be shared and runs on arrival without AI. Questions are
   not stored (a cache → BACKLOG). After the security review: own rate-limit window (20/min per address, per /64 for IPv6), at most 4
   queries at once (`busy`), 3 s statement time-out without parallel workers, 16 KB body limit, at most 20 errors reported.
+- **AI consent (slice 3.8):** the consent page is its own page `/[locale]/me/ai` ("AI and your notes"), linked from "Your data" and from
+  the narration panel, with plain form posts (works without JavaScript); no extra item in the crowded header. Only route narrations use
+  personal content (NL questions never do). A note enters the prompt cut at 2,000 characters. A change of provider or base URL *clears*
+  the admin's agreement confirmation instead of being refused while consents exist (ADR 0011 amendment 3.8). Stored personal narrations go
+  with a withdrawal, with any change to a note or personal link, and with the account. Zero data retention and model retention checks are a
+  gate before a public launch (BACKLOG).
 - **Signed-in e2e journeys run locally only** (D-34; CI has no Keycloak); owner scoping and RLS stay covered in CI by Testcontainers tests.
 
 ## Assumptions (to verify in the slice that needs them)

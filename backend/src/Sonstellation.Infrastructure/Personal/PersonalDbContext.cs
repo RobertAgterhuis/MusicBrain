@@ -25,6 +25,8 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
     public DbSet<TagRow> Tags => Set<TagRow>();
     public DbSet<ArtistTagRow> ArtistTags => Set<ArtistTagRow>();
     public DbSet<FavouriteRow> Favourites => Set<FavouriteRow>();
+    public DbSet<AiConsentRow> AiConsents => Set<AiConsentRow>();
+    public DbSet<PersonalNarrationRow> Narrations => Set<PersonalNarrationRow>();
 
     /// <summary>True while <see cref="PersonalSession"/> runs a unit of work; <see cref="PersonalSessionGuard"/> refuses commands otherwise.</summary>
     internal bool InSession { get; set; }
@@ -152,6 +154,36 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
         {
             e.ToTable("favourite");
             e.HasKey(x => new { x.OwnerId, x.ArtistId });
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AiConsentRow>(e =>
+        {
+            e.ToTable("ai_consent", t => t.HasCheckConstraint("ck_ai_consent_scope", "scope IN ('notes', 'personalLinks')"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Scope).HasMaxLength(20);
+            e.HasIndex(x => new { x.OwnerId, x.Scope }).IsUnique().HasFilter("revoked_at IS NULL").HasDatabaseName("ux_ai_consent_active");
+            e.HasIndex(x => new { x.OwnerId, x.Scope, x.GrantedAt }).HasDatabaseName("ix_ai_consent_owner_scope_granted");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PersonalNarrationRow>(e =>
+        {
+            e.ToTable("narration");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.CacheKey).HasMaxLength(64);
+            e.HasIndex(x => new { x.OwnerId, x.CacheKey }).IsUnique().HasDatabaseName("ux_narration_owner_cache_key");
+            e.Property(x => x.Kind).HasMaxLength(20);
+            e.Property(x => x.Subject).HasMaxLength(100);
+            e.Property(x => x.Provider).HasMaxLength(40);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.PromptVersion).HasMaxLength(40);
+            e.Property(x => x.DataVersion).HasMaxLength(100);
+            e.Property(x => x.Language).HasMaxLength(10);
+            e.Property(x => x.InputHash).HasMaxLength(64);
+            e.Property(x => x.Segments).HasColumnType("jsonb");
             e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
     }
@@ -285,5 +317,39 @@ public sealed class FavouriteRow
 {
     public Guid OwnerId { get; set; }
     public Guid ArtistId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>FR-111: one grant of AI consent for a scope; <see cref="RevokedAt"/> stamps its withdrawal. At most one active row per scope.</summary>
+public sealed class AiConsentRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public string Scope { get; set; } = "";
+    public DateTimeOffset GrantedAt { get; set; }
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
+/// <summary>ADR 0011 §5: a narration that included the owner's personal data; deleted on revocation and with the account.</summary>
+public sealed class PersonalNarrationRow
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public string CacheKey { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Provider { get; set; } = "";
+    public string Model { get; set; } = "";
+    public string PromptVersion { get; set; } = "";
+    public string DataVersion { get; set; } = "";
+    public string Language { get; set; } = "";
+    public string InputHash { get; set; } = "";
+    public string Segments { get; set; } = "[]";
+    public int SegmentsDropped { get; set; }
+    public double EvidenceCoverage { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+    public long LatencyMs { get; set; }
+    public Guid[] ConsentIds { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
 }

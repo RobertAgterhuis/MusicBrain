@@ -124,6 +124,8 @@ builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalAccountSer
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMapService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
+builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalConsentService>();
+builder.Services.AddScoped<Sonstellation.Application.Narration.IPersonalNarrationSource, Sonstellation.Application.Personal.PersonalNarrationSource>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalDataService>();
 builder.Services.AddScoped<Sonstellation.Application.Query.QueryService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.TrailRetentionJob>();

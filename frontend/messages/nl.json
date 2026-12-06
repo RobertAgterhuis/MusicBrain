@@ -257,7 +257,8 @@
         "validation_failed": "Het AI-antwoord was niet aan de bronnen van de route te koppelen en wordt daarom niet getoond.",
         "path_not_found": "Er is geen route om te vertellen.",
         "network": "Het verhaal stopte voordat het af was."
-      }
+      },
+      "personal": "Met je eigen notities — alleen voor jou bewaard"
     }
   },
   "admin": {
@@ -317,7 +318,9 @@
         "inputRow": "Invoerprijs, rij {row}",
         "outputRow": "Uitvoerprijs, rij {row}",
         "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
-      }
+      },
+      "dpaLabel": "Er is een verwerkersovereenkomst met deze aanbieder bevestigd",
+      "dpaHint": "Nodig voordat notities of koppelingsnamen van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
     },
     "credentials": {
       "title": "Sleutels van externe diensten",
@@ -452,7 +455,8 @@
     },
     "goodbyeTitle": "Je account is verwijderd",
     "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
-    "goodbyeHome": "Terug naar het begin"
+    "goodbyeHome": "Terug naar het begin",
+    "aiLink": "AI en je notities"
   },
   "maps": {
     "metaTitle": "Mijn kaarten — Sonstellation",
@@ -717,5 +721,43 @@
         "incoming": "een invloed op een"
       }
     }
+  },
+  "consent": {
+    "metaTitle": "AI en je notities · Sonstellation",
+    "title": "AI en je notities",
+    "intro": "Als je om het verhaal van een route vraagt, kan Sonstellation de AI laten gebruiken wat je zelf schreef. Dit staat uit tenzij je het aanzet, per soort inhoud, en je zet het op elk moment weer uit.",
+    "signInFirst": "Log in om te kiezen of de AI je notities en koppelingen mag gebruiken.",
+    "signIn": "Inloggen",
+    "unavailable": "Je keuzes zijn nu niet beschikbaar. Probeer het zo opnieuw.",
+    "provider": "Je inhoud zou gaan naar: {provider}.",
+    "providerName": {
+      "anthropic": "Anthropic (Claude), onder de commerciële API-voorwaarden: er wordt niet op je inhoud getraind",
+      "openai-compatible": "het zelf gehoste of Azure-model dat de beheerder instelde"
+    },
+    "inactive": "Nog niet actief: de beheerder heeft nog geen verwerkersovereenkomst met deze aanbieder bevestigd. Tot dan wordt er niets van jou verstuurd, wat je hier ook kiest.",
+    "scope": {
+      "notes": {
+        "title": "Je notities",
+        "what": "De laatste tekst van je notities over de artiesten van een route waarvan je het verhaal vraagt (hoogstens 2.000 tekens per notitie)."
+      },
+      "personalLinks": {
+        "title": "Je eigen koppelingen",
+        "what": "De namen die je je eigen koppelingen tussen twee artiesten van die route gaf."
+      }
+    },
+    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
+    "thirdParties": "Je bent zelf verantwoordelijk voor wat je schrijft: houd persoonsgegevens van anderen buiten je notities.",
+    "on": "Aan sinds {date}",
+    "off": "Uit",
+    "offSince": "Uit sinds {date}",
+    "grant": "Toestaan",
+    "revoke": "Uitzetten",
+    "outcome": {
+      "granted": "Opgeslagen: toegestaan.",
+      "revoked": "Opgeslagen: uitgezet. Verhalen met je inhoud zijn verwijderd.",
+      "failed": "Dat lukte niet. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
+    },
+    "back": "Je gegevens en account"
   }
 }

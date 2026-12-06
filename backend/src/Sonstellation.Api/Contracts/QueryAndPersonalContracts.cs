@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 
 namespace Sonstellation.Api.Contracts;
@@ -92,3 +93,13 @@ public sealed record ShareResponse(string Token);
 
 public sealed record NoteDto(Guid Id, string TargetKind, Guid TargetId, string Markdown, int Version, DateTimeOffset UpdatedAt);
 
+
+/// <summary>FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement).</summary>
+public sealed record ConsentOverviewResponse(
+    [property: Description("One entry per scope: notes, personalLinks.")] IReadOnlyList<ConsentStateDto> Scopes,
+    [property: Description("The configured AI provider: anthropic or openai-compatible.")] string Provider,
+    [property: Description("False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent.")] bool ProviderDpaConfirmed,
+    [property: Description("The rule that decides: personal-data-consent-v1.")] string Rule);
+
+/// <summary>FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never).</summary>
+public sealed record ConsentStateDto(string Scope, bool Active, Guid? ConsentId, DateTimeOffset? GrantedAt, DateTimeOffset? RevokedAt);

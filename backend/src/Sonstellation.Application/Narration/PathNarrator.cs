@@ -11,7 +11,8 @@ namespace Sonstellation.Application.Narration;
 /// <summary>One event of the narration stream (contracts/narration-schema.json, streamEvent): start, segment, end or error.</summary>
 public abstract record NarrationEvent;
 
-public sealed record NarrationStarted(Guid NarrationId, string Model, string PromptVersion, string DataVersion, bool Cached) : NarrationEvent;
+public sealed record NarrationStarted(
+    Guid NarrationId, string Model, string PromptVersion, string DataVersion, bool Cached, bool PersonalDataIncluded = false) : NarrationEvent;
 
 public sealed record NarrationSegmentEmitted(int Index, NarrationSegment Segment) : NarrationEvent;
 
@@ -45,9 +46,13 @@ public sealed partial class PathNarrator(
     IAdminStore settings,
     IIdGenerator ids,
     TimeProvider time,
-    Microsoft.Extensions.Logging.ILogger<PathNarrator> logger)
+    Microsoft.Extensions.Logging.ILogger<PathNarrator> logger,
+    IPersonalNarrationSource? personal = null)
 {
     public const string Kind = "path";
+
+    /// <summary>FR-111: the cache kind of a narration that includes personal data; such narrations live only in the owner's store.</summary>
+    public const string PersonalKind = "path-personal";
 
     /// <summary>Upper bound on one model call, headers to last token: a stalled stream must not hold the connection and the reservation.</summary>
     public static readonly TimeSpan CallDeadline = TimeSpan.FromSeconds(90);
@@ -62,21 +67,29 @@ public sealed partial class PathNarrator(
         var current = (await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false))?.Settings ?? AdminSettings.Defaults;
         var provider = current.Provider.WireName();
         var modelId = current.NarrationModel;
-        var key = NarrationCacheKey.For(Kind, path.Id.Value, path.DataVersion.Value, provider, modelId, NarrationPrompt.PathVersion,
-            NarrationPrompt.Language);
+        // FR-111 / ADR 0011: personal content only through rule personal-data-consent-v1. A narration with it has its own prompt, its own key
+        // (the input hash is part of it, so an edited note gives a new narration) and lives only in the owner's store, never the shared cache.
+        var mine = personal is null ? null : await personal.ForPathAsync(path, current, cancellationToken).ConfigureAwait(false);
+        var bundle = GroundingBundleBuilder.ForPath(path, mine);
+        var promptVersion = mine is null ? NarrationPrompt.PathVersion : NarrationPrompt.PersonalPathVersion;
+        var key = mine is null
+            ? NarrationCacheKey.For(Kind, path.Id.Value, path.DataVersion.Value, provider, modelId, promptVersion, NarrationPrompt.Language)
+            : NarrationCacheKey.For(PersonalKind, path.Id.Value + " " + bundle.InputHash, path.DataVersion.Value, provider, modelId, promptVersion,
+                NarrationPrompt.Language);
 
-        var cached = await store.FindAsync(key, cancellationToken).ConfigureAwait(false);
+        var cached = mine is null
+            ? await store.FindAsync(key, cancellationToken).ConfigureAwait(false)
+            : await personal!.FindAsync(mine.Owner, key, cancellationToken).ConfigureAwait(false);
         if (cached is not null)
         {
             Log.CacheHit(logger, cached.Id, key.Value);
-            yield return new NarrationStarted(cached.Id, cached.Model, cached.PromptVersion, cached.DataVersion, Cached: true);
+            yield return new NarrationStarted(cached.Id, cached.Model, cached.PromptVersion, cached.DataVersion, Cached: true, mine is not null);
             for (var i = 0; i < cached.Segments.Count; i++) yield return new NarrationSegmentEmitted(i, cached.Segments[i]);
             yield return new NarrationEnded(cached.Segments.Count, cached.SegmentsDropped, cached.EvidenceCoverage);
             yield break;
         }
 
-        var bundle = GroundingBundleBuilder.ForPath(path);
-        var systemPrompt = NarrationPrompt.PathSystemPrompt;
+        var systemPrompt = mine is null ? NarrationPrompt.PathSystemPrompt : NarrationPrompt.PersonalPathSystemPrompt;
         var userPrompt = NarrationPrompt.PathUserPrompt(bundle.Json);
         var price = current.PriceFor(modelId);
         var estimatedInput = EstimateInputTokens(systemPrompt, userPrompt);
@@ -119,7 +132,7 @@ public sealed partial class PathNarrator(
 
         try
         {
-            yield return new NarrationStarted(narrationId, modelId, NarrationPrompt.PathVersion, path.DataVersion.Value, Cached: false);
+            yield return new NarrationStarted(narrationId, modelId, promptVersion, path.DataVersion.Value, Cached: false, mine is not null);
             await using var chunks = model.StreamAsync(request, linked.Token).GetAsyncEnumerator(linked.Token);
             while (true)
             {
@@ -181,14 +194,18 @@ public sealed partial class PathNarrator(
 
         var latencyMs = (long)time.GetElapsedTime(started).TotalMilliseconds;
         var coverage = Coverage(kept, path.Hops.Count);
-        Log.Narrated(logger, narrationId, modelId, NarrationPrompt.PathVersion, bundle.InputHash, kept.Count, dropped, usage?.InputTokens ?? 0,
-            usage?.OutputTokens ?? 0, latencyMs);
+        // A personal bundle's hash is not logged: a short note could be confirmed by hashing guesses (security review 3.8, L5).
+        Log.Narrated(logger, narrationId, modelId, promptVersion, mine is null ? bundle.InputHash : "personal", kept.Count, dropped, usage?.InputTokens ?? 0,
+            usage?.OutputTokens ?? 0, latencyMs, mine is not null);
+        if (mine is not null) Log.PersonalData(logger, narrationId, mine.ConsentIds);
 
         if (failure is null && kept.Count > 0)
         {
-            await store.SaveAsync(new StoredNarration(narrationId, key, Kind, path.Id.Value, provider, modelId, NarrationPrompt.PathVersion,
+            var stored = new StoredNarration(narrationId, key, mine is null ? Kind : PersonalKind, path.Id.Value, provider, modelId, promptVersion,
                 path.DataVersion.Value, NarrationPrompt.Language, bundle.InputHash, kept, dropped, coverage, usage?.InputTokens ?? 0,
-                usage?.OutputTokens ?? 0, latencyMs, time.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
+                usage?.OutputTokens ?? 0, latencyMs, time.GetUtcNow());
+            if (mine is null) await store.SaveAsync(stored, CancellationToken.None).ConfigureAwait(false);
+            else await personal!.SaveAsync(mine, stored, CancellationToken.None).ConfigureAwait(false);
         }
 
         if (failure is not null)
@@ -247,8 +264,13 @@ public sealed partial class PathNarrator(
         public static partial void ModelFailed(Microsoft.Extensions.Logging.ILogger logger, LanguageModelFailure failure, string model);
 
         [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Information,
-            Message = "Narration {NarrationId}: model {Model}, prompt {PromptVersion}, input {InputHash}, kept {Kept}, dropped {Dropped}, tokens {InputTokens}/{OutputTokens}, {LatencyMs} ms")]
+            Message = "Narration {NarrationId}: model {Model}, prompt {PromptVersion}, input {InputHash}, kept {Kept}, dropped {Dropped}, tokens {InputTokens}/{OutputTokens}, {LatencyMs} ms, personal data {PersonalDataIncluded}")]
         public static partial void Narrated(Microsoft.Extensions.Logging.ILogger logger, Guid narrationId, string model, string promptVersion,
-            string inputHash, int kept, int dropped, long inputTokens, long outputTokens, long latencyMs);
+            string inputHash, int kept, int dropped, long inputTokens, long outputTokens, long latencyMs, bool personalDataIncluded);
+
+        // AI-08 / ADR 0011 §8: which consents a narration rests on — ids only, never the notes or labels.
+        [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Information,
+            Message = "Narration {NarrationId} included personal data under consents {ConsentIds}")]
+        public static partial void PersonalData(Microsoft.Extensions.Logging.ILogger logger, Guid narrationId, IReadOnlyList<Guid> consentIds);
     }
 }

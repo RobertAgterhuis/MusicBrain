@@ -317,6 +317,31 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
+    [Fact]
+    public async Task Consent_is_off_by_default_granted_and_revoked_per_scope_with_timestamps()
+    {
+        var token = TestTokens.User("consent-" + Guid.NewGuid());
+        using var first = await Send(token, "GET", "/api/v1/me/consents");
+        Assert.Equal("no-store", first.Headers.CacheControl?.ToString());
+        var overview = await first.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("anthropic", "personal-data-consent-v1"), (overview.GetProperty("provider").GetString(), overview.GetProperty("rule").GetString()));
+        Assert.Equal(["notes", "personalLinks"], overview.GetProperty("scopes").EnumerateArray().Select(c => c.GetProperty("scope").GetString()));
+        Assert.All(overview.GetProperty("scopes").EnumerateArray(), c => Assert.False(c.GetProperty("active").GetBoolean()));
+
+        var granted = await (await Send(token, "PUT", "/api/v1/me/consents/notes")).Content.ReadFromJsonAsync<JsonElement>();
+        var notes = granted.GetProperty("scopes")[0];
+        Assert.True(notes.GetProperty("active").GetBoolean());
+        Assert.Equal(JsonValueKind.String, notes.GetProperty("grantedAt").ValueKind);
+        Assert.False(granted.GetProperty("scopes")[1].GetProperty("active").GetBoolean());
+
+        var revoked = await (await Send(token, "DELETE", "/api/v1/me/consents/notes")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(revoked.GetProperty("scopes")[0].GetProperty("active").GetBoolean());
+        Assert.Equal(JsonValueKind.String, revoked.GetProperty("scopes")[0].GetProperty("revokedAt").ValueKind);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(token, "PUT", "/api/v1/me/consents/Notes")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(null, "PUT", "/api/v1/me/consents/notes")).StatusCode);
+    }
+
     private async Task<HttpResponseMessage> Send(string? token, string method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));

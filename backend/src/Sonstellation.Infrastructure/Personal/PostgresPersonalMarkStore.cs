@@ -46,11 +46,18 @@ public sealed class PostgresPersonalMarkStore(PersonalSession session) : IPerson
     public Task<MarkWriteOutcome> UpdateLinkAsync(UserId owner, Guid id, string label, DateTimeOffset now, CancellationToken cancellationToken) =>
         session.AsOwnerAsync(owner, async (db, ct) => await db.PersonalLinks.Where(l => l.Id == id)
             .ExecuteUpdateAsync(u => u.SetProperty(l => l.Label, label).SetProperty(l => l.UpdatedAt, now), ct).ConfigureAwait(false) > 0
-            ? MarkWriteOutcome.Done : MarkWriteOutcome.NotFound, cancellationToken);
+            ? await ForgetAsync(db, ct).ConfigureAwait(false) : MarkWriteOutcome.NotFound, cancellationToken);
 
     public Task<MarkWriteOutcome> DeleteLinkAsync(UserId owner, Guid id, CancellationToken cancellationToken) =>
         session.AsOwnerAsync(owner, async (db, ct) => await db.PersonalLinks.Where(l => l.Id == id).ExecuteDeleteAsync(ct).ConfigureAwait(false) > 0
-            ? MarkWriteOutcome.Done : MarkWriteOutcome.NotFound, cancellationToken);
+            ? await ForgetAsync(db, ct).ConfigureAwait(false) : MarkWriteOutcome.NotFound, cancellationToken);
+
+    // A changed or removed label must not outlive itself in a stored personal narration (ADR 0011 §5).
+    private static async Task<MarkWriteOutcome> ForgetAsync(PersonalDbContext db, CancellationToken ct)
+    {
+        await PostgresPersonalNarrationStore.ForgetAsync(db, ct).ConfigureAwait(false);
+        return MarkWriteOutcome.Done;
+    }
 
     public Task<IReadOnlyList<PersonalLinkRecord>> GetLinksAmongAsync(UserId owner, IReadOnlyCollection<Guid> artists, CancellationToken cancellationToken)
     {

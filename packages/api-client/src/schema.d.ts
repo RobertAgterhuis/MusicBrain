@@ -435,6 +435,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active. */
+        get: operations["getAiConsents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/consents/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Allow your notes (scope notes) or personal-link labels (scope personalLinks) in AI narrations of your routes (FR-111). */
+        put: operations["grantAiConsent"];
+        post?: never;
+        /** Withdraw a consent at once (FR-111); narrations made with your personal data are deleted. */
+        delete: operations["revokeAiConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings": {
         parameters: {
             query?: never;
@@ -567,6 +602,11 @@ export interface components {
             /** Format: int32 */
             version: number | string;
             prices?: null | components["schemas"]["ModelPriceDto"][];
+            /**
+             * @description Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.
+             * @default false
+             */
+            providerDpaConfirmed: boolean;
         };
         /** @description FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet. */
         AdminSettingsResponse: {
@@ -586,6 +626,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
             prices: components["schemas"]["ModelPriceDto"][];
+            /** @description FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt. */
+            providerDpaConfirmed: boolean;
         };
         /** @description FR-003 / FR-040: everything the artist page and the side panel need. */
         ArtistDetailDto: {
@@ -652,6 +694,28 @@ export interface components {
             relationType: string;
             /** Format: int32 */
             hiddenCount: number | string;
+        };
+        /** @description FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement). */
+        ConsentOverviewResponse: {
+            /** @description One entry per scope: notes, personalLinks. */
+            scopes: components["schemas"]["ConsentStateDto"][];
+            /** @description The configured AI provider: anthropic or openai-compatible. */
+            provider: string;
+            /** @description False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent. */
+            providerDpaConfirmed: boolean;
+            /** @description The rule that decides: personal-data-consent-v1. */
+            rule: string;
+        };
+        /** @description FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never). */
+        ConsentStateDto: {
+            scope: string;
+            active: boolean;
+            /** Format: uuid */
+            consentId: null | string;
+            /** Format: date-time */
+            grantedAt: null | string;
+            /** Format: date-time */
+            revokedAt: null | string;
         };
         /** @description ADR 0009: an empty value keeps the stored one; the same value as stored changes nothing. */
         CredentialRequest: {
@@ -3101,6 +3165,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getAiConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    grantAiConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOverviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    revokeAiConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentOverviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Unauthorized */
             401: {
