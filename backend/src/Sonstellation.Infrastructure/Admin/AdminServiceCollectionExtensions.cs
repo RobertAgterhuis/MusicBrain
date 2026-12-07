@@ -38,6 +38,8 @@ public static class AdminServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var dataProtection = services.AddDataProtection().SetApplicationName(ApplicationName);
+        // ADR 0018 §5: job payloads are protected with the same key ring, so the protector exists exactly where the key ring does.
+        services.AddSingleton<Sonstellation.Application.Ports.IJobPayloadProtector, Sonstellation.Infrastructure.Ops.DataProtectionJobPayloadProtector>();
         // The build-time OpenAPI generator starts the host without a database; it never protects anything.
         if (!persistKeyRing)
         {
