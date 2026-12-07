@@ -18,13 +18,17 @@ internal static class OpsEndpoints
         admin.MapGet("/data-status", GetDataStatus).WithName("getDataStatus")
             .WithSummary("Source data: installed against newest published release per source, the worker's disks and what an update needs (slice 4.3).");
         admin.MapPost("/data-updates", RequestUpdate).WithName("requestDataUpdate")
-            .WithSummary("Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small.");
+            .WithSummary("Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small.")
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .Produces<DiskSpaceProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json");
         admin.MapPost("/data-status/check", CheckNow).WithName("checkForDataUpdates")
-            .WithSummary("Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs.");
+            .WithSummary("Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs.")
+            .ProducesProblem(StatusCodes.Status409Conflict);
         admin.MapGet("/database", GetDatabaseStatus).WithName("getDatabaseStatus")
             .WithSummary("Database: size, the worker's disks and the last maintenance run with what it did (slice 4.4).");
         admin.MapPost("/database/maintenance", RunMaintenance).WithName("runDatabaseMaintenance")
-            .WithSummary("Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs.");
+            .WithSummary("Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs.")
+            .ProducesProblem(StatusCodes.Status409Conflict);
         return admin;
     }
 
@@ -35,7 +39,7 @@ internal static class OpsEndpoints
         return TypedResults.Ok(ToDto(await updates.GetAsync(chosen, ct)));
     }
 
-    private static async Task<Results<Accepted<EnqueuedChainResponse>, ValidationProblem, ProblemHttpResult>> RequestUpdate(
+    private static async Task<Results<Accepted<EnqueuedChainResponse>, ValidationProblem, ProblemHttpResult, JsonHttpResult<DiskSpaceProblem>>> RequestUpdate(
         DataUpdateService updates, DataUpdateRequest request, CancellationToken ct)
     {
         if (request.Sources is not { Count: > 0 and <= 3 } || !TryParseSources(string.Join(",", request.Sources), out var chosen) || chosen.Count == 0)
@@ -48,15 +52,11 @@ internal static class OpsEndpoints
         {
             UpdateRequestOutcome.Enqueued => TypedResults.Accepted((string?)null, new EnqueuedChainResponse(result.ChainId!.Value)),
             UpdateRequestOutcome.OverrideNotAllowed => PhaseZero.Invalid("allowLargeDelete",
-                "Only after the last import of a chosen source was refused by delete-guard-v1."),
-            UpdateRequestOutcome.DiskShort => TypedResults.Problem(statusCode: StatusCodes.Status422UnprocessableEntity,
-                title: "Not enough free disk for this update.", detail: $"Rule {DiskCheck.Version} on the worker's last measurement.",
-                extensions: new Dictionary<string, object?>
-                {
-                    ["requiredBytes"] = result.Disk!.Required,
-                    ["freeBytes"] = result.Disk.Free,
-                    ["disk"] = DiskName(result.Disk.Disk),
-                }),
+                $"Only after the last import of a chosen source was refused by delete-guard-v1 ({LargeDeleteOverride.Version})."),
+            UpdateRequestOutcome.DiskShort => TypedResults.Json(
+                new DiskSpaceProblem("Not enough free disk for this update.", StatusCodes.Status422UnprocessableEntity,
+                    $"Rule {DiskCheck.Version} on the worker's last measurement.", result.Disk!.Required, result.Disk.Free, DiskName(result.Disk.Disk)),
+                contentType: "application/problem+json", statusCode: StatusCodes.Status422UnprocessableEntity),
             _ => Busy(),
         };
     }
@@ -105,7 +105,7 @@ internal static class OpsEndpoints
         s.LastCheckAt,
         s.Chain.Count == 0 ? null : JobEndpoints.ToChain(s.Chain.GroupBy(j => j.ChainId).Single()),
         s.ChainRunning,
-        [.. s.GuardFailures.Select(x => x.Name())]);
+        [.. s.GuardFailures.Select(x => new RefusedImportDto(x.Source.Name(), x.Version))]);
 
     private static DiskProbeDto? ToDto(DiskProbe? p, bool fresh) => p is null ? null
         : new DiskProbeDto(p.ProbedAt, fresh, p.DataFreeBytes, p.DataTotalBytes, p.DatabaseFreeBytes, p.DatabaseTotalBytes, p.Shared, p.VirtualDisk);
@@ -114,7 +114,8 @@ internal static class OpsEndpoints
         job.StartedAt, job.FinishedAt, r?.DurationMilliseconds, r?.TablesVacuumed, r?.IndexesEstimated,
         [.. (r?.Rebuilt ?? []).Select(x => new RebuiltIndexDto(x.Index, x.BytesBefore, x.BytesAfter, x.EstimatedBloatBytes))],
         [.. (r?.Skipped ?? []).Select(x => new SkippedIndexDto(x.Index, x.Bytes, x.EstimatedBloatBytes, x.Reason))],
-        [.. r?.DroppedLeftovers ?? []], r?.ThresholdPercent, r?.ThresholdBytes);
+        [.. r?.DroppedLeftovers ?? []], r?.ThresholdPercent, r?.ThresholdBytes,
+        [.. (r?.Warnings ?? []).Select(x => new MaintenanceWarningDto(x.Code, x.Subject))]);
 
     private static string AdviceName(UpdateAdvice advice) => advice switch
     {

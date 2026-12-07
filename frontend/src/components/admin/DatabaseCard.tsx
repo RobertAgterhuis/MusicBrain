@@ -4,7 +4,6 @@
 import { useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { runMaintenance, type OpsState } from "@/app/[locale]/admin/actions";
-import { AutoRefresh } from "@/components/admin/ChainProgress";
 import { DiskLine } from "@/components/admin/DiskLine";
 import { durationParts, formatBytes, type DatabaseStatus } from "@/lib/admin-ops";
 import { localeTag, toNumber } from "@/lib/format";
@@ -18,7 +17,6 @@ export function DatabaseCard({ status }: { status: DatabaseStatus }) {
   const took = durationParts(last?.durationMilliseconds == null ? null : toNumber(last.durationMilliseconds) / 1000);
   return (
     <div className="mt-4 rounded-panel glass p-5" data-testid="database">
-      <AutoRefresh active={status.chainRunning} />
       <p className="text-body text-text-primary" data-testid="database-size">
         {t("size", { size: formatBytes(locale, status.databaseBytes) })}
       </p>
@@ -63,13 +61,28 @@ export function DatabaseCard({ status }: { status: DatabaseStatus }) {
               <ul className="mt-2 flex flex-col gap-1 text-caption text-state-danger" data-testid="skipped">
                 {last.skipped.map((r) => (
                   <li key={r.index}>
-                    <code>{r.index}</code> {t("skipped", { size: formatBytes(locale, r.bytes) })}
+                    <code>{r.index}</code>{" "}
+                    {t("skipped", {
+                      size: formatBytes(locale, r.bytes),
+                      reason: isSkipReason(r.reason) ? t(`skipReason.${r.reason}`) : r.reason,
+                    })}
                   </li>
                 ))}
               </ul>
             ) : null}
             {last.droppedLeftovers.length > 0 ? (
               <p className="mt-2 text-caption text-text-secondary">{t("leftovers", { count: last.droppedLeftovers.length })}</p>
+            ) : null}
+            {last.warnings.length > 0 ? (
+              <ul className="mt-2 flex flex-col gap-1 text-caption text-state-danger" data-testid="maintenance-warnings">
+                {last.warnings.map((w) => (
+                  <li key={`${w.code}:${w.subject ?? ""}`} data-warning={w.code}>
+                    {isWarning(w.code)
+                      ? t.rich(`warning.${w.code}`, { index: () => <code>{w.subject ?? "?"}</code> })
+                      : t("warning.other", { code: w.code })}
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </>
         )}
@@ -95,4 +108,15 @@ export function DatabaseCard({ status }: { status: DatabaseStatus }) {
       </form>
     </div>
   );
+}
+
+const SKIP_REASONS = ["disk_space", "database_disk_unknown", "rebuild_failed"] as const;
+const WARNINGS = ["suspect_index_name", "database_disk_unknown", "rebuild_failed"] as const;
+
+function isSkipReason(reason: string): reason is (typeof SKIP_REASONS)[number] {
+  return (SKIP_REASONS as readonly string[]).includes(reason);
+}
+
+function isWarning(code: string): code is (typeof WARNINGS)[number] {
+  return (WARNINGS as readonly string[]).includes(code);
 }

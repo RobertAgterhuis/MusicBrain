@@ -25,6 +25,9 @@ public sealed record SourceStatus(
 /// </summary>
 public sealed record UpdateEstimate(IReadOnlyList<DataSource> Sources, DiskDemand? Demand, long? DownloadBytes, DiskDecision? Decision, TimeSpan? Duration);
 
+/// <summary>A source whose newest import rule delete-guard-v1 refused, and the release it refused (rule large-delete-override-v2).</summary>
+public sealed record RefusedImport(DataSource Source, string Version);
+
 /// <summary>Everything the "Source data" card shows.</summary>
 public sealed record DataStatus(
     IReadOnlyList<SourceStatus> Sources,
@@ -35,7 +38,7 @@ public sealed record DataStatus(
     DateTimeOffset? LastCheckAt,
     IReadOnlyList<JobRecord> Chain,
     bool ChainRunning,
-    IReadOnlyList<DataSource> GuardFailures);
+    IReadOnlyList<RefusedImport> GuardFailures);
 
 public enum UpdateRequestOutcome
 {
@@ -47,14 +50,14 @@ public enum UpdateRequestOutcome
     /// <summary>The disks cannot hold the update (rule disk-check-v2 on the worker's last probe).</summary>
     DiskShort,
 
-    /// <summary>The delete guard may only be lifted after a refused import of a chosen source (rule large-delete-override-v1).</summary>
+    /// <summary>The delete guard may only be lifted after a refused import of a chosen source (rule large-delete-override-v2).</summary>
     OverrideNotAllowed,
 }
 
 public sealed record UpdateRequestResult(UpdateRequestOutcome Outcome, Guid? ChainId = null, DiskDecision? Disk = null);
 
 /// <summary>
-/// Slice 4.3 (D-53: notify, the administrator clicks): the status of each source — installed against published (rule source-release-v1) —, the
+/// Slice 4.3 (D-53: notify, the administrator clicks): the status of each source — installed against published (rule source-release-v2) —, the
 /// disk an update needs, and the three administrator actions: update now, check now, and their progress through the job chain. Admin only
 /// (ADR 0004 §5, checked again here); every action is audited in the transaction that enqueues it (FR-110).
 /// </summary>
@@ -88,12 +91,14 @@ public sealed class DataUpdateService(
         var running = recent.Any(j => j.State is JobState.Queued or JobState.Running);
         var lastCheck = finished.Where(j => j.Kind == JobKind.UpdateCheck).Select(j => j.FinishedAt).Max();
         var schedule = await history.GetScheduleAsync(UpdateSchedule.Name, cancellationToken).ConfigureAwait(false);
-        return new DataStatus(sources, disk, fresh, estimate, schedule, lastCheck, recent, running, [.. Sources.Where(guardFailures.Contains)]);
+        return new DataStatus(sources, disk, fresh, estimate, schedule, lastCheck, recent, running,
+            [.. Sources.Where(guardFailures.ContainsKey).Select(s => new RefusedImport(s, guardFailures[s]))]);
     }
 
     /// <summary>
     /// Enqueues the update of <paramref name="sources"/>: rule job-chain-v2 (download → import per source, then maintenance). Refused while a
     /// chain runs, when the worker's last fresh probe shows too little disk, or when the delete guard is to be lifted without a refused import.
+    /// A lift is bound to the release that was refused: the import honours it only for that release (rule large-delete-override-v2).
     /// </summary>
     public async Task<UpdateRequestResult> RequestUpdateAsync(IReadOnlyCollection<DataSource> sources, bool allowLargeDelete, CancellationToken cancellationToken)
     {
@@ -101,18 +106,20 @@ public sealed class DataUpdateService(
         ArgumentNullException.ThrowIfNull(sources);
         if (sources.Count == 0) throw new ArgumentException("Name at least one source.", nameof(sources));
         var current = await GetAsync(sources, cancellationToken).ConfigureAwait(false);
-        var guardFailures = current.GuardFailures.ToHashSet();
+        var guardFailures = current.GuardFailures.ToDictionary(r => r.Source, r => r.Version);
         if (!LargeDeleteOverride.IsValid(allowLargeDelete, sources, guardFailures)) return new UpdateRequestResult(UpdateRequestOutcome.OverrideNotAllowed);
         if (current.ChainRunning) return new UpdateRequestResult(UpdateRequestOutcome.Busy);
         if (current.Estimate.Decision is { Allowed: false } shortfall) return new UpdateRequestResult(UpdateRequestOutcome.DiskShort, Disk: shortfall);
 
         var plan = JobChain.Plan(sources);
-        var lifted = Sources.Where(s => sources.Contains(s) && LargeDeleteOverride.AppliesTo(s, allowLargeDelete, guardFailures)).ToList();
-        var jobs = plan.Select(p => new NewJob(p, p.Kind == JobKind.Import && p.Source is { } source && lifted.Contains(source)
-            ? new JobPayload(AllowLargeDelete: true).ToJson()
+        var lifted = Sources.Where(sources.Contains)
+            .Select(s => (Source: s, Version: LargeDeleteOverride.ForVersion(s, allowLargeDelete, guardFailures)))
+            .Where(l => l.Version is not null).ToDictionary(l => l.Source, l => l.Version!);
+        var jobs = plan.Select(p => new NewJob(p, p.Kind == JobKind.Import && p.Source is { } source && lifted.TryGetValue(source, out var version)
+            ? new JobPayload(AllowLargeDelete: true, ForVersion: version).ToJson()
             : new JobPayload().ToJson())).ToList();
         var audit = AuditEntry.DataUpdateRequested(ids.NewId(), time.GetUtcNow(), actor, Sources.Where(sources.Contains).Select(WireName),
-            lifted.Select(WireName));
+            Sources.Where(lifted.ContainsKey).Select(s => WireName(s) + "@" + lifted[s]));
         var chain = await history.EnqueueAuditedChainAsync(jobs, actor.Display, audit, cancellationToken).ConfigureAwait(false);
         return chain is { } id ? new UpdateRequestResult(UpdateRequestOutcome.Enqueued, id) : new UpdateRequestResult(UpdateRequestOutcome.Busy);
     }
@@ -125,12 +132,15 @@ public sealed class DataUpdateService(
             AuditEntry.UpdateCheckRequested(ids.NewId(), time.GetUtcNow(), actor), cancellationToken);
     }
 
-    /// <summary>The sources whose newest finished import was refused by rule delete-guard-v1: only they may have the guard lifted.</summary>
-    internal static HashSet<DataSource> GuardFailures(IEnumerable<JobRecord> finished) =>
-    [
-        .. finished.Where(j => j is { Kind: JobKind.Import, State: JobState.Failed, ErrorCode: JobErrorCodes.DeleteGuard, Source: not null })
-            .Select(j => j.Source!.Value),
-    ];
+    /// <summary>
+    /// The sources whose newest finished import was refused by rule delete-guard-v1, with the release it refused: only they may have the guard
+    /// lifted, and only for that release. A refusal that recorded no release (an import from a path, without a download) offers no override.
+    /// </summary>
+    internal static Dictionary<DataSource, string> GuardFailures(IEnumerable<JobRecord> finished) =>
+        finished.Where(j => j is { Kind: JobKind.Import, State: JobState.Failed, ErrorCode: JobErrorCodes.DeleteGuard, Source: not null })
+            .Select(j => (Source: j.Source!.Value, Refusal: ImportRefusal.FromJson(j.Result)))
+            .Where(r => r.Refusal is not null)
+            .ToDictionary(r => r.Source, r => r.Refusal!.RefusedVersion);
 
     private static SourceStatus Describe(DataSource source, InstalledRelease? installed, SourceCheck? check, IEnumerable<JobRecord> finished, DateTimeOffset now)
     {
@@ -139,7 +149,7 @@ public sealed class DataUpdateService(
         var availableAt = SourceReleases.ReleasedAt(source, check?.AvailableVersion);
         var lastImport = finished.FirstOrDefault(j => j.Kind == JobKind.Import && j.Source == source);
         return new SourceStatus(source, installed?.SourceVersion, installedAt, installed?.ImportedAt, check?.AvailableVersion, availableAt,
-            check?.AvailableBytes, check?.CheckedAt, check?.ErrorCode, SourceReleases.Advise(source, installedAt, availableAt, now),
+            check?.AvailableBytes, check?.CheckedAt, check?.ErrorCode, SourceReleases.Advise(source, installed is not null, installedAt, availableAt, now),
             lastImport is { State: JobState.Failed } ? lastImport.ErrorCode : null);
     }
 

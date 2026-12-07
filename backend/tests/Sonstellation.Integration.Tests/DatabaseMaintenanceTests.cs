@@ -13,7 +13,7 @@ using Xunit.Abstractions;
 namespace Sonstellation.Integration.Tests;
 
 /// <summary>
-/// Slice 4.4 (D-54, rule maintenance-v1) on a throwaway PostgreSQL 19: bloat is created on purpose (insert, delete most rows), the
+/// Slice 4.4 (D-54, rule maintenance-v2) on a throwaway PostgreSQL 19: bloat is created on purpose (insert, delete most rows), the
 /// statistics-based estimate sees it, the maintenance job rebuilds the index and the estimate falls; a leftover of a failed concurrent rebuild
 /// is dropped; a full disk skips the rebuild; nothing outside the catalogue is touched. Measures what the estimate costs next to pgstatindex.
 /// </summary>
@@ -41,6 +41,7 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
         await ExecuteAsync("""
             DELETE FROM ops.job;
             DROP TABLE IF EXISTS catalog.bloat_probe;
+            DROP FUNCTION IF EXISTS catalog.bloat_ok(bigint);
             DROP SCHEMA IF EXISTS scratch_other CASCADE;
             CREATE TABLE catalog.bloat_probe (id bigint PRIMARY KEY, label text NOT NULL);
             INSERT INTO catalog.bloat_probe SELECT g, 'label-' || g FROM generate_series(1, 200000) g;
@@ -50,7 +51,11 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
 
     public async Task DisposeAsync()
     {
-        await ExecuteAsync("DROP TABLE IF EXISTS catalog.bloat_probe; DROP SCHEMA IF EXISTS scratch_other CASCADE;");
+        await ExecuteAsync("""
+            DROP TABLE IF EXISTS catalog.bloat_probe;
+            DROP FUNCTION IF EXISTS catalog.bloat_ok(bigint);
+            DROP SCHEMA IF EXISTS scratch_other CASCADE;
+            """);
         if (Directory.Exists(_dataRoot)) Directory.Delete(_dataRoot, recursive: true);
     }
 
@@ -71,7 +76,8 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
 
         Assert.Equal(JobState.Succeeded, job.State);
         var report = MaintenanceReport.FromJson(job.Result)!;
-        Assert.Equal("maintenance-v1", report.Rule);
+        Assert.Equal("maintenance-v2", report.Rule);
+        Assert.Empty(report.Warnings);
         Assert.True(report.TablesVacuumed > 1);
         var rebuilt = Assert.Single(report.Rebuilt, r => r.Index == "catalog.bloat_probe_pkey");
         Assert.True(rebuilt.BytesAfter * 4 < rebuilt.BytesBefore, $"{rebuilt}");
@@ -103,21 +109,124 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
         }
     }
 
-    [Fact]
-    public async Task A_leftover_of_a_failed_concurrent_rebuild_is_dropped_and_a_valid_index_of_that_name_kept()
+    // Review 4.4, L1 + L2: leftovers go on every attempt (also a resumed one); a valid index of such a name is reported, never dropped or rebuilt.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_leftover_is_dropped_on_every_attempt_and_a_valid_index_of_that_name_is_reported_and_left_alone(bool resumed)
     {
-        await ExecuteAsync("INSERT INTO catalog.bloat_probe VALUES (900001, 'label-1')");
+        await ExecuteAsync("CREATE INDEX bloat_probe_id_ccold1 ON catalog.bloat_probe (id)");
+        await CreateBloatAsync();
+        await ExecuteAsync("INSERT INTO catalog.bloat_probe VALUES (900001, 'label-10')");
         // A failed CREATE/REINDEX … CONCURRENTLY leaves an invalid index behind: here a unique index on duplicate values.
         await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync("CREATE UNIQUE INDEX CONCURRENTLY bloat_probe_label_ccnew ON catalog.bloat_probe (label)"));
-        await ExecuteAsync("CREATE INDEX bloat_probe_id_ccold1 ON catalog.bloat_probe (id)");
         Assert.False(await ScalarAsync<bool>("SELECT indisvalid FROM pg_index WHERE indexrelid = 'catalog.bloat_probe_label_ccnew'::regclass"));
+        var suspectBefore = await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_id_ccold1')");
+
+        var lease = new RecordingLease(resumed ? ["leftovers", "vacuum"] : [], null);
+        await Maintenance().RunAsync(lease, CancellationToken.None);
+
+        var report = MaintenanceReport.FromJson(lease.Results[^1])!;
+        Assert.Equal(["catalog.bloat_probe_label_ccnew"], report.DroppedLeftovers);
+        Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relname = 'bloat_probe_label_ccnew'"));
+        Assert.Equal([new MaintenanceWarning(MaintenanceWarningCodes.SuspectIndexName, "catalog.bloat_probe_id_ccold1")], report.Warnings);
+        Assert.Contains(report.Rebuilt, r => r.Index == "catalog.bloat_probe_pkey");
+        Assert.DoesNotContain(report.Rebuilt, r => r.Index == "catalog.bloat_probe_id_ccold1");
+        Assert.DoesNotContain(report.Skipped, r => r.Index == "catalog.bloat_probe_id_ccold1");
+        Assert.Equal(suspectBefore, await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_id_ccold1')"));
+        Assert.Contains(lease.Logs, l => l.Level == JobLogLevel.Warning
+            && l.Message == "catalog.bloat_probe_id_ccold1 is a valid index named like the copy of an interrupted rebuild: left alone, never rebuilt. Check it by hand.");
+        Assert.Equal(resumed ? [] : ["leftovers", "vacuum"], lease.Steps);
+    }
+
+    // Review 4.4, L1: a rebuild that fails leaves an invalid …_ccnew; it is dropped at once, the old index stays, the other indexes go on.
+    [Fact]
+    public async Task A_failed_rebuild_drops_its_own_half_built_copy_and_the_run_goes_on()
+    {
+        await ExecuteAsync("""
+            CREATE FUNCTION catalog.bloat_ok(bigint) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
+            BEGIN
+                IF current_query() ILIKE 'REINDEX%' THEN RAISE EXCEPTION 'this rebuild fails on purpose'; END IF;
+                RETURN true;
+            END $$;
+            CREATE INDEX bloat_probe_partial ON catalog.bloat_probe (id) WHERE catalog.bloat_ok(id);
+            """);
+        await CreateBloatAsync();
+        var before = await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_partial')");
 
         var job = await RunMaintenanceAsync(Maintenance());
 
         Assert.Equal(JobState.Succeeded, job.State);
-        Assert.Equal(["catalog.bloat_probe_label_ccnew"], MaintenanceReport.FromJson(job.Result)!.DroppedLeftovers);
-        Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relname = 'bloat_probe_label_ccnew'"));
-        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relname = 'bloat_probe_id_ccold1'"));
+        var report = MaintenanceReport.FromJson(job.Result)!;
+        Assert.Contains(report.Skipped, r => r.Index == "catalog.bloat_probe_partial" && r.Reason == MaintenanceWarningCodes.RebuildFailed);
+        Assert.Contains(new MaintenanceWarning(MaintenanceWarningCodes.RebuildFailed, "catalog.bloat_probe_partial"), report.Warnings);
+        Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relname ~ '_cc(new|old)[0-9]*$' AND relnamespace = 'catalog'::regnamespace"));
+        Assert.True(await ScalarAsync<bool>("SELECT indisvalid FROM pg_index WHERE indexrelid = 'catalog.bloat_probe_partial'::regclass"));
+        Assert.Equal(before, await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_partial')"));
+        Assert.Contains(report.Rebuilt, r => r.Index == "catalog.bloat_probe_pkey");
+        Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None), l => l.Level == JobLogLevel.Warning
+            && l.Message == "catalog.bloat_probe_partial could not be rebuilt (P0001); its half-built copy catalog.bloat_probe_partial_ccnew was dropped and the old index is still in use.");
+    }
+
+    // Review 4.4, M2 (rule reindex-space-v1): a second copy alone is not enough room; and without the database's own disk nothing is rebuilt.
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    public async Task A_rebuild_needs_twice_the_index_the_wal_and_the_reserve_free_on_the_database_disk(long slack, bool rebuilt)
+    {
+        await CreateBloatAsync();
+        var index = await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_pkey')");
+        var wal = await ScalarAsync<long>("SELECT pg_size_bytes(current_setting('max_wal_size'))");
+        const long Total = 100L << 30; // 5 % = 5 GiB, above the 2 GiB floor
+        var required = (2 * index) + wal + (5L << 30);
+        Assert.Equal(required, ReindexSpace.Required(index, wal, Total));
+
+        var job = await RunMaintenanceAsync(Maintenance(new FakeDisk(required + slack, Total)));
+
+        var report = MaintenanceReport.FromJson(job.Result)!;
+        Assert.Equal(rebuilt, report.Rebuilt.Any(r => r.Index == "catalog.bloat_probe_pkey"));
+        Assert.Equal(!rebuilt, report.Skipped.Any(s => s.Index == "catalog.bloat_probe_pkey" && s.Reason == JobErrorCodes.DiskSpace));
+        if (!rebuilt)
+        {
+            Assert.Equal(index, await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_pkey')"));
+            Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None), l => l.Level == JobLogLevel.Warning
+                && l.Message.StartsWith("catalog.bloat_probe_pkey not rebuilt:", StringComparison.Ordinal)
+                && l.Message.Contains("reindex-space-v1", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Without_the_database_disk_path_no_index_is_rebuilt_and_the_report_says_why()
+    {
+        await CreateBloatAsync();
+        var before = await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_pkey')");
+        var maintenance = new PostgresDatabaseMaintenance(Data, new WorkerOptions { DataRoot = _dataRoot }, new FakeDisk(long.MaxValue / 4), Small);
+
+        var job = await RunMaintenanceAsync(maintenance);
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        var report = MaintenanceReport.FromJson(job.Result)!;
+        Assert.Empty(report.Rebuilt);
+        Assert.True(report.TablesVacuumed > 1);
+        Assert.Contains(report.Skipped, s => s.Index == "catalog.bloat_probe_pkey" && s.Reason == MaintenanceWarningCodes.DatabaseDiskUnknown);
+        Assert.Equal([new MaintenanceWarning(MaintenanceWarningCodes.DatabaseDiskUnknown, null)], report.Warnings);
+        Assert.Equal(before, await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_pkey')"));
+        Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None), l => l.Level == JobLogLevel.Warning
+            && l.Message.StartsWith("Worker__DatabaseDiskPath is not set:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_duration_adds_up_over_attempts_in_every_stored_result()
+    {
+        var earlier = new MaintenanceReport(MaintenanceRules.Version, Small.Percent, Small.MinBytes, [], 3, 0, [], [], 5000, 123, null);
+        var lease = new RecordingLease(["leftovers", "vacuum"], earlier.ToJson());
+
+        await Maintenance().RunAsync(lease, CancellationToken.None);
+
+        Assert.True(lease.Results.Count >= 2);
+        Assert.All(lease.Results, r => Assert.True(MaintenanceReport.FromJson(r)!.DurationMilliseconds >= 5000, r));
+        var last = MaintenanceReport.FromJson(lease.Results[^1])!;
+        Assert.Equal((3, 123L), (last.TablesVacuumed, last.DatabaseBytesBefore));
     }
 
     [Fact]
@@ -133,8 +242,7 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
         Assert.Empty(report.Rebuilt);
         Assert.Contains(report.Skipped, s => s.Index == "catalog.bloat_probe_pkey" && s.Reason == JobErrorCodes.DiskSpace);
         Assert.Equal(before, await ScalarAsync<long>("SELECT pg_relation_size('catalog.bloat_probe_pkey')"));
-        Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None),
-            l => l.Level == JobLogLevel.Warning && l.Message.StartsWith("catalog.bloat_probe_pkey not rebuilt:", StringComparison.Ordinal));
+        Assert.Empty(report.Warnings);
     }
 
     [Fact]
@@ -177,7 +285,7 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
     }
 
     private PostgresDatabaseMaintenance Maintenance(IDiskSpace? disk = null) =>
-        new(Data, new WorkerOptions { DataRoot = _dataRoot }, disk ?? new FakeDisk(long.MaxValue / 4), Small);
+        new(Data, new WorkerOptions { DataRoot = _dataRoot, DatabaseDiskPath = _dataRoot }, disk ?? new FakeDisk(long.MaxValue / 4), Small);
 
     private async Task<JobRecord> RunMaintenanceAsync(PostgresDatabaseMaintenance maintenance)
     {
@@ -214,10 +322,53 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
         return value is DBNull ? default! : (T)value!;
     }
 
-    private sealed class FakeDisk(long free) : IDiskSpace
+    private sealed class FakeDisk(long free, long? total = null) : IDiskSpace
     {
         public long FreeBytes(string path) => free;
 
         public string? FileSystemId(string path) => "one-disk";
+
+        public long? TotalBytes(string path) => total;
+    }
+
+    /// <summary>A lease outside the queue: an attempt that starts with the given finished steps and stored result (a resume).</summary>
+    private sealed class RecordingLease(IReadOnlyList<string> completedSteps, string? result) : IJobLease
+    {
+        public List<string> Results { get; } = [];
+
+        public List<string> Steps { get; } = [];
+
+        public List<(JobLogLevel Level, string Message)> Logs { get; } = [];
+
+        public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.Maintenance, null, JobState.Running, null, completedSteps, 0, null, 0,
+            completedSteps.Count == 0 ? 1 : 2, null, "test", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null, null, "{}", result);
+
+        public Task<LeaseStatus> HeartbeatAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task ReportAsync(JobProgress progress, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StepDoneAsync(string stepName, CancellationToken cancellationToken)
+        {
+            Steps.Add(stepName);
+            return Task.CompletedTask;
+        }
+
+        public Task SetResultAsync(string result, CancellationToken cancellationToken)
+        {
+            Results.Add(result);
+            return Task.CompletedTask;
+        }
+
+        public Task LogAsync(JobLogLevel level, string message, CancellationToken cancellationToken)
+        {
+            Logs.Add((level, message));
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteAsync(JobOutcome outcome, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task ReleaseAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

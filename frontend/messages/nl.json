@@ -471,7 +471,7 @@
         "needs": "Download {download}; heeft ongeveer {need} vrije schijfruimte nodig.",
         "fits": "Download {download}; heeft {need} nodig op de {disk}, {free} is vrij.",
         "tooBig": "Niet genoeg ruimte: heeft {need} nodig op de {disk}, maar {free} is vrij. Maak eerst ruimte.",
-        "override": "Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat ({sources}). Alleen als je hebt gecontroleerd dat de uitgave klopt."
+        "override": "Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat ({sources}). Alleen voor de uitgave die is geweigerd, en alleen als je hebt gecontroleerd dat die klopt."
       },
       "confirm": {
         "title": "{sources} bijwerken?",
@@ -483,7 +483,9 @@
         "usable": "Sonstellation blijft bruikbaar: de import vervangt de data ter plekke, en bezoekers zien de oude data tot hij klaar is.",
         "maintenance": "Direct na de import draait databaseonderhoud.",
         "cancel": "Annuleren",
-        "start": "Bijwerken starten"
+        "start": "Bijwerken starten",
+        "override": "De verwijderbeveiliging wordt alleen opgeheven voor {releases}. Is er intussen een nieuwere uitgave verschenen, dan beoordeelt de beveiliging die gewoon.",
+        "overrideOff": "De verwijderbeveiliging blijft aan: {releases} is eerder geweigerd en wordt weer geweigerd, tenzij je het vakje aanvinkt."
       },
       "status": {
         "started": "Bijwerken gestart. De voortgang staat hierboven.",
@@ -534,7 +536,7 @@
       "tookUnder": "duurde minder dan een minuut",
       "summary": "{tables, plural, one {# tabel} other {# tabellen}} opgeschoond en geanalyseerd; {indexes, plural, one {# index} other {# indexen}} gecontroleerd, {rebuilt} opnieuw opgebouwd (drempel: {percent} % opzwelling en minstens {min}).",
       "rebuilt": "opnieuw opgebouwd: {before} → {after}",
-      "skipped": "niet opnieuw opgebouwd ({size}): te weinig vrije schijfruimte voor een kopie",
+      "skipped": "niet opnieuw opgebouwd ({size}): {reason}",
       "leftovers": "{count, plural, one {# restant van een onderbroken herbouw verwijderd.} other {# restanten van onderbroken herbouw verwijderd.}}",
       "runNow": "Onderhoud nu uitvoeren",
       "runIntro": "Duurt minuten; Sonstellation blijft bruikbaar.",
@@ -544,6 +546,17 @@
         "busy": "Er loopt nog een andere reeks taken. Probeer het opnieuw als die klaar is.",
         "signedOut": "Je sessie is verlopen. Log opnieuw in.",
         "error": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "skipReason": {
+        "disk_space": "te weinig vrije schijfruimte voor de herbouw (tweemaal de index, het write-ahead log en een reserve)",
+        "database_disk_unknown": "de schijf van de database is niet bekend",
+        "rebuild_failed": "de herbouw is mislukt; de oude index is nog in gebruik"
+      },
+      "warning": {
+        "suspect_index_name": "<index></index> is een geldige index met de naam van een kopie van een onderbroken herbouw. Hij is met rust gelaten en wordt nooit opnieuw opgebouwd; controleer hem met de hand.",
+        "database_disk_unknown": "Geen index opnieuw opgebouwd: de worker kent de schijf van de database niet (Worker__DatabaseDiskPath) en kan dus niet zien of een herbouw past.",
+        "rebuild_failed": "<index></index> kon niet opnieuw worden opgebouwd. De half gebouwde kopie is verwijderd; de oude index is nog in gebruik.",
+        "other": "Waarschuwing {code}"
       }
     }
   },

@@ -79,15 +79,6 @@ public static class DiskCheck
         return demands.Aggregate(new DiskDemand(0, 0), (total, d) => new DiskDemand(Add(total.Files, d.Files), Add(total.DatabaseGrowth, d.DatabaseGrowth)));
     }
 
-    /// <summary>
-    /// Rule maintenance-v1's disk check before an index is rebuilt: <c>REINDEX CONCURRENTLY</c> writes a full new copy next to the old one, so the
-    /// database disk must hold <paramref name="indexBytes"/> more.
-    /// </summary>
-    public static DiskDemand ForReindex(long indexBytes)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(indexBytes);
-        return new DiskDemand(0, indexBytes);
-    }
 
     public static DiskDecision Decide(DiskDemand demand, DiskSpaces spaces)
     {

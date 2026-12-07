@@ -5,6 +5,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { CredentialRow } from "@/components/admin/CredentialRow";
+import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { DatabaseCard } from "@/components/admin/DatabaseCard";
 import { DeletionRow } from "@/components/admin/DeletionRow";
 import { SourceDataCard } from "@/components/admin/SourceDataCard";
@@ -127,6 +128,9 @@ export default async function AdminPage({ params, searchParams }: { params: Para
                 })}
               </ul>
             </section>
+
+            {/* One refresh loop for both cards while a job chain is unfinished. */}
+            <AutoRefresh active={Boolean(view.dataStatus?.chainRunning || view.database?.chainRunning)} />
 
             <section aria-labelledby="source-data-title" className="mt-10" id="source-data">
               <div className="flex items-center gap-3">

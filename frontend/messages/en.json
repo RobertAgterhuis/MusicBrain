@@ -471,7 +471,7 @@
         "needs": "Download {download}; needs about {need} of free disk.",
         "fits": "Download {download}; needs {need} on the {disk}, {free} is free.",
         "tooBig": "Not enough room: needs {need} on the {disk}, only {free} is free. Free some space first.",
-        "override": "Allow this import to remove more than the delete guard permits ({sources}). Only when you have checked that the release is right."
+        "override": "Allow this import to remove more than the delete guard permits ({sources}). Only for the release that was refused, and only when you have checked that it is right."
       },
       "confirm": {
         "title": "Update {sources}?",
@@ -483,7 +483,9 @@
         "usable": "Sonstellation stays usable: the import replaces the data in place, and visitors see the old data until it is done.",
         "maintenance": "Database maintenance runs right after the import.",
         "cancel": "Cancel",
-        "start": "Start update"
+        "start": "Start update",
+        "override": "The delete guard is lifted only for {releases}. If a newer release has been published since, the guard judges it as usual.",
+        "overrideOff": "The delete guard stays on: {releases} was refused before and will be refused again unless you tick the box."
       },
       "status": {
         "started": "Update started. Progress shows above.",
@@ -534,7 +536,7 @@
       "tookUnder": "took less than a minute",
       "summary": "{tables, plural, one {# table} other {# tables}} vacuumed and analysed; {indexes, plural, one {# index} other {# indexes}} checked, {rebuilt} rebuilt (threshold: {percent} % bloat and at least {min}).",
       "rebuilt": "rebuilt: {before} → {after}",
-      "skipped": "not rebuilt ({size}): not enough free disk for a copy",
+      "skipped": "not rebuilt ({size}): {reason}",
       "leftovers": "{count, plural, one {Removed # leftover of an interrupted rebuild.} other {Removed # leftovers of interrupted rebuilds.}}",
       "runNow": "Run maintenance now",
       "runIntro": "Takes minutes; Sonstellation stays usable.",
@@ -544,6 +546,17 @@
         "busy": "Another job chain is still running. Try again when it has finished.",
         "signedOut": "Your session ended. Sign in again.",
         "error": "That did not work. Try again."
+      },
+      "skipReason": {
+        "disk_space": "not enough free disk for the rebuild (twice the index, the write-ahead log and a reserve)",
+        "database_disk_unknown": "the database’s disk is not known",
+        "rebuild_failed": "the rebuild failed; the old index is still in use"
+      },
+      "warning": {
+        "suspect_index_name": "<index></index> is a valid index named like the copy of an interrupted rebuild. It was left alone and is never rebuilt; check it by hand.",
+        "database_disk_unknown": "No index was rebuilt: the worker does not know the database’s disk (Worker__DatabaseDiskPath), so it cannot tell whether a rebuild fits.",
+        "rebuild_failed": "<index></index> could not be rebuilt. Its half-built copy was removed; the old index is still in use.",
+        "other": "Warning {code}"
       }
     }
   },

@@ -18,7 +18,7 @@ vi.mock("@/app/[locale]/admin/actions", () => ({
   runMaintenance: vi.fn(),
 }));
 
-const { SourceDataCard } = await import("@/components/admin/SourceDataCard");
+const { SourceDataCard, OverrideNotice } = await import("@/components/admin/SourceDataCard");
 const { DatabaseCard } = await import("@/components/admin/DatabaseCard");
 
 const GiB = 1024 ** 3;
@@ -91,7 +91,7 @@ function status(over: Partial<DataStatus> = {}): DataStatus {
     lastCheckAt: "2026-12-09T06:00:00Z",
     chain: null,
     chainRunning: false,
-    guardFailures: ["discogs"],
+    guardFailures: [{ source: "discogs", version: "20261101" }],
     ...over,
   };
 }
@@ -124,7 +124,7 @@ describe("SourceDataCard", () => {
   it("offers the override only when a refused source is chosen", () => {
     const html = render(<SourceDataCard status={status({ estimate: { ...status().estimate, sources: ["discogs"] } })} />);
     expect(html).toContain('data-testid="allow-large-delete"');
-    expect(html).toContain("(Discogs)");
+    expect(html).toContain("(Discogs 20261101)");
   });
 
   it("turns Update off while a chain runs or the update does not fit, and shows the chain", () => {
@@ -186,6 +186,30 @@ describe("SourceDataCard", () => {
   });
 });
 
+describe("the guard override names the release it is for (review M1)", () => {
+  const chosen = () => status({ estimate: { ...status().estimate, sources: ["discogs"] } });
+
+  it("in the box and in the confirmation, English and Dutch", () => {
+    const html = render(<SourceDataCard status={chosen()} />);
+    expect(html).toContain("(Discogs 20261101)");
+    // Not ticked yet: the confirmation says the guard stays on for that release.
+    expect(html).toContain("The delete guard stays on: Discogs 20261101 was refused before");
+    const ticked = render(<OverrideNotice lift releases="Discogs 20261101" />);
+    expect(ticked).toContain('data-lifted="true"');
+    expect(ticked).toContain("The delete guard is lifted only for Discogs 20261101. If a newer release has been published since");
+    expect(render(<OverrideNotice lift releases="Discogs 20261101" />, "nl")).toContain(
+      "De verwijderbeveiliging wordt alleen opgeheven voor Discogs 20261101",
+    );
+    expect(render(<SourceDataCard status={chosen()} />, "nl")).toContain("De verwijderbeveiliging blijft aan: Discogs 20261101");
+  });
+
+  it("says nothing of it when no chosen source was refused", () => {
+    const html = render(<SourceDataCard status={status()} />);
+    expect(html).not.toContain("The delete guard");
+    expect(html).not.toContain('data-testid="allow-large-delete"');
+  });
+});
+
 describe("DatabaseCard", () => {
   const db = (over: Partial<DatabaseStatus> = {}): DatabaseStatus => ({
     databaseBytes: 15 * GiB,
@@ -212,6 +236,7 @@ describe("DatabaseCard", () => {
       droppedLeftovers: ["catalog.ix_ccnew"],
       thresholdPercent: 30,
       thresholdBytes: 64 * 1024 ** 2,
+      warnings: [],
     },
     chainRunning: false,
     ...over,
@@ -226,6 +251,38 @@ describe("DatabaseCard", () => {
     expect(html).toContain("not enough free disk");
     expect(html).toContain("Removed 1 leftover of an interrupted rebuild.");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*data-testid="run-maintenance"/);
+  });
+
+  it("shows the run's warnings and why an index was skipped (review M2, L1, L2); Dutch too", () => {
+    const run = db().lastMaintenance!;
+    const withWarnings = db({
+      lastMaintenance: {
+        ...run,
+        skipped: [
+          { index: "catalog.ix_a", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "database_disk_unknown" },
+          { index: "catalog.ix_b", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "rebuild_failed" },
+          { index: "catalog.ix_c", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "something_new" },
+        ],
+        warnings: [
+          { code: "suspect_index_name", subject: "catalog.ix_old_ccnew" },
+          { code: "database_disk_unknown", subject: null },
+          { code: "rebuild_failed", subject: "catalog.ix_b" },
+          { code: "something_new", subject: null },
+        ],
+      },
+    });
+    const html = render(<DatabaseCard status={withWarnings} />);
+    expect(html).toContain('data-testid="maintenance-warnings"');
+    expect(html).toContain("<code>catalog.ix_old_ccnew</code> is a valid index named like the copy of an interrupted rebuild");
+    expect(html).toContain("No index was rebuilt: the worker does not know the database’s disk (Worker__DatabaseDiskPath)");
+    expect(html).toContain("<code>catalog.ix_b</code> could not be rebuilt");
+    expect(html).toContain("Warning something_new");
+    expect(html).toContain("the database’s disk is not known");
+    expect(html).toContain("the rebuild failed");
+    expect(html).toContain("not rebuilt (1.0 GB): something_new");
+    const dutch = render(<DatabaseCard status={withWarnings} />, "nl");
+    expect(dutch).toContain("Geen index opnieuw opgebouwd");
+    expect(render(<DatabaseCard status={db()} />)).not.toContain('data-testid="maintenance-warnings"');
   });
 
   it("says when it never ran and turns the button off while a chain runs; Dutch too", () => {

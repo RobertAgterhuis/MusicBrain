@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -160,6 +162,72 @@ public sealed class UpdateCheckTests(CatalogDatabase db) : IClassFixture<Catalog
             l => l.Level == JobLogLevel.Warning && l.Message == "Discogs: the check failed (source_unavailable); the last good answer is kept.");
     }
 
+    // Review 4.3, L4: whatever one source's check throws, the next source is still checked and the job succeeds.
+    [Fact]
+    public async Task An_unexpected_error_in_one_source_is_check_failed_and_the_next_source_is_still_checked()
+    {
+        ServeSources();
+        await RunCheckAsync();
+        _time.Advance(TimeSpan.FromDays(1));
+        var release = new DownloadResult("20270101", [new DumpFile("discogs_20270101_releases.xml.gz", new Uri("https://example.invalid/x"), new string('a', 64), 42)]);
+
+        var job = await RunCheckAsync(new UpdateCheckJobRunner(
+            [(DataSource.MusicBrainz, _ => throw new InvalidOperationException("a parser nobody expected to fail")), (DataSource.Discogs, _ => Task.FromResult(release))],
+            Status, _time, NullLogger<UpdateCheckJobRunner>.Instance));
+
+        Assert.Equal(JobState.Succeeded, job.State);
+        var checks = (await Status.GetSourceChecksAsync(CancellationToken.None)).ToDictionary(c => c.Source);
+        Assert.Equal(("check_failed", MbVersion, _time.GetUtcNow()),
+            (checks[DataSource.MusicBrainz].ErrorCode, checks[DataSource.MusicBrainz].AvailableVersion, checks[DataSource.MusicBrainz].CheckedAt));
+        Assert.Equal(((string?)null, "20270101", (long?)42), (checks[DataSource.Discogs].ErrorCode, checks[DataSource.Discogs].AvailableVersion,
+            checks[DataSource.Discogs].AvailableBytes));
+        var log = await Queue.GetLogAsync(job.Id, 50, CancellationToken.None);
+        Assert.Contains(log, l => l.Level == JobLogLevel.Warning && l.Message == "MusicBrainz: the check failed (check_failed); the last good answer is kept.");
+        Assert.DoesNotContain(log, l => l.Message.Contains("nobody expected", StringComparison.Ordinal)); // no exception text in the job log
+    }
+
+    [Fact]
+    public async Task A_check_cancelled_through_the_jobs_own_token_stops_and_stores_nothing()
+    {
+        using var cancel = new CancellationTokenSource();
+        var runner = new UpdateCheckJobRunner(
+            [(DataSource.MusicBrainz, async token =>
+            {
+                await cancel.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                throw new InvalidOperationException("unreachable");
+            }), (DataSource.Discogs, _ => throw new InvalidOperationException("never asked"))],
+            Status, _time, NullLogger<UpdateCheckJobRunner>.Instance);
+        await ExecuteAsync("DELETE FROM ops.job");
+        await Queue.EnqueueChainAsync([new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}")], "test", CancellationToken.None);
+        await using var lease = (await Queue.ClaimAsync("w", JobProcessorOptions.Default.Lease, CancellationToken.None))!;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(lease, cancel.Token));
+
+        Assert.Empty(await Status.GetSourceChecksAsync(CancellationToken.None));
+    }
+
+    // Review 4.3: undoing this migration must leave the worker the INSERT on ops.job that InitialOps gave it.
+    [Fact]
+    public async Task Rolling_the_migration_back_keeps_the_grants_of_the_one_before()
+    {
+        await using var scope = db.Services.CreateAsyncScope();
+        var migrator = scope.ServiceProvider.GetRequiredService<OpsDbContext>().GetService<IMigrator>();
+        try
+        {
+            await migrator.MigrateAsync("InitialOps");
+            Assert.True(await ScalarAsync<bool>("SELECT has_table_privilege('sonstellation_ops_worker', 'ops.job', 'INSERT')"));
+            Assert.Equal(0L, await ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'ops' AND table_name = 'schedule'"));
+        }
+        finally
+        {
+            await migrator.MigrateAsync();
+        }
+
+        Assert.True(await ScalarAsync<bool>("SELECT has_column_privilege('sonstellation_ops_worker', 'ops.job', 'kind', 'INSERT')"));
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM ops.schedule WHERE name = 'update-check'"));
+    }
+
     [Fact]
     public async Task An_unreachable_source_is_source_unavailable_not_a_failed_job()
     {
@@ -244,7 +312,7 @@ public sealed class UpdateCheckTests(CatalogDatabase db) : IClassFixture<Catalog
         new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}"), WorkerSchedule.ScheduledBy, UpdateSchedule.NextAfter(0), UpdateSchedule.RetryWhenBusy,
         CancellationToken.None);
 
-    private async Task<JobRecord> RunCheckAsync()
+    private async Task<JobRecord> RunCheckAsync(UpdateCheckJobRunner? custom = null)
     {
         await ExecuteAsync("DELETE FROM ops.job");
         var chain = await Queue.EnqueueChainAsync([new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}")], "test", CancellationToken.None);
@@ -257,7 +325,7 @@ public sealed class UpdateCheckTests(CatalogDatabase db) : IClassFixture<Catalog
             DiscogsBaseUri = new Uri(_stub.BaseUri, "discogs/"),
         };
         var downloader = new SourceDownloader(new HttpClient(SourceDownloader.CreateHandler()), options);
-        var runner = new UpdateCheckJobRunner(new DumpSources(downloader, options, _time), Status, _time, NullLogger<UpdateCheckJobRunner>.Instance);
+        var runner = custom ?? new UpdateCheckJobRunner(new DumpSources(downloader, options, _time), Status, _time, NullLogger<UpdateCheckJobRunner>.Instance);
         var processor = new JobProcessor(Queue, [runner], JobProcessorOptions.Default, TimeProvider.System, NullLogger<JobProcessor>.Instance);
         Assert.True(await processor.RunNextAsync("w", CancellationToken.None));
         return (await Queue.GetChainAsync(chain!.Value, CancellationToken.None)).Single();

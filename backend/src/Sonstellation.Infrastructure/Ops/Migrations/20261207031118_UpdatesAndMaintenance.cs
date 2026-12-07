@@ -95,10 +95,13 @@ public partial class _20261207031118_UpdatesAndMaintenance : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        // Only the column-level grant of this migration is taken back: the worker keeps the table-level INSERT that InitialOps gave it.
         migrationBuilder.Sql("""
             DELETE FROM ops.job_log WHERE job_id IN (SELECT id FROM ops.job WHERE kind = 'update-check');
             DELETE FROM ops.job WHERE kind = 'update-check';
-            REVOKE INSERT ON ops.job FROM sonstellation_ops_worker;
+            REVOKE INSERT (id, chain_id, chain_order, kind, source, state, completed_steps, bytes_done, rows, attempt, requested_by, created_at,
+                           payload, encrypted_payload)
+                ON ops.job FROM sonstellation_ops_worker;
             """);
 
         migrationBuilder.DropTable(

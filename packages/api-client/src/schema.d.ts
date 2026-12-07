@@ -925,7 +925,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
-        /** @description Slice 4.3 "Source data" card: the sources, the worker's disks, the estimate for the chosen sources, the daily check (next and last), the newest chain and whether it is unfinished, and the sources whose last import rule delete-guard-v1 refused. */
+        /** @description Slice 4.3 "Source data" card: the sources, the worker's disks, the estimate for the chosen sources, the daily check (next and last), the newest chain and whether it is unfinished, and the sources whose last import rule delete-guard-v1 refused, each with the release it refused. */
         DataStatusResponse: {
             sources: components["schemas"]["SourceStatusDto"][];
             disk: null | components["schemas"]["DiskProbeDto"];
@@ -936,9 +936,9 @@ export interface components {
             lastCheckAt: null | string;
             chain: null | components["schemas"]["JobChainDto"];
             chainRunning: boolean;
-            guardFailures: string[];
+            guardFailures: components["schemas"]["RefusedImportDto"][];
         };
-        /** @description Start a data update of these sources (musicbrainz | wikimedia | discogs); allowLargeDelete lifts rule delete-guard-v1, and only for a chosen source whose last import it refused (rule large-delete-override-v1). */
+        /** @description Start a data update of these sources (musicbrainz | wikimedia | discogs); allowLargeDelete lifts rule delete-guard-v1, only for a chosen source whose last import it refused and only for the release it refused (rule large-delete-override-v2, see guardFailures). */
         DataUpdateRequest: {
             sources: string[];
             allowLargeDelete: boolean;
@@ -973,6 +973,18 @@ export interface components {
             shared: boolean;
             virtualDisk: boolean;
         };
+        /** @description 422 of a data update (application/problem+json): the disks cannot hold it by rule disk-check-v2 on the worker's last measurement; disk is data | database | shared. */
+        DiskSpaceProblem: {
+            title: string;
+            /** Format: int32 */
+            status: number | string;
+            detail: string;
+            /** Format: int64 */
+            requiredBytes: number | string;
+            /** Format: int64 */
+            freeBytes: number | string;
+            disk: string;
+        };
         /** @description The chain a request enqueued (follow it in the job list). */
         EnqueuedChainResponse: {
             /** Format: uuid */
@@ -1003,7 +1015,7 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
-        /** @description A chain of jobs in chain order (rule job-chain-v1). State: failed or cancelled when a job ended so, running while one runs, succeeded when all did, else queued. */
+        /** @description A chain of jobs in chain order (rule job-chain-v2). State: failed or cancelled when a job ended so, running while one runs, succeeded when all did, else queued. */
         JobChainDto: {
             /** Format: uuid */
             chainId: string;
@@ -1018,7 +1030,7 @@ export interface components {
             job: components["schemas"]["JobDto"];
             log: components["schemas"]["JobLogLineDto"][];
         };
-        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance; source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
+        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance | update-check; source musicbrainz | wikimedia | discogs (none for maintenance and update-check); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
         JobDto: {
             /** Format: uuid */
             id: string;
@@ -1074,7 +1086,7 @@ export interface components {
             dataVersion: string;
             orderRule: string;
         };
-        /** @description A maintenance run (rule maintenance-v1): state, error code, times, and what it did; the report fields are null for a run that stored none. */
+        /** @description A maintenance run (rule maintenance-v2): state, error code, times, and what it did; the report fields are null for a run that stored none. */
         MaintenanceRunDto: {
             /** Format: uuid */
             jobId: string;
@@ -1098,6 +1110,12 @@ export interface components {
             thresholdPercent: null | number | string;
             /** Format: int64 */
             thresholdBytes: null | number | string;
+            warnings: components["schemas"]["MaintenanceWarningDto"][];
+        };
+        /** @description Something for the administrator to look at after maintenance: code suspect_index_name (a valid index named like a rebuild copy, left alone), database_disk_unknown (no index rebuilt: Worker__DatabaseDiskPath is not set) or rebuild_failed; subject is the index, null for the whole run. */
+        MaintenanceWarningDto: {
+            code: string;
+            subject: null | string;
         };
         MapCreatedResponse: {
             /** Format: uuid */
@@ -1340,6 +1358,11 @@ export interface components {
             /** Format: int64 */
             estimatedBloatBytes: number | string;
         };
+        /** @description A source whose last import rule delete-guard-v1 refused, and the release it refused: a lift of the guard counts for that release only. */
+        RefusedImportDto: {
+            source: string;
+            version: string;
+        };
         /** @description FR-011 / FR-014 / R-02: a typed, sourced, dated relation. */
         RelationDto: {
             /** Format: uuid */
@@ -1409,7 +1432,7 @@ export interface components {
             to: string;
             label: string;
         };
-        /** @description An index at the threshold that was not rebuilt, and why (disk_space). */
+        /** @description An index at the threshold that was not rebuilt, and why: disk_space (rule reindex-space-v1), database_disk_unknown or rebuild_failed. */
         SkippedIndexDto: {
             index: string;
             /** Format: int64 */
@@ -1418,7 +1441,7 @@ export interface components {
             estimatedBloatBytes: number | string;
             reason: string;
         };
-        /** @description Slice 4.3: one source on the admin screen; advice not_installed | up_to_date | update_available | unknown (rule source-release-v1); versions as the source names them; checkError and lastImportError are stable codes. */
+        /** @description Slice 4.3: one source on the admin screen; advice not_installed | up_to_date | update_available | unknown (rule source-release-v2: unknown also when the installed release cannot be dated); versions as the source names them; checkError (source_unavailable, check_failed, …) and lastImportError are stable codes. */
         SourceStatusDto: {
             source: string;
             installedVersion: null | string;
@@ -4741,6 +4764,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DiskSpaceProblem"];
+                };
+            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -4790,6 +4831,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4902,6 +4952,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

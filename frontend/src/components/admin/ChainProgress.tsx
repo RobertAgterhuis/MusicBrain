@@ -1,22 +1,8 @@
 "use client";
-// Slices 4.3 and 4.4: the newest job chain on the admin screen — each job's kind, source, state and step, with a bar for byte progress — and,
-// while it is unfinished, a refresh of the server-rendered page every five seconds (no client-side fetching; the API stays the one source).
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+// Slices 4.3 and 4.4: the newest job chain on the admin screen — each job's kind, source, state and step, with a bar for byte progress.
+// The page refreshes itself while a chain is unfinished (AutoRefresh, once per page).
 import { useTranslations } from "next-intl";
 import { currentJob, isUnfinished, jobFraction, type JobChain } from "@/lib/admin-ops";
-
-export const REFRESH_MS = 5000;
-
-export function AutoRefresh({ active }: { active: boolean }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => router.refresh(), REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [active, router]);
-  return null;
-}
 
 const SOURCE_LABEL: Record<string, string> = { musicbrainz: "MusicBrainz", wikimedia: "Wikimedia", discogs: "Discogs" };
 

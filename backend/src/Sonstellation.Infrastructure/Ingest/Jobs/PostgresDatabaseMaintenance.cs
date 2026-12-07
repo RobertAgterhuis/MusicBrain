@@ -7,21 +7,23 @@ using Sonstellation.Domain.Ops;
 namespace Sonstellation.Infrastructure.Ingest.Jobs;
 
 /// <summary>
-/// The <c>maintenance</c> job (slice 4.4, D-54, rule maintenance-v1), at the end of every setup or update chain and on an administrator's request.
+/// The <c>maintenance</c> job (slice 4.4, D-54, rule maintenance-v2), at the end of every setup or update chain and on an administrator's request.
 /// Only schema <c>catalog</c>, in three steps:
 /// <list type="number">
 /// <item><b>leftovers</b>: invalid <c>…_ccnew</c> / <c>…_ccold</c> indexes left by a failed <c>REINDEX CONCURRENTLY</c> are dropped
-/// (<c>DROP INDEX CONCURRENTLY</c>);</item>
+/// (<c>DROP INDEX CONCURRENTLY</c>) — on every attempt, also a resumed one, because the attempt before may have died in a rebuild. A valid
+/// index of such a name is reported as a warning and neither dropped nor rebuilt;</item>
 /// <item><b>vacuum</b>: <c>VACUUM (ANALYZE)</c> of every catalogue table. Imports update and delete rows in place, which leaves dead row versions;
 /// VACUUM makes their space reusable and marks pages all-visible (index-only scans), ANALYZE gives the planner and the bloat estimate fresh
 /// statistics. Tables an import did not touch cost little: VACUUM skips all-visible pages and ANALYZE reads a sample. Plain VACUUM never blocks
 /// reads or writes; VACUUM FULL (which would) is never used;</item>
 /// <item><b>reindex</b>: a statistics-based estimate of every valid B-tree index (no index is read); an index at or above the threshold is rebuilt
-/// with <c>REINDEX INDEX CONCURRENTLY</c> (reads and writes go on) when the database disk can hold a second copy, else it is skipped and named
-/// in the report.</item>
+/// with <c>REINDEX INDEX CONCURRENTLY</c> (reads and writes go on) when the database disk has the room rule reindex-space-v1 asks for, else it
+/// is skipped and named in the report. The free space is read from <c>Worker__DatabaseDiskPath</c> only: without it nothing is rebuilt (the
+/// data folder's disk says nothing about the database's). A rebuild that fails has its half-built copy dropped at once, and the run goes on.</item>
 /// </list>
 /// Names reach SQL only as identifiers quoted by PostgreSQL (<c>format('%I.%I')</c>) from the system catalogue. None of these commands runs in a
-/// transaction (PostgreSQL forbids it), so each one is its own; a cancelled rebuild leaves an invalid index that the next run drops.
+/// transaction (PostgreSQL forbids it), so each one is its own; a cancelled rebuild leaves an invalid index that the next attempt drops.
 /// </summary>
 public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, WorkerOptions options, IDiskSpace disk, ReindexThreshold? threshold = null)
     : IDatabaseMaintenance
@@ -78,16 +80,33 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
         // A resumed run carries on with what the earlier attempt reported (every step can run again safely).
         var earlier = MaintenanceReport.FromJson(lease.Job.Result);
         var sizeBefore = earlier?.DatabaseBytesBefore ?? await DatabaseBytesAsync(cancellationToken).ConfigureAwait(false);
-        var report = earlier ?? new MaintenanceReport(MaintenanceRules.Version, _threshold.Percent, _threshold.MinBytes, [], 0, 0, [], [], 0, sizeBefore, null);
+        var report = (earlier ?? new MaintenanceReport(MaintenanceRules.Version, _threshold.Percent, _threshold.MinBytes, [], 0, 0, [], [], 0, sizeBefore, null))
+            with
+        { Rule = MaintenanceRules.Version, Warnings = [] };
+        var spent = earlier?.DurationMilliseconds ?? 0;
+        var warnings = new List<MaintenanceWarning>();
 
-        if (!done.Contains("leftovers"))
+        // Every stored result carries the time of all attempts so far, so an attempt that dies still counts.
+        async Task SaveAsync()
         {
-            await lease.ReportAsync(new JobProgress("leftovers"), cancellationToken).ConfigureAwait(false);
-            var dropped = await DropLeftoversAsync(lease, cancellationToken).ConfigureAwait(false);
-            report = report with { DroppedLeftovers = [.. report.DroppedLeftovers, .. dropped] };
+            report = report with { DurationMilliseconds = spent + clock.ElapsedMilliseconds, Warnings = [.. warnings] };
             await lease.SetResultAsync(report.ToJson(), cancellationToken).ConfigureAwait(false);
-            await lease.StepDoneAsync("leftovers", cancellationToken).ConfigureAwait(false);
         }
+
+        // Leftovers on every attempt, also a resumed one: the attempt before may have died in the middle of a rebuild.
+        await lease.ReportAsync(new JobProgress("leftovers"), cancellationToken).ConfigureAwait(false);
+        var (dropped, suspects) = await DropLeftoversAsync(lease, cancellationToken).ConfigureAwait(false);
+        report = report with { DroppedLeftovers = [.. report.DroppedLeftovers, .. dropped] };
+        foreach (var suspect in suspects)
+        {
+            warnings.Add(new MaintenanceWarning(MaintenanceWarningCodes.SuspectIndexName, suspect));
+            await lease.LogAsync(JobLogLevel.Warning,
+                $"{suspect} is a valid index named like the copy of an interrupted rebuild: left alone, never rebuilt. Check it by hand.", cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        await SaveAsync().ConfigureAwait(false);
+        if (!done.Contains("leftovers")) await lease.StepDoneAsync("leftovers", cancellationToken).ConfigureAwait(false);
 
         if (!done.Contains("vacuum"))
         {
@@ -103,40 +122,74 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
 
             report = report with { TablesVacuumed = tables.Count };
             await lease.LogAsync(JobLogLevel.Info, $"VACUUM (ANALYZE) of {tables.Count} catalogue tables.", cancellationToken).ConfigureAwait(false);
-            await lease.SetResultAsync(report.ToJson(), cancellationToken).ConfigureAwait(false);
+            await SaveAsync().ConfigureAwait(false);
             await lease.StepDoneAsync("vacuum", cancellationToken).ConfigureAwait(false);
         }
 
         await lease.ReportAsync(new JobProgress("estimate"), cancellationToken).ConfigureAwait(false);
         var estimates = await EstimateBloatAsync(cancellationToken).ConfigureAwait(false);
-        var due = estimates.Where(e => MaintenanceRules.NeedsReindex(e.Bytes, e.BloatBytes, _threshold)).ToList();
+        // A valid index named like a rebuild copy is not ours to judge (rule maintenance-v2): reported above, never rebuilt.
+        var due = estimates.Where(e => !MaintenanceRules.IsSuspectName(e.Name, valid: true)
+                                       && MaintenanceRules.NeedsReindex(e.Bytes, e.BloatBytes, _threshold)).ToList();
         await lease.LogAsync(JobLogLevel.Info,
             $"Bloat estimated for {estimates.Count} indexes; {due.Count} at or above {_threshold.Percent} % and {DataPaths.Gib(_threshold.MinBytes)} GiB.",
             cancellationToken).ConfigureAwait(false);
         var rebuilt = new List<RebuiltIndex>(report.Rebuilt);
         var skipped = new List<SkippedIndex>();
+        var databaseDisk = options.DatabaseDiskPath;
+        if (databaseDisk is null && due.Count > 0)
+        {
+            // Rule reindex-space-v1: the data folder's free space says nothing about the database's disk, so nothing is rebuilt on it.
+            skipped.AddRange(due.Select(d => new SkippedIndex(d.Qualified, d.Bytes, d.BloatBytes, MaintenanceWarningCodes.DatabaseDiskUnknown)));
+            warnings.Add(new MaintenanceWarning(MaintenanceWarningCodes.DatabaseDiskUnknown, null));
+            await lease.LogAsync(JobLogLevel.Warning,
+                $"Worker__DatabaseDiskPath is not set: the free space of the database's disk is not known, so {due.Count} bloated indexes were not rebuilt "
+                + $"({ReindexSpace.Version}).", cancellationToken).ConfigureAwait(false);
+            due = [];
+        }
+
+        var maxWal = due.Count == 0 ? 0 : await MaxWalBytesAsync(cancellationToken).ConfigureAwait(false);
         for (var i = 0; i < due.Count; i++)
         {
             var index = due[i];
             await lease.ReportAsync(new JobProgress("reindex:" + index.Qualified, i, due.Count), cancellationToken).ConfigureAwait(false);
-            var decision = DataPaths.Decide(disk, options.DataRoot, options.DatabaseDiskPath, DiskCheck.ForReindex(index.Bytes), 0);
-            if (!decision.Allowed)
+            var required = ReindexSpace.Required(index.Bytes, maxWal, disk.TotalBytes(databaseDisk!));
+            var free = disk.FreeBytes(databaseDisk!);
+            if (!ReindexSpace.Allows(free, required))
             {
                 skipped.Add(new SkippedIndex(index.Qualified, index.Bytes, index.BloatBytes, JobErrorCodes.DiskSpace));
                 await lease.LogAsync(JobLogLevel.Warning,
-                    $"{index.Qualified} not rebuilt: {DataPaths.Gib(decision.Required)} GiB needed on the database disk ({DiskCheck.Version}), {DataPaths.Gib(decision.Free)} GiB free.",
-                    cancellationToken).ConfigureAwait(false);
+                    $"{index.Qualified} not rebuilt: {DataPaths.Gib(required)} GiB needed on the database disk ({ReindexSpace.Version}: twice the index, "
+                    + $"max_wal_size and a reserve), {DataPaths.Gib(free)} GiB free.", cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            await ExecuteAsync($"REINDEX INDEX CONCURRENTLY {index.Qualified}", cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await ExecuteAsync($"REINDEX INDEX CONCURRENTLY {index.Qualified}", cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException failed)
+            {
+                // The half-built copy is invalid but still costs every write; drop it now, not at the next run. The old index stays in use.
+                var copies = await DropLeftoversOfAsync(index.Name, cancellationToken).ConfigureAwait(false);
+                report = report with { DroppedLeftovers = [.. report.DroppedLeftovers, .. copies] };
+                skipped.Add(new SkippedIndex(index.Qualified, index.Bytes, index.BloatBytes, MaintenanceWarningCodes.RebuildFailed));
+                warnings.Add(new MaintenanceWarning(MaintenanceWarningCodes.RebuildFailed, index.Qualified));
+                await lease.LogAsync(JobLogLevel.Warning,
+                    $"{index.Qualified} could not be rebuilt ({failed.SqlState}); its half-built copy {(copies.Count == 0 ? "(none found)" : string.Join(", ", copies))} "
+                    + "was dropped and the old index is still in use.", cancellationToken).ConfigureAwait(false);
+                report = report with { Skipped = [.. skipped] };
+                await SaveAsync().ConfigureAwait(false);
+                continue;
+            }
+
             var after = await IndexBytesAsync(index.Name, cancellationToken).ConfigureAwait(false);
             rebuilt.Add(new RebuiltIndex(index.Qualified, index.Bytes, after, index.BloatBytes));
             await lease.LogAsync(JobLogLevel.Info,
                 $"{index.Qualified} rebuilt: {DataPaths.Gib(index.Bytes)} → {DataPaths.Gib(after)} GiB (estimated bloat {DataPaths.Gib(index.BloatBytes)} GiB).",
                 cancellationToken).ConfigureAwait(false);
             report = report with { Rebuilt = [.. rebuilt] };
-            await lease.SetResultAsync(report.ToJson(), cancellationToken).ConfigureAwait(false);
+            await SaveAsync().ConfigureAwait(false);
         }
 
         report = report with
@@ -144,10 +197,9 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
             IndexesEstimated = estimates.Count,
             Rebuilt = [.. rebuilt],
             Skipped = [.. skipped],
-            DurationMilliseconds = (earlier?.DurationMilliseconds ?? 0) + clock.ElapsedMilliseconds,
             DatabaseBytesAfter = await DatabaseBytesAsync(cancellationToken).ConfigureAwait(false),
         };
-        await lease.SetResultAsync(report.ToJson(), cancellationToken).ConfigureAwait(false);
+        await SaveAsync().ConfigureAwait(false);
         await lease.ReportAsync(new JobProgress("done", due.Count, due.Count), cancellationToken).ConfigureAwait(false);
     }
 
@@ -166,23 +218,12 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
         return list;
     }
 
-    private async Task<IReadOnlyList<string>> DropLeftoversAsync(IJobLease lease, CancellationToken cancellationToken)
+    /// <summary>Drops every invalid rebuild copy in the catalogue; returns what it dropped and the valid indexes that carry such a name.</summary>
+    private async Task<(IReadOnlyList<string> Dropped, IReadOnlyList<string> Suspects)> DropLeftoversAsync(IJobLease lease, CancellationToken cancellationToken)
     {
-        var candidates = new List<(string Qualified, string Name, bool Valid)>();
-        await using (var command = dataSource.CreateCommand("""
-            SELECT format('%I.%I', n.nspname, c.relname), c.relname, i.indisvalid
-            FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = @schema AND c.relname ~ '_cc(new|old)[0-9]*$'
-            ORDER BY c.relname
-            """))
-        {
-            command.Parameters.AddWithValue("schema", MaintenanceRules.Schema);
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) candidates.Add((reader.GetString(0), reader.GetString(1), reader.GetBoolean(2)));
-        }
-
+        var candidates = await RebuildCopiesAsync(null, cancellationToken).ConfigureAwait(false);
         var dropped = new List<string>();
-        foreach (var (qualified, name, valid) in candidates.Where(c => MaintenanceRules.IsLeftover(c.Name, c.Valid)))
+        foreach (var (qualified, _, _) in candidates.Where(c => MaintenanceRules.IsLeftover(c.Name, c.Valid)))
         {
             await lease.LogAsync(JobLogLevel.Warning, $"Dropping {qualified}: an invalid index left by an interrupted rebuild.", cancellationToken)
                 .ConfigureAwait(false);
@@ -190,7 +231,51 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
             dropped.Add(qualified);
         }
 
+        return (dropped, [.. candidates.Where(c => MaintenanceRules.IsSuspectName(c.Name, c.Valid)).Select(c => c.Qualified)]);
+    }
+
+    /// <summary>Drops the invalid copies a failed rebuild of <paramref name="indexName"/> left on that index's own table.</summary>
+    private async Task<IReadOnlyList<string>> DropLeftoversOfAsync(string indexName, CancellationToken cancellationToken)
+    {
+        var dropped = new List<string>();
+        foreach (var (qualified, name, valid) in await RebuildCopiesAsync(indexName, cancellationToken).ConfigureAwait(false))
+        {
+            if (!MaintenanceRules.IsLeftover(name, valid)) continue;
+            await ExecuteAsync($"DROP INDEX CONCURRENTLY IF EXISTS {qualified}", cancellationToken).ConfigureAwait(false);
+            dropped.Add(qualified);
+        }
+
         return dropped;
+    }
+
+    /// <summary>
+    /// The catalogue's indexes named like a rebuild copy; with <paramref name="ofIndex"/>, only the copies of that index: on the same table and
+    /// named after it (<c>{index}_ccnew</c>, <c>{index}_ccnew1</c>, …; PostgreSQL shortens the base name to fit 63 bytes).
+    /// </summary>
+    private async Task<List<(string Qualified, string Name, bool Valid)>> RebuildCopiesAsync(string? ofIndex, CancellationToken cancellationToken)
+    {
+        var candidates = new List<(string Qualified, string Name, bool Valid)>();
+        await using var command = dataSource.CreateCommand("""
+            SELECT format('%I.%I', n.nspname, c.relname), c.relname, i.indisvalid
+            FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = @schema AND c.relname ~ '_cc(new|old)[0-9]*$'
+              AND (@of::text IS NULL OR i.indrelid = (
+                    SELECT o.indrelid FROM pg_index o JOIN pg_class oc ON oc.oid = o.indexrelid
+                    WHERE oc.relnamespace = n.oid AND oc.relname = @of)
+                   AND starts_with(c.relname, left(@of, length(regexp_replace(c.relname, '_cc(new|old)[0-9]*$', '')))))
+            ORDER BY c.relname
+            """);
+        command.Parameters.AddWithValue("schema", MaintenanceRules.Schema);
+        command.Parameters.Add(new NpgsqlParameter("of", NpgsqlTypes.NpgsqlDbType.Text) { Value = (object?)ofIndex ?? DBNull.Value });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) candidates.Add((reader.GetString(0), reader.GetString(1), reader.GetBoolean(2)));
+        return candidates;
+    }
+
+    private async Task<long> MaxWalBytesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT pg_size_bytes(setting || unit) FROM pg_settings WHERE name = 'max_wal_size'");
+        return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
     private async Task<IReadOnlyList<string>> NamesAsync(string sql, CancellationToken cancellationToken)

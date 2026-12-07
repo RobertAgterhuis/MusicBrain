@@ -149,15 +149,19 @@ public sealed class OpsServicesTests
     }
 
     [Fact]
-    public async Task After_a_refused_import_the_guard_is_lifted_for_that_import_only_and_the_audit_names_it()
+    public async Task After_a_refused_import_the_guard_is_lifted_for_that_import_and_release_only_and_the_audit_names_both()
     {
-        _status.Checks.Add(new SourceCheck(DataSource.Discogs, "20261201", 1L << 30, Now, Now, null));
+        _status.Checks.Add(new SourceCheck(DataSource.Discogs, "20270101", 1L << 30, Now, Now, null));
         _status.Probe = new DiskProbe(Now, 400L << 30, 1000L << 30, null, null, true, false);
-        _history.Finished.Add(Job(JobKind.Import, DataSource.Discogs, JobState.Failed, TimeSpan.FromMinutes(1)) with { ErrorCode = JobErrorCodes.DeleteGuard });
+        _history.Finished.Add(Job(JobKind.Import, DataSource.Discogs, JobState.Failed, TimeSpan.FromMinutes(1)) with
+        {
+            ErrorCode = JobErrorCodes.DeleteGuard,
+            Result = new ImportRefusal("20261201").ToJson(),
+        });
         _history.Finished.Add(Job(JobKind.Import, DataSource.MusicBrainz, JobState.Failed, TimeSpan.FromMinutes(1)) with { ErrorCode = "import_failed" });
 
         var status = await Updates().GetAsync(null, CancellationToken.None);
-        Assert.Equal([DataSource.Discogs], status.GuardFailures);
+        Assert.Equal([new RefusedImport(DataSource.Discogs, "20261201")], status.GuardFailures);
         Assert.Equal(("delete_guard", "import_failed"), (status.Sources.Single(s => s.Source == DataSource.Discogs).LastImportError,
             status.Sources.Single(s => s.Source == DataSource.MusicBrainz).LastImportError));
         Assert.Null(status.Sources.Single(s => s.Source == DataSource.Wikimedia).LastImportError);
@@ -166,10 +170,36 @@ public sealed class OpsServicesTests
 
         Assert.Equal(UpdateRequestOutcome.Enqueued, result.Outcome);
         var (jobs, _, audit) = Assert.Single(_history.Enqueued);
-        Assert.Equal(["{}", "{}", "{}", JobPayloadWithLift, "{}"], jobs.Select(j => j.Payload));
+        // Bound to the refused release (20261201), not to the newest published one (20270101).
+        Assert.Equal(["{}", "{}", "{}", """{"allowLargeDelete":true,"forVersion":"20261201"}""", "{}"], jobs.Select(j => j.Payload));
         Assert.Equal(JobKind.Import, jobs[3].Plan.Kind);
         Assert.Equal(DataSource.Discogs, jobs[3].Plan.Source);
-        Assert.Equal(("sources:wikimedia,discogs", "allow-large-delete:discogs"), (audit.Target, audit.NewValue));
+        Assert.Equal(("sources:wikimedia,discogs", "allow-large-delete:discogs@20261201"), (audit.Target, audit.NewValue));
+    }
+
+    [Fact]
+    public async Task A_refused_import_that_recorded_no_release_cannot_have_its_guard_lifted()
+    {
+        _status.Checks.Add(new SourceCheck(DataSource.Discogs, "20261201", 1L << 30, Now, Now, null));
+        _status.Probe = new DiskProbe(Now, 400L << 30, 1000L << 30, null, null, true, false);
+        _history.Finished.Add(Job(JobKind.Import, DataSource.Discogs, JobState.Failed, TimeSpan.FromMinutes(1)) with { ErrorCode = JobErrorCodes.DeleteGuard });
+
+        Assert.Empty((await Updates().GetAsync(null, CancellationToken.None)).GuardFailures);
+        Assert.Equal(UpdateRequestOutcome.OverrideNotAllowed,
+            (await Updates().RequestUpdateAsync([DataSource.Discogs], true, CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task An_installed_release_this_rule_cannot_date_is_unknown_and_never_offered_as_a_first_install()
+    {
+        _status.Installed.Add(new InstalledRelease(DataSource.MusicBrainz, "a dump name nobody knows", Now.AddDays(-3)));
+        _status.Checks.Add(new SourceCheck(DataSource.MusicBrainz, "20261205-002220", 6L << 30, Now, Now, null));
+
+        var status = await Updates().GetAsync(null, CancellationToken.None);
+
+        var musicBrainz = status.Sources.Single(s => s.Source == DataSource.MusicBrainz);
+        Assert.Equal((UpdateAdvice.Unknown, "a dump name nobody knows", (DateTimeOffset?)null), (musicBrainz.Advice, musicBrainz.InstalledVersion, musicBrainz.InstalledReleasedAt));
+        Assert.Equal(UpdateAdvice.NotInstalled, status.Sources.Single(s => s.Source == DataSource.Discogs).Advice);
     }
 
     [Fact]
@@ -234,16 +264,20 @@ public sealed class OpsServicesTests
     public void A_maintenance_report_round_trips_and_unreadable_input_is_null()
     {
         var report = new MaintenanceReport(MaintenanceRules.Version, 30, 64L << 20, ["catalog.ix_ccnew"], 3, 7,
-            [new RebuiltIndex("catalog.ix", 100, 40, 60)], [new SkippedIndex("catalog.iy", 100, 70, "disk_space")], 9, 1, 2);
+            [new RebuiltIndex("catalog.ix", 100, 40, 60)], [new SkippedIndex("catalog.iy", 100, 70, "disk_space")], 9, 1, 2)
+        {
+            Warnings = [new MaintenanceWarning(MaintenanceWarningCodes.SuspectIndexName, "catalog.iz_ccnew")],
+        };
 
         Assert.Equal(report.ToJson(), MaintenanceReport.FromJson(report.ToJson())!.ToJson());
         Assert.Null(MaintenanceReport.FromJson(null));
         Assert.Null(MaintenanceReport.FromJson(""));
         Assert.Null(MaintenanceReport.FromJson("{not json"));
         Assert.Null(MaintenanceReport.FromJson("""{"downloaded":true}"""));
+        // A report stored before warnings existed reads with none.
+        Assert.Empty(MaintenanceReport.FromJson("""{"rule":"maintenance-v1","droppedLeftovers":[],"rebuilt":[],"skipped":[]}""")!.Warnings);
+        Assert.Equal(("suspect_index_name", "database_disk_unknown"), (MaintenanceWarningCodes.SuspectIndexName, MaintenanceWarningCodes.DatabaseDiskUnknown));
     }
-
-    private static string JobPayloadWithLift => new JobPayload(AllowLargeDelete: true).ToJson();
 
     private DataUpdateService Updates(ICurrentUser? caller = null) =>
         new(_queue, _history, _status, caller ?? new Caller(true, true), new Ids(), _time);

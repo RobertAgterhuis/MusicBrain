@@ -1,12 +1,14 @@
 // Slices 4.3 and 4.4: helpers of the "Source data" and "Database" cards.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   currentJob,
   defaultChoice,
+  diskShortage,
+  refreshWhileVisible,
+  refusedAmong,
   durationParts,
   formatBytes,
   jobFraction,
-  overrideOffered,
   parseSources,
   withChoice,
   type DataStatus,
@@ -121,13 +123,78 @@ describe("chain progress", () => {
 
 describe("choices", () => {
   it("offers the guard override only for a chosen source whose import it refused", () => {
-    expect(overrideOffered(["discogs"], ["discogs", "musicbrainz"])).toBe(true);
-    expect(overrideOffered(["discogs"], ["musicbrainz"])).toBe(false);
-    expect(overrideOffered([], ["discogs"])).toBe(false);
+    const refused = [{ source: "discogs", version: "20261101" }];
+    expect(refusedAmong(refused, ["discogs", "musicbrainz"])).toEqual(refused);
+    expect(refusedAmong(refused, ["musicbrainz"])).toEqual([]);
+    expect(refusedAmong([], ["discogs"])).toEqual([]);
+  });
+  it("reads the typed 422 of a data update and nothing else", () => {
+    expect(diskShortage({ title: "t", status: 422, detail: "d", requiredBytes: "53687091200", freeBytes: 1024, disk: "database" })).toEqual(
+      { requiredBytes: 53687091200, freeBytes: 1024, disk: "database" },
+    );
+    expect(diskShortage({ title: "Another job chain is still running", status: 409 })).toBeNull();
+    expect(diskShortage(undefined)).toBeNull();
   });
   it("chooses every source with an update by default", () => {
     expect(
       defaultChoice([source("discogs", "update_available"), source("musicbrainz", "update_available"), source("wikimedia", "up_to_date")]),
     ).toEqual(["musicbrainz", "discogs"]);
+  });
+});
+
+describe("refreshWhileVisible (review L5: one refresh loop, paused while the tab is hidden)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function tab(hidden = false) {
+    const target = new EventTarget();
+    const doc = Object.assign(target, { hidden });
+    return {
+      doc,
+      show(visible: boolean) {
+        doc.hidden = !visible;
+        target.dispatchEvent(new Event("visibilitychange"));
+      },
+    };
+  }
+
+  it("ticks every interval while visible, stops while hidden, and catches up at once when shown again", () => {
+    vi.useFakeTimers();
+    const tick = vi.fn();
+    const { doc, show } = tab();
+    const stop = refreshWhileVisible(doc, tick, 5000);
+
+    vi.advanceTimersByTime(10_000);
+    expect(tick).toHaveBeenCalledTimes(2);
+
+    show(false);
+    vi.advanceTimersByTime(60_000);
+    expect(tick).toHaveBeenCalledTimes(2);
+
+    show(true);
+    expect(tick).toHaveBeenCalledTimes(3); // what happened meanwhile is fetched at once
+    vi.advanceTimersByTime(5000);
+    expect(tick).toHaveBeenCalledTimes(4);
+
+    stop();
+    vi.advanceTimersByTime(60_000);
+    show(false);
+    show(true);
+    expect(tick).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not tick in a tab that starts hidden, and never runs two timers", () => {
+    vi.useFakeTimers();
+    const tick = vi.fn();
+    const { doc, show } = tab(true);
+    const stop = refreshWhileVisible(doc, tick, 5000);
+    vi.advanceTimersByTime(20_000);
+    expect(tick).not.toHaveBeenCalled();
+
+    show(true);
+    show(true); // a second "visible" must not start a second timer
+    expect(tick).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(5000);
+    expect(tick).toHaveBeenCalledTimes(3);
+    stop();
   });
 });

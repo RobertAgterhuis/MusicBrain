@@ -8,6 +8,8 @@ export type DiskProbe = components["schemas"]["DiskProbeDto"];
 export type UpdateEstimate = components["schemas"]["UpdateEstimateDto"];
 export type DatabaseStatus = components["schemas"]["DatabaseStatusResponse"];
 export type MaintenanceRun = components["schemas"]["MaintenanceRunDto"];
+export type RefusedImport = components["schemas"]["RefusedImportDto"];
+export type DiskSpaceProblem = components["schemas"]["DiskSpaceProblem"];
 export type JobChain = components["schemas"]["JobChainDto"];
 export type Job = components["schemas"]["JobDto"];
 
@@ -89,11 +91,6 @@ export function jobFraction(job: Job): number | null {
   return Math.min(1, Math.max(0, toNumber(job.bytesDone) / total));
 }
 
-/** Whether the "Allow large delete" box may be offered: only for a chosen source whose last import rule delete-guard-v1 refused. */
-export function overrideOffered(guardFailures: readonly string[], chosen: readonly string[]): boolean {
-  return chosen.some((s) => guardFailures.includes(s));
-}
-
 /** The sources an update would take by default: every source with an update available, in the canonical order. */
 export function defaultChoice(sources: readonly SourceStatus[]): DataSourceName[] {
   return DATA_SOURCES.filter((name) => sources.some((s) => s.source === name && s.advice === "update_available"));
@@ -106,4 +103,51 @@ export function freeOf(
   total: number | string | null | undefined,
 ): { free: string; total: string | null } {
   return { free: formatBytes(locale, free), total: total == null ? null : formatBytes(locale, total) };
+}
+
+/** The refused imports among the chosen sources: a lift of the delete guard counts for exactly these releases (rule large-delete-override-v2). */
+export function refusedAmong(guardFailures: readonly RefusedImport[], chosen: readonly string[]): RefusedImport[] {
+  return guardFailures.filter((r) => chosen.includes(r.source));
+}
+
+/** The typed 422 of a data update (the contract's DiskSpaceProblem); null for any other error body. */
+export function diskShortage(error: unknown): { requiredBytes: number; freeBytes: number; disk: string } | null {
+  if (typeof error !== "object" || error === null || !("requiredBytes" in error) || !("freeBytes" in error) || !("disk" in error))
+    return null;
+  const problem = error as DiskSpaceProblem;
+  return {
+    requiredBytes: toNumber(problem.requiredBytes, Number.NaN),
+    freeBytes: toNumber(problem.freeBytes, Number.NaN),
+    disk: problem.disk,
+  };
+}
+
+/**
+ * Calls `tick` every `ms` while the tab is visible; a hidden tab asks nothing, and a tab shown again catches up at once and carries on.
+ * Returns the function that stops it. One loop per page (review 4.3/4.4, L5).
+ */
+export function refreshWhileVisible(doc: EventTarget & { readonly hidden: boolean }, tick: () => void, ms: number): () => void {
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const pause = () => {
+    if (timer !== null) clearInterval(timer);
+    timer = null;
+  };
+  const start = () => {
+    pause();
+    timer = setInterval(tick, ms);
+  };
+  const onChange = () => {
+    if (doc.hidden) {
+      pause();
+      return;
+    }
+    tick();
+    start();
+  };
+  if (!doc.hidden) start();
+  doc.addEventListener("visibilitychange", onChange);
+  return () => {
+    pause();
+    doc.removeEventListener("visibilitychange", onChange);
+  };
 }

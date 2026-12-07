@@ -3,7 +3,7 @@ using Sonstellation.Domain.Ops;
 namespace Sonstellation.Domain.Tests;
 
 /// <summary>
-/// Rules source-release-v1, update-check-schedule-v1, large-delete-override-v1 (slice 4.3), maintenance-v1 (slice 4.4), job-chain-v2's chains
+/// Rules source-release-v2, update-check-schedule-v1, large-delete-override-v2 (slice 4.3), maintenance-v2 and reindex-space-v1 (slice 4.4), job-chain-v2's chains
 /// of one job and disk-check-v2's demand helpers (ADR 0018, "Slices 4.3 and 4.4"). MC/DC on every decision.
 /// </summary>
 public sealed class OpsUpdateRulesTests
@@ -39,9 +39,6 @@ public sealed class OpsUpdateRulesTests
 
     public static TheoryData<DataSource, DateTimeOffset?, DateTimeOffset?, UpdateAdvice> Advice() => new()
     {
-        // Nothing installed decides first, whatever is published.
-        { DataSource.MusicBrainz, null, Now, UpdateAdvice.NotInstalled },
-        { DataSource.Wikimedia, null, null, UpdateAdvice.NotInstalled },
         // Wikimedia: 30 days after the last fetch, never by a published release.
         { DataSource.Wikimedia, Now.AddDays(-30), null, UpdateAdvice.UpdateAvailable },
         { DataSource.Wikimedia, Now.AddDays(-30).AddSeconds(1), Now.AddDays(1), UpdateAdvice.UpToDate },
@@ -60,8 +57,20 @@ public sealed class OpsUpdateRulesTests
 
     [Theory]
     [MemberData(nameof(Advice))]
-    public void Source_release_v1_advises_per_source(DataSource source, DateTimeOffset? installed, DateTimeOffset? available, UpdateAdvice advice) =>
-        Assert.Equal(advice, SourceReleases.Advise(source, installed, available, Now));
+    public void Source_release_v2_advises_per_source(DataSource source, DateTimeOffset? installed, DateTimeOffset? available, UpdateAdvice advice) =>
+        Assert.Equal(advice, SourceReleases.Advise(source, installed: true, installed, available, Now));
+
+    [Theory]
+    // Nothing installed decides first, whatever is published or dated.
+    [InlineData(DataSource.MusicBrainz, false, true, UpdateAdvice.NotInstalled)]
+    [InlineData(DataSource.Wikimedia, false, false, UpdateAdvice.NotInstalled)]
+    // Installed, but the recorded release name cannot be read: unknown, never "not installed" (which would offer a first install).
+    [InlineData(DataSource.MusicBrainz, true, false, UpdateAdvice.Unknown)]
+    [InlineData(DataSource.Discogs, true, false, UpdateAdvice.Unknown)]
+    [InlineData(DataSource.Wikimedia, true, false, UpdateAdvice.Unknown)]
+    [InlineData(DataSource.Discogs, true, true, UpdateAdvice.UpToDate)]
+    public void An_installed_source_with_an_unreadable_release_is_unknown_not_missing(DataSource source, bool installed, bool dated, UpdateAdvice advice) =>
+        Assert.Equal(advice, SourceReleases.Advise(source, installed, dated ? Now : null, Now, Now));
 
     [Theory]
     [InlineData(0d, 86_400)]
@@ -82,9 +91,10 @@ public sealed class OpsUpdateRulesTests
         Assert.Equal("update-check", UpdateSchedule.Name);
         Assert.Equal(TimeSpan.FromMinutes(15), UpdateSchedule.RetryWhenBusy);
         Assert.Equal("update-check-schedule-v1", UpdateSchedule.Version);
-        Assert.Equal("source-release-v1", SourceReleases.Version);
-        Assert.Equal("large-delete-override-v1", LargeDeleteOverride.Version);
-        Assert.Equal("maintenance-v1", MaintenanceRules.Version);
+        Assert.Equal("source-release-v2", SourceReleases.Version);
+        Assert.Equal("large-delete-override-v2", LargeDeleteOverride.Version);
+        Assert.Equal("reindex-space-v1", ReindexSpace.Version);
+        Assert.Equal("maintenance-v2", MaintenanceRules.Version);
         Assert.Equal("job-chain-v2", JobChain.Version);
     }
 
@@ -95,22 +105,36 @@ public sealed class OpsUpdateRulesTests
     [InlineData(true, new[] { DataSource.Discogs }, new[] { DataSource.MusicBrainz }, false)]
     [InlineData(true, new[] { DataSource.Discogs, DataSource.MusicBrainz }, new[] { DataSource.MusicBrainz }, true)]
     public void The_large_delete_override_needs_a_chosen_source_whose_last_import_was_refused(
-        bool requested, DataSource[] chosen, DataSource[] failures, bool valid) =>
-        Assert.Equal(valid, LargeDeleteOverride.IsValid(requested, chosen, failures.ToHashSet()));
+        bool requested, DataSource[] chosen, DataSource[] refused, bool valid) =>
+        Assert.Equal(valid, LargeDeleteOverride.IsValid(requested, chosen, refused.ToDictionary(s => s, _ => "20261201")));
 
     [Theory]
-    [InlineData(true, DataSource.MusicBrainz, true)]
-    [InlineData(false, DataSource.MusicBrainz, false)]
-    [InlineData(true, DataSource.Discogs, false)]
-    public void The_override_lifts_the_guard_only_for_the_refused_source(bool requested, DataSource source, bool applies) =>
-        Assert.Equal(applies, LargeDeleteOverride.AppliesTo(source, requested, new HashSet<DataSource> { DataSource.MusicBrainz }));
+    [InlineData(true, DataSource.MusicBrainz, "20261205-002220")]
+    [InlineData(false, DataSource.MusicBrainz, null)]
+    [InlineData(true, DataSource.Discogs, null)]
+    public void The_override_is_bound_to_the_refused_release_of_the_refused_source(bool requested, DataSource source, string? forVersion) =>
+        Assert.Equal(forVersion, LargeDeleteOverride.ForVersion(source, requested,
+            new Dictionary<DataSource, string> { [DataSource.MusicBrainz] = "20261205-002220" }));
+
+    [Theory]
+    // MC/DC: allowed, bound to a version, and the import is of exactly that version.
+    [InlineData(true, "20261201", "20261201", true)]
+    [InlineData(false, "20261201", "20261201", false)]
+    [InlineData(true, null, "20261201", false)]
+    [InlineData(true, "", "", false)]
+    [InlineData(true, "20261201", null, false)]
+    [InlineData(true, "20261201", "20270101", false)]
+    [InlineData(true, "20261201", "20261201 ", false)]
+    [InlineData(null, "20261201", "20261201", false)]
+    public void The_guard_is_lifted_only_for_the_release_that_was_refused(bool? allow, string? forVersion, string? importing, bool honoured) =>
+        Assert.Equal(honoured, LargeDeleteOverride.Honours(allow, forVersion, importing));
 
     [Fact]
     public void The_override_rules_refuse_null()
     {
-        Assert.Throws<ArgumentNullException>(() => LargeDeleteOverride.IsValid(false, null!, new HashSet<DataSource>()));
+        Assert.Throws<ArgumentNullException>(() => LargeDeleteOverride.IsValid(false, null!, new Dictionary<DataSource, string>()));
         Assert.Throws<ArgumentNullException>(() => LargeDeleteOverride.IsValid(false, [], null!));
-        Assert.Throws<ArgumentNullException>(() => LargeDeleteOverride.AppliesTo(DataSource.Discogs, true, null!));
+        Assert.Throws<ArgumentNullException>(() => LargeDeleteOverride.ForVersion(DataSource.Discogs, false, null!));
     }
 
     [Theory]
@@ -144,12 +168,44 @@ public sealed class OpsUpdateRulesTests
         Assert.Throws<ArgumentNullException>(() => DiskCheck.Sum(null!));
     }
 
+    private const long Gib = 1L << 30;
+
+    [Theory]
+    // reindex-space-v1: twice the index (the copy and its sort files) + max_wal_size + a reserve of max(2 GiB, 5 % of the disk).
+    [InlineData(0L, 0L, null, 2 * Gib)]
+    [InlineData(10 * Gib, Gib, null, 23 * Gib)]
+    [InlineData(10 * Gib, Gib, 40 * Gib, 23 * Gib)] // 5 % = 2 GiB exactly
+    [InlineData(10 * Gib, Gib, 100 * Gib, 26 * Gib)] // 5 % = 5 GiB
+    [InlineData(10 * Gib, Gib, 20 * Gib, 23 * Gib)] // 5 % = 1 GiB: the floor of 2 GiB holds
+    [InlineData(long.MaxValue, 1L, null, long.MaxValue)]
+    [InlineData(1L, long.MaxValue, null, long.MaxValue)]
+    [InlineData(1L, 1L, long.MaxValue, 3 + long.MaxValue / 20)]
+    public void A_rebuild_needs_twice_the_index_the_wal_and_a_reserve(long index, long wal, long? diskTotal, long required) =>
+        Assert.Equal(required, ReindexSpace.Required(index, wal, diskTotal));
+
+    [Theory]
+    [InlineData(100L, 100L, true)]
+    [InlineData(99L, 100L, false)]
+    [InlineData(101L, 100L, true)]
+    public void A_rebuild_runs_only_with_at_least_the_required_space_free(long free, long required, bool allowed) =>
+        Assert.Equal(allowed, ReindexSpace.Allows(free, required));
+
     [Fact]
-    public void A_rebuild_needs_a_second_copy_of_the_index_on_the_database_disk()
+    public void Reindex_space_refuses_negative_sizes()
     {
-        Assert.Equal(new DiskDemand(0, 4096), DiskCheck.ForReindex(4096));
-        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.ForReindex(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReindexSpace.Required(-1, 0, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReindexSpace.Required(0, -1, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ReindexSpace.Required(0, 0, -1));
+        Assert.Equal((2 * Gib, 5), (ReindexSpace.MinReserveBytes, ReindexSpace.ReservePercent));
     }
+
+    [Theory]
+    [InlineData("artist_pkey_ccnew", true, true)]
+    [InlineData("artist_pkey_ccold3", true, true)]
+    [InlineData("artist_pkey_ccnew", false, false)] // invalid: a leftover, dropped instead
+    [InlineData("artist_pkey", true, false)]
+    public void A_valid_index_named_like_a_rebuild_copy_is_reported_and_never_rebuilt(string name, bool valid, bool suspect) =>
+        Assert.Equal(suspect, MaintenanceRules.IsSuspectName(name, valid));
 
     [Theory]
     // MC/DC: bytes below the minimum (share met) → no; share below the percentage (bytes met) → no; both met → yes; boundaries exact.
@@ -191,7 +247,11 @@ public sealed class OpsUpdateRulesTests
         Assert.Equal(leftover, MaintenanceRules.IsLeftover(name, valid));
 
     [Fact]
-    public void Leftover_check_refuses_null() => Assert.Throws<ArgumentNullException>(() => MaintenanceRules.IsLeftover(null!, true));
+    public void Leftover_check_refuses_null()
+    {
+        Assert.Throws<ArgumentNullException>(() => MaintenanceRules.IsLeftover(null!, true));
+        Assert.Throws<ArgumentNullException>(() => MaintenanceRules.IsSuspectName(null!, false));
+    }
 
     [Theory]
     [InlineData("catalog", true)]

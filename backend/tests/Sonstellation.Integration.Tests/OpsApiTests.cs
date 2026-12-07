@@ -59,7 +59,9 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await Status.SaveDiskProbeAsync(new DiskProbe(DateTimeOffset.UtcNow, 1L << 30, 100L << 30, null, null, true, false), "w", CancellationToken.None);
         var shortDisk = await Send(TestTokens.Admin(), "POST", "/api/v1/admin/data-updates", "{\"sources\":[\"discogs\"]}");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, shortDisk.StatusCode);
+        Assert.Equal("application/problem+json", shortDisk.Content.Headers.ContentType?.MediaType);
         var problem = JsonElement.Parse(await shortDisk.Content.ReadAsStringAsync());
+        Assert.Equal((422, "Not enough free disk for this update."), (problem.GetProperty("status").GetInt32(), problem.GetProperty("title").GetString()));
         Assert.Equal((1L << 30, "shared"), (problem.GetProperty("freeBytes").GetInt64(), problem.GetProperty("disk").GetString()));
         Assert.True(problem.GetProperty("requiredBytes").GetInt64() > 10L << 30);
         Assert.Equal(0, await factory.Database.ScalarAsync<int>("SELECT count(*)::int FROM ops.job"));
@@ -84,6 +86,30 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Conflict, (await Send(TestTokens.Admin(), "POST", "/api/v1/admin/database/maintenance")).StatusCode);
     }
 
+    // Review 4.3/4.4, L3: the contract names the 409 and the typed 422 of the three actions.
+    [Fact]
+    public async Task The_contract_documents_the_refusals_of_the_three_actions()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json"))) root = root.Parent;
+        var contract = JsonElement.Parse(await File.ReadAllTextAsync(Path.Combine(root!.FullName, "contracts", "openapi.json")));
+        var paths = contract.GetProperty("paths");
+        foreach (var path in new[] { "/api/v1/admin/data-updates", "/api/v1/admin/data-status/check", "/api/v1/admin/database/maintenance" })
+        {
+            var conflict = paths.GetProperty(path).GetProperty("post").GetProperty("responses").GetProperty("409");
+            Assert.EndsWith("/ProblemDetails", conflict.GetProperty("content").GetProperty("application/problem+json").GetProperty("schema")
+                .GetProperty("$ref").GetString(), StringComparison.Ordinal);
+        }
+
+        var shortDisk = paths.GetProperty("/api/v1/admin/data-updates").GetProperty("post").GetProperty("responses").GetProperty("422")
+            .GetProperty("content").GetProperty("application/problem+json").GetProperty("schema").GetProperty("$ref").GetString()!;
+        var schema = contract.GetProperty("components").GetProperty("schemas").GetProperty(shortDisk[(shortDisk.LastIndexOf('/') + 1)..]);
+        Assert.Equal(["detail", "disk", "freeBytes", "requiredBytes", "status", "title"],
+            schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).Order(StringComparer.Ordinal));
+        Assert.Contains("update-check", contract.GetProperty("components").GetProperty("schemas").GetProperty("JobDto").GetProperty("description").GetString(),
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_delete_guard_is_lifted_only_after_a_refused_import_of_that_source()
     {
@@ -102,9 +128,10 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             SELECT count(*)::int FROM i
             """);
         await factory.Database.ScalarAsync<int>(
-            "WITH u AS (UPDATE ops.job SET state = 'failed', error_code = 'delete_guard', started_at = now(), finished_at = now() RETURNING 1) SELECT count(*)::int FROM u");
+            "WITH u AS (UPDATE ops.job SET state = 'failed', error_code = 'delete_guard', started_at = now(), finished_at = now(), result = '{\"refusedVersion\":\"20261101\"}' RETURNING 1) SELECT count(*)::int FROM u");
         var status = await GetJsonAsync("/api/v1/admin/data-status");
-        Assert.Equal(["discogs"], status.GetProperty("guardFailures").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal([("discogs", "20261101")], status.GetProperty("guardFailures").EnumerateArray()
+            .Select(e => (e.GetProperty("source").GetString()!, e.GetProperty("version").GetString()!)));
         Assert.Equal("delete_guard", status.GetProperty("sources").EnumerateArray()
             .Single(s => s.GetProperty("source").GetString() == "discogs").GetProperty("lastImportError").GetString());
 
@@ -114,10 +141,13 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var accepted = await Send(TestTokens.Admin(), "POST", "/api/v1/admin/data-updates", Lift);
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         var chainId = JsonElement.Parse(await accepted.Content.ReadAsStringAsync()).GetProperty("chainId").GetGuid();
-        Assert.Equal(["{}", "{\"allowLargeDelete\":true}", "{}"], (await QueryStringsAsync(
-            $"SELECT payload::text FROM ops.job WHERE chain_id = '{chainId}' ORDER BY chain_order")).Select(p => p.Replace(" ", "", StringComparison.Ordinal)));
+        // Bound to the refused release (20261101), not to the newest published one (20261201).
+        Assert.Equal(["||", "true|20261101|", "||"], await QueryStringsAsync($"""
+            SELECT concat_ws('|', coalesce(payload->>'allowLargeDelete', ''), coalesce(payload->>'forVersion', ''), '')
+            FROM ops.job WHERE chain_id = '{chainId}' ORDER BY chain_order
+            """));
         Assert.Equal(1, await factory.Database.ScalarAsync<int>(
-            "SELECT count(*)::int FROM admin.audit WHERE action = 'DataUpdateRequested' AND new_value = 'allow-large-delete:discogs'"));
+            "SELECT count(*)::int FROM admin.audit WHERE action = 'DataUpdateRequested' AND new_value = 'allow-large-delete:discogs@20261101'"));
     }
 
     [Fact]
@@ -139,7 +169,10 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         // The last finished maintenance run and its report.
         var report = new MaintenanceReport(Domain.Ops.MaintenanceRules.Version, 30, 64L << 20, ["catalog.x_ccnew"], 12, 40,
-            [new RebuiltIndex("catalog.ix_a", 100L << 20, 40L << 20, 60L << 20)], [], 1234, 5L << 30, 5L << 30);
+            [new RebuiltIndex("catalog.ix_a", 100L << 20, 40L << 20, 60L << 20)], [], 1234, 5L << 30, 5L << 30)
+        {
+            Warnings = [new MaintenanceWarning(MaintenanceWarningCodes.SuspectIndexName, "catalog.y_ccnew"), new MaintenanceWarning(MaintenanceWarningCodes.DatabaseDiskUnknown, null)],
+        };
         await factory.Database.ScalarAsync<int>($"""
             WITH u AS (UPDATE ops.job SET state = 'succeeded', started_at = now(), finished_at = now(), result = '{report.ToJson()}'
               WHERE kind = 'maintenance' RETURNING 1) SELECT count(*)::int FROM u
@@ -152,6 +185,8 @@ public sealed class OpsApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             last.GetProperty("durationMilliseconds").GetInt64()));
         Assert.Equal("catalog.ix_a", last.GetProperty("rebuilt")[0].GetProperty("index").GetString());
         Assert.Equal(["catalog.x_ccnew"], last.GetProperty("droppedLeftovers").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal([("suspect_index_name", "catalog.y_ccnew"), ("database_disk_unknown", null)], last.GetProperty("warnings").EnumerateArray()
+            .Select(e => (e.GetProperty("code").GetString()!, e.GetProperty("subject").GetString())));
     }
 
     [Fact]

@@ -3,6 +3,7 @@
 // FR-110 server actions (Next.js checks that they come from this site's own pages). Each one refreshes the session if needed, calls the API
 // with the admin's token and answers with a status only — never a stored value.
 import { revalidatePath } from "next/cache";
+import { diskShortage } from "@/lib/admin-ops";
 import { cookies, headers } from "next/headers";
 import { isCredentialKind } from "@/lib/admin-kinds";
 import { decimal, priceRows, type PriceRow } from "@/lib/admin-prices";
@@ -187,10 +188,9 @@ export async function requestDataUpdate(_previous: OpsState, form: FormData): Pr
     body: { sources: [...new Set(sources)], allowLargeDelete: form.get("allowLargeDelete") === "on" },
   });
   revalidatePath("/[locale]/admin", "page");
-  if (response.status === 422) {
-    const problem = (error ?? {}) as { requiredBytes?: number | string; freeBytes?: number | string; disk?: string };
-    return { status: "diskShort", requiredBytes: Number(problem.requiredBytes), freeBytes: Number(problem.freeBytes), disk: problem.disk };
-  }
+  // The contract's typed 422 (DiskSpaceProblem); any other 422 falls through to the general outcome.
+  const shortage = response.status === 422 ? diskShortage(error) : null;
+  if (shortage) return { status: "diskShort", ...shortage };
   return opsOutcome(response.status);
 }
 

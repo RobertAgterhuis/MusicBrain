@@ -119,6 +119,9 @@ public static class JobErrorCodes
     public const string HostNotAllowed = "host_not_allowed";
     public const string FileTooLarge = "file_too_large";
     public const string SourceUnavailable = "source_unavailable";
+
+    /// <summary>An update check of one source ended in an error nobody foresaw; the other sources were still checked (slice 4.3).</summary>
+    public const string CheckFailed = "check_failed";
     public const string ArchiveInvalid = "archive_invalid";
     public const string ImportFailed = "import_failed";
 

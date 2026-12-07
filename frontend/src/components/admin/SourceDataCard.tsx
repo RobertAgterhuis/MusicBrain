@@ -3,17 +3,17 @@
 // disk an update needs against what the worker last measured, "Update now" behind a confirmation that names the download, the time it took
 // last time and that the app stays usable, the running chain, the daily check and "Check now". The estimate is the API's (rule
 // disk-check-v2): choosing other sources reloads the page with ?sources=, so no rule is copied into the browser.
-import { useActionState, useOptimistic, useRef, useTransition } from "react";
+import { useActionState, useOptimistic, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { checkForUpdates, requestDataUpdate, type OpsState } from "@/app/[locale]/admin/actions";
-import { AutoRefresh, ChainProgress } from "@/components/admin/ChainProgress";
+import { ChainProgress } from "@/components/admin/ChainProgress";
 import { DiskLine } from "@/components/admin/DiskLine";
 import {
   DATA_SOURCES,
   durationParts,
   formatBytes,
-  overrideOffered,
+  refusedAmong,
   type DataSourceName,
   type DataStatus,
   type SourceStatus,
@@ -39,7 +39,10 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
   const [picked, pick] = useOptimistic(chosen);
   const [recalculating, startTransition] = useTransition();
   const duration = durationParts(estimate.lastDurationSeconds);
-  const offerOverride = overrideOffered(status.guardFailures, chosen);
+  // Rule large-delete-override-v2: a lift counts for the refused release only, so the box and the confirmation name it.
+  const refused = refusedAmong(status.guardFailures, chosen);
+  const refusedText = refused.map((r) => `${LABEL[r.source as DataSourceName] ?? r.source} ${r.version}`).join(", ");
+  const [lift, setLift] = useState(false);
   const busy = status.chainRunning;
 
   function choose(source: DataSourceName, on: boolean) {
@@ -54,7 +57,6 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
 
   return (
     <div className="mt-4 rounded-panel glass p-5" data-testid="source-data">
-      <AutoRefresh active={busy} />
       <ul className="grid gap-3 md:grid-cols-3">
         {status.sources.map((s) => (
           <SourceRow key={s.source} source={s} format={(at) => day.format(new Date(at))} />
@@ -117,17 +119,10 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
                   })}
         </p>
 
-        {offerOverride ? (
+        {refused.length > 0 ? (
           <label className="mt-3 flex max-w-3xl items-start gap-2 text-small text-text-secondary" data-testid="allow-large-delete">
-            <input type="checkbox" name="allowLargeDelete" className="mt-1" />
-            <span>
-              {t("update.override", {
-                sources: status.guardFailures
-                  .filter((s) => chosen.includes(s as DataSourceName))
-                  .map((s) => LABEL[s as DataSourceName] ?? s)
-                  .join(", "),
-              })}
-            </span>
+            <input type="checkbox" name="allowLargeDelete" className="mt-1" checked={lift} onChange={(e) => setLift(e.target.checked)} />
+            <span>{t("update.override", { sources: refusedText })}</span>
           </label>
         ) : null}
 
@@ -168,6 +163,7 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
             </li>
             <li>{t("confirm.usable")}</li>
             <li>{t("confirm.maintenance")}</li>
+            {refused.length > 0 ? <OverrideNotice lift={lift} releases={refusedText} /> : null}
           </ul>
           <div className="mt-5 flex justify-end gap-3">
             <button
@@ -211,6 +207,16 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
         </p>
       </form>
     </div>
+  );
+}
+
+/** The confirmation's line about the delete guard: which release the lift is for, or that the guard stays on. */
+export function OverrideNotice({ lift, releases }: { lift: boolean; releases: string }) {
+  const t = useTranslations("admin.dataStatus.confirm");
+  return (
+    <li data-testid="confirm-override" data-lifted={String(lift)}>
+      {t(lift ? "override" : "overrideOff", { releases })}
+    </li>
   );
 }
 
