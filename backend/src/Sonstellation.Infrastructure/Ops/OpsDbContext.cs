@@ -31,7 +31,7 @@ public sealed class OpsDbContext(DbContextOptions<OpsDbContext> options) : DbCon
             e.ToTable("job", t =>
             {
                 t.HasCheckConstraint("ck_job_state", "state in ('queued', 'running', 'succeeded', 'failed', 'cancelled')");
-                t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'update-check')");
+                t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'update-check', 'probe', 'first-admin')");
                 t.HasCheckConstraint("ck_job_source", "source is null or source in ('musicbrainz', 'wikimedia', 'discogs')");
                 t.HasCheckConstraint("ck_job_progress", "bytes_done >= 0 and (bytes_total is null or bytes_total >= 0) and rows >= 0 and attempt >= 0");
             });
@@ -189,6 +189,12 @@ public sealed class InstallationRow
     public required string Phase { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Rule installation-v2: completed without setup because the catalogue was already imported (an installation from before 4.2).</summary>
+    public bool Adopted { get; set; }
+
+    /// <summary>Rule first-admin-run-v1: when the first administrator's account was ready; set once by the worker, never changed (trigger).</summary>
+    public DateTimeOffset? AdminCreatedAt { get; set; }
 }
 
 internal sealed class OpsDbContextDesignFactory : IDesignTimeDbContextFactory<OpsDbContext>

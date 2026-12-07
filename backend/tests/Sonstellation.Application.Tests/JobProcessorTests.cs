@@ -22,6 +22,19 @@ public sealed class JobProcessorTests
         Assert.Equal(1, queue.CancelSweeps);
     }
 
+    [Theory]
+    [InlineData(JobLane.Data)]
+    [InlineData(JobLane.Control)]
+    public async Task A_lane_loop_claims_only_its_own_lane(JobLane lane)
+    {
+        var queue = new FakeQueue(null);
+
+        Assert.False(await Processor(queue).RunNextAsync("w1", lane, CancellationToken.None));
+
+        Assert.Equal([lane], queue.ClaimedLanes);
+        Assert.Equal(1, queue.CancelSweeps);
+    }
+
     [Fact]
     public async Task A_run_that_returns_succeeds_and_releases_the_job_lock()
     {
@@ -458,6 +471,8 @@ public sealed class JobProcessorTests
 
         public Task ReportAsync(JobProgress progress, CancellationToken cancellationToken) => Task.CompletedTask;
 
+        public Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
+
         public Task StepDoneAsync(string stepName, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task SetResultAsync(string result, CancellationToken cancellationToken) => Task.CompletedTask;
@@ -505,6 +520,29 @@ public sealed class JobProcessorTests
         }
 
         public Task<IJobLease?> ClaimAsync(string workerId, TimeSpan lease1, CancellationToken cancellationToken) => Task.FromResult(lease);
+
+        public List<JobLane> ClaimedLanes { get; } = [];
+
+        public Task<IJobLease?> ClaimInLaneAsync(string workerId, TimeSpan lease1, JobLane lane, CancellationToken cancellationToken)
+        {
+            ClaimedLanes.Add(lane);
+            return Task.FromResult(lease);
+        }
+
+        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken) =>
+            Task.FromResult<Guid?>(Guid.NewGuid());
+
+        public Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<JobRecord>>([]);
+
+        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<JobRecord>>([]);
+
+        public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => Task.FromResult<JobRecord?>(null);
+
+        public Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
         public Task<int> ApplyCancelRequestsAsync(CancellationToken cancellationToken)
         {

@@ -1,6 +1,6 @@
 namespace Sonstellation.Api.Contracts;
 
-/// <summary>D-50 / ADR 0018: a worker job. Kind download | import | maintenance | update-check; source musicbrainz | wikimedia | discogs (none for maintenance and update-check); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel.</summary>
+/// <summary>D-50 / ADR 0018: a worker job. Kind download | import | maintenance | update-check, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance, update-check and the setup kinds); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel.</summary>
 public sealed record JobDto(
     Guid Id,
     Guid ChainId,

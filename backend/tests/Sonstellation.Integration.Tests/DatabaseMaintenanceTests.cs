@@ -340,6 +340,8 @@ public sealed class DatabaseMaintenanceTests(CatalogDatabase db, ITestOutputHelp
 
         public List<(JobLogLevel Level, string Message)> Logs { get; } = [];
 
+        public Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken) => Task.FromResult<byte[]?>(null);
+
         public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.Maintenance, null, JobState.Running, null, completedSteps, 0, null, 0,
             completedSteps.Count == 0 ? 1 : 2, null, "test", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null, null, "{}", result);
 

@@ -19,18 +19,24 @@
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "internationalizationEnabled": true,
-  "supportedLocales": ["en", "nl"],
+  "supportedLocales": [
+    "en",
+    "nl"
+  ],
   "defaultLocale": "en",
   "roles": {
     "realm": [
-      { "name": "sonstellation-admin", "description": "Administrator of Sonstellation: settings, budgets, credentials, imports (FR-110)." }
+      {
+        "name": "sonstellation-admin",
+        "description": "Administrator of Sonstellation: settings, budgets, credentials, imports (FR-110)."
+      }
     ]
   },
   "clients": [
     {
       "clientId": "sonstellation-web",
       "name": "Sonstellation web (Next.js BFF)",
-      "description": "Confidential client used server-side by the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). Port 3100 is the local Playwright server.",
+      "description": "Confidential client of the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). URLs: SONSTELLATION_PUBLIC_URL (from Site__PublicUrl) and port 3100, the local Playwright server.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -41,11 +47,17 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
-      "redirectUris": ["http://localhost:3000/api/auth/callback/keycloak", "http://localhost:3100/api/auth/callback/keycloak"],
-      "webOrigins": ["http://localhost:3000", "http://localhost:3100"],
+      "redirectUris": [
+        "${SONSTELLATION_PUBLIC_URL}/api/auth/callback/keycloak",
+        "http://localhost:3100/api/auth/callback/keycloak"
+      ],
+      "webOrigins": [
+        "${SONSTELLATION_PUBLIC_URL}",
+        "http://localhost:3100"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:3100/*"
+        "post.logout.redirect.uris": "${SONSTELLATION_PUBLIC_URL}/*##http://localhost:3100/*"
       },
       "protocolMappers": [
         {
@@ -72,8 +84,15 @@
           }
         }
       ],
-      "defaultClientScopes": ["basic", "profile", "web-origins", "acr"],
-      "optionalClientScopes": ["email"]
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "web-origins",
+        "acr"
+      ],
+      "optionalClientScopes": [
+        "email"
+      ]
     },
     {
       "clientId": "sonstellation-api",
@@ -85,6 +104,65 @@
       "bearerOnly": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "sonstellation-setup",
+      "name": "Sonstellation setup (worker)",
+      "description": "First-run setup only (D-51, ADR 0018): the worker creates the first administrator with this service account, which may manage this realm's users and nothing else, and removes that right itself once the account exists.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SONSTELLATION_SETUP_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api",
+        "service_account"
+      ],
+      "optionalClientScopes": []
     }
-  ]
+  ],
+  "users": [
+    {
+      "username": "service-account-sonstellation-setup",
+      "enabled": true,
+      "serviceAccountClientId": "sonstellation-setup",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "sonstellation-setup",
+        "roles": [
+          "manage-users"
+        ]
+      }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"sonstellation_setup_job\",\"displayName\":\"Created by Sonstellation setup (job id)\",\"validations\":{\"length\":{\"max\":64}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

@@ -51,6 +51,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         }
 
         await db.ScalarAsync<int>("WITH d AS (DELETE FROM ops.job RETURNING 1) SELECT count(*)::int FROM d");
+        await db.ScalarAsync<int>("WITH d AS (DELETE FROM admin.setting RETURNING 1) SELECT count(*)::int FROM d");
     }
 
     public async Task DisposeAsync()
@@ -329,6 +330,73 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     }
 
     [Fact]
+    public async Task The_wikimedia_contact_from_the_settings_wins_over_the_environment()
+    {
+        var options = new WorkerOptions { DataRoot = _dataRoot, WikimediaUserAgent = "Sonstellation/0.1 (https://example.org/env)" };
+        var source = new WikimediaUserAgentSource(db.Services.GetRequiredService<IServiceScopeFactory>(), options);
+        Assert.Equal("Sonstellation/0.1 (https://example.org/env)", await source.GetAsync(CancellationToken.None));
+
+        await using (var scope = db.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IAdminStore>().SaveSettingsAsync(
+                AdminSettings.Defaults with { WikimediaContact = "robert@example.org" }, 0, SetupService.Actor, _time.GetUtcNow(), [], CancellationToken.None);
+        }
+
+        Assert.Equal(WikimediaContact.UserAgent("robert@example.org"), await source.GetAsync(CancellationToken.None));
+        Assert.Equal(WikimediaContact.UserAgent("robert@example.org"),
+            await new WikimediaUserAgentSource(db.Services.GetRequiredService<IServiceScopeFactory>(), options with { WikimediaUserAgent = null })
+                .GetAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_probe_sizes_the_newest_releases_exactly_and_reads_the_free_space_in_the_control_lane()
+    {
+        ServeMusicBrainz();
+        var releases = ServeDiscogs();
+        _freeBytes = 123L * WorkerOptions.Gigabyte;
+        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
+
+        Assert.False(await Processor().RunNextAsync("w", JobLane.Data, CancellationToken.None));
+        Assert.True(await Processor().RunNextAsync("w", JobLane.Control, CancellationToken.None));
+
+        var job = (await Queue.GetLatestAsync(JobKind.Probe, CancellationToken.None))!;
+        Assert.Equal(JobState.Succeeded, job.State);
+        var probe = ProbeResult.FromJson(job.Result)!;
+        Assert.Equal(MbVersion, probe.Sources[0].Version);
+        Assert.True(probe.Sources[0].Bytes > 0);
+        Assert.Equal((DiscogsDate, (long?)releases.Length), (probe.Sources[1].Version, probe.Sources[1].Bytes));
+        Assert.Equal((DataSource.Wikimedia, (long?)SetupDiskEstimate.WikimediaBytes), (probe.Sources[2].Source, probe.Sources[2].Bytes));
+        Assert.Equal(123L * WorkerOptions.Gigabyte, probe.DataFreeBytes);
+        Assert.True(probe.SharedDisk);
+        Assert.DoesNotContain(_stub.Requests, r => r.StartsWith("GET", StringComparison.Ordinal) && r.Contains(".tar.bz2", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_probe_reports_an_unreachable_source_with_its_code_and_still_succeeds()
+    {
+        ServeMusicBrainz();
+        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
+
+        await Processor().RunNextAsync("w", JobLane.Control, CancellationToken.None);
+
+        var job = (await Queue.GetLatestAsync(JobKind.Probe, CancellationToken.None))!;
+        Assert.Equal(JobState.Succeeded, job.State);
+        var discogs = ProbeResult.FromJson(job.Result)!.Sources[1];
+        Assert.Equal((DataSource.Discogs, (long?)null, JobErrorCodes.SourceUnavailable), (discogs.Source, discogs.Bytes, discogs.ErrorCode));
+        Assert.Contains(await Queue.GetLogAsync(job.Id, 20, CancellationToken.None), l => l.Level == JobLogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task The_import_stage_query_runs_against_the_real_schema()
+    {
+        // 4.1 polled catalog.import_run (the table is ingest.import_run); the NpgsqlException was swallowed, so no stage was ever shown.
+        await using var command = db.Services.GetRequiredService<NpgsqlDataSource>().CreateCommand(ImportJobRunner.StageQuery);
+        command.Parameters.AddWithValue("s", MusicBrainzPipeline.SourceName);
+
+        Assert.Null(await command.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task Extraction_writes_only_the_pipeline_tables_and_markers_whatever_the_archive_holds()
     {
         var archive = Path.Combine(_dataRoot, "evil.tar.bz2");
@@ -486,6 +554,15 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         var release = new DownloadResult(DiscogsDate, [new DumpFile("a.xml.gz", new Uri(_stub.BaseUri, "a"), new string('a', 64), 10)]);
         await db.ScalarAsync<int>(
             $"WITH u AS (UPDATE ops.job SET result = '{release.ToJson()}'::jsonb WHERE chain_order = 0 RETURNING 1) SELECT count(*)::int FROM u");
+        // C-L1: the setup screen's probes (control lane) since the download began must not push its chain out of sight — the partial file
+        // of a download that will resume was deleted as an orphan once more than twenty probes had run.
+        for (var i = 0; i < 25; i++)
+        {
+            await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
+            await using var probe = await Queue.ClaimInLaneAsync("w", TimeSpan.FromMinutes(1), JobLane.Control, CancellationToken.None);
+            await probe!.CompleteAsync(JobOutcome.Succeeded, CancellationToken.None);
+        }
+
         string[] owned = [$"discogs/{DiscogsDate}/a.xml.gz.part"];
         string[] orphans = ["discogs/20261101/b.xml.gz.part", "discogs/20261101/b.xml.gz.part.etag", "musicbrainz/20261101-000000/extracted.part/x"];
         string[] kept = ["musicbrainz/20261101-000000/mbdump.tar.bz2", "musicbrainz/fixture/y.part"];
@@ -630,10 +707,12 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         var data = db.Services.GetRequiredService<NpgsqlDataSource>();
         IJobRunner[] runners =
         [
-            new DownloadJobRunner(downloader, new DumpSources(downloader, options, _time), options, disk, data, _time, NullLoggerFactory.Instance),
+            new DownloadJobRunner(downloader, new DumpSources(downloader, options, _time), options, disk, data, _time, NullLoggerFactory.Instance,
+                new WikimediaUserAgentSource(db.Services.GetRequiredService<IServiceScopeFactory>(), options)),
             new ImportJobRunner(Queue, options, disk, data, db.Services.GetRequiredService<MusicBrainzPipeline>(),
                 db.Services.GetRequiredService<WikimediaPipeline>(), db.Services.GetRequiredService<DiscogsPipeline>(), NullLogger<ImportJobRunner>.Instance),
             new MaintenanceJobRunner(new PostgresDatabaseMaintenance(data, options, disk)),
+            new ProbeJobRunner(new DumpSources(downloader, options, _time), options, disk, _time),
         ];
         var timing = heartbeat is { } beat ? new JobProcessorOptions(JobProcessorOptions.Default.Lease, beat) : JobProcessorOptions.Default;
         return new JobProcessor(Queue, runners, timing, TimeProvider.System, NullLogger<JobProcessor>.Instance, [Cleanup(options)]);

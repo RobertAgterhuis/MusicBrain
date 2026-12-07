@@ -40,10 +40,11 @@ public sealed partial class DataFolderCleanup(WorkerOptions options, IJobQueue q
     /// <summary>At worker start: deletes <c>.part</c> files (and half-done extractions) in release folders no unfinished chain downloads to.</summary>
     public async Task<int> RemoveOrphanPartsAsync(CancellationToken cancellationToken)
     {
-        // One chain runs at a time (rule job-chain-v1), so the most recent chains hold every unfinished one.
+        // Every unfinished data chain, asked for as such: a window of "the most recent chains" fills up with the setup screen's probes
+        // (control lane) and would let a running download's partial file look orphaned.
         var owned = new HashSet<string>(StringComparer.Ordinal);
-        var recent = await queue.ListRecentAsync(JobService.MaxChains, cancellationToken).ConfigureAwait(false);
-        foreach (var chain in recent.GroupBy(j => j.ChainId).Where(c => c.Any(j => !JobStates.IsFinal(j.State))))
+        var unfinished = await queue.ListUnfinishedAsync(JobLane.Data, cancellationToken).ConfigureAwait(false);
+        foreach (var chain in unfinished.GroupBy(j => j.ChainId))
         {
             foreach (var job in chain)
             {

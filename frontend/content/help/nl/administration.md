@@ -1,6 +1,6 @@
 ---
 title: Beheer
-summary: De instellingenpagina voor beheerders — AI-aanbieder, modellen, budget en limieten, prijzen, alleen-schrijven-sleutels, het wijzigingslog en verwijderde accounts — en het noodaccount.
+summary: Voor beheerders — de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, budget en limieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
 ---
 
 ## Voor wie {#who}
@@ -66,16 +66,93 @@ rechten in Keycloak. **Verwijderde accounts om in Keycloak weg te halen** toont 
 
 Dat verwijdert ook een leeg account dat de persoon intussen opnieuw kan zijn begonnen. *Niets te doen* betekent dat de lijst leeg is.
 
-## Het noodaccount {#break-glass}
-
-Het account `e2e-admin` is de noodbeheerder: het bestaat voor tests en voor het moment dat geen andere beheerder kan inloggen. Het
-wachtwoord staat alleen in het `.env`-bestand van de server, nooit in de app of de documentatie. Log er zo nodig mee in en herstel daarna
-de gewone beheerdersaccounts in Keycloak.
-
 ## Installatie {#setup}
 
-> **Komt in deze versie.** Het installatiescherm bij de eerste start — de volledige databases downloaden en importeren met zichtbare
-> voortgang, de sleutels voor externe diensten en het eerste beheerdersaccount — wordt gebouwd. De handleiding volgt hier.
+De eerste keer dat Sonstellation start, leidt elke pagina naar het installatiescherm. Het downloadt en importeert de muziekdata, laat je
+sleutels voor externe diensten invoeren en maakt je beheerdersaccount aan. Als je op **Installatie afronden** drukt, verdwijnt het scherm voorgoed.
+
+![Het installatiescherm: zeven stappen, van het welkom tot Afronden](shot:setup-welcome)
+
+**Alleen op de computer waarop Sonstellation draait.** Open daar `http://localhost:3000`, rechtstreeks in een browser. Het
+installatiescherm toont zich alleen zolang het webadres uitsluitend op deze computer is gepubliceerd
+(`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, de standaard), er geen reverse proxy is opgegeven
+(`SONSTELLATION_TRUSTED_PROXY_HOPS=0`) en het verzoek rechtstreeks van je browser komt onder de naam `localhost`. Waarom: zolang er geen
+beheerder is, kan wie het scherm bereikt zichzelf beheerder maken, en achter Docker, een proxy of een tunnel ziet elke bezoeker er
+hetzelfde uit als jij. Dus:
+
+- vanaf een andere computer zie je *De installatie loopt* en verder niets;
+- met elk ander bind-adres zie je *Installeren kan alleen op deze computer* — op elke computer, ook de jouwe. Zet het adres terug op
+  `127.0.0.1`, voer `docker compose up -d` opnieuw uit en rond eerst de installatie af;
+- met een opgegeven reverse proxy zie je *De installatie is gesloten achter een reverse proxy*; zet
+  `SONSTELLATION_TRUSTED_PROXY_HOPS=0` totdat de installatie is afgerond;
+- via een proxy, een tunnel of een CDN zie je *Installeren kan niet via een proxy of tunnel*, ook als die op deze computer zelf draait;
+- onder een andere naam dan `localhost` (je publieke hostnaam, de naam van de computer) zie je *Open de installatie via localhost*;
+- rond de installatie af **voordat** je er een proxy of tunnel voor zet of het bind-adres wijzigt.
+
+Twee dingen kan de installatie niet zien; houd de tijd dat ze openstaat daarom kort: een proxy of tunnel op deze computer die geen
+enkele doorstuur-header toevoegt en zich als `localhost` voordoet, en andere programma's of accounts op deze computer — die bereiken
+`localhost:3000` net als je browser. Installeer Sonstellation op een computer die je zelf beheert, en start een tunnel pas daarna.
+
+Terwijl de server opstart, zijn database bijwerkt of niet draait, zegt elke pagina *Sonstellation start op* en probeert ze het vanzelf
+opnieuw.
+
+De stappen:
+
+| Stap | Wat er gebeurt |
+|---|---|
+| **Welkom** | Wat de installatie gaat doen. |
+| **Schijfruimte** | De worker meet hoe groot de nieuwste releases van de bronnen zijn en hoeveel ruimte er vrij is. **Opnieuw meten** herhaalt dat. |
+| **Bronnen** | Kies wat je importeert. MusicBrainz is verplicht. Wikimedia (invloeden, korte beschrijvingen) vraagt om je contact: een e-mailadres of een https-adres, dat Wikimedia bij elk verzoek vereist. Discogs voegt credits toe. Onder de lijst lees je hoeveel ruimte de selectie nodig heeft en of dat past. |
+| **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
+| **Sleutels** | De Anthropic-sleutel voor routeverhalen en vragen in gewone taal. Zonder sleutel werken die twee niet; al het andere wel. Je kunt dit overslaan en de sleutel later op de instellingenpagina invoeren. |
+| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
+| **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. Daarna: **Inloggen als beheerder**. |
+
+![De importstap: een regel per taak met de voortgang, en de laatste logregels](shot:setup-import)
+
+Als een stap mislukt, zegt het scherm waarom en wat je kunt doen. De gebruikelijke gevallen:
+
+- *Niet genoeg ruimte*: maak schijfruimte vrij, of verhoog in Docker Desktop **Settings → Resources → Disk image size** (en houd die
+  onder de vrije ruimte van de schijf waarop hij staat), en kies dan **Opnieuw meten**.
+- *De import is gestopt: de bron was niet bereikbaar*: controleer de internetverbinding en kies dan **Bronnen kiezen en opnieuw
+  proberen**; bestanden die al gedownload en gecontroleerd zijn, worden niet opnieuw opgehaald.
+- *Er bestaat al een account met dit e-mailadres*: kies een ander e-mailadres; de installatie neemt nooit een account over dat ze niet zelf
+  heeft aangemaakt.
+- *Het verzoek heeft meer dan een uur op de worker gewacht*: de worker draaide niet, dus het wachtwoord is weggegooid. Controleer de
+  worker (`docker compose ps`) en vul het account opnieuw in.
+- *De inlogdienst was niet bereikbaar*: Keycloak was uit of traag. Bestaat het account eenmaal, dan wordt er nooit meer om gevraagd:
+  opnieuw op **Account aanmaken** drukken na zo'n fout rondt de stap af zonder een tweede account te maken.
+
+De installatie, het verzoek om de eerste beheerder en het afronden staan in het [wijzigingslog](#change-log), onder de naam *setup*; het
+adres van de beheerder staat er niet in. Na **Installatie afronden** controleert de worker bij elke start dat de eigen toegang van de
+installatie tot Keycloak weg is; lukt dat niet, dan staat in het log van de worker wat je met de hand moet weghalen (de
+*realm-management*-rollen van de client `sonstellation-setup`).
+
+Een installatie die al geïmporteerde data had voordat dit scherm bestond, geldt als geïnstalleerd: die toont het scherm nooit, en in het
+wijzigingslog staat *Bestaande installatie overgenomen*. Bronnen die je hebt weggelaten, kun je later toevoegen onder
+[Data-updates](#data-updates).
+
+## Het noodaccount {#break-glass}
+
+De noodbeheerder is er voor het moment dat geen enkele beheerder kan inloggen: de enige beheerder is het wachtwoord kwijt, of het account
+is verwijderd. Het is het account `e2e-admin@example.invalid` met de rol *sonstellation-admin*; het wachtwoord is `E2E_ADMIN_PASSWORD` in
+het `.env`-bestand van de server, nooit in de app of de documentatie.
+
+Een nieuwe installatie heeft dit account **niet** totdat je erom vraagt. Op de computer waarop Sonstellation draait, in de map van de
+repository:
+
+- Windows: `pwsh -File infra/setup/break-glass.ps1`
+- Linux en macOS: `bash infra/setup/break-glass.sh`
+
+Het script maakt het account aan, of zet wachtwoord en rol opnieuw als het al bestaat, via de eigen beheerder van Keycloak uit `.env`. De
+stack moet draaien; het script toont geen geheimen. Daarna:
+
+1. Log in bij Sonstellation met `e2e-admin@example.invalid` en het wachtwoord uit `.env`.
+2. Herstel je eigen account in de Keycloak-console (`http://localhost:8081`, log in met `KEYCLOAK_ADMIN` en `KEYCLOAK_ADMIN_PASSWORD`
+   uit `.env`): **Users** → je account → **Credentials** voor een nieuw wachtwoord, **Role mapping** voor de rol *sonstellation-admin*.
+3. Zet het noodaccount weer uit: **Users** → `e2e-admin@example.invalid` → **Enabled** uit.
+
+Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voorgoed verdwenen.
 
 ## Data-updates {#data-updates}
 

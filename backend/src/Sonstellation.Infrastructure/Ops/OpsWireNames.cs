@@ -11,6 +11,8 @@ public static class OpsWireNames
         JobKind.Import => "import",
         JobKind.Maintenance => "maintenance",
         JobKind.UpdateCheck => "update-check",
+        JobKind.Probe => "probe",
+        JobKind.FirstAdmin => "first-admin",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

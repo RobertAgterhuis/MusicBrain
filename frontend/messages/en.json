@@ -407,7 +407,10 @@
         "job_cancel_requested": "Job cancel requested",
         "data_update_requested": "Data update started",
         "update_check_requested": "Update check started",
-        "maintenance_requested": "Maintenance started"
+        "maintenance_requested": "Maintenance started",
+        "first_admin_requested": "First administrator requested in setup",
+        "setup_finished": "Setup finished",
+        "installation_adopted": "Existing installation adopted, setup skipped"
       },
       "hidden": "value not shown"
     },
@@ -1152,6 +1155,243 @@
         "improved": "Improved",
         "fixed": "Fixed"
       }
+    }
+  },
+  "setup": {
+    "metaTitle": "Set up Sonstellation",
+    "eyebrow": "First run",
+    "title": "Set up Sonstellation",
+    "stepsLabel": "Setup steps",
+    "stepOf": "Step {current} of {total}",
+    "steps": {
+      "welcome": "Welcome",
+      "disk": "Disk space",
+      "sources": "Sources",
+      "import": "Import",
+      "keys": "Keys",
+      "admin": "Administrator",
+      "done": "Finish"
+    },
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip for now",
+    "save": "Save",
+    "saved": "Saved.",
+    "failed": "That did not work. Try again.",
+    "unreachable": "The server could not be reached. Check that Sonstellation is running and try again.",
+    "remote": {
+      "title": "Setup is in progress",
+      "text": "Sonstellation is being set up. Finish the setup on the computer that runs Sonstellation, at http://localhost:3000.",
+      "help": "How setup works"
+    },
+    "exposed": {
+      "title": "Setup opens only on this computer",
+      "text": "This installation's web address is published beyond this computer (SONSTELLATION_BIND_ADDRESS in .env is not 127.0.0.1). While that is so, other machines on the network could reach this page and would look the same as you, so setup stays closed for everyone.",
+      "fix": "Set SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start the stack again with docker compose up -d, and open http://localhost:3000 on the computer that runs Sonstellation. Change the address again only after setup is finished."
+    },
+    "proxy": {
+      "title": "Setup is closed behind a reverse proxy",
+      "text": "This installation says that a reverse proxy stands in front of it (SONSTELLATION_TRUSTED_PROXY_HOPS in .env is not 0). Through a proxy every visitor looks like this computer, so setup stays closed for everyone.",
+      "fix": "Set SONSTELLATION_TRUSTED_PROXY_HOPS=0 in .env, start the stack again with docker compose up -d, and open http://localhost:3000 on the computer that runs Sonstellation. Put the proxy in front only after setup is finished."
+    },
+    "forwarded": {
+      "title": "Setup does not open through a proxy or tunnel",
+      "text": "This request was passed on by another program (a reverse proxy, a tunnel or a CDN). Whoever is behind it looks like this computer, so setup does not answer it.",
+      "fix": "Open http://localhost:3000 directly in a browser on the computer that runs Sonstellation. Put a proxy or tunnel in front only after setup is finished."
+    },
+    "no_peer": {
+      "title": "Setup cannot tell who is asking",
+      "text": "This web server was started in a way that hides the visitor's address, so setup cannot know that you are on this computer and stays closed.",
+      "fix": "Start the web tier with npm run dev or npm start (not a bare next dev), or use the Docker image, and open http://localhost:3000 again."
+    },
+    "host": {
+      "title": "Open setup at localhost",
+      "text": "You are on the computer that runs Sonstellation, but under another name than localhost. While setup is open it answers only to localhost or a loopback address.",
+      "fix": "Open http://localhost:3000 in this browser."
+    },
+    "api_host": {
+      "title": "The web tier reaches the API under a name setup does not accept",
+      "text": "The API refused the host name the web tier calls it by (the host of SONSTELLATION_API_URL). This is a configuration error, not something you did in the browser.",
+      "fix": "Add that host name to Setup__AllowedHosts in the API's settings (in Docker Compose it is api), or point SONSTELLATION_API_URL at a loopback name, and start the stack again."
+    },
+    "starting": {
+      "title": "Sonstellation is starting",
+      "text": "The server is not ready to answer yet: it is starting, updating its database, or not running.",
+      "retry": "This page tries again every few seconds. If it stays, check the containers with docker compose ps and the api's log.",
+      "reload": "Reload this page in a moment. If it stays, check the containers with docker compose ps and the api's log."
+    },
+    "welcome": {
+      "title": "Welcome",
+      "intro": "This sets up your own Sonstellation in a few steps. It downloads the open music databases, imports them, and creates your administrator account.",
+      "what": "What happens",
+      "items": {
+        "measure": "Check that there is enough disk space for the databases.",
+        "choose": "Choose the sources: MusicBrainz (required), Wikimedia and Discogs (optional).",
+        "import": "Download and import them. This takes a while: the import runs in the background, so you can go on with the next steps.",
+        "keys": "Enter keys for external services, if you have them. You can skip this.",
+        "admin": "Create the first administrator account, then finish."
+      },
+      "local": "Setup is only available on this computer. Once it is finished, this screen is gone for good.",
+      "start": "Start setup"
+    },
+    "disk": {
+      "title": "Disk space",
+      "intro": "The worker measures the newest releases of each source and the free space where it stores downloads and the database.",
+      "measuring": "Measuring…",
+      "measureFailed": "The measurement failed ({code}). Check that the worker container is running, then measure again.",
+      "again": "Measure again",
+      "measuredAt": "Measured {when}.",
+      "sourcesCaption": "Newest releases",
+      "colSource": "Source",
+      "colRelease": "Release",
+      "colSize": "Download",
+      "estimated": "about {size} (estimate)",
+      "unavailable": "Not reachable ({code})",
+      "freeData": "Free on the data disk: {size}",
+      "freeDatabase": "Free on the database disk: {size}",
+      "sharedDisk": "Downloads and the database share one disk.",
+      "dockerTitle": "Using Docker Desktop?",
+      "docker": "On Docker Desktop (Windows, macOS) these numbers are the free space inside Docker's own virtual disk, which has a size limit of its own (Settings › Resources › Advanced › Disk image size). Make sure that limit is large enough, and that the drive holding the disk image really has that much room: Docker does not check."
+    },
+    "sources": {
+      "title": "Sources",
+      "intro": "Choose what to download. You can add a source later from the admin screen.",
+      "legend": "Sources to import",
+      "required": "Required",
+      "musicbrainz": "MusicBrainz",
+      "musicbrainzText": "Artists, groups, members, releases and their relations. The map is built from it.",
+      "wikimedia": "Wikimedia",
+      "wikimediaText": "Influences for the Sound lens and the short artist descriptions on the About tab.",
+      "wikimediaLoss": "Without it: no influences in the Sound lens and no descriptions.",
+      "discogs": "Discogs",
+      "discogsText": "Credits (producer, engineer, writer, performer). Routes between artists get much shorter.",
+      "discogsLoss": "Without it: no credit relations; many routes are longer or not found.",
+      "contact": "Your contact for Wikimedia",
+      "contactHint": "Wikimedia asks every tool that downloads its data for a way to reach its operator: an e-mail address or an https web address. It is sent in the requests' User-Agent and nowhere else.",
+      "contactInvalid": "Enter an e-mail address or an https address, at most 200 characters.",
+      "contactMissing": "Wikimedia needs your contact first.",
+      "need": "This selection needs about {required} on the {disk} disk; {free} is free.",
+      "enough": "There is enough room.",
+      "notEnough": "There is not enough room. Free up space, enlarge the Docker disk, or choose fewer sources, then measure again.",
+      "disks": {
+        "data": "data",
+        "database": "database",
+        "shared": "shared"
+      },
+      "noEstimate": "Measure the disk space first.",
+      "musicBrainzUnavailable": "MusicBrainz cannot be reached right now, so the import cannot start. Measure again later.",
+      "start": "Start the import",
+      "busy": "An import is already running."
+    },
+    "import": {
+      "title": "Import",
+      "intro": "The worker downloads and imports the sources one after the other. This can take hours on the full databases; you can go on with the next steps meanwhile, and close this page: the import continues.",
+      "none": "No import has started yet.",
+      "jobs": {
+        "download": "Download {source}",
+        "import": "Import {source}",
+        "maintenance": "Database maintenance"
+      },
+      "sourceNames": {
+        "musicbrainz": "MusicBrainz",
+        "wikimedia": "Wikimedia",
+        "discogs": "Discogs"
+      },
+      "states": {
+        "queued": "Waiting",
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "progress": "{done} of {total}",
+      "rows": "{rows, plural, one {# row} other {# rows}}",
+      "speed": "{speed}/s",
+      "eta": "about {eta} left",
+      "step": "Step: {step}",
+      "log": "Latest log lines",
+      "failed": "The import stopped: {reason}",
+      "retry": "Choose sources and try again",
+      "continue": "Continue while it imports",
+      "allDone": "Every source is imported.",
+      "announceJob": "Now: {job}.",
+      "announcePercent": "{job}: {percent} %.",
+      "errors": {
+        "source_unavailable": "the source could not be reached",
+        "host_not_allowed": "the source's address is not allowed",
+        "checksum_mismatch": "a download did not match its published checksum",
+        "checksum_missing": "the source publishes no checksum for this file",
+        "disk_space": "there is not enough disk space",
+        "archive_invalid": "a downloaded archive is damaged",
+        "configuration_missing": "a setting is missing",
+        "delete_guard": "the new data would delete too much of the old",
+        "import_failed": "the import failed",
+        "earlier_job_failed": "an earlier step failed",
+        "file_too_large": "a file is larger than allowed",
+        "other": "error {code}"
+      }
+    },
+    "keys": {
+      "title": "Keys for external services",
+      "intro": "Everything works without keys except the AI features. You can add or change keys later on the admin screen.",
+      "anthropic": "Anthropic API key",
+      "anthropicHint": "Turns on the narrated routes between artists and questions in plain language (Ask). The key is stored encrypted and never shown again.",
+      "anthropicMissing": "Without it: no narration on routes and no plain-language questions.",
+      "alternative": "Prefer another provider? An OpenAI-compatible service (for example Ollama on this computer or Azure OpenAI) can be set on the admin screen after setup.",
+      "set": "A key is stored.",
+      "notSet": "No key stored.",
+      "tooLong": "The key is too long."
+    },
+    "admin": {
+      "title": "Administrator account",
+      "intro": "This account manages Sonstellation: settings, keys, data updates and maintenance. You sign in with its e-mail address.",
+      "email": "E-mail address",
+      "password": "Password",
+      "passwordHint": "At least 12 characters, and not your e-mail address.",
+      "confirmation": "Password again",
+      "create": "Create the account",
+      "creating": "Creating the account…",
+      "created": "The administrator account is ready.",
+      "errors": {
+        "required": "Required.",
+        "invalid": "Enter a valid e-mail address.",
+        "too_short": "At least 12 characters.",
+        "too_long": "At most 128 characters.",
+        "invalid_characters": "Use characters you can type.",
+        "same_as_email": "The password may not be your e-mail address.",
+        "mismatch": "The passwords are not the same."
+      },
+      "jobFailed": {
+        "user_exists": "An account with this e-mail address exists already. Choose another e-mail address.",
+        "password_policy": "The sign-in service refused the password. Choose a longer one.",
+        "identity_refused": "The sign-in service refused the setup's credentials. Check that SONSTELLATION_SETUP_CLIENT_SECRET in .env is the value the stack was first started with.",
+        "identity_unavailable": "The sign-in service could not be reached. Check that Keycloak is running, then try again.",
+        "configuration_missing": "The worker has no access to the sign-in service. Check the worker's settings (docs/install.md).",
+        "other": "The account could not be created ({code}). Try again.",
+        "setup_access_not_revoked": "The account is ready, but setup could not give up its own access to the sign-in service. Try again; if it stays, remove the realm-management roles of the client sonstellation-setup in the Keycloak console.",
+        "setup_closed": "Setup is finished: administrators are managed in Keycloak now.",
+        "payload_expired": "The request waited more than an hour for the worker, so the password was thrown away. Check that the worker is running, then enter the account again."
+      }
+    },
+    "done": {
+      "title": "Finish",
+      "intro": "Finishing locks setup for good. After that, everything is managed from the admin screen.",
+      "missingTitle": "Still to do",
+      "missing": {
+        "catalogue": "The MusicBrainz import has to complete.",
+        "data_jobs_running": "The imports have to finish.",
+        "admin": "Create the administrator account."
+      },
+      "ready": "Everything is ready.",
+      "finish": "Finish setup",
+      "finished": "Setup is complete.",
+      "signIn": "Sign in as administrator",
+      "explore": "Open the map"
+    },
+    "adminForm": {
+      "label": "Contact for Wikimedia",
+      "hint": "An e-mail address or an https address, sent in the User-Agent of Wikimedia requests (Wikimedia's policy). Without it the Wikimedia download cannot run. Empty it to remove it.",
+      "error": "An e-mail address or an https address, at most 200 characters."
     }
   }
 }

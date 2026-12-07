@@ -244,6 +244,9 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
                       | "data_update_requested"
                       | "update_check_requested"
                       | "maintenance_requested"
+                      | "first_admin_requested"
+                      | "setup_finished"
+                      | "installation_adopted"
                   }`,
                 )}{" "}
                 · <code>{e.target}</code>

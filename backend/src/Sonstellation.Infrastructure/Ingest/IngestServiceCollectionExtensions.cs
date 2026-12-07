@@ -1,3 +1,4 @@
+using Sonstellation.Application.Ports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -25,6 +26,8 @@ public static class IngestServiceCollectionExtensions
             .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(),
                 n => n.MigrationsHistoryTable(Admin.AdminDbContext.MigrationsHistoryTable, Admin.AdminDbContext.Schema))
             .UseSnakeCaseNamingConvention());
+        // Slice 4.2: the worker reads the admin settings (the Wikimedia contact entered at setup); it never writes them.
+        services.AddScoped<IAdminStore, Admin.PostgresAdminStore>();
         services.AddPersonalDbContext();
         // ADR 0018: the worker's job queue in schema ops (applied by migrate; used by the worker host).
         services.AddSonstellationOps();

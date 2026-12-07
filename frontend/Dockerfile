@@ -21,7 +21,9 @@ COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/standalone ./
 COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/static ./frontend/.next/static
 # `output: "standalone"` leaves public/ out; server.js (in ./frontend) serves it from ./frontend/public (help screenshots, D-55).
 COPY --from=build --chown=nonroot:nonroot /repo/frontend/public ./frontend/public
+# Entry point (slice 4.2): stamps every request with its TCP peer before Next.js sees it (scripts/peer-server.cjs, D-52, NFR-05).
+COPY --from=build --chown=nonroot:nonroot /repo/frontend/scripts/peer-server.cjs ./frontend/peer-server.cjs
 USER nonroot
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["frontend/server.js"]
+CMD ["frontend/peer-server.cjs"]

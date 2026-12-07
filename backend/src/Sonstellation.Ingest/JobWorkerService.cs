@@ -1,20 +1,26 @@
 using Sonstellation.Application.Ops;
+using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ingest.Jobs;
 
 namespace Sonstellation.Ingest;
 
 /// <summary>
-/// D-50 / ADR 0018 §1: the worker loop. One job at a time; when the queue is empty it waits <see cref="IdleDelay"/>. On shutdown the running
+/// D-50 / ADR 0018 §1: the worker loops, one per lane (rule job-lane-v1): one data job and one control job at a time; an idle loop waits. On shutdown the running
 /// job is released (running → queued), so the next start resumes it at its last finished step. At start it removes partial files no
-/// unfinished job resumes; once a day it prunes finished jobs older than 90 days (processing register). Between jobs it measures its disks and
-/// enqueues the daily update check when it is due (<see cref="WorkerSchedule"/>, slices 4.3 and 4.4).
+/// unfinished job resumes; once a day it prunes finished jobs older than 90 days (processing register). Between data jobs it measures its
+/// disks and enqueues the daily update check when it is due (<see cref="WorkerSchedule"/>, slices 4.3 and 4.4). Between control jobs it gives
+/// up the setup client's rights in the identity provider once setup is completed (<see cref="SetupAccessRevoker"/>, ADR 0018 "Review of 4.2").
 /// </summary>
 internal sealed partial class JobWorkerService(
-    JobProcessor processor, DataFolderCleanup cleanup, JobHousekeeping housekeeping, WorkerSchedule schedule, TimeProvider time,
-    ILogger<JobWorkerService> logger)
+    JobProcessor processor, DataFolderCleanup cleanup, JobHousekeeping housekeeping, WorkerSchedule schedule, SetupAccessRevoker setupAccess,
+    TimeProvider time, ILogger<JobWorkerService> logger)
     : BackgroundService
 {
+    private string? _lastRevocationFailure;
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>The setup screen waits on control jobs (probe, first administrator): look for them more often.</summary>
+    private static readonly TimeSpan ControlIdleDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Host name, process id and a short random part: unique per worker run even when two containers share a host name and a process id (both
@@ -40,31 +46,43 @@ internal sealed partial class JobWorkerService(
             LogCleanupFailed(logger, ex);
         }
 
+        // Rule job-lane-v1 (slice 4.2): one loop per lane, so a probe or the first administrator never waits behind an hours-long download.
+        await Task.WhenAll(LoopAsync(JobLane.Data, stoppingToken), LoopAsync(JobLane.Control, stoppingToken)).ConfigureAwait(false);
+        LogStopped(logger, _workerId);
+    }
+
+    private async Task LoopAsync(JobLane lane, CancellationToken stoppingToken)
+    {
+        var workerId = $"{_workerId}:{lane.ToString().ToLowerInvariant()}";
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            if (lane == JobLane.Data)
             {
-                // Slices 4.3, 4.4: disk probe and the daily update check. Their failure never keeps a queued job from running.
-                await schedule.RunDueAsync(_workerId, stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
+                try
+                {
+                    // Slices 4.3, 4.4: disk probe and the daily update check. Their failure never keeps a queued job from running.
+                    await schedule.RunDueAsync(workerId, stoppingToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
 #pragma warning disable CA1031 // The schedule is retried at the next loop; the operator log has the reason.
-            catch (Exception ex)
+                catch (Exception ex)
 #pragma warning restore CA1031
-            {
-                LogScheduleFailed(logger, ex);
+                {
+                    LogScheduleFailed(logger, ex);
+                }
             }
 
             try
             {
-                await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
-                if (await processor.RunNextAsync(_workerId, stoppingToken).ConfigureAwait(false))
+                if (lane == JobLane.Data) await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
+                if (lane == JobLane.Control) await RevokeSetupAccessIfDueAsync(stoppingToken).ConfigureAwait(false);
+                if (await processor.RunNextAsync(workerId, lane, stoppingToken).ConfigureAwait(false))
                 {
-                    // A job changes the disks a lot (downloads, imports, rebuilt indexes): the admin screen sees it at once.
-                    await schedule.ProbeIfDueAsync(_workerId, stoppingToken, force: true).ConfigureAwait(false);
+                    // A data job changes the disks a lot (downloads, imports, rebuilt indexes): the admin screen sees it at once.
+                    if (lane == JobLane.Data) await schedule.ProbeIfDueAsync(workerId, stoppingToken, force: true).ConfigureAwait(false);
                     continue;
                 }
             }
@@ -76,21 +94,48 @@ internal sealed partial class JobWorkerService(
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                LogLoopFailed(logger, ex);
+                LogLoopFailed(logger, ex, lane);
             }
 
             try
             {
-                await Task.Delay(IdleDelay, time, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(lane == JobLane.Control ? ControlIdleDelay : IdleDelay, time, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
         }
-
-        LogStopped(logger, _workerId);
     }
+
+    /// <summary>
+    /// S-M2 / C-L9: after setup the worker keeps no rights in the identity provider. Logged once when done, and once per kind of failure (the
+    /// revoker itself retries every few minutes and at every worker start).
+    /// </summary>
+    private async Task RevokeSetupAccessIfDueAsync(CancellationToken stoppingToken)
+    {
+        var outcome = await setupAccess.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
+        switch (outcome.Check)
+        {
+            case SetupAccessCheck.Revoked:
+                LogSetupAccessRevoked(logger);
+                break;
+            case SetupAccessCheck.Failed when outcome.ErrorCode != _lastRevocationFailure:
+                _lastRevocationFailure = outcome.ErrorCode;
+                LogSetupAccessNotRevoked(logger, outcome.ErrorCode ?? JobErrorCodes.Unexpected, (int)SetupAccessRevoker.RetryInterval.TotalMinutes);
+                break;
+            default:
+                break;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Setup is completed and the setup client holds no rights in Keycloak (checked with a fresh token)")]
+    private static partial void LogSetupAccessRevoked(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Setup is completed, but the setup client's rights in Keycloak could not be given up or checked ({ErrorCode}); trying again every {Minutes} minutes and at the next worker start. identity_refused: Keycloak does not know the secret in SONSTELLATION_SETUP_CLIENT_SECRET (a realm imported before the setup client existed has nothing to revoke). To settle it by hand: remove the realm-management roles of the service account of client sonstellation-setup in the Keycloak console.")]
+    private static partial void LogSetupAccessNotRevoked(ILogger logger, string errorCode, int minutes);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Worker {WorkerId} started")]
     private static partial void LogStarted(ILogger logger, string workerId);
@@ -98,8 +143,8 @@ internal sealed partial class JobWorkerService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Worker {WorkerId} stopped")]
     private static partial void LogStopped(ILogger logger, string workerId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Worker loop failed; retrying")]
-    private static partial void LogLoopFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Worker loop {Lane} failed; retrying")]
+    private static partial void LogLoopFailed(ILogger logger, Exception exception, JobLane lane);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Worker schedule (disk probe, daily update check) failed; retrying at the next loop")]
     private static partial void LogScheduleFailed(ILogger logger, Exception exception);

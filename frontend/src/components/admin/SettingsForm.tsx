@@ -90,6 +90,7 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
           </label>
         );
       })}
+      <WikimediaContactField value={value("wikimediaContact")} invalid={invalid.has("wikimediaContact")} id={`${id}-wikimedia`} />
       {/* FR-111 / ADR 0011 §6: without this confirmation nothing personal reaches a prompt; a new provider or base URL clears it. */}
       <label className="flex items-start gap-2 text-small text-text-secondary md:col-span-2">
         <input
@@ -132,6 +133,37 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
         </p>
       </div>
     </form>
+  );
+}
+
+/** Slice 4.2 (ADR 0008): Wikimedia's contact, also asked for during setup. Its words live in the setup namespace (one owner per namespace). */
+function WikimediaContactField({ value, invalid, id }: { value: string; invalid: boolean; id: string }) {
+  const t = useTranslations("setup.adminForm");
+  return (
+    <label className="text-small text-text-secondary md:col-span-2">
+      {t("label")}
+      <input
+        name="wikimediaContact"
+        type="text"
+        inputMode="email"
+        defaultValue={value}
+        maxLength={200}
+        className={input}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-hint ${id}-error` : `${id}-hint`}
+        autoComplete="off"
+        spellCheck={false}
+        data-testid="settings-wikimedia-contact"
+      />
+      <span id={`${id}-hint`} className="mt-1 block text-caption text-text-muted">
+        {t("hint")}
+      </span>
+      {invalid ? (
+        <span id={`${id}-error`} className="mt-1 block text-caption text-state-danger">
+          {t("error")}
+        </span>
+      ) : null}
+    </label>
   );
 }
 

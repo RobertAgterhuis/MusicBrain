@@ -43,13 +43,26 @@ public sealed record WorkerOptions
     /// <summary>Tests only: plain http to a loopback stub. Never set in a deployment.</summary>
     public bool AllowLoopbackHttp { get; init; }
 
-    public static WorkerOptions FromConfiguration(IConfiguration configuration)
+    /// <summary>
+    /// End-to-end tests only (environment <c>Testing</c>): one plain-http origin serving fixture copies of the MusicBrainz and Discogs
+    /// layouts (<c>musicbrainz/</c>, <c>discogs/</c> below it). Exactly this scheme, host and port is allowed; nothing else changes.
+    /// </summary>
+    public Uri? FixtureOrigin { get; init; }
+
+    /// <summary>The only environment in which <c>Worker__FixtureOrigin</c> is accepted.</summary>
+    public const string TestingEnvironment = "Testing";
+
+    public static WorkerOptions FromConfiguration(IConfiguration configuration, string environmentName = "Production")
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var section = configuration.GetSection("Worker");
         var defaults = new WorkerOptions { DataRoot = "" };
+        var fixture = section["FixtureOrigin"] is { Length: > 0 } fixtureText ? FixtureOriginFrom(fixtureText, environmentName) : null;
         return new WorkerOptions
         {
+            FixtureOrigin = fixture,
+            MusicBrainzBaseUri = fixture is null ? defaults.MusicBrainzBaseUri : new Uri(fixture, "musicbrainz/"),
+            DiscogsBaseUri = fixture is null ? defaults.DiscogsBaseUri : new Uri(fixture, "discogs/"),
             DataRoot = section["DataRoot"] is { Length: > 0 } root ? root
                 : throw new InvalidOperationException("Set Worker__DataRoot to the folder for downloads (ADR 0018)."),
             AllowedHosts = section.GetSection("AllowedHosts").Get<string[]>() is { Length: > 0 } hosts ? hosts : defaults.AllowedHosts,
@@ -58,5 +71,20 @@ public sealed record WorkerOptions
             WikimediaUserAgent = configuration["Wikimedia:UserAgent"],
             WikimediaTop = section.GetValue("WikimediaTop", defaults.WikimediaTop),
         };
+    }
+
+    /// <summary>Refuses a fixture origin outside the Testing environment, so no deployment can point the worker at an unchecked plain-http host.</summary>
+    private static Uri FixtureOriginFrom(string text, string environmentName)
+    {
+        if (!string.Equals(environmentName, TestingEnvironment, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Worker__FixtureOrigin is only accepted in the {TestingEnvironment} environment (end-to-end tests); remove it from this deployment.");
+        }
+
+        return Uri.TryCreate(text, UriKind.Absolute, out var origin) && origin.Scheme is "http" or "https" && origin.UserInfo.Length == 0
+            && origin.AbsolutePath == "/" && origin.Query.Length == 0 && origin.Fragment.Length == 0
+            ? origin
+            : throw new InvalidOperationException("Worker__FixtureOrigin must be an origin such as http://fixtures:8080 (no path, user info or query).");
     }
 }

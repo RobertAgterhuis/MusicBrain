@@ -80,6 +80,8 @@ public static class AdminWireNames
 /// FR-110 / D-07: the settings an admin changes at run time. <see cref="Prices"/> is the price table the cost cap is computed with
 /// (NFR-08); null means "the defaults" (and, in an update, "keep the stored table"). <see cref="ProviderDpaConfirmed"/> (FR-111, ADR 0011 §6):
 /// the admin confirms a data processing agreement with the configured provider; without it nothing personal reaches a prompt.
+/// <see cref="WikimediaContact"/> (slice 4.2, rule wikimedia-contact-v1): the contact in the Wikimedia User-Agent; null in an update means "keep",
+/// blank means "clear".
 /// </summary>
 public sealed partial record AdminSettings(
     AiProvider Provider,
@@ -90,7 +92,8 @@ public sealed partial record AdminSettings(
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
     IReadOnlyList<ModelPrice>? Prices = null,
-    bool ProviderDpaConfirmed = false)
+    bool ProviderDpaConfirmed = false,
+    string? WikimediaContact = null)
 {
     public const int MaxModelLength = 100;
     public const decimal MaxMonthlyCapEur = 10_000m;
@@ -129,6 +132,7 @@ public sealed partial record AdminSettings(
         public const string QueriesPerUserPerDay = "queriesPerUserPerDay";
         public const string Prices = "prices";
         public const string ProviderDpaConfirmed = "providerDpaConfirmed";
+        public const string WikimediaContact = "wikimediaContact";
     }
 
     /// <summary>Every rule broken, field by field in the fixed order (empty when valid).</summary>
@@ -171,6 +175,12 @@ public sealed partial record AdminSettings(
                 $"At most {MaxPrices} distinct models (letters, digits and . _ : / -), each price between 0 and {MaxPricePerMillion.ToString(CultureInfo.InvariantCulture)} with at most four decimals."));
         }
 
+        // ADR 0008 / slice 4.2: the contact Wikimedia's User-Agent policy asks for. Blank means none (in an update: clear it).
+        if (!string.IsNullOrWhiteSpace(WikimediaContact) && !Ops.WikimediaContact.IsValid(WikimediaContact))
+        {
+            errors.Add((Fields.WikimediaContact, "An https URL or an e-mail address, at most 200 characters, without ( ) ; or control characters."));
+        }
+
         return errors;
     }
 
@@ -194,6 +204,7 @@ public sealed partial record AdminSettings(
         Add(Fields.QueriesPerUserPerDay, Count(before.QueriesPerUserPerDay), Count(after.QueriesPerUserPerDay));
         Add(Fields.Prices, PriceText(before.PriceTable), PriceText(after.PriceTable));
         Add(Fields.ProviderDpaConfirmed, Flag(before.ProviderDpaConfirmed), Flag(after.ProviderDpaConfirmed));
+        Add(Fields.WikimediaContact, before.WikimediaContact, after.WikimediaContact);
         return changes;
     }
 
@@ -269,6 +280,15 @@ public enum AuditAction
 
     /// <summary>Slice 4.4 (D-54): an administrator started database maintenance (target: <c>maintenance</c>).</summary>
     MaintenanceRequested,
+
+    /// <summary>Slice 4.2 (D-51): setup asked the worker to create the first administrator (target: <c>first-admin</c>; never the address).</summary>
+    FirstAdminRequested,
+
+    /// <summary>Slice 4.2 (D-49): setup was finished; from then on it answers nobody (target: <c>installation</c>).</summary>
+    SetupFinished,
+
+    /// <summary>Slice 4.2 (rule installation-v2): an installation with an imported catalogue was adopted as set up, without the setup screen.</summary>
+    InstallationAdopted,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -305,4 +325,12 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
 
     public static AuditEntry MaintenanceRequested(Guid id, DateTimeOffset at, Actor actor) =>
         new(id, at, actor, AuditAction.MaintenanceRequested, "maintenance", null, null);
+
+    /// <summary>Slice 4.2: setup queued the first-admin job; the e-mail address and password are never part of the audit.</summary>
+    public static AuditEntry FirstAdminRequested(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.FirstAdminRequested, "first-admin", null, null);
+
+    /// <summary>Slice 4.2: setup was finished.</summary>
+    public static AuditEntry SetupFinished(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.SetupFinished, "installation", null, null);
 }

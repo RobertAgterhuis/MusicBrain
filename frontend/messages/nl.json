@@ -407,7 +407,10 @@
         "job_cancel_requested": "Annuleren van taak gevraagd",
         "data_update_requested": "Bijwerken van data gestart",
         "update_check_requested": "Controle op nieuwe data gestart",
-        "maintenance_requested": "Onderhoud gestart"
+        "maintenance_requested": "Onderhoud gestart",
+        "first_admin_requested": "Eerste beheerder aangevraagd in de installatie",
+        "setup_finished": "Installatie afgerond",
+        "installation_adopted": "Bestaande installatie overgenomen, installatie overgeslagen"
       },
       "hidden": "waarde niet getoond"
     },
@@ -1152,6 +1155,243 @@
         "improved": "Verbeterd",
         "fixed": "Opgelost"
       }
+    }
+  },
+  "setup": {
+    "metaTitle": "Sonstellation instellen",
+    "eyebrow": "Eerste start",
+    "title": "Sonstellation instellen",
+    "stepsLabel": "Stappen van de installatie",
+    "stepOf": "Stap {current} van {total}",
+    "steps": {
+      "welcome": "Welkom",
+      "disk": "Schijfruimte",
+      "sources": "Bronnen",
+      "import": "Import",
+      "keys": "Sleutels",
+      "admin": "Beheerder",
+      "done": "Afronden"
+    },
+    "back": "Terug",
+    "next": "Volgende",
+    "skip": "Nu overslaan",
+    "save": "Opslaan",
+    "saved": "Opgeslagen.",
+    "failed": "Dat lukte niet. Probeer het opnieuw.",
+    "unreachable": "De server is niet bereikbaar. Controleer of Sonstellation draait en probeer het opnieuw.",
+    "remote": {
+      "title": "De installatie loopt",
+      "text": "Sonstellation wordt ingesteld. Rond de installatie af op de computer waarop Sonstellation draait, via http://localhost:3000.",
+      "help": "Hoe de installatie werkt"
+    },
+    "exposed": {
+      "title": "Installeren kan alleen op deze computer",
+      "text": "Het webadres van deze installatie is buiten deze computer gepubliceerd (SONSTELLATION_BIND_ADDRESS in .env is niet 127.0.0.1). Zolang dat zo is, kunnen andere machines in het netwerk deze pagina bereiken en zien ze er hetzelfde uit als jij; daarom blijft de installatie voor iedereen gesloten.",
+      "fix": "Zet SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start de stack opnieuw met docker compose up -d en open http://localhost:3000 op de computer waarop Sonstellation draait. Wijzig het adres pas weer als de installatie is afgerond."
+    },
+    "proxy": {
+      "title": "De installatie is gesloten achter een reverse proxy",
+      "text": "Deze installatie geeft aan dat er een reverse proxy voor staat (SONSTELLATION_TRUSTED_PROXY_HOPS in .env is niet 0). Via een proxy ziet elke bezoeker eruit als deze computer; daarom blijft de installatie voor iedereen gesloten.",
+      "fix": "Zet SONSTELLATION_TRUSTED_PROXY_HOPS=0 in .env, start de stack opnieuw met docker compose up -d en open http://localhost:3000 op de computer waarop Sonstellation draait. Zet de proxy er pas voor als de installatie is afgerond."
+    },
+    "forwarded": {
+      "title": "Installeren kan niet via een proxy of tunnel",
+      "text": "Dit verzoek is doorgegeven door een ander programma (een reverse proxy, een tunnel of een CDN). Wie daarachter zit, ziet eruit als deze computer; daarom antwoordt de installatie er niet op.",
+      "fix": "Open http://localhost:3000 rechtstreeks in een browser op de computer waarop Sonstellation draait. Zet er pas een proxy of tunnel voor als de installatie is afgerond."
+    },
+    "no_peer": {
+      "title": "De installatie kan niet zien wie er vraagt",
+      "text": "Deze webserver is gestart op een manier die het adres van de bezoeker verbergt. De installatie kan dus niet weten dat je op deze computer zit en blijft gesloten.",
+      "fix": "Start de weblaag met npm run dev of npm start (niet met alleen next dev), of gebruik de Docker-image, en open http://localhost:3000 opnieuw."
+    },
+    "host": {
+      "title": "Open de installatie via localhost",
+      "text": "Je zit op de computer waarop Sonstellation draait, maar onder een andere naam dan localhost. Zolang de installatie openstaat, antwoordt ze alleen op localhost of een loopback-adres.",
+      "fix": "Open http://localhost:3000 in deze browser."
+    },
+    "api_host": {
+      "title": "De weblaag bereikt de API onder een naam die de installatie niet accepteert",
+      "text": "De API weigerde de hostnaam waarmee de weblaag haar aanroept (de host van SONSTELLATION_API_URL). Dit is een configuratiefout, niet iets wat je in de browser hebt gedaan.",
+      "fix": "Voeg die hostnaam toe aan Setup__AllowedHosts in de instellingen van de API (in Docker Compose is dat api), of laat SONSTELLATION_API_URL naar een loopback-naam wijzen, en start de stack opnieuw."
+    },
+    "starting": {
+      "title": "Sonstellation start op",
+      "text": "De server kan nog niet antwoorden: hij start op, werkt zijn database bij of draait niet.",
+      "retry": "Deze pagina probeert het om de paar seconden opnieuw. Blijft het zo, controleer dan de containers met docker compose ps en het log van de api.",
+      "reload": "Laad deze pagina zo opnieuw. Blijft het zo, controleer dan de containers met docker compose ps en het log van de api."
+    },
+    "welcome": {
+      "title": "Welkom",
+      "intro": "Hiermee stel je in een paar stappen je eigen Sonstellation in. De open muziekdatabases worden gedownload en geïmporteerd, en je beheerdersaccount wordt aangemaakt.",
+      "what": "Wat er gebeurt",
+      "items": {
+        "measure": "Controleren of er genoeg schijfruimte is voor de databases.",
+        "choose": "De bronnen kiezen: MusicBrainz (verplicht), Wikimedia en Discogs (optioneel).",
+        "import": "Downloaden en importeren. Dat duurt een tijd: de import loopt op de achtergrond, dus je kunt intussen verder met de volgende stappen.",
+        "keys": "Sleutels voor externe diensten invullen, als je die hebt. Dit kun je overslaan.",
+        "admin": "Het eerste beheerdersaccount aanmaken en afronden."
+      },
+      "local": "De installatie is alleen op deze computer beschikbaar. Na het afronden verdwijnt dit scherm voorgoed.",
+      "start": "Installatie starten"
+    },
+    "disk": {
+      "title": "Schijfruimte",
+      "intro": "De worker meet de nieuwste versie van elke bron en de vrije ruimte waar hij downloads en de database bewaart.",
+      "measuring": "Bezig met meten…",
+      "measureFailed": "Het meten mislukte ({code}). Controleer of de worker-container draait en meet opnieuw.",
+      "again": "Opnieuw meten",
+      "measuredAt": "Gemeten {when}.",
+      "sourcesCaption": "Nieuwste versies",
+      "colSource": "Bron",
+      "colRelease": "Versie",
+      "colSize": "Download",
+      "estimated": "ongeveer {size} (schatting)",
+      "unavailable": "Niet bereikbaar ({code})",
+      "freeData": "Vrij op de dataschijf: {size}",
+      "freeDatabase": "Vrij op de databaseschijf: {size}",
+      "sharedDisk": "Downloads en de database staan op dezelfde schijf.",
+      "dockerTitle": "Gebruik je Docker Desktop?",
+      "docker": "Bij Docker Desktop (Windows, macOS) is dit de vrije ruimte in Dockers eigen virtuele schijf, die een eigen maximale grootte heeft (Settings › Resources › Advanced › Disk image size). Zorg dat die grens groot genoeg is, en dat de schijf waarop het schijfbestand staat echt zoveel ruimte heeft: Docker controleert dat niet."
+    },
+    "sources": {
+      "title": "Bronnen",
+      "intro": "Kies wat er gedownload wordt. Een bron toevoegen kan later ook via het beheerscherm.",
+      "legend": "Te importeren bronnen",
+      "required": "Verplicht",
+      "musicbrainz": "MusicBrainz",
+      "musicbrainzText": "Artiesten, groepen, leden, releases en hun verbanden. De kaart is erop gebouwd.",
+      "wikimedia": "Wikimedia",
+      "wikimediaText": "Invloeden voor de lens Klank en de korte beschrijvingen op het tabblad Over.",
+      "wikimediaLoss": "Zonder: geen invloeden in de lens Klank en geen beschrijvingen.",
+      "discogs": "Discogs",
+      "discogsText": "Credits (producer, technicus, schrijver, muzikant). Routes tussen artiesten worden veel korter.",
+      "discogsLoss": "Zonder: geen creditverbanden; veel routes zijn langer of worden niet gevonden.",
+      "contact": "Je contactgegevens voor Wikimedia",
+      "contactHint": "Wikimedia vraagt elk programma dat zijn data downloadt om een manier om de beheerder te bereiken: een e-mailadres of een https-webadres. Het gaat mee in de User-Agent van de verzoeken en nergens anders heen.",
+      "contactInvalid": "Vul een e-mailadres of een https-adres in, hoogstens 200 tekens.",
+      "contactMissing": "Wikimedia heeft eerst je contactgegevens nodig.",
+      "need": "Deze keuze heeft ongeveer {required} nodig op de {disk}schijf; er is {free} vrij.",
+      "enough": "Er is genoeg ruimte.",
+      "notEnough": "Er is niet genoeg ruimte. Maak ruimte vrij, vergroot de Docker-schijf of kies minder bronnen, en meet opnieuw.",
+      "disks": {
+        "data": "data",
+        "database": "database",
+        "shared": "gedeelde "
+      },
+      "noEstimate": "Meet eerst de schijfruimte.",
+      "musicBrainzUnavailable": "MusicBrainz is nu niet bereikbaar, dus de import kan niet starten. Meet later opnieuw.",
+      "start": "Import starten",
+      "busy": "Er loopt al een import."
+    },
+    "import": {
+      "title": "Import",
+      "intro": "De worker downloadt en importeert de bronnen na elkaar. Met de volledige databases kan dat uren duren; je kunt intussen verder met de volgende stappen en deze pagina sluiten: de import gaat door.",
+      "none": "Er is nog geen import gestart.",
+      "jobs": {
+        "download": "{source} downloaden",
+        "import": "{source} importeren",
+        "maintenance": "Databaseonderhoud"
+      },
+      "sourceNames": {
+        "musicbrainz": "MusicBrainz",
+        "wikimedia": "Wikimedia",
+        "discogs": "Discogs"
+      },
+      "states": {
+        "queued": "Wacht",
+        "running": "Bezig",
+        "succeeded": "Klaar",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd"
+      },
+      "progress": "{done} van {total}",
+      "rows": "{rows, plural, one {# rij} other {# rijen}}",
+      "speed": "{speed}/s",
+      "eta": "nog ongeveer {eta}",
+      "step": "Stap: {step}",
+      "log": "Laatste logregels",
+      "failed": "De import is gestopt: {reason}",
+      "retry": "Bronnen kiezen en opnieuw proberen",
+      "continue": "Verder terwijl het importeert",
+      "allDone": "Alle bronnen zijn geïmporteerd.",
+      "announceJob": "Nu: {job}.",
+      "announcePercent": "{job}: {percent} %.",
+      "errors": {
+        "source_unavailable": "de bron was niet bereikbaar",
+        "host_not_allowed": "het adres van de bron is niet toegestaan",
+        "checksum_mismatch": "een download klopte niet met de gepubliceerde controlesom",
+        "checksum_missing": "de bron publiceert geen controlesom voor dit bestand",
+        "disk_space": "er is niet genoeg schijfruimte",
+        "archive_invalid": "een gedownload archief is beschadigd",
+        "configuration_missing": "er ontbreekt een instelling",
+        "delete_guard": "de nieuwe data zou te veel van de oude verwijderen",
+        "import_failed": "de import mislukte",
+        "earlier_job_failed": "een eerdere stap mislukte",
+        "file_too_large": "een bestand is groter dan toegestaan",
+        "other": "fout {code}"
+      }
+    },
+    "keys": {
+      "title": "Sleutels voor externe diensten",
+      "intro": "Alles werkt zonder sleutels, behalve de AI-functies. Sleutels toevoegen of wijzigen kan later op het beheerscherm.",
+      "anthropic": "Anthropic-API-sleutel",
+      "anthropicHint": "Zet de vertelde routes tussen artiesten aan en vragen in gewone taal (Vraag). De sleutel wordt versleuteld bewaard en nooit meer getoond.",
+      "anthropicMissing": "Zonder: geen vertelling bij routes en geen vragen in gewone taal.",
+      "alternative": "Liever een andere aanbieder? Een OpenAI-compatibele dienst (bijvoorbeeld Ollama op deze computer of Azure OpenAI) stel je na de installatie in op het beheerscherm.",
+      "set": "Er is een sleutel opgeslagen.",
+      "notSet": "Geen sleutel opgeslagen.",
+      "tooLong": "De sleutel is te lang."
+    },
+    "admin": {
+      "title": "Beheerdersaccount",
+      "intro": "Met dit account beheer je Sonstellation: instellingen, sleutels, data-updates en onderhoud. Je logt in met het e-mailadres.",
+      "email": "E-mailadres",
+      "password": "Wachtwoord",
+      "passwordHint": "Minstens 12 tekens, en niet je e-mailadres.",
+      "confirmation": "Wachtwoord nogmaals",
+      "create": "Account aanmaken",
+      "creating": "Account wordt aangemaakt…",
+      "created": "Het beheerdersaccount is klaar.",
+      "errors": {
+        "required": "Verplicht.",
+        "invalid": "Vul een geldig e-mailadres in.",
+        "too_short": "Minstens 12 tekens.",
+        "too_long": "Hoogstens 128 tekens.",
+        "invalid_characters": "Gebruik tekens die je kunt typen.",
+        "same_as_email": "Het wachtwoord mag niet je e-mailadres zijn.",
+        "mismatch": "De wachtwoorden zijn niet gelijk."
+      },
+      "jobFailed": {
+        "user_exists": "Er bestaat al een account met dit e-mailadres. Kies een ander e-mailadres.",
+        "password_policy": "De inlogdienst weigerde het wachtwoord. Kies een langer wachtwoord.",
+        "identity_refused": "De inlogdienst weigerde de gegevens van de installatie. Controleer of SONSTELLATION_SETUP_CLIENT_SECRET in .env de waarde is waarmee de stack voor het eerst is gestart.",
+        "identity_unavailable": "De inlogdienst was niet bereikbaar. Controleer of Keycloak draait en probeer het opnieuw.",
+        "configuration_missing": "De worker kan niet bij de inlogdienst. Controleer de instellingen van de worker (docs/install.md).",
+        "other": "Het account kon niet worden aangemaakt ({code}). Probeer het opnieuw.",
+        "setup_access_not_revoked": "Het account is klaar, maar de installatie kon haar eigen toegang tot de inlogdienst niet opgeven. Probeer het opnieuw; blijft het zo, verwijder dan in de Keycloak-console de realm-management-rollen van de client sonstellation-setup.",
+        "setup_closed": "De installatie is afgerond: beheerders beheer je nu in Keycloak.",
+        "payload_expired": "Het verzoek heeft meer dan een uur op de worker gewacht; het wachtwoord is daarom weggegooid. Controleer of de worker draait en vul het account opnieuw in."
+      }
+    },
+    "done": {
+      "title": "Afronden",
+      "intro": "Afronden sluit de installatie voorgoed af. Daarna beheer je alles via het beheerscherm.",
+      "missingTitle": "Nog te doen",
+      "missing": {
+        "catalogue": "De MusicBrainz-import moet klaar zijn.",
+        "data_jobs_running": "De imports moeten klaar zijn.",
+        "admin": "Maak het beheerdersaccount aan."
+      },
+      "ready": "Alles is klaar.",
+      "finish": "Installatie afronden",
+      "finished": "De installatie is klaar.",
+      "signIn": "Inloggen als beheerder",
+      "explore": "De kaart openen"
+    },
+    "adminForm": {
+      "label": "Contactgegevens voor Wikimedia",
+      "hint": "Een e-mailadres of een https-adres, meegestuurd in de User-Agent van verzoeken aan Wikimedia (beleid van Wikimedia). Zonder kan de Wikimedia-download niet draaien. Maak het veld leeg om het te verwijderen.",
+      "error": "Een e-mailadres of een https-adres, hoogstens 200 tekens."
     }
   }
 }

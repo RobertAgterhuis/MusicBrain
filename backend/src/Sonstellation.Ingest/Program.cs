@@ -19,7 +19,8 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
 //   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
 //   add --allow-large-delete to an import when the source really shrank by more than 5 % (rule delete-guard-v1)
-//   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; claims download/import/maintenance jobs from ops.job)
+//   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; a data lane for download/import/maintenance/
+//                                                                 update-check and a control lane for probe/first-admin jobs, rule job-lane-v1)
 // Scheduled work: the worker loop enqueues the daily update check itself (rule update-check-schedule-v1, ops.schedule; no Quartz.NET, ADR 0018).
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
@@ -36,7 +37,8 @@ if (command == "worker")
 {
     // ADR 0018 §5: the worker reads job payloads the API encrypted, so it shares the API's key ring.
     builder.Services.AddSonstellationDataProtection(builder.Configuration, requireProtectedKeyRing: !builder.Environment.IsDevelopment());
-    builder.Services.AddSonstellationWorker(WorkerOptions.FromConfiguration(builder.Configuration));
+    builder.Services.AddSonstellationWorker(WorkerOptions.FromConfiguration(builder.Configuration, builder.Environment.EnvironmentName),
+        KeycloakAdminOptions.FromConfiguration(builder.Configuration));
     builder.Services.AddHostedService<Sonstellation.Ingest.JobWorkerService>();
     // A stopping worker releases its job (running → queued); give that write time.
     builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(30));
@@ -56,6 +58,11 @@ await using (var scope = host.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<OpsDbContext>().Database.MigrateAsync();
 }
 
+// Slice 4.2: an installation whose catalogue was imported from the command line is adopted as set up (rule installation-v2), so the setup
+// screen never appears over a filled database. The migration does this once; this covers imports made since, e.g. the musicbrainz command.
+var installation = host.Services.GetRequiredService<IInstallationStore>();
+if (await installation.AdoptIfImportedAsync(CancellationToken.None)) Console.WriteLine("Installation adopted as set up: a MusicBrainz import exists.");
+
 switch (command)
 {
     case "migrate":
@@ -66,6 +73,7 @@ switch (command)
         return 0;
     case "musicbrainz" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], importOptions, CancellationToken.None));
+        await installation.AdoptIfImportedAsync(CancellationToken.None);
         return 0;
     case "wikimedia" when args.Length >= 2:
         Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], importOptions, CancellationToken.None));

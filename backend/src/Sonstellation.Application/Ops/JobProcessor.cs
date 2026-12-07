@@ -29,7 +29,19 @@ public sealed partial class JobProcessor(
     public async Task<bool> RunNextAsync(string workerId, CancellationToken stoppingToken)
     {
         await queue.ApplyCancelRequestsAsync(stoppingToken).ConfigureAwait(false);
-        var lease = await queue.ClaimAsync(workerId, options.Lease, stoppingToken).ConfigureAwait(false);
+        return await RunClaimedAsync(await queue.ClaimAsync(workerId, options.Lease, stoppingToken).ConfigureAwait(false), stoppingToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs the next ready job of one lane (rule job-lane-v1); false when there was none. The worker runs one loop per lane.</summary>
+    public async Task<bool> RunNextAsync(string workerId, JobLane lane, CancellationToken stoppingToken)
+    {
+        await queue.ApplyCancelRequestsAsync(stoppingToken).ConfigureAwait(false);
+        return await RunClaimedAsync(await queue.ClaimInLaneAsync(workerId, options.Lease, lane, stoppingToken).ConfigureAwait(false), stoppingToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<bool> RunClaimedAsync(IJobLease? lease, CancellationToken stoppingToken)
+    {
         if (lease is null) return false;
         await using (lease.ConfigureAwait(false))
         {

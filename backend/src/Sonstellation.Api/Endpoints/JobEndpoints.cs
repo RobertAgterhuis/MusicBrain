@@ -55,6 +55,6 @@ internal static class JobEndpoints
         return new JobChainDto(chain.Key, state.Name(), jobs[0].RequestedBy, jobs.Min(j => j.CreatedAt), [.. jobs.Select(ToDto)]);
     }
 
-    private static JobDto ToDto(JobRecord j) => new(j.Id, j.ChainId, j.ChainOrder, j.Kind.Name(), j.Source?.Name(), j.State.Name(), j.Step,
+    internal static JobDto ToDto(JobRecord j) => new(j.Id, j.ChainId, j.ChainOrder, j.Kind.Name(), j.Source?.Name(), j.State.Name(), j.Step,
         j.BytesDone, j.BytesTotal, j.Rows, j.Attempt, j.ErrorCode, j.RequestedBy, j.CreatedAt, j.StartedAt, j.FinishedAt, j.CancelRequestedAt is not null);
 }

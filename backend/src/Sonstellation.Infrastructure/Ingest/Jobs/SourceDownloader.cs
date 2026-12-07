@@ -39,6 +39,12 @@ public sealed class SourceDownloader(HttpClient http, WorkerOptions options)
         // https on its default port only (review 4.1, L4): another port on a listed host is another service.
         var https = uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort;
         var loopbackHttp = options.AllowLoopbackHttp && uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback;
+        // End-to-end tests (environment Testing only, WorkerOptions.FromConfiguration): exactly the fixture origin, nothing else.
+        if (options.FixtureOrigin is { } fixture && Uri.Compare(uri, fixture, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0)
+        {
+            return true;
+        }
+
         return (https || loopbackHttp) && options.AllowedHosts.Any(h => string.Equals(h, uri.IdnHost, StringComparison.OrdinalIgnoreCase));
     }
 

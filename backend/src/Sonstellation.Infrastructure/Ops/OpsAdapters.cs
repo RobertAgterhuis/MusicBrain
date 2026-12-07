@@ -128,6 +128,7 @@ public static class OpsServiceCollectionExtensions
         services.AddSingleton<IJobQueue>(sp => sp.GetRequiredService<PostgresJobQueue>());
         services.AddSingleton<IJobHistory>(sp => sp.GetRequiredService<PostgresJobQueue>());
         services.AddSingleton<IOpsStatusStore, PostgresOpsStatusStore>();
+        services.AddSingleton<IInstallationStore, PostgresInstallationStore>();
         return services;
     }
 }

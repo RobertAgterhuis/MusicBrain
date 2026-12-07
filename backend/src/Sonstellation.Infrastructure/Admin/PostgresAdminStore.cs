@@ -85,7 +85,7 @@ internal static class AuditRows
 
 /// <summary>
 /// The stored JSON shape of the settings, versioned by its field names; unknown providers fail loudly rather than default. Rows written before
-/// the price table existed have no "prices" and read as the default table; rows without "providerDpaConfirmed" read as not confirmed.
+/// the price table existed have no "prices" and read as the default table; rows without "providerDpaConfirmed" read as not confirmed; rows without "wikimediaContact" have none.
 /// </summary>
 internal static class SettingsJson
 {
@@ -94,7 +94,7 @@ internal static class SettingsJson
     public static string Write(AdminSettings s) => JsonSerializer.Serialize(
         new Shape(s.Provider.WireName(), s.NarrationModel, s.QueryModel, s.OpenAiCompatibleBaseUrl, s.MonthlyCapEur, s.NarrationsPerUserPerDay,
             s.QueriesPerUserPerDay, [.. s.PriceTable.Select(p => new PriceShape(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion))],
-            s.ProviderDpaConfirmed), Options);
+            s.ProviderDpaConfirmed, s.WikimediaContact), Options);
 
     public static AdminSettings Read(string json)
     {
@@ -106,12 +106,12 @@ internal static class SettingsJson
 
         return new AdminSettings(provider, x.NarrationModel, x.QueryModel, x.OpenAiCompatibleBaseUrl, x.MonthlyCapEur, x.NarrationsPerUserPerDay,
             x.QueriesPerUserPerDay, x.Prices?.Select(p => new ModelPrice(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion)).ToList(),
-            x.ProviderDpaConfirmed ?? false);
+            x.ProviderDpaConfirmed ?? false, x.WikimediaContact);
     }
 
     private sealed record Shape(
         string Provider, string NarrationModel, string QueryModel, string? OpenAiCompatibleBaseUrl, decimal MonthlyCapEur,
-        int NarrationsPerUserPerDay, int QueriesPerUserPerDay, IReadOnlyList<PriceShape>? Prices, bool? ProviderDpaConfirmed);
+        int NarrationsPerUserPerDay, int QueriesPerUserPerDay, IReadOnlyList<PriceShape>? Prices, bool? ProviderDpaConfirmed, string? WikimediaContact = null);
 
     private sealed record PriceShape(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
 }

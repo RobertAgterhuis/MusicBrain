@@ -390,11 +390,32 @@ public sealed class OpsServicesTests
     {
         public List<JobRecord> Recent { get; } = [];
 
-        public Task<IReadOnlyList<JobRecord>> ListRecentAsync(int chains, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<JobRecord>>(Recent);
+        // C-L1: the admin cards ask for the data lane's latest chain; a window over every chain let the setup screen's probes hide it.
+        public Task<IReadOnlyList<JobRecord>> ListRecentAsync(int chains, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken)
+        {
+            Assert.Equal((1, JobLane.Data), (chains, lane));
+            return Task.FromResult<IReadOnlyList<JobRecord>>(Recent);
+        }
+
+        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<Guid?> EnqueueChainAsync(IReadOnlyList<NewJob> jobs, string requestedBy, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IJobLease?> ClaimAsync(string workerId, TimeSpan lease, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IJobLease?> ClaimInLaneAsync(string workerId, TimeSpan lease, JobLane lane, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<int> ApplyCancelRequestsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 

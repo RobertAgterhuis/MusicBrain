@@ -25,6 +25,7 @@ const SETTING_FIELDS = [
   "narrationModel",
   "queryModel",
   "openAiCompatibleBaseUrl",
+  "wikimediaContact",
   "monthlyCapEur",
   "narrationsPerUserPerDay",
   "queriesPerUserPerDay",
@@ -48,7 +49,7 @@ async function token(): Promise<string | null> {
 
 /** The admin API with the bearer token and the visitor's address for rate limiting (NFR-05), like every other server-side call. */
 async function api(bearer: string) {
-  return adminApi(bearer, clientIpHeader((await headers()).get("x-forwarded-for")));
+  return adminApi(bearer, clientIpHeader(await headers()));
 }
 
 function text(form: FormData, name: string): string {
@@ -77,6 +78,8 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
     version: Number(text(form, "version")),
     // An unticked box is not sent at all: false, the fail-safe (FR-111).
     providerDpaConfirmed: form.get("providerDpaConfirmed") === "on",
+    // Slice 4.2: the form always shows the contact, so it is always sent; emptied = cleared (the Wikimedia download then cannot run).
+    wikimediaContact: text(form, "wikimediaContact"),
     // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
     prices: rows.map((r) => ({ model: r.model, inputEurPerMillion: decimal(r.input), outputEurPerMillion: decimal(r.output) })),
   };

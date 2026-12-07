@@ -164,7 +164,10 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
 
     private static async Task<bool> IsBusyAsync(NpgsqlConnection connection, NpgsqlTransaction tx, CancellationToken cancellationToken)
     {
-        await using var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running'))", connection, tx);
+        // Rule job-lane-v1: one data chain at a time; control jobs (probe, first-admin) never block it.
+        await using var busy = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = ANY(@kinds))", connection, tx);
+        busy.Parameters.AddWithValue("kinds", LaneKinds(JobLane.Data));
         return (bool)(await busy.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
@@ -193,13 +196,72 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         return chainId;
     }
 
-    public async Task<IJobLease?> ClaimAsync(string workerId, TimeSpan lease, CancellationToken cancellationToken)
+    public async Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestedBy);
+        if (JobLanes.Of(job.Plan.Kind) != JobLane.Control || job.Plan.Order != 0 || job.Plan.Source is not null)
+        {
+            throw new ArgumentException("A control job is a chain of its own: order 0, no source, a control-lane kind.", nameof(job));
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await LockEnqueueAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        await using (var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = @kind)", connection, tx))
+        {
+            busy.Parameters.AddWithValue("kind", job.Plan.Kind.Name());
+            if ((bool)(await busy.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!) return null;
+        }
+
+        var chainId = await InsertChainAsync(connection, tx, [job], requestedBy, cancellationToken).ConfigureAwait(false);
+        if (audit is not null) await InsertAuditAsync(connection, tx, audit, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return chainId;
+    }
+
+    /// <summary>FR-110: an audit row in the caller's transaction, so it lands with the change it describes or not at all.</summary>
+    internal static async Task InsertAuditAsync(NpgsqlConnection connection, NpgsqlTransaction tx, AuditEntry audit, CancellationToken cancellationToken)
+    {
+        await using var insert = new NpgsqlCommand("""
+            INSERT INTO admin.audit (id, at, actor_subject, actor_name, action, target, old_value, new_value)
+            VALUES (@id, @at, @subject, @name, @action, @target, @old, @new)
+            """, connection, tx);
+        insert.Parameters.AddWithValue("id", audit.Id);
+        insert.Parameters.AddWithValue("at", audit.At);
+        insert.Parameters.AddWithValue("subject", audit.Actor.Subject);
+        insert.Parameters.AddWithValue("name", (object?)audit.Actor.Name ?? DBNull.Value);
+        insert.Parameters.AddWithValue("action", audit.Action.ToString());
+        insert.Parameters.AddWithValue("target", audit.Target);
+        insert.Parameters.AddWithValue("old", (object?)audit.OldValue ?? DBNull.Value);
+        insert.Parameters.AddWithValue("new", (object?)audit.NewValue ?? DBNull.Value);
+        await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "UPDATE ops.job SET encrypted_payload = NULL WHERE state = 'queued' AND encrypted_payload IS NOT NULL AND created_at < @before");
+        command.Parameters.AddWithValue("before", queuedBefore.ToUniversalTime());
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static string[] LaneKinds(JobLane lane) => [.. JobLanes.Kinds(lane).Select(k => k.Name())];
+
+    public Task<IJobLease?> ClaimAsync(string workerId, TimeSpan lease, CancellationToken cancellationToken) =>
+        ClaimAsync(workerId, lease, null, cancellationToken);
+
+    public Task<IJobLease?> ClaimInLaneAsync(string workerId, TimeSpan lease, JobLane lane, CancellationToken cancellationToken) =>
+        ClaimAsync(workerId, lease, (JobLane?)lane, cancellationToken);
+
+    private async Task<IJobLease?> ClaimAsync(string workerId, TimeSpan lease, JobLane? lane, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workerId);
         var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var claimed = await TryClaimAsync(connection, workerId, lease, cancellationToken).ConfigureAwait(false);
+            var kinds = lane is { } l ? LaneKinds(l) : [.. Enum.GetValues<JobKind>().Select(k => k.Name())];
+            var claimed = await TryClaimAsync(connection, workerId, lease, kinds, cancellationToken).ConfigureAwait(false);
             if (claimed is null)
             {
                 await connection.DisposeAsync().ConfigureAwait(false);
@@ -237,7 +299,7 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
     }
 
     private static async Task<(JobRecord Job, JobState From)?> TryClaimAsync(
-        NpgsqlConnection connection, string workerId, TimeSpan lease, CancellationToken cancellationToken)
+        NpgsqlConnection connection, string workerId, TimeSpan lease, string[] kinds, CancellationToken cancellationToken)
     {
         await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var candidates = new List<(Guid Id, JobState State)>();
@@ -245,6 +307,7 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
             SELECT j.id, j.state FROM ops.job j
             WHERE (j.state = 'queued' OR (j.state = 'running' AND j.lease_until < now()))
               AND j.cancel_requested_at IS NULL
+              AND j.kind = ANY(@kinds)
               AND NOT EXISTS (SELECT 1 FROM ops.job e WHERE e.chain_id = j.chain_id AND e.chain_order < j.chain_order AND e.state <> 'succeeded')
             ORDER BY j.created_at, j.chain_id, j.chain_order
             LIMIT @n
@@ -252,6 +315,7 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
             """, connection, tx))
         {
             select.Parameters.AddWithValue("n", ClaimCandidates);
+            select.Parameters.AddWithValue("kinds", kinds);
             await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -425,6 +489,38 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
           ON c.chain_id = j.chain_id
         ORDER BY c.started DESC, j.chain_id, j.chain_order
         """, p => p.AddWithValue("n", chains), cancellationToken);
+
+    public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) => QueryAsync($"""
+        SELECT {Columns} FROM ops.job j
+        JOIN (SELECT chain_id, min(created_at) AS started FROM ops.job WHERE kind = ANY(@kinds)
+              GROUP BY chain_id ORDER BY started DESC, chain_id LIMIT @n) c
+          ON c.chain_id = j.chain_id
+        ORDER BY c.started DESC, j.chain_id, j.chain_order
+        """, p =>
+        {
+            p.AddWithValue("n", chains);
+            p.AddWithValue("kinds", LaneKinds(lane));
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) => QueryAsync($"""
+        SELECT {Columns} FROM ops.job j
+        JOIN (SELECT chain_id, min(created_at) AS started FROM ops.job
+              WHERE chain_id IN (SELECT chain_id FROM ops.job WHERE state IN ('queued', 'running') AND kind = ANY(@kinds))
+              GROUP BY chain_id) c
+          ON c.chain_id = j.chain_id
+        ORDER BY c.started, j.chain_id, j.chain_order
+        """, p => p.AddWithValue("kinds", LaneKinds(lane)), cancellationToken);
+
+    public async Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) =>
+        (await QueryAsync($"SELECT {Columns} FROM ops.job j WHERE j.kind = @kind ORDER BY j.created_at DESC, j.id DESC LIMIT 1",
+            p => p.AddWithValue("kind", kind.Name()), cancellationToken).ConfigureAwait(false)).SingleOrDefault();
+
+    public async Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = ANY(@kinds))");
+        command.Parameters.AddWithValue("kinds", LaneKinds(JobLane.Data));
+        return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
 
     public Task<IReadOnlyList<JobRecord>> GetChainAsync(Guid chainId, CancellationToken cancellationToken) =>
         QueryAsync($"SELECT {Columns} FROM ops.job j WHERE j.chain_id = @c ORDER BY j.chain_order", p => p.AddWithValue("c", chainId), cancellationToken);

@@ -14,6 +14,40 @@ public enum JobKind
 
     /// <summary>Compare the installed source releases with the newest published ones (D-53, slice 4.3); reads, never downloads a dump.</summary>
     UpdateCheck,
+
+    /// <summary>Setup (slice 4.2): the sizes of the newest published files and the free space of the worker's disks, for the estimate.</summary>
+    Probe,
+
+    /// <summary>Setup (slice 4.2, D-51): create the first administrator in Keycloak from an encrypted payload.</summary>
+    FirstAdmin,
+}
+
+/// <summary>Which worker loop runs a job: the long data chain, or the short control jobs that must not wait hours behind it.</summary>
+public enum JobLane
+{
+    Data,
+    Control,
+}
+
+/// <summary>
+/// Rule <c>job-lane-v1</c> (ADR 0018 "Slice 4.2"): downloads, imports, maintenance and the update check form the data lane (one chain at a time, rule
+/// job-chain-v1); the setup's probe and first-admin jobs form the control lane, which the worker runs beside the data lane so the first
+/// administrator is created while a download of hours is still running.
+/// </summary>
+public static class JobLanes
+{
+    public const string Version = "job-lane-v1";
+
+    public static JobLane Of(JobKind kind) => kind switch
+    {
+        JobKind.Download or JobKind.Import or JobKind.Maintenance or JobKind.UpdateCheck => JobLane.Data,
+        JobKind.Probe or JobKind.FirstAdmin => JobLane.Control,
+        // Stryker disable once String : the message is for the developer; the exception type is the behaviour.
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind."),
+    };
+
+    /// <summary>The kinds of a lane, in declaration order.</summary>
+    public static IReadOnlyList<JobKind> Kinds(JobLane lane) => [.. Enum.GetValues<JobKind>().Where(k => Of(k) == lane)];
 }
 
 /// <summary>The external sources a chain downloads and imports, in chain order (ADR 0018 §3).</summary>
@@ -131,4 +165,25 @@ public static class JobErrorCodes
     public const string CancelledByAdmin = "cancelled_by_admin";
     public const string EarlierJobFailed = "earlier_job_failed";
     public const string Unexpected = "unexpected";
+
+    /// <summary>First admin (slice 4.2): an account with that user name exists and setup did not create it; it is never taken over.</summary>
+    public const string UserExists = "user_exists";
+
+    /// <summary>First admin: the identity provider's password policy refused the password.</summary>
+    public const string PasswordPolicy = "password_policy";
+
+    /// <summary>First admin: the identity provider could not be reached or answered with an error.</summary>
+    public const string IdentityUnavailable = "identity_unavailable";
+
+    /// <summary>First admin: the identity provider refused the worker's setup credentials (a wrong secret, or access already given up).</summary>
+    public const string IdentityRefused = "identity_refused";
+
+    /// <summary>First admin: the account is ready, but the worker's own access to the identity provider could not be taken away.</summary>
+    public const string SetupAccessNotRevoked = "setup_access_not_revoked";
+
+    /// <summary>First admin: setup is completed; no administrator is created through it any more.</summary>
+    public const string SetupClosed = "setup_closed";
+
+    /// <summary>First admin: the job waited longer for a worker than rule first-admin-run-v1 keeps its password; enter the account again.</summary>
+    public const string PayloadExpired = "payload_expired";
 }

@@ -39,7 +39,7 @@ export async function loadAdminView(sources: readonly string[] | null = null): P
   const token = accessToken(session);
   if (!session || !token) return { state: "signedOut" };
   if (!isAdmin(session)) return { state: "forbidden", session };
-  const api = adminApi(token, clientIpHeader((await headers()).get("x-forwarded-for")));
+  const api = adminApi(token, clientIpHeader(await headers()));
   const [settings, credentials, audit, deletions, dataStatus, database] = await Promise.all([
     api.GET("/api/v1/admin/settings"),
     api.GET("/api/v1/admin/credentials"),

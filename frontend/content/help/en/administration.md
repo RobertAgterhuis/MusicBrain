@@ -1,6 +1,6 @@
 ---
 title: Administration
-summary: The settings page for administrators — AI provider, models, budget and limits, prices, write-only keys, the change log and deleted accounts — and the break-glass account.
+summary: For administrators — the first-run setup, the settings page (AI provider, models, budget and limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
 ---
 
 ## Who it is for {#who}
@@ -64,16 +64,90 @@ rights in Keycloak. **Deleted accounts to remove in Keycloak** lists them by id 
 
 That also deletes an empty account the person may have started again in the meantime. *Nothing to do* means the list is empty.
 
-## The break-glass account {#break-glass}
-
-The account `e2e-admin` is the break-glass administrator: it exists for tests and for the moment no other administrator can sign in. Its
-password is only in the server's `.env` file, never in the app or the documentation. Use it to sign in when needed, then fix the regular
-administrator accounts in Keycloak.
-
 ## Setup {#setup}
 
-> **Coming in this version.** The first-run setup screen — downloading and importing the full databases with visible progress, the keys
-> for external services and the first administrator account — is being built. Its guide follows here.
+The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, lets you enter keys
+for external services and creates your administrator account. When you press **Finish setup** the screen disappears for good.
+
+![The setup screen: seven steps, from the welcome to Finish](shot:setup-welcome)
+
+**Only on the computer that runs Sonstellation.** Open `http://localhost:3000` there, directly in a browser. The setup screen shows
+itself only while the web address is published on this computer alone (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, the default),
+no reverse proxy is declared (`SONSTELLATION_TRUSTED_PROXY_HOPS=0`), and the request comes straight from your browser under the name
+`localhost`. Why: until an administrator exists, whoever reaches the screen could make themselves one, and behind Docker, a proxy or a
+tunnel every visitor looks the same as you. So:
+
+- from another computer you see *Setup is in progress* and nothing else;
+- with any other bind address you see *Setup opens only on this computer* — on every computer, yours included. Set the address back to
+  `127.0.0.1`, run `docker compose up -d` again and finish setup first;
+- with a reverse proxy declared you see *Setup is closed behind a reverse proxy*; set `SONSTELLATION_TRUSTED_PROXY_HOPS=0` until setup
+  is finished;
+- through a proxy, a tunnel or a CDN you see *Setup does not open through a proxy or tunnel*, also when it runs on this very computer;
+- under another name than `localhost` (your public host name, the computer's name) you see *Open setup at localhost*;
+- finish setup **before** you put a proxy or tunnel in front or change the bind address.
+
+Two things setup cannot see, so keep the time it is open short: a proxy or tunnel on this computer that adds no forwarding header at
+all and presents itself as `localhost`, and other programs or accounts on this computer — they reach `localhost:3000` just as your
+browser does. Set Sonstellation up on a computer you control, and start a tunnel only afterwards.
+
+While the server is starting, updating its database or not running, every page says *Sonstellation is starting* and tries again by
+itself.
+
+The steps:
+
+| Step | What happens |
+|---|---|
+| **Welcome** | What setup will do. |
+| **Disk space** | The worker measures how large the newest releases of the sources are and how much room is free. **Measure again** repeats it. |
+| **Sources** | Choose what to import. MusicBrainz is required. Wikimedia (influences, short descriptions) asks for your contact: an e-mail address or an https address, which Wikimedia requires in every request. Discogs adds credits. Under the list you read how much room the selection needs and whether it fits. |
+| **Import** | The worker downloads and imports the sources one after the other, then tidies the database. You see each job with its progress, speed and the time left, and the latest log lines. On the full databases this takes hours; you can close the page, and go on with the next steps meanwhile. |
+| **Keys** | The Anthropic key for route stories and plain-language questions. Without it those two do not work; everything else does. You can skip it and enter it later on the settings page. |
+| **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak) and then gives up its own right to create accounts. The password waits for the worker encrypted, for at most an hour. |
+| **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. Afterwards: **Sign in as administrator**. |
+
+![The import step: one line per job with its progress, and the latest log lines](shot:setup-import)
+
+When a step fails the screen says why and what to do. The usual ones:
+
+- *Not enough room*: free disk space, or on Docker Desktop raise **Settings → Resources → Disk image size** (and keep it below the free
+  space of the drive that holds it), then **Measure again**.
+- *The import stopped: the source could not be reached*: check the internet connection, then **Choose sources and try again**; files that
+  were already downloaded and checked are not fetched again.
+- *An account with this e-mail address exists already*: choose another e-mail address; setup never takes over an account it did not make.
+- *The request waited more than an hour for the worker*: the worker was not running, so the password was thrown away. Check the worker
+  (`docker compose ps`), then enter the account again.
+- *The sign-in service could not be reached*: Keycloak was down or slow. Once the account exists it is never asked for again: pressing
+  **Create the account** again after such a failure finishes the step without making a second account.
+
+Setup, the request for the first administrator and its end are in the [change log](#change-log), under the name *setup*; the
+administrator's address is not. After **Finish setup** the worker checks, at every start, that the setup's own access to Keycloak is
+gone; should that fail, the worker's log says so and names what to remove by hand (the *realm-management* roles of the client
+`sonstellation-setup`).
+
+An installation that already held imported data before this screen existed counts as set up: it never shows the screen, and the change
+log says *Existing installation adopted*. Sources you left out can be added later under [Data updates](#data-updates).
+
+## The break-glass account {#break-glass}
+
+The break-glass administrator is for the moment no administrator can sign in: the only administrator forgot the password, or the account
+was removed. It is the account `e2e-admin@example.invalid` with the role *sonstellation-admin*; its password is `E2E_ADMIN_PASSWORD` in the
+server's `.env` file, never in the app or the documentation.
+
+A new installation does **not** have this account until you ask for it. On the computer that runs Sonstellation, in the repository folder:
+
+- Windows: `pwsh -File infra/setup/break-glass.ps1`
+- Linux and macOS: `bash infra/setup/break-glass.sh`
+
+The script creates the account, or resets its password and role when it exists, through Keycloak's own administrator from `.env`. It needs
+the stack to be running and prints no secret. Then:
+
+1. Sign in to Sonstellation with `e2e-admin@example.invalid` and the password from `.env`.
+2. Repair your own account in the Keycloak console (`http://localhost:8081`, sign in with `KEYCLOAK_ADMIN` and
+   `KEYCLOAK_ADMIN_PASSWORD` from `.env`): **Users** → your account → **Credentials** for a new password, **Role mapping** for the role
+   *sonstellation-admin*.
+3. Switch the break-glass account off again: **Users** → `e2e-admin@example.invalid` → **Enabled** off.
+
+The setup screen cannot be used for this: once setup is finished it is gone for good.
 
 ## Data updates {#data-updates}
 

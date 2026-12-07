@@ -87,7 +87,8 @@ public sealed class DataUpdateService(
             : sources.Where(s => s.Advice == UpdateAdvice.UpdateAvailable).Select(s => s.Source).ToList();
         var estimate = Estimate(wanted, sources, fresh ? disk : null, succeeded);
 
-        var recent = await queue.ListRecentAsync(1, cancellationToken).ConfigureAwait(false);
+        // The data lane only: a probe or first-admin job (control lane) is neither a running chain nor may it hide one.
+        var recent = await queue.ListRecentInLaneAsync(1, JobLane.Data, cancellationToken).ConfigureAwait(false);
         var running = recent.Any(j => j.State is JobState.Queued or JobState.Running);
         var lastCheck = finished.Where(j => j.Kind == JobKind.UpdateCheck).Select(j => j.FinishedAt).Max();
         var schedule = await history.GetScheduleAsync(UpdateSchedule.Name, cancellationToken).ConfigureAwait(false);

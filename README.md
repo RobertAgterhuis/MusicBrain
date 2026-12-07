@@ -18,18 +18,28 @@ A visual, explorable map of the music world: every artist is a star, every conne
 | `evals/` | AI eval scenarios (Phase 2) |
 | `docs/` | Brief, ADRs, domain model, design, risks, backlog, terminology |
 
+## Install with Docker (self-hosted)
+
+To run Sonstellation rather than develop it: **[docs/install.md](docs/install.md)** — prerequisites, the Docker Desktop disk cap, ports,
+`infra/setup/new-env`, `docker compose up`, what the first-run setup does and how long it takes, stop and restart, break-glass.
+
 ## Prerequisites
 
-.NET SDK 10.0.401 (`global.json`), Node 22 (`.nvmrc`), Docker.
+.NET SDK 11.0.100 (`global.json`), Node 26 (`.nvmrc`), Docker.
 
 ## Local start
 
 ```bash
 cp .env.example .env          # fill in locally; never commit (ADR 0009)
+bash infra/setup/new-env.sh --dev   # or: pwsh -File infra/setup/new-env.ps1 -Developer — adds the one secret Compose needs, nothing else
 docker compose -f infra/docker-compose.yml --env-file .env up -d   # PostgreSQL 19, Keycloak, OTel collector, Grafana (localhost:3001)
 dotnet build backend/Sonstellation.slnx                             # also writes contracts/openapi.json
 npm ci && npm run generate:api && npm run dev -w @sonstellation/frontend
 ```
+
+Without `COMPOSE_PROFILES` in `.env` Compose starts only those four services; the API, the web tier and the worker run from source.
+`npm run dev` (and `npm start`) start Next.js through `frontend/scripts/next-with-peer.cjs`, which tells the web tier the address each
+request came from — a bare `next dev` cannot, and then the first-run setup screen stays closed and the rate limit is shared.
 
 ## Data worker (downloads and imports, ADR 0018)
 

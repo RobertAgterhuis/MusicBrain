@@ -48,7 +48,7 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   // FR-090: the account exists from the first sign-in (the API creates it from the token's issuer and subject). Best effort: a slow or
   // unavailable API never blocks sign-in, because every personal call creates the account too.
-  await ensureAccount(tokens.access_token, request.headers.get("x-forwarded-for"));
+  await ensureAccount(tokens.access_token, request.headers);
 
   const response = NextResponse.redirect(new URL(tx.returnTo, env.publicUrl), 303);
   response.headers.set("Cache-Control", "no-store");
@@ -57,9 +57,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   return response;
 }
 
-async function ensureAccount(token: string, forwardedFor: string | null): Promise<void> {
+async function ensureAccount(token: string, headers: Headers): Promise<void> {
   try {
-    const { response } = await apiClient({ ...clientIpHeader(forwardedFor), Authorization: `Bearer ${token}` }).GET("/api/v1/me", {
+    const { response } = await apiClient({ ...clientIpHeader(headers), Authorization: `Bearer ${token}` }).GET("/api/v1/me", {
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) console.warn(`Account check after sign-in answered ${response.status}.`);
