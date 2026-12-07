@@ -1252,7 +1252,7 @@
       "freeDatabase": "Vrij op de databaseschijf: {size}",
       "sharedDisk": "Downloads en de database staan op dezelfde schijf.",
       "dockerTitle": "Gebruik je Docker Desktop?",
-      "docker": "Bij Docker Desktop (Windows, macOS) is dit de vrije ruimte in Dockers eigen virtuele schijf, die een eigen maximale grootte heeft (Settings › Resources › Advanced › Disk image size). Zorg dat die grens groot genoeg is, en dat de schijf waarop het schijfbestand staat echt zoveel ruimte heeft: Docker controleert dat niet."
+      "docker": "Bij Docker Desktop is dit de vrije ruimte in Dockers eigen virtuele schijf, niet op de schijf waarop die staat. Op macOS, Linux en Windows met Hyper-V heeft die schijf een eigen grens (Settings › Resources › Advanced › Disk usage limit; het tabblad heet Resources of VM resources): zorg dat die groot genoeg is. Met de WSL 2-backend, de standaard op Windows, groeit de virtuele schijf mee. Controleer in beide gevallen dat de schijf waarop het schijfbestand staat echt zoveel ruimte heeft: Docker doet dat niet."
     },
     "sources": {
       "title": "Bronnen",

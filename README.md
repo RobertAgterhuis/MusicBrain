@@ -50,7 +50,8 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -
 The worker checks free disk space before every download and import (rule `disk-check-v2`). Under **Docker Desktop** (Windows, macOS)
 every volume lives on Docker's own virtual disk. That disk reports its own free space, not the host drive's, and it only grows. So:
 
-- set Docker Desktop → Settings → Resources → **Disk image size** below the free space of the host drive that holds it;
+- macOS, Linux, Windows with Hyper-V: set Docker Desktop → Settings → Resources → Advanced → **Disk usage limit** below the free space
+  of the host drive that holds the disk image; with the WSL 2 backend there is no such limit and the virtual disk grows as it fills;
 - keep the disk image on a drive with room (the full MusicBrainz and Discogs data need about 100 GB, D-11);
 - never run two large imports back to back without checking the host drive (CLAUDE.md working note 27: a full Docker disk took
   PostgreSQL and Docker down).

@@ -14,8 +14,14 @@ and imports the music data and creates your administrator account (ADR 0018, "Sl
 | Time | Hours for the full data, mostly unattended (see [How long it takes](#how-long-it-takes)) |
 
 **Docker Desktop keeps every volume on its own virtual disk.** That disk reports its own free space, not the drive's, and it only grows.
-Before you start: Docker Desktop → **Settings → Resources → Disk image size**: set it large enough for the data and **below** the free
-space of the drive that holds the image, and keep the image on a drive with room. A full Docker disk takes PostgreSQL and Docker down.
+Before you start, open Docker Desktop → **Settings → Resources → Advanced** (the tab is named *Resources* or *VM resources*):
+
+- **macOS, Linux, and Windows with the Hyper-V backend:** set **Disk usage limit** large enough for the data and **below** the free
+  space of the drive that holds the disk image (**Disk image location** on the same page), and keep the image on a drive with room.
+- **Windows with the WSL 2 backend (the default):** Docker Desktop lists no disk limit for this backend; the virtual disk grows as it
+  fills. Make sure the drive that holds it has the room.
+
+A full Docker disk takes PostgreSQL and Docker down.
 
 ## Ports
 

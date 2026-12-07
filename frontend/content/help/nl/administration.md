@@ -117,8 +117,11 @@ De stappen:
 
 Als een stap mislukt, zegt het scherm waarom en wat je kunt doen. De gebruikelijke gevallen:
 
-- *Niet genoeg ruimte*: maak schijfruimte vrij, of verhoog in Docker Desktop **Settings → Resources → Disk image size** (en houd die
-  onder de vrije ruimte van de schijf waarop hij staat), en kies dan **Opnieuw meten**.
+- *Niet genoeg ruimte*: maak schijfruimte vrij en kies dan **Opnieuw meten**. Bij Docker Desktop gaan de getallen over Dockers eigen
+  virtuele schijf: verhoog onder **Settings → Resources → Advanced** (het tabblad heet *Resources* of *VM resources*) de **Disk usage
+  limit** en houd die onder de vrije ruimte van de schijf waarop het schijfbestand staat (macOS, Linux en Windows met Hyper-V). Met de
+  WSL 2-backend, de standaard op Windows, is er geen grens om te verhogen: de virtuele schijf groeit mee, dus de schijf waarop hij
+  staat moet de ruimte hebben.
 - *De import is gestopt: de bron was niet bereikbaar*: controleer de internetverbinding en kies dan **Bronnen kiezen en opnieuw
   proberen**; bestanden die al gedownload en gecontroleerd zijn, worden niet opnieuw opgehaald.
 - *Er bestaat al een account met dit e-mailadres*: kies een ander e-mailadres; de installatie neemt nooit een account over dat ze niet zelf

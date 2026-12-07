@@ -1252,7 +1252,7 @@
       "freeDatabase": "Free on the database disk: {size}",
       "sharedDisk": "Downloads and the database share one disk.",
       "dockerTitle": "Using Docker Desktop?",
-      "docker": "On Docker Desktop (Windows, macOS) these numbers are the free space inside Docker's own virtual disk, which has a size limit of its own (Settings › Resources › Advanced › Disk image size). Make sure that limit is large enough, and that the drive holding the disk image really has that much room: Docker does not check."
+      "docker": "On Docker Desktop these numbers are the free space inside Docker's own virtual disk, not on the drive that holds it. On macOS, Linux and Windows with Hyper-V that disk has a limit of its own (Settings › Resources › Advanced › Disk usage limit; the tab is named Resources or VM resources): make sure it is large enough. With the WSL 2 backend, the default on Windows, the virtual disk grows as it fills. Either way, check that the drive holding the disk image really has that much room: Docker does not."
     },
     "sources": {
       "title": "Sources",

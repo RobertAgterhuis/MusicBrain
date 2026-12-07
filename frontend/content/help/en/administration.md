@@ -114,8 +114,10 @@ The steps:
 
 When a step fails the screen says why and what to do. The usual ones:
 
-- *Not enough room*: free disk space, or on Docker Desktop raise **Settings → Resources → Disk image size** (and keep it below the free
-  space of the drive that holds it), then **Measure again**.
+- *Not enough room*: free disk space, then **Measure again**. On Docker Desktop the numbers are those of Docker's own virtual disk:
+  under **Settings → Resources → Advanced** (the tab is named *Resources* or *VM resources*) raise **Disk usage limit** and keep it
+  below the free space of the drive that holds the disk image (macOS, Linux, and Windows with Hyper-V). With the WSL 2 backend, the
+  default on Windows, there is no limit to raise: the virtual disk grows as it fills, so the drive that holds it needs the room.
 - *The import stopped: the source could not be reached*: check the internet connection, then **Choose sources and try again**; files that
   were already downloaded and checked are not fetched again.
 - *An account with this e-mail address exists already*: choose another e-mail address; setup never takes over an account it did not make.
