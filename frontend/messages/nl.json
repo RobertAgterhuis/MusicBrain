@@ -448,6 +448,7 @@
       "lastCheck": "Laatste controle {when}",
       "neverChecked": "Nog niet gecontroleerd",
       "nextCheck": "volgende controle rond {when}",
+      "nextCheckDue": "volgende controle zodra de worker draait",
       "busy": "Er loopt een reeks taken; wacht tot die klaar is.",
       "checkNow": "Nu controleren",
       "checkIntro": "Vraagt elke bron naar zijn nieuwste uitgave. Downloadt niets.",

@@ -17,6 +17,8 @@ per eigenaar). Sporen die je niet bewaart, worden na 90 dagen verwijderd.
 
 ## Je gegevens downloaden {#download}
 
+![Je gegevens en account: alles downloaden als ZIP, of je account verwijderen](shot:your-data)
+
 Open **Je gegevens** in het accountmenu en druk op **Mijn gegevens downloaden (.zip)**. De ZIP bevat:
 
 - een README die de bestanden uitlegt;

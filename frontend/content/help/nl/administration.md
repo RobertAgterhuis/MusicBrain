@@ -17,6 +17,8 @@ en een knop **Uitloggen**. Verloopt je sessie terwijl je bezig bent, dan meldt o
 
 ## AI-instellingen {#ai-settings}
 
+![Het instellingenscherm: aanbieder, modellen, het maandbudget en de daglimieten per gebruiker](shot:admin-settings)
+
 | Veld | Wat het doet |
 |---|---|
 | **Aanbieder** | **Anthropic**, of **OpenAI-compatibel** voor Ollama, Azure OpenAI of een andere compatibele dienst. |

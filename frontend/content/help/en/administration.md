@@ -17,6 +17,8 @@ Signed out, the settings page shows **Sign in to manage Sonstellation**. After s
 
 ## AI settings {#ai-settings}
 
+![The settings screen: provider, models, the monthly budget and the daily limits per user](shot:admin-settings)
+
 | Field | What it does |
 |---|---|
 | **Provider** | **Anthropic**, or **OpenAI-compatible** for Ollama, Azure OpenAI or another compatible service. |
