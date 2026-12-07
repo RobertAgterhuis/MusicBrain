@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Sonstellation.Api;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Ops;
@@ -436,6 +437,83 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         return await factory.CreateClient().SendAsync(request);
     }
+}
+
+/// <summary>The API started before the worker has migrated the <c>ops</c> schema (a first <c>docker compose up</c>): the database is there, the installation is not.</summary>
+public sealed class SetupNotMigratedApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public CatalogDatabase Database { get; } = new();
+
+    public async Task InitializeAsync()
+    {
+        await Database.InitializeAsync();
+        await using var scope = Database.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<AdminDbContext>().Database.MigrateAsync();
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("ConnectionStrings:Sonstellation", Database.ConnectionString);
+        builder.UseSetting("RateLimiting:PermitPerMinutePerIp", "100000");
+    }
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await Database.DisposeAsync();
+    }
+}
+
+/// <summary>
+/// C-L3: the API has started only once it can read the installation; the container's health check and the web tier wait for that. (Ready
+/// is something else: a catalogue is imported — which setup itself must be able to do.)
+/// </summary>
+[Trait("Category", "Docker")]
+public sealed class SetupReadinessApiTests(SetupNotMigratedApiFactory factory) : IClassFixture<SetupNotMigratedApiFactory>
+{
+    [Fact]
+    public async Task The_api_is_live_but_not_started_until_the_installation_can_be_read()
+    {
+        var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/health/live", UriKind.Relative))).StatusCode);
+        var ready = await client.GetAsync(new Uri("/health/startup", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Equal("Unhealthy", await ready.Content.ReadAsStringAsync());
+        // The status is no answer either — the web tier shows its "starting" page on it, never the app.
+        Assert.Equal(HttpStatusCode.InternalServerError, (await client.GetAsync(new Uri("/api/v1/setup/status", UriKind.Relative))).StatusCode);
+        Assert.Equal(1, await HealthProbe.RunAsync(factory.Server.CreateHandler(), new Uri("http://localhost/health/startup"), CancellationToken.None));
+
+        await using (var scope = factory.Database.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<OpsDbContext>().Database.MigrateAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/health/startup", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(new Uri("/api/v1/setup/status", UriKind.Relative))).StatusCode);
+        Assert.Equal(0, await HealthProbe.RunAsync(factory.Server.CreateHandler(), new Uri("http://localhost/health/startup"), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task The_probe_fails_on_an_api_that_does_not_answer()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+
+        using var handler = new SocketsHttpHandler();
+        Assert.Equal(1, await HealthProbe.RunAsync(handler, new Uri($"http://127.0.0.1:{port}/health/startup"), CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(null, null, "http://127.0.0.1:8080/health/startup")]
+    [InlineData("8080", null, "http://127.0.0.1:8080/health/startup")]
+    [InlineData("9000;9001", null, "http://127.0.0.1:9000/health/startup")]
+    [InlineData(null, "http://+:5000;https://+:5001", "http://127.0.0.1:5000/health/startup")]
+    [InlineData("oops", null, "http://127.0.0.1:8080/health/startup")]
+    public void The_probe_asks_the_port_the_api_listens_on(string? httpPorts, string? urls, string expected) =>
+        Assert.Equal(new Uri(expected), HealthProbe.StartupUri(httpPorts, urls));
 }
 
 /// <summary>An installation filled before setup existed (the shared API fixture imports the catalogue, then migrates ops): adopted, so no setup at all.</summary>

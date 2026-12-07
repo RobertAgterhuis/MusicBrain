@@ -84,8 +84,9 @@ services:
       # Substituted into the realm import (placeholder ${AUTH_KEYCLOAK_SECRET}); never stored in the JSON file (ADR 0009).
       AUTH_KEYCLOAK_SECRET: ${AUTH_KEYCLOAK_SECRET:?set AUTH_KEYCLOAK_SECRET in .env}
       # The setup client's secret, substituted into the realm import (placeholder ${SONSTELLATION_SETUP_CLIENT_SECRET}). Required, because
-      # Keycloak would otherwise keep the placeholder text itself as the secret. Written by infra/setup/new-env.
-      SONSTELLATION_SETUP_CLIENT_SECRET: ${SONSTELLATION_SETUP_CLIENT_SECRET:?run infra/setup/new-env to add SONSTELLATION_SETUP_CLIENT_SECRET to .env}
+      # Keycloak would otherwise keep the placeholder text itself as the secret. Written by infra/setup/new-env; in a development
+      # checkout by its developer switch, which adds this one key and nothing else.
+      SONSTELLATION_SETUP_CLIENT_SECRET: ${SONSTELLATION_SETUP_CLIENT_SECRET:?is missing from .env. Development checkout - run infra/setup/new-env.ps1 -Developer or new-env.sh --dev, which adds only this key. Self-hosted install - run infra/setup/new-env.ps1 or new-env.sh (docs/install.md)}
       # The web tier's public address, substituted into the realm import's redirect URIs (placeholder ${SONSTELLATION_PUBLIC_URL}).
       SONSTELLATION_PUBLIC_URL: ${Site__PublicUrl:-http://localhost:3000}
     ports:
@@ -142,16 +143,17 @@ services:
       # Keycloak's metadata over the compose network is plain http (the browser-facing issuer is http://localhost too).
       Authentication__RequireHttpsMetadata: "false"
       # NFR-05: trust X-Forwarded-For only from the web container (its fixed address below), so rate limits are per end user and the setup
-      # check (D-52, rule setup-access-v2) sees the address the web tier vouches for.
+      # check (D-52, rule setup-access-v3) sees the address the web tier vouches for.
       ForwardedHeaders__KnownNetworks__0: ${SONSTELLATION_WEB_IP:-172.30.0.10}/32
       # D-52: the host gateway is where every client of a published port appears to come from (Docker Desktop and Linux docker-proxy;
       # measured 2026-12-07, ADR 0018 "Slice 4.2") — this computer's browser, but equally any other machine once the port is published
-      # beyond loopback. So rule setup-access-v2 lets the gateway count only while the web port is published on a loopback address and no
-      # proxy stands in front; published anywhere else, setup answers nobody until the address is loopback again.
+      # beyond loopback. So rule setup-access-v3 lets the gateway count only while the web port is published on a loopback address;
+      # published anywhere else, or with a reverse proxy declared, setup answers nobody.
       Setup__LocalNetworks__0: ${SONSTELLATION_GATEWAY_IP:-172.30.0.1}/32
       Setup__BindAddress: ${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}
       Setup__TrustedProxyHops: ${SONSTELLATION_TRUSTED_PROXY_HOPS:-0}
-      # Rule setup-host-v1: the web container calls the API by this name.
+      # Rule setup-host-v2: the web container calls the API by this name. The public host (Site__PublicUrl) is deliberately not accepted
+      # while setup is open: only this computer's own names are.
       Setup__AllowedHosts__0: api
       # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
       Narration__ClientBucketKey: ${Narration__ClientBucketKey:-}
@@ -163,6 +165,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Healthy = started: the process answers and can read the installation, so the worker has migrated the ops schema (C-L3). The image
+    # has no shell and no curl; the API asks itself. On a first start the worker's migrations take a few seconds.
+    healthcheck:
+      test: ["CMD", "dotnet", "Sonstellation.Api.dll", "healthcheck"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+      start_period: 60s
+      start_interval: 2s
     restart: unless-stopped
 
   web:
@@ -186,7 +197,7 @@ services:
       AUTH_KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/sonstellation
       # The issuer's localhost is the browser's; inside the container Keycloak is reached by its service name (same realm, same tokens).
       AUTH_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      # D-52 (rule setup-access-v2, checked in the web tier too): the host gateway counts as this computer, as for the API.
+      # D-52 (rule setup-access-v3, checked in the web tier too): the host gateway counts as this computer, as for the API.
       SONSTELLATION_SETUP_LOCAL_NETWORKS: ${SONSTELLATION_GATEWAY_IP:-172.30.0.1}/32
     # D-52: published on SONSTELLATION_BIND_ADDRESS (.env; default 127.0.0.1, this computer only). The same value goes into the web and
     # API containers above, so the address the port is really published on is the one setup judges by (docs/install.md).
@@ -195,9 +206,11 @@ services:
     networks:
       default:
         ipv4_address: ${SONSTELLATION_WEB_IP:-172.30.0.10}
+    # The web tier waits for an API that can say whether setup is completed (C-L3). Should the API stop answering later, pages show
+    # "Sonstellation is starting" until it is back — never the app on a guess.
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
       keycloak:
         condition: service_healthy
     restart: unless-stopped

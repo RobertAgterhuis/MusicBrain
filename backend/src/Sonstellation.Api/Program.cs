@@ -16,6 +16,16 @@ using Sonstellation.Infrastructure.Observability;
 using Sonstellation.Infrastructure.Ops;
 using Sonstellation.Infrastructure.Platform;
 
+// The container's health check: `dotnet Sonstellation.Api.dll healthcheck` asks the running API whether it has started (C-L3).
+if (args is [Sonstellation.Api.HealthProbe.Command])
+{
+    using var probeHandler = new SocketsHttpHandler();
+    return await Sonstellation.Api.HealthProbe.RunAsync(
+        probeHandler,
+        Sonstellation.Api.HealthProbe.StartupUri(Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS"), Environment.GetEnvironmentVariable("ASPNETCORE_URLS")),
+        CancellationToken.None);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSonstellationObservability(builder.Configuration, "sonstellation-api");
@@ -136,6 +146,7 @@ builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
 builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
 builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
 builder.Services.AddSingleton<SetupHostRefusals>();
+builder.Services.AddHealthChecks().AddCheck<Sonstellation.Api.InstallationHealthCheck>("installation", tags: ["startup"]);
 builder.Services.AddSingleton(SetupNetworks.FromConfiguration(builder.Configuration));
 // Slices 4.3 and 4.4: source data updates and database maintenance on the admin screen.
 builder.Services.AddScoped<Sonstellation.Application.Ops.DataUpdateService>();
@@ -205,7 +216,9 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") || c.Tags.Contains("live") });
-app.MapHealthChecks("/health/startup", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
+// Startup = the process runs and the installation can be read (the ops schema is migrated): what the container's health check asks, and
+// what the web container waits for (C-L3).
+app.MapHealthChecks("/health/startup", new HealthCheckOptions { Predicate = c => c.Tags.Contains("startup") || c.Tags.Contains("live") });
 
 app.MapOpenApi("/openapi/{documentName}.json");
 if (app.Environment.IsDevelopment())
@@ -224,7 +237,8 @@ api.MapShared();
 api.MapAdmin();
 api.MapSetup();
 
-app.Run();
+await app.RunAsync();
+return 0;
 
 /// <summary>Entry point; partial so the integration tests can host it with WebApplicationFactory.</summary>
 public partial class Program;
