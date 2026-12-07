@@ -26,8 +26,10 @@ space of the drive that holds the image, and keep the image on a drive with room
 | 5432 | PostgreSQL | `127.0.0.1` |
 | 3001, 4317, 4318 | Grafana and the OpenTelemetry collector | `127.0.0.1` |
 
-The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT` and
-`GRAFANA_PORT` in `.env` change the host ports.
+The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT`,
+`GRAFANA_PORT`, `OTEL_GRPC_PORT` (4317) and `OTEL_HTTP_PORT` (4318) in `.env` change the host ports. If another program already uses one
+of them, `up` stops with *port is already allocated*: set the key to a free port and run `up` again. For the web port, also read
+[Changing the web address or port](#changing-the-web-address-or-port) first.
 
 ## Install
 
