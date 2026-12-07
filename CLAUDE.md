@@ -667,3 +667,19 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       RSC answered in 0.2 s — trace network timings). Local workers capped at 6 (`PW_WORKERS`); suite 1.8 → 1.4 min.
     - Verified: .NET Domain 735, Application 361, Architecture 10, Integration 483; Vitest 367; Playwright + axe 101 passed twice in a
       row; CI green. Next: 4.2 setup (lane `lane-setup`) and 4.3 + 4.4 (lane `lane-ops`) in parallel.
+55. 2026-12-07 — **Slices 4.3 data updates and 4.4 maintenance, lane `lane-ops` merged into `phase-4`** (ADR 0018 "Slices 4.3 and 4.4" and
+    "Review of 4.3 and 4.4").
+    - 4.3: daily `update-check` from an `ops.schedule` row in the worker loop (rule `update-check-schedule-v1`; **no Quartz**, deviation from
+      kit rule 17 — the queue's own transaction and lock already give "once"), `ops.source_status` (a failed check keeps the last good
+      answer; one source failing never stops the others), `ops.disk_probe` from the worker; admin endpoints data status, data updates
+      (409 while a chain runs, typed 422 with the shortfall), check now; "Source data" card en/nl.
+    - 4.4: rule `maintenance-v2` on schema `catalog` only: invalid `_ccnew`/`_ccold` leftovers dropped on every attempt, `VACUUM (ANALYZE)`
+      (never FULL), statistics-based bloat estimate (no extension), `REINDEX INDEX CONCURRENTLY` at >= 30 % and >= 64 MiB; "Database" card.
+    - Independent review (no High): the delete-guard lift applied to whatever dump came next -> bound to the refused release
+      (`large-delete-override-v2`; the dialog names the version); the reindex disk check had no room for WAL -> `reindex-space-v1`
+      (2 x index + `max_wal_size` + max(2 GiB, 5 %); no rebuild when the database disk is unknown — the note 27 incident); five Lows fixed.
+    - The user's `next dev` on port 3000 died once while lanes ran (cause not proven; lanes now stop only the exact PID on their own port).
+    - Journeys that start jobs are opt-in (`OPS_E2E=1`) so they never enqueue real work on the local stack. The daily check only runs while
+      the worker runs and only once the installation is `completed` (4.2 adopts the existing one).
+    - Verified after the merge: .NET Domain 840, Application 385, Architecture 10, Integration 525; Vitest 391; Playwright + axe 104 passed
+      twice in a row; local DB migrated (`UpdatesAndMaintenance`). Coverage gate and Stryker 100 % ran in the lane on the same code.
