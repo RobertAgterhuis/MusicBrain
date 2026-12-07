@@ -26,8 +26,35 @@ space of the drive that holds the image, and keep the image on a drive with room
 | 5432 | PostgreSQL | `127.0.0.1` |
 | 3001, 4317, 4318 | Grafana and the OpenTelemetry collector | `127.0.0.1` |
 
-The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT` and
-`GRAFANA_PORT` in `.env` change the host ports.
+The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT`,
+`GRAFANA_PORT`, `OTEL_GRPC_PORT` (4317) and `OTEL_HTTP_PORT` (4318) in `.env` change the host ports. If another program already uses one
+of them, `up` stops with *port is already allocated*: set the key to a free port and run `up` again. For the web port, also read
+[Changing the web address or port](#changing-the-web-address-or-port) first.
+
+### A second installation on the same computer
+
+Two checkouts started with the commands below are **the same Compose project** (`sonstellation`): the second `up` would replace the
+first one's containers and use its volumes — its database and Keycloak accounts — with other passwords. This is also the case for a
+new checkout next to a development stack. Give the second installation its own name, ports and network in its `.env`, after `new-env`
+and **before the first `up`**:
+
+```bash
+COMPOSE_PROJECT_NAME=sonstellation-2          # its own containers and volumes
+WEB_PORT=3005
+Site__PublicUrl=http://localhost:3005         # must match WEB_PORT
+KEYCLOAK_PORT=8082
+POSTGRES_PORT=5433
+GRAFANA_PORT=3002
+OTEL_GRPC_PORT=4327
+OTEL_HTTP_PORT=4328
+SONSTELLATION_SUBNET=172.31.0.0/24            # these three together
+SONSTELLATION_GATEWAY_IP=172.31.0.1
+SONSTELLATION_WEB_IP=172.31.0.10
+```
+
+Every command in this guide, and the break-glass script, then works on that installation as long as it is run from that checkout with
+its `.env`. Check with `docker compose -f infra/docker-compose.yml --env-file .env ps` that the names start with your project name
+before you stop or remove anything.
 
 ## Install
 
@@ -113,18 +140,27 @@ never shown before the API has said that setup is finished.
 
 ## How long it takes
 
-Measured on the development machine (Windows 11, Docker Desktop, NVMe; 2026-12 releases):
+Measured end to end through the setup screen on the development machine (Windows 11, Docker Desktop, NVMe, a connection that gave
+about 15 MB/s; releases MusicBrainz 2026-12-05 and Discogs 2026-12-01; MusicBrainz and Discogs, without Wikimedia):
 
 | Step | Size / duration |
 |---|---|
-| MusicBrainz download | `mbdump.tar.bz2` 7.8 GB + `mbdump-derived.tar.bz2` 0.5 GB |
-| MusicBrainz import (after extraction) | 8 min, 3.06 M artists |
-| Discogs download | releases dump 10.6 GB |
-| Discogs import | 11–14 min, 12.4 M credit relations |
+| Images built (first `up`) | about 1 min with a warm build cache; several minutes the very first time |
+| Start until the setup screen answers | about 1 min |
+| MusicBrainz download | 8.3 GB (`mbdump.tar.bz2` 7.8 GB + `mbdump-derived.tar.bz2` 0.5 GB): 10 min |
+| MusicBrainz extraction (one processor core) | 11 min, 5.3 GiB of tables |
+| MusicBrainz import | 4–7 min, 3.06 M artists |
+| Discogs download | 11.4 GB: 12 min |
+| Discogs import | 15 min, 12.4 M credit relations — about 9 of them reading the file, without a progress bar |
+| Database maintenance | under a minute |
+| **Whole import** | **55 min** |
+| Disk afterwards | database 19 GB, downloads kept 18 GB; about 60 GB in use at the peak. The setup screen estimated 78 GB |
 | Whole setup on the small test fixtures | about 20 s |
 
-Not yet measured end to end on the full data through the setup screen: the download time (your connection) and the single-threaded bzip2
-extraction of the MusicBrainz archives. Expect one to a few hours in total.
+Your download time depends on your connection; the rest on processor and disk. Expect one to two hours in total. During the two
+imports the setup screen shows the stage (`import:stage`, `import:project`, `import:apply`) and the log lines, but no percentage: the
+stage name changing is the progress. Not measured here: Wikimedia (it fetches texts for the best-known artists through Wikimedia's
+interfaces, which is slow by design).
 
 ## Stop, start, update
 

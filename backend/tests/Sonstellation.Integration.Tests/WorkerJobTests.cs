@@ -427,6 +427,30 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     }
 
     [Fact]
+    public async Task Extraction_reports_progress_inside_one_large_member_extracted_or_skipped()
+    {
+        // Found by the clean-install rehearsal (slice 4.6): progress was reported only between members, so the bar stood still for minutes
+        // inside the multi-gigabyte tables of the full dump, which reads as a hanging worker.
+        Directory.CreateDirectory(_dataRoot);
+        var noise = new byte[6 << 20];
+        new Random(46).NextBytes(noise);
+        foreach (var member in new[] { "mbdump/recording", "mbdump/gender" })
+        {
+            var archive = Path.Combine(_dataRoot, member.Replace('/', '-') + ".tar.bz2");
+            await File.WriteAllBytesAsync(archive, TarBz2([(member, noise, TarEntryType.RegularFile, null)]));
+            var length = new FileInfo(archive).Length;
+            var reports = new List<long>();
+
+            await MusicBrainzArchive.ExtractAsync(archive, Path.Combine(_dataRoot, "out-" + Path.GetFileName(archive)), 16 << 20, 16 << 20,
+                bytes => { lock (reports) reports.Add(bytes); return Task.CompletedTask; }, CancellationToken.None, reportEvery: TimeSpan.FromMilliseconds(5));
+
+            Assert.Equal(length, reports[^1]);
+            Assert.Equal(reports.Order(), reports);
+            Assert.True(reports.Count(bytes => bytes > 0 && bytes < length) >= 2, $"{member}: {reports.Count} reports, none inside the member");
+        }
+    }
+
+    [Fact]
     public async Task Extraction_refuses_an_oversized_member_and_a_broken_archive()
     {
         Directory.CreateDirectory(_dataRoot);

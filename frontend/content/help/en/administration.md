@@ -73,6 +73,9 @@ for external services and creates your administrator account. When you press **F
 
 ![The setup screen: seven steps, from the welcome to Finish](shot:setup-welcome)
 
+**Commands in this guide.** `docker compose …` stands everywhere for `docker compose -f infra/docker-compose.yml --env-file .env …`,
+run in the repository folder; without those two options Docker does not find the installation.
+
 **Only on the computer that runs Sonstellation.** Open `http://localhost:3000` there, directly in a browser. The setup screen shows
 itself only while the web address is published on this computer alone (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, the default),
 no reverse proxy is declared (`SONSTELLATION_TRUSTED_PROXY_HOPS=0`), and the request comes straight from your browser under the name
@@ -153,6 +156,8 @@ The setup screen cannot be used for this: once setup is finished it is gone for 
 
 ## Data updates {#data-updates}
 
+![The Source data card: per source what is installed and what is published, the daily check and Update now](shot:admin-source-data)
+
 Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly) and texts fetched from Wikimedia. The
 **Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
 
@@ -181,9 +186,11 @@ judges it afresh, and a refusal of the new release can be approved in turn.
 
 **Free disk under Docker Desktop.** On Windows and macOS, Docker Desktop keeps its data in a virtual disk. The free space the card shows is
 that disk's, not the drive it lives on: check that drive too. When the worker has not reported for a few minutes, the card says so: start
-the worker (`docker compose --profile worker up -d worker`).
+the worker (`docker compose up -d worker`).
 
 ## Maintenance {#maintenance}
+
+![The Database card: the size, the free disk space and the last maintenance run](shot:admin-database)
 
 After every import the worker maintains the database, and the **Database** card shows the result:
 

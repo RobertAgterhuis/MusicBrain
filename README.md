@@ -20,8 +20,8 @@ A visual, explorable map of the music world: every artist is a star, every conne
 
 ## Install with Docker (self-hosted)
 
-To run Sonstellation rather than develop it: **[docs/install.md](docs/install.md)** — prerequisites, the Docker Desktop disk cap, ports,
-`infra/setup/new-env`, `docker compose up`, what the first-run setup does and how long it takes, stop and restart, break-glass.
+To run Sonstellation rather than develop it: **[docs/install.md](docs/install.md)** — prerequisites, the Docker Desktop disk cap, ports
+(and how to run it **next to a development stack** on the same computer without taking that stack over), `infra/setup/new-env`, `docker compose up`, what the first-run setup does and how long it takes, stop and restart, break-glass.
 
 ## Prerequisites
 

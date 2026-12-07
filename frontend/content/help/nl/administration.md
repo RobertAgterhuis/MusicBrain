@@ -75,6 +75,9 @@ sleutels voor externe diensten invoeren en maakt je beheerdersaccount aan. Als j
 
 ![Het installatiescherm: zeven stappen, van het welkom tot Afronden](shot:setup-welcome)
 
+**Opdrachten in deze gids.** `docker compose …` staat overal voor `docker compose -f infra/docker-compose.yml --env-file .env …`,
+uitgevoerd in de map van de repository; zonder die twee opties vindt Docker de installatie niet.
+
 **Alleen op de computer waarop Sonstellation draait.** Open daar `http://localhost:3000`, rechtstreeks in een browser. Het
 installatiescherm toont zich alleen zolang het webadres uitsluitend op deze computer is gepubliceerd
 (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, de standaard), er geen reverse proxy is opgegeven
@@ -158,6 +161,8 @@ Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voo
 
 ## Data-updates {#data-updates}
 
+![De kaart Brondata: per bron wat er geïnstalleerd en wat er gepubliceerd is, de dagelijkse controle en Nu bijwerken](shot:admin-source-data)
+
 Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
 worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd** is en wat er **Gepubliceerd** is, met de downloadgrootte.
 
@@ -190,9 +195,11 @@ update die, beoordeelt de beveiliging haar opnieuw, en kun je een weigering van 
 
 **Vrije ruimte onder Docker Desktop.** Op Windows en macOS bewaart Docker Desktop zijn data in een virtuele schijf. De vrije ruimte op de
 kaart is die van die schijf, niet van het station waar hij op staat: controleer dat station ook. Als de worker een paar minuten niets heeft
-gemeld, zegt de kaart dat: start de worker (`docker compose --profile worker up -d worker`).
+gemeld, zegt de kaart dat: start de worker (`docker compose up -d worker`).
 
 ## Onderhoud {#maintenance}
+
+![De kaart Database: de grootte, de vrije schijfruimte en het laatste onderhoud](shot:admin-database)
 
 Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
 
