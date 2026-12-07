@@ -31,6 +31,31 @@ The API is not published: the web container reaches it inside the Compose networ
 of them, `up` stops with *port is already allocated*: set the key to a free port and run `up` again. For the web port, also read
 [Changing the web address or port](#changing-the-web-address-or-port) first.
 
+### A second installation on the same computer
+
+Two checkouts started with the commands below are **the same Compose project** (`sonstellation`): the second `up` would replace the
+first one's containers and use its volumes — its database and Keycloak accounts — with other passwords. This is also the case for a
+new checkout next to a development stack. Give the second installation its own name, ports and network in its `.env`, after `new-env`
+and **before the first `up`**:
+
+```bash
+COMPOSE_PROJECT_NAME=sonstellation-2          # its own containers and volumes
+WEB_PORT=3005
+Site__PublicUrl=http://localhost:3005         # must match WEB_PORT
+KEYCLOAK_PORT=8082
+POSTGRES_PORT=5433
+GRAFANA_PORT=3002
+OTEL_GRPC_PORT=4327
+OTEL_HTTP_PORT=4328
+SONSTELLATION_SUBNET=172.31.0.0/24            # these three together
+SONSTELLATION_GATEWAY_IP=172.31.0.1
+SONSTELLATION_WEB_IP=172.31.0.10
+```
+
+Every command in this guide, and the break-glass script, then works on that installation as long as it is run from that checkout with
+its `.env`. Check with `docker compose -f infra/docker-compose.yml --env-file .env ps` that the names start with your project name
+before you stop or remove anything.
+
 ## Install
 
 From the repository folder:
