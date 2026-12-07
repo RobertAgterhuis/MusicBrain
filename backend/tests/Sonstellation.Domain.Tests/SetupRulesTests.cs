@@ -1,0 +1,244 @@
+using System.Net;
+using Sonstellation.Domain.Ops;
+
+namespace Sonstellation.Domain.Tests;
+
+/// <summary>
+/// Slice 4.2 rules (ADR 0018 "Slice 4.2"): setup-access-v1 (D-52), installation-v2 (adoption), first-admin-v1 (D-51), wikimedia-contact-v1,
+/// setup-finish-v1, job-lane-v1 and setup-disk-estimate-v1. MC/DC: every condition is shown to flip the outcome on its own.
+/// </summary>
+public sealed class SetupRulesTests
+{
+    private static readonly IPNetwork[] Gateway = [IPNetwork.Parse("172.31.0.1/32")];
+
+    [Theory]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("127.8.9.10", true)]
+    [InlineData("::1", true)]
+    [InlineData("::ffff:127.0.0.1", true)]
+    [InlineData("172.31.0.1", true)]
+    [InlineData("::ffff:172.31.0.1", true)]
+    [InlineData("172.31.0.2", false)]
+    [InlineData("192.168.1.20", false)]
+    [InlineData("10.0.0.1", false)]
+    [InlineData("::ffff:192.168.1.20", false)]
+    [InlineData("fe80::1", false)]
+    [InlineData("0.0.0.0", false)]
+    public void Setup_access_v1_counts_loopback_and_the_configured_networks_as_local(string address, bool local) =>
+        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway));
+
+    [Fact]
+    public void An_unknown_client_is_never_local() => Assert.False(SetupAccess.IsLocal(null, Gateway));
+
+    [Fact]
+    public void Without_configured_networks_only_loopback_is_local()
+    {
+        Assert.True(SetupAccess.IsLocal(IPAddress.Loopback, []));
+        Assert.False(SetupAccess.IsLocal(IPAddress.Parse("172.31.0.1"), []));
+    }
+
+    [Fact]
+    public void Setup_access_needs_its_networks() =>
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsLocal(IPAddress.Loopback, null!));
+
+    [Theory]
+    // phase, local, public status → open
+    [InlineData(InstallationPhase.NotStarted, true, false, true)]
+    [InlineData(InstallationPhase.NotStarted, false, false, false)] // local flips it
+    [InlineData(InstallationPhase.NotStarted, false, true, true)] // the public status flips it
+    [InlineData(InstallationPhase.InProgress, true, false, true)]
+    [InlineData(InstallationPhase.InProgress, false, true, true)]
+    [InlineData(InstallationPhase.InProgress, false, false, false)]
+    [InlineData(InstallationPhase.Completed, true, false, false)] // completed flips it, even for a local caller
+    [InlineData(InstallationPhase.Completed, true, true, false)] // and for the public status
+    [InlineData(InstallationPhase.Completed, false, true, false)]
+    public void Setup_endpoints_answer_only_before_completion_and_only_locally_except_the_status(
+        InstallationPhase phase, bool local, bool publicStatus, bool open) =>
+        Assert.Equal(open, SetupAccess.Answers(phase, local, publicStatus));
+
+    [Theory]
+    [InlineData(InstallationPhase.NotStarted, true, true)]
+    [InlineData(InstallationPhase.NotStarted, false, false)] // no catalogue: a new installation
+    [InlineData(InstallationPhase.InProgress, true, false)] // setup started: never adopted mid-way
+    [InlineData(InstallationPhase.Completed, true, false)] // already completed: nothing to do
+    public void Installation_v2_adopts_an_existing_catalogue_only_before_setup_started(InstallationPhase phase, bool imported, bool adopt) =>
+        Assert.Equal(adopt, InstallationRules.ShouldAdopt(phase, imported));
+
+    [Fact]
+    public void Installation_rules_are_version_two() => Assert.Equal("installation-v2", InstallationRules.Version);
+
+    [Fact]
+    public void A_valid_first_admin_has_no_errors() =>
+        Assert.Empty(FirstAdminRules.Validate("robert@example.org", "correct horse battery", "correct horse battery"));
+
+    [Theory]
+    [InlineData(null, "email", "required")]
+    [InlineData("", "email", "required")]
+    [InlineData("   ", "email", "required")]
+    [InlineData("robert", "email", "invalid")]
+    [InlineData("robert@", "email", "invalid")]
+    [InlineData("@example.org", "email", "invalid")]
+    [InlineData("robert@example", "email", "invalid")]
+    [InlineData("rob ert@example.org", "email", "invalid")]
+    [InlineData("robert@exa mple.org", "email", "invalid")]
+    [InlineData("robert@@example.org", "email", "invalid")]
+    [InlineData("robert@-example.org", "email", "invalid")]
+    [InlineData("robert@exam\nple.org", "email", "invalid")]
+    [InlineData("rob\u0000ert@example.org", "email", "invalid")]
+    [InlineData("rob‮ert@example.org", "email", "invalid")]
+    public void A_first_admin_needs_a_plain_email_address(string? email, string field, string code) =>
+        Assert.Contains((field, code), FirstAdminRules.Validate(email, "correct horse battery", "correct horse battery"));
+
+    [Fact]
+    public void An_email_address_longer_than_254_characters_is_refused()
+    {
+        var email = new string('a', 64) + "@" + string.Join('.', Enumerable.Repeat(new string('b', 60), 4)) + ".org";
+        Assert.True(email.Length > FirstAdminRules.MaxEmailLength);
+        Assert.Contains(("email", "invalid"), FirstAdminRules.Validate(email, "correct horse battery", "correct horse battery"));
+    }
+
+    [Fact]
+    public void A_local_part_longer_than_64_characters_is_refused() =>
+        Assert.Contains(("email", "invalid"), FirstAdminRules.Validate(new string('a', 65) + "@example.org", "correct horse battery", "correct horse battery"));
+
+    [Theory]
+    [InlineData(null, "required")]
+    [InlineData("", "required")]
+    [InlineData("eleven char", "too_short")]
+    public void A_first_admin_password_has_at_least_twelve_characters(string? password, string code) =>
+        Assert.Contains(("password", code), FirstAdminRules.Validate("robert@example.org", password, password));
+
+    [Fact]
+    public void Twelve_and_one_hundred_twenty_eight_characters_are_the_bounds()
+    {
+        Assert.Empty(FirstAdminRules.Validate("robert@example.org", new string('x', 12), new string('x', 12)));
+        Assert.Empty(FirstAdminRules.Validate("robert@example.org", new string('x', 128), new string('x', 128)));
+        Assert.Contains(("password", "too_long"), FirstAdminRules.Validate("robert@example.org", new string('x', 129), new string('x', 129)));
+    }
+
+    [Theory]
+    [InlineData("robert@example.org")]
+    [InlineData("ROBERT@example.ORG")]
+    public void The_password_may_not_be_the_email_address(string password) =>
+        Assert.Contains(("password", "same_as_email"), FirstAdminRules.Validate("robert@example.org", password, password));
+
+    [Theory]
+    [InlineData("correct horse\nbattery")]
+    [InlineData("correct horse\u0000battery")]
+    [InlineData("correct horse​battery")]
+    public void Control_and_invisible_characters_are_refused_in_a_password(string password) =>
+        Assert.Contains(("password", "invalid_characters"), FirstAdminRules.Validate("robert@example.org", password, password));
+
+    [Fact]
+    public void Letters_from_any_script_and_spaces_are_fine_in_a_password() =>
+        Assert.Empty(FirstAdminRules.Validate("robert@example.org", "één twee drie vier ünd", "één twee drie vier ünd"));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("correct horse batterY")]
+    public void The_confirmation_must_repeat_the_password(string? confirmation) =>
+        Assert.Contains(("passwordConfirmation", "mismatch"), FirstAdminRules.Validate("robert@example.org", "correct horse battery", confirmation));
+
+    [Fact]
+    public void Every_broken_field_is_reported_in_a_fixed_order() =>
+        Assert.Equal([("email", "invalid"), ("password", "too_short"), ("passwordConfirmation", "mismatch")],
+            FirstAdminRules.Validate("nope", "short", "other"));
+
+    [Theory]
+    [InlineData("  Robert@Example.ORG ", "robert@example.org")]
+    [InlineData("robert@example.org", "robert@example.org")]
+    public void The_user_name_is_the_trimmed_lower_case_address(string email, string expected) =>
+        Assert.Equal(expected, FirstAdminRules.Normalise(email));
+
+    [Theory]
+    [InlineData("https://example.org/contact", true)]
+    [InlineData("https://example.org", true)]
+    [InlineData("https://localhost/contact", false)] // a host the world can reach
+    [InlineData("robert@example.org", true)]
+    [InlineData(" robert@example.org ", true)]
+    [InlineData("http://example.org/contact", false)] // https only
+    [InlineData("https://user:pw@example.org/", false)]
+    [InlineData("ftp://example.org/", false)]
+    [InlineData("example.org", false)]
+    [InlineData("https://example.org/a;b", false)] // would break the User-Agent's comment syntax
+    [InlineData("https://example.org/(x)", false)]
+    [InlineData("robert@example.org\r\nX-Injected: 1", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Wikimedia_contact_v1_is_an_https_url_or_an_email_address(string? contact, bool valid) =>
+        Assert.Equal(valid, WikimediaContact.IsValid(contact));
+
+    [Fact]
+    public void A_wikimedia_contact_has_at_most_200_characters()
+    {
+        Assert.True(WikimediaContact.IsValid("https://example.org/" + new string('a', 180)));
+        Assert.False(WikimediaContact.IsValid("https://example.org/" + new string('a', 181)));
+    }
+
+    [Fact]
+    public void The_user_agent_names_the_software_and_the_contact() =>
+        Assert.Equal("Sonstellation/0.1 (https://github.com/RobertAgterhuis/MusicBrain; robert@example.org)",
+            WikimediaContact.UserAgent(" robert@example.org "));
+
+    [Fact]
+    public void A_user_agent_is_only_built_from_a_valid_contact() =>
+        Assert.Throws<ArgumentException>(() => WikimediaContact.UserAgent("not a contact"));
+
+    [Theory]
+    // catalogue imported, data jobs active, admin created → missing
+    [InlineData(true, false, true, new string[0])]
+    [InlineData(false, false, true, new[] { "catalogue" })]
+    [InlineData(true, true, true, new[] { "data_jobs_running" })]
+    [InlineData(true, false, false, new[] { "admin" })]
+    [InlineData(false, true, false, new[] { "catalogue", "data_jobs_running", "admin" })]
+    public void Setup_finish_v1_needs_the_catalogue_an_idle_worker_and_the_admin(bool imported, bool active, bool admin, string[] missing) =>
+        Assert.Equal(missing, SetupFinish.Missing(imported, active, admin));
+
+    [Theory]
+    [InlineData(JobKind.Download, JobLane.Data)]
+    [InlineData(JobKind.Import, JobLane.Data)]
+    [InlineData(JobKind.Maintenance, JobLane.Data)]
+    [InlineData(JobKind.Probe, JobLane.Control)]
+    [InlineData(JobKind.FirstAdmin, JobLane.Control)]
+    public void Job_lane_v1_keeps_short_control_jobs_apart_from_the_data_chain(JobKind kind, JobLane lane) =>
+        Assert.Equal(lane, JobLanes.Of(kind));
+
+    [Fact]
+    public void Every_job_kind_has_a_lane() =>
+        Assert.All(Enum.GetValues<JobKind>(), k => Assert.Contains(JobLanes.Of(k), Enum.GetValues<JobLane>()));
+
+    [Fact]
+    public void An_unknown_job_kind_has_no_lane() => Assert.Throws<ArgumentOutOfRangeException>(() => JobLanes.Of((JobKind)99));
+
+    [Fact]
+    public void Kinds_of_a_lane_are_listed_in_order()
+    {
+        Assert.Equal([JobKind.Download, JobKind.Import, JobKind.Maintenance], JobLanes.Kinds(JobLane.Data));
+        Assert.Equal([JobKind.Probe, JobKind.FirstAdmin], JobLanes.Kinds(JobLane.Control));
+    }
+
+    [Fact]
+    public void The_setup_estimate_counts_extraction_for_musicbrainz_only_and_growth_for_all()
+    {
+        var demand = SetupDiskEstimate.Demand([new SourceSize(DataSource.MusicBrainz, 100), new SourceSize(DataSource.Discogs, 40)]);
+
+        // MusicBrainz: archive + extraction (200), growth 250; Discogs: archive 40, growth 100.
+        Assert.Equal(new DiskDemand(240, 350), demand);
+    }
+
+    [Fact]
+    public void An_empty_selection_demands_nothing() => Assert.Equal(new DiskDemand(0, 0), SetupDiskEstimate.Demand([]));
+
+    [Fact]
+    public void The_setup_estimate_saturates_instead_of_overflowing() =>
+        Assert.Equal(long.MaxValue,
+            SetupDiskEstimate.Demand([new SourceSize(DataSource.Discogs, long.MaxValue / 2), new SourceSize(DataSource.Wikimedia, long.MaxValue / 2 + 10)]).Files);
+
+    [Fact]
+    public void The_wikimedia_estimate_is_one_gibibyte() => Assert.Equal(1L << 30, SetupDiskEstimate.WikimediaBytes);
+
+    [Fact]
+    public void The_setup_estimate_refuses_a_negative_size() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => SetupDiskEstimate.Demand([new SourceSize(DataSource.Discogs, -1)]));
+}

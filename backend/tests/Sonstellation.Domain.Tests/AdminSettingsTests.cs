@@ -49,7 +49,23 @@ public sealed class AdminSettingsTests
         { D with { Prices = [new("m", 1m, AdminSettings.MaxPricePerMillion + 0.0001m)] }, AdminSettings.Fields.Prices },
         { D with { Prices = [new("m", 0.00001m, 1m)] }, AdminSettings.Fields.Prices },
         { D with { Prices = [.. Enumerable.Range(0, AdminSettings.MaxPrices + 1).Select(i => new ModelPrice($"m{i}", 1m, 1m))] }, AdminSettings.Fields.Prices },
+        { D with { WikimediaContact = "not a contact" }, AdminSettings.Fields.WikimediaContact },
+        { D with { WikimediaContact = "http://example.org/contact" }, AdminSettings.Fields.WikimediaContact },
     };
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("https://example.org/contact")]
+    [InlineData("robert@example.org")]
+    public void A_wikimedia_contact_is_optional_and_empty_means_none(string? contact) =>
+        Assert.Empty((D with { WikimediaContact = contact }).Validate());
+
+    [Fact]
+    public void A_changed_wikimedia_contact_is_in_the_diff() =>
+        Assert.Equal([new SettingChange(AdminSettings.Fields.WikimediaContact, null, "robert@example.org")],
+            AdminSettings.Diff(D, D with { WikimediaContact = "robert@example.org" }));
 
     [Fact]
     public void Price_table_defaults_sorts_and_looks_up_by_exact_model()

@@ -676,6 +676,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setup/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v1). */
+        get: operations["getSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Setup progress for the local setup screen: probe, disk estimates, the data chain with its log, the first administrator (D-49). */
+        get: operations["getSetupProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Measure the sources' sizes and the worker's free disk space (a probe job; a running or recent one is reused). */
+        post: operations["probeSetupSources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue the download and import of the chosen sources (MusicBrainz required). 409 while a data chain runs. */
+        post: operations["startSetupImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/wikimedia-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The contact Wikimedia asks for in the User-Agent: an e-mail address or an https URL (audited as setup). */
+        put: operations["setSetupWikimediaContact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/keys/anthropic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The Anthropic API key, write-only and encrypted (ADR 0009, audited as setup). An empty value skips. */
+        put: operations["setSetupAnthropicKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue the first administrator's account in Keycloak (D-51); e-mail and password are encrypted until the job ends. */
+        post: operations["createSetupAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/setup/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404. */
+        post: operations["finishSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -709,6 +845,8 @@ export interface components {
              * @default false
              */
             providerDpaConfirmed: boolean;
+            /** @description Left out = keep the stored contact; empty = clear it (rule wikimedia-contact-v1). */
+            wikimediaContact?: null | string;
         };
         /** @description FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet. */
         AdminSettingsResponse: {
@@ -730,6 +868,8 @@ export interface components {
             prices: components["schemas"]["ModelPriceDto"][];
             /** @description FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt. */
             providerDpaConfirmed: boolean;
+            /** @description ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run. */
+            wikimediaContact: null | string;
         };
         /** @description FR-003 / FR-040: everything the artist page and the side panel need. */
         ArtistDetailDto: {
@@ -886,7 +1026,7 @@ export interface components {
             job: components["schemas"]["JobDto"];
             log: components["schemas"]["JobLogLineDto"][];
         };
-        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance; source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
+        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
         JobDto: {
             /** Format: uuid */
             id: string;
@@ -1217,6 +1357,88 @@ export interface components {
             query: string;
             hits: components["schemas"]["SearchHitDto"][];
             dataVersion: string;
+        };
+        /** @description The first administrator (rule first-admin-v1): e-mail address (the sign-in name), password and its confirmation. Never stored in the clear and never returned. */
+        SetupAdminAccountRequest: {
+            email: null | string;
+            password: null | string;
+            passwordConfirmation: null | string;
+        };
+        /** @description The data chain setup queued (rule job-chain-v1). */
+        SetupChainAcceptedDto: {
+            /** Format: uuid */
+            chainId: string;
+        };
+        /** @description Rule setup-disk-estimate-v1 for one selection of sources: bytes written to the data disk and the database's growth; allowed when the free space holds it (rule disk-check-v2), with the bytes required and free on the deciding disk (data | database | shared). */
+        SetupEstimateDto: {
+            sources: string[];
+            /** Format: int64 */
+            dataBytes: number | string;
+            /** Format: int64 */
+            databaseBytes: number | string;
+            allowed: boolean;
+            /** Format: int64 */
+            requiredBytes: number | string;
+            /** Format: int64 */
+            freeBytes: number | string;
+            disk: string;
+        };
+        /** @description A job setup queued. */
+        SetupJobAcceptedDto: {
+            /** Format: uuid */
+            jobId: string;
+        };
+        /** @description A key, write-only: stored encrypted, never returned. */
+        SetupKeyRequest: {
+            value: null | string;
+        };
+        /** @description What still keeps setup from finishing (rule setup-finish-v1): catalogue | data_jobs_running | admin. */
+        SetupMissingDto: {
+            missing: string[];
+        };
+        /** @description The worker's measurement for the disk check: sources, free bytes on the data disk and (when known) the database disk, whether both are one disk, when it was measured. */
+        SetupProbeDto: {
+            sources: components["schemas"]["SetupProbeSourceDto"][];
+            /** Format: int64 */
+            dataFreeBytes: number | string;
+            /** Format: int64 */
+            databaseFreeBytes: null | number | string;
+            sharedDisk: boolean;
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        /** @description One source as the probe found it: the newest release and its exact compressed size in bytes, or a stable errorCode (source_unavailable, host_not_allowed, …). Wikimedia has no file: its size is the fixed estimate. */
+        SetupProbeSourceDto: {
+            source: string;
+            version: null | string;
+            /** Format: int64 */
+            bytes: null | number | string;
+            errorCode: null | string;
+        };
+        /** @description Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the first-admin job (never its e-mail address), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin). */
+        SetupProgressDto: {
+            phase: string;
+            probeJob: null | components["schemas"]["JobDto"];
+            probe: null | components["schemas"]["SetupProbeDto"];
+            estimates: components["schemas"]["SetupEstimateDto"][];
+            chain: components["schemas"]["JobDto"][];
+            log: components["schemas"]["JobLogLineDto"][];
+            adminJob: null | components["schemas"]["JobDto"];
+            wikimediaContactSet: boolean;
+            anthropicKeySet: boolean;
+            missing: string[];
+        };
+        /** @description Sources to download and import: musicbrainz (required), wikimedia and discogs (optional). */
+        SetupStartRequest: {
+            sources: null | string[];
+        };
+        /** @description D-49: the installation's phase (rule installation-v2): not_started | in_progress. Answered to anyone until setup completes, then never again (404). */
+        SetupStatusDto: {
+            phase: string;
+        };
+        /** @description Wikimedia's contact for the User-Agent (rule wikimedia-contact-v1): an e-mail address or an https URL. */
+        SetupWikimediaContactRequest: {
+            contact: null | string;
         };
         ShareResponse: {
             token: string;
@@ -4391,6 +4613,437 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatusDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getSetupProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupProgressDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    probeSetupSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupJobAcceptedDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    startSetupImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupChainAcceptedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setSetupWikimediaContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupWikimediaContactRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setSetupAnthropicKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    createSetupAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupAdminAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupJobAcceptedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    finishSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupMissingDto"];
+                };
             };
             /** @description Too Many Requests */
             429: {

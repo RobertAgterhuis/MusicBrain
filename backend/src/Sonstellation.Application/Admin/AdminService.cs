@@ -45,7 +45,13 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
         if (current.Version != expectedVersion) return new SettingsUpdate.Conflict(current);
 
         // No price table in the update means "keep the stored one" (forms that do not show prices cannot wipe them).
-        proposed = proposed with { Prices = proposed.Prices ?? current.Settings.PriceTable };
+        proposed = proposed with
+        {
+            Prices = proposed.Prices ?? current.Settings.PriceTable,
+            // Slice 4.2: null keeps the stored Wikimedia contact (older forms do not show it), blank clears it.
+            WikimediaContact = proposed.WikimediaContact is null ? current.Settings.WikimediaContact
+                : string.IsNullOrWhiteSpace(proposed.WikimediaContact) ? null : proposed.WikimediaContact.Trim(),
+        };
 
         // ADR 0011 §6 (FR-111): a data processing agreement is confirmed for one provider endpoint. Changing the provider or its base URL clears
         // the confirmation in the same save, so personal content stops at once; the admin confirms the new provider in a separate save.

@@ -157,6 +157,21 @@ public sealed class AdminServiceTests
     }
 
     [Fact]
+    public async Task A_wikimedia_contact_is_kept_when_left_out_set_trimmed_and_cleared_when_blank()
+    {
+        var s = Service();
+        var set = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { WikimediaContact = " robert@example.org " }, 0, default));
+        Assert.Equal("robert@example.org", set.Current.Settings.WikimediaContact);
+
+        var kept = await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 9m }, 1, default);
+        Assert.Equal("robert@example.org", Assert.IsType<SettingsUpdate.Saved>(kept).Current.Settings.WikimediaContact);
+
+        var cleared = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 9m, WikimediaContact = " " }, 2, default));
+        Assert.Null(cleared.Current.Settings.WikimediaContact);
+        Assert.Equal([new SettingChange("wikimediaContact", "robert@example.org", null)], cleared.Changes);
+    }
+
+    [Fact]
     public async Task Invalid_settings_are_refused_before_anything_is_read_or_written()
     {
         var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { NarrationModel = "", MonthlyCapEur = -1 }, 0, default);

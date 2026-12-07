@@ -132,6 +132,10 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 // D-50 / ADR 0018: the worker's job queue; the API enqueues and reads, only the worker moves a job.
 builder.Services.AddSonstellationOps();
 builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
+// D-49 / D-52: first-run setup, only while not completed and only to a local client (rule setup-access-v1).
+builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
+builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
+builder.Services.AddSingleton(SetupNetworks.FromConfiguration(builder.Configuration));
 
 // FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);
@@ -214,6 +218,7 @@ api.MapDiscovery();
 api.MapPersonal();
 api.MapShared();
 api.MapAdmin();
+api.MapSetup();
 
 app.Run();
 

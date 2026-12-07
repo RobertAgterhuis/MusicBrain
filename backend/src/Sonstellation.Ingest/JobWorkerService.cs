@@ -1,10 +1,11 @@
 using Sonstellation.Application.Ops;
+using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ingest.Jobs;
 
 namespace Sonstellation.Ingest;
 
 /// <summary>
-/// D-50 / ADR 0018 §1: the worker loop. One job at a time; when the queue is empty it waits <see cref="IdleDelay"/>. On shutdown the running
+/// D-50 / ADR 0018 §1: the worker loops, one per lane (rule job-lane-v1): one data job and one control job at a time; an idle loop waits. On shutdown the running
 /// job is released (running → queued), so the next start resumes it at its last finished step. At start it removes partial files no
 /// unfinished job resumes; once a day it prunes finished jobs older than 90 days (processing register).
 /// </summary>
@@ -13,6 +14,9 @@ internal sealed partial class JobWorkerService(
     : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>The setup screen waits on control jobs (probe, first administrator): look for them more often.</summary>
+    private static readonly TimeSpan ControlIdleDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Host name, process id and a short random part: unique per worker run even when two containers share a host name and a process id (both
@@ -38,12 +42,20 @@ internal sealed partial class JobWorkerService(
             LogCleanupFailed(logger, ex);
         }
 
+        // Rule job-lane-v1 (slice 4.2): one loop per lane, so a probe or the first administrator never waits behind an hours-long download.
+        await Task.WhenAll(LoopAsync(JobLane.Data, stoppingToken), LoopAsync(JobLane.Control, stoppingToken)).ConfigureAwait(false);
+        LogStopped(logger, _workerId);
+    }
+
+    private async Task LoopAsync(JobLane lane, CancellationToken stoppingToken)
+    {
+        var workerId = $"{_workerId}:{lane.ToString().ToLowerInvariant()}";
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
-                if (await processor.RunNextAsync(_workerId, stoppingToken).ConfigureAwait(false)) continue;
+                if (lane == JobLane.Data) await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
+                if (await processor.RunNextAsync(workerId, lane, stoppingToken).ConfigureAwait(false)) continue;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -53,20 +65,18 @@ internal sealed partial class JobWorkerService(
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                LogLoopFailed(logger, ex);
+                LogLoopFailed(logger, ex, lane);
             }
 
             try
             {
-                await Task.Delay(IdleDelay, time, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(lane == JobLane.Control ? ControlIdleDelay : IdleDelay, time, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
         }
-
-        LogStopped(logger, _workerId);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Worker {WorkerId} started")]
@@ -75,8 +85,8 @@ internal sealed partial class JobWorkerService(
     [LoggerMessage(Level = LogLevel.Information, Message = "Worker {WorkerId} stopped")]
     private static partial void LogStopped(ILogger logger, string workerId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Worker loop failed; retrying")]
-    private static partial void LogLoopFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Worker loop {Lane} failed; retrying")]
+    private static partial void LogLoopFailed(ILogger logger, Exception exception, JobLane lane);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Worker start: removing partial files failed; continuing without")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception);

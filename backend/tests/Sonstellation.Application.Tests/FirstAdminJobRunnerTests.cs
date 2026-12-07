@@ -1,0 +1,198 @@
+using Sonstellation.Application.Ops;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Ops;
+
+namespace Sonstellation.Application.Tests;
+
+/// <summary>
+/// D-51: the first-admin job creates the account with the setup marker, adopts only an account setup made (with the latest password), never
+/// takes over someone else's, and maps the identity provider's refusals to stable codes.
+/// </summary>
+public sealed class FirstAdminJobRunnerTests
+{
+    private static readonly SetupServiceTests.Protector Protector = new();
+    private readonly Identity _identity = new();
+
+    private static Lease LeaseWith(string email = "robert@example.org", string password = "correct horse battery") =>
+        new(Protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload(email, password).ToJson()));
+
+    private FirstAdminJobRunner Runner() => new(_identity, Protector);
+
+    [Fact]
+    public async Task A_new_account_is_created_with_the_marker_and_the_admin_role()
+    {
+        var lease = LeaseWith();
+
+        await Runner().RunAsync(lease, default);
+
+        var user = Assert.Single(_identity.Users);
+        Assert.Equal(("robert@example.org", "correct horse battery", lease.Job.Id.ToString("D")), (user.Key, user.Value.Password, user.Value.SetupJob));
+        Assert.Equal([user.Value.Id], _identity.Admins);
+        Assert.Equal($$"""{"userId":"{{user.Value.Id}}"}""", lease.Result);
+        Assert.Contains(lease.Steps, s => s == "done");
+        Assert.DoesNotContain(lease.Log, l => l.Contains("horse", StringComparison.Ordinal) || l.Contains("robert@", StringComparison.Ordinal));
+        Assert.Equal(JobKind.FirstAdmin, Runner().Kind);
+    }
+
+    [Fact]
+    public async Task An_account_setup_made_earlier_is_adopted_with_the_latest_password()
+    {
+        _identity.Users["robert@example.org"] = new("kc-1", "old password here", Guid.NewGuid().ToString("D"));
+
+        await Runner().RunAsync(LeaseWith(password: "a newer password"), default);
+
+        Assert.Equal("a newer password", _identity.Users["robert@example.org"].Password);
+        Assert.Equal(["kc-1"], _identity.Admins);
+        Assert.Equal(0, _identity.Creates);
+    }
+
+    [Fact]
+    public async Task Someone_elses_account_is_never_taken_over()
+    {
+        _identity.Users["robert@example.org"] = new("kc-1", "their password", null);
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
+
+        Assert.Equal(JobErrorCodes.UserExists, failed.ErrorCode);
+        Assert.Equal("their password", _identity.Users["robert@example.org"].Password);
+        Assert.Empty(_identity.Admins);
+    }
+
+    [Fact]
+    public async Task An_account_created_between_lookup_and_create_is_judged_by_its_marker()
+    {
+        _identity.Sneak = ("robert@example.org", new("kc-9", "their password", null));
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
+        Assert.Equal(JobErrorCodes.UserExists, failed.ErrorCode);
+
+        _identity.Users.Clear();
+        _identity.Sneak = ("robert@example.org", new("kc-8", "x", Guid.NewGuid().ToString("D")));
+        await Runner().RunAsync(LeaseWith(), default);
+        Assert.Equal(["kc-8"], _identity.Admins);
+    }
+
+    [Fact]
+    public async Task A_conflict_for_a_user_that_then_cannot_be_found_is_unavailable()
+    {
+        _identity.Sneak = ("robert@example.org", null);
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
+
+        Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(JobErrorCodes.PasswordPolicy)]
+    [InlineData(JobErrorCodes.IdentityUnavailable)]
+    [InlineData(JobErrorCodes.IdentityRefused)]
+    public async Task A_refusal_of_the_identity_provider_ends_the_job_with_its_code(string code)
+    {
+        _identity.Refuse = code;
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
+
+        Assert.Equal(code, failed.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_job_without_payload_fails_with_configuration_missing()
+    {
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(new Lease(null), default));
+
+        Assert.Equal(JobErrorCodes.ConfigurationMissing, failed.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_payload_of_another_purpose_does_not_decrypt()
+    {
+        var lease = new Lease(Protector.Protect("other.purpose", new FirstAdminPayload("robert@example.org", "correct horse battery").ToJson()));
+
+        await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(() => Runner().RunAsync(lease, default));
+        Assert.Empty(_identity.Users);
+    }
+
+    private sealed record StoredUser(string Id, string Password, string? SetupJob);
+
+    private sealed class Identity : IIdentityAdmin
+    {
+        public Dictionary<string, StoredUser> Users { get; } = [];
+        public List<string> Admins { get; } = [];
+        public int Creates { get; private set; }
+        public string? Refuse { get; set; }
+
+        /// <summary>A user that appears right after the lookup (null: the provider claims a conflict but lists nobody).</summary>
+        public (string Name, StoredUser? User)? Sneak { get; set; }
+
+        public Task<IdentityUser?> FindByUserNameAsync(string userName, CancellationToken cancellationToken) =>
+            Task.FromResult(Users.TryGetValue(userName, out var u) ? new IdentityUser(u.Id, u.SetupJob) : null);
+
+        public Task<string> CreateUserAsync(string userName, string password, Guid setupJob, CancellationToken cancellationToken)
+        {
+            if (Refuse is { } code) throw new IdentityAdminException(code, "refused");
+            if (Sneak is { } sneak)
+            {
+                if (sneak.User is not null) Users[sneak.Name] = sneak.User;
+                throw new IdentityAdminException(JobErrorCodes.UserExists, "exists");
+            }
+
+            Creates++;
+            var id = "kc-" + (Users.Count + 1);
+            Users[userName] = new StoredUser(id, password, setupJob.ToString("D"));
+            return Task.FromResult(id);
+        }
+
+        public Task SetPasswordAsync(string userId, string password, CancellationToken cancellationToken)
+        {
+            var (name, user) = Users.Single(u => u.Value.Id == userId);
+            Users[name] = user with { Password = password };
+            return Task.CompletedTask;
+        }
+
+        public Task GrantAdminRoleAsync(string userId, CancellationToken cancellationToken)
+        {
+            Admins.Add(userId);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class Lease(byte[]? secret) : IJobLease
+    {
+        public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.FirstAdmin, null, JobState.Running, null, [], 0, null, 0, 1, null,
+            "setup", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, null, "{}", null);
+
+        public List<string> Steps { get; } = [];
+        public List<string> Log { get; } = [];
+        public string? Result { get; private set; }
+
+        public Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken) => Task.FromResult(secret);
+
+        public Task<LeaseStatus> HeartbeatAsync(CancellationToken cancellationToken) => Task.FromResult(LeaseStatus.Held);
+
+        public Task ReportAsync(JobProgress progress, CancellationToken cancellationToken)
+        {
+            Steps.Add(progress.Step);
+            return Task.CompletedTask;
+        }
+
+        public Task StepDoneAsync(string stepName, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task SetResultAsync(string result, CancellationToken cancellationToken)
+        {
+            Result = result;
+            return Task.CompletedTask;
+        }
+
+        public Task LogAsync(JobLogLevel level, string message, CancellationToken cancellationToken)
+        {
+            Log.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteAsync(JobOutcome outcome, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task ReleaseAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

@@ -19,7 +19,8 @@ public sealed partial class DownloadJobRunner(
     IDiskSpace disk,
     NpgsqlDataSource dataSource,
     TimeProvider time,
-    ILoggerFactory loggers) : IJobRunner
+    ILoggerFactory loggers,
+    WikimediaUserAgentSource userAgent) : IJobRunner
 {
     /// <summary>A Wikimedia snapshot of the top 10,000 artists was about 60 MB (2026-12-06); 1 GiB leaves ample room.</summary>
     private const long WikimediaEstimate = WorkerOptions.Gigabyte;
@@ -213,12 +214,12 @@ public sealed partial class DownloadJobRunner(
         WikimediaFetchOptions fetchOptions;
         try
         {
-            fetchOptions = WikimediaFetchOptions.Create(options.WikimediaUserAgent);
+            fetchOptions = WikimediaFetchOptions.Create(await userAgent.GetAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (InvalidOperationException)
         {
             throw new JobFailedException(JobErrorCodes.ConfigurationMissing,
-                "Set Wikimedia__UserAgent with a contact URL, e.g. \"Sonstellation/0.1 (https://example.org/contact)\" (Wikimedia policy).");
+                "Wikimedia needs a contact (Wikimedia policy): enter it on the setup or admin screen, or set Wikimedia__UserAgent.");
         }
 
         var relative = DataPaths.WikimediaFolder(lease.Job.Id);

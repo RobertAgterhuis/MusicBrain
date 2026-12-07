@@ -3748,6 +3748,483 @@
           }
         }
       }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v1).",
+        "operationId": "getSetupStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/progress": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Setup progress for the local setup screen: probe, disk estimates, the data chain with its log, the first administrator (D-49).",
+        "operationId": "getSetupProgress",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProgressDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/probe": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Measure the sources' sizes and the worker's free disk space (a probe job; a running or recent one is reused).",
+        "operationId": "probeSetupSources",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupJobAcceptedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/start": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Queue the download and import of the chosen sources (MusicBrainz required). 409 while a data chain runs.",
+        "operationId": "startSetupImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupChainAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/wikimedia-contact": {
+      "put": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "The contact Wikimedia asks for in the User-Agent: an e-mail address or an https URL (audited as setup).",
+        "operationId": "setSetupWikimediaContact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupWikimediaContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/keys/anthropic": {
+      "put": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "The Anthropic API key, write-only and encrypted (ADR 0009, audited as setup). An empty value skips.",
+        "operationId": "setSetupAnthropicKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/admin": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Queue the first administrator's account in Keycloak (D-51); e-mail and password are encrypted until the job ends.",
+        "operationId": "createSetupAdmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupAdminAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupJobAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/finish": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404.",
+        "operationId": "finishSetup",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupMissingDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3851,6 +4328,13 @@
             "type": "boolean",
             "description": "Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.",
             "default": false
+          },
+          "wikimediaContact": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Left out = keep the stored contact; empty = clear it (rule wikimedia-contact-v1)."
           }
         },
         "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table."
@@ -3868,7 +4352,8 @@
           "updatedBy",
           "updatedAt",
           "prices",
-          "providerDpaConfirmed"
+          "providerDpaConfirmed",
+          "wikimediaContact"
         ],
         "type": "object",
         "properties": {
@@ -3941,6 +4426,13 @@
           "providerDpaConfirmed": {
             "type": "boolean",
             "description": "FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt."
+          },
+          "wikimediaContact": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run."
           }
         },
         "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
@@ -4655,7 +5147,7 @@
             "type": "boolean"
           }
         },
-        "description": "D-50 / ADR 0018: a worker job. Kind download | import | maintenance; source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel."
+        "description": "D-50 / ADR 0018: a worker job. Kind download | import | maintenance, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel."
       },
       "JobLogLineDto": {
         "required": [
@@ -5840,6 +6332,355 @@
           }
         }
       },
+      "SetupAdminAccountRequest": {
+        "required": [
+          "email",
+          "password",
+          "passwordConfirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passwordConfirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The first administrator (rule first-admin-v1): e-mail address (the sign-in name), password and its confirmation. Never stored in the clear and never returned."
+      },
+      "SetupChainAcceptedDto": {
+        "required": [
+          "chainId"
+        ],
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The data chain setup queued (rule job-chain-v1)."
+      },
+      "SetupEstimateDto": {
+        "required": [
+          "sources",
+          "dataBytes",
+          "databaseBytes",
+          "allowed",
+          "requiredBytes",
+          "freeBytes",
+          "disk"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "requiredBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "type": "string"
+          }
+        },
+        "description": "Rule setup-disk-estimate-v1 for one selection of sources: bytes written to the data disk and the database's growth; allowed when the free space holds it (rule disk-check-v2), with the bytes required and free on the deciding disk (data | database | shared)."
+      },
+      "SetupJobAcceptedDto": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A job setup queued."
+      },
+      "SetupKeyRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A key, write-only: stored encrypted, never returned."
+      },
+      "SetupMissingDto": {
+        "required": [
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "What still keeps setup from finishing (rule setup-finish-v1): catalogue | data_jobs_running | admin."
+      },
+      "SetupProbeDto": {
+        "required": [
+          "sources",
+          "dataFreeBytes",
+          "databaseFreeBytes",
+          "sharedDisk",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupProbeSourceDto"
+            }
+          },
+          "dataFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sharedDisk": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The worker's measurement for the disk check: sources, free bytes on the data disk and (when known) the database disk, whether both are one disk, when it was measured."
+      },
+      "SetupProbeSourceDto": {
+        "required": [
+          "source",
+          "version",
+          "bytes",
+          "errorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One source as the probe found it: the newest release and its exact compressed size in bytes, or a stable errorCode (source_unavailable, host_not_allowed, …). Wikimedia has no file: its size is the fixed estimate."
+      },
+      "SetupProgressDto": {
+        "required": [
+          "phase",
+          "probeJob",
+          "probe",
+          "estimates",
+          "chain",
+          "log",
+          "adminJob",
+          "wikimediaContactSet",
+          "anthropicKeySet",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "probeJob": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobDto"
+              }
+            ]
+          },
+          "probe": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SetupProbeDto"
+              }
+            ]
+          },
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupEstimateDto"
+            }
+          },
+          "chain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobDto"
+            }
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobLogLineDto"
+            }
+          },
+          "adminJob": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobDto"
+              }
+            ]
+          },
+          "wikimediaContactSet": {
+            "type": "boolean"
+          },
+          "anthropicKeySet": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the first-admin job (never its e-mail address), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin)."
+      },
+      "SetupStartRequest": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Sources to download and import: musicbrainz (required), wikimedia and discogs (optional)."
+      },
+      "SetupStatusDto": {
+        "required": [
+          "phase"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          }
+        },
+        "description": "D-49: the installation's phase (rule installation-v2): not_started | in_progress. Answered to anyone until setup completes, then never again (404)."
+      },
+      "SetupWikimediaContactRequest": {
+        "required": [
+          "contact"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Wikimedia's contact for the User-Agent (rule wikimedia-contact-v1): an e-mail address or an https URL."
+      },
       "ShareResponse": {
         "required": [
           "token"
@@ -6270,6 +7111,9 @@
     },
     {
       "name": "Search"
+    },
+    {
+      "name": "Setup"
     }
   ]
 }

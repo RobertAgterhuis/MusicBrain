@@ -17,7 +17,7 @@ partial class OpsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207003524_ApiInsertsOnlyQueuedJobs";
+    public override string LastMigrationId => "20261207030522_SetupKindsAndAdoption";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -34,6 +34,10 @@ partial class OpsDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Id")
                     .HasColumnType("integer")
                     .HasColumnName("id");
+
+                b.Property<bool>("Adopted")
+                    .HasColumnType("boolean")
+                    .HasColumnName("adopted");
 
                 b.Property<DateTimeOffset?>("CompletedAt")
                     .HasColumnType("timestamp with time zone")
@@ -221,7 +225,7 @@ partial class OpsDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("job", "ops", t =>
                     {
-                        t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance')");
+                        t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'probe', 'first-admin')");
 
                         t.HasCheckConstraint("ck_job_progress", "bytes_done >= 0 and (bytes_total is null or bytes_total >= 0) and rows >= 0 and attempt >= 0");
 

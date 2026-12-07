@@ -112,6 +112,7 @@ public static class OpsServiceCollectionExtensions
             .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), n => n.MigrationsHistoryTable(OpsDbContext.MigrationsHistoryTable, OpsDbContext.Schema))
             .UseSnakeCaseNamingConvention());
         services.AddSingleton<IJobQueue, PostgresJobQueue>();
+        services.AddSingleton<IInstallationStore, PostgresInstallationStore>();
         return services;
     }
 }

@@ -11,6 +11,39 @@ public enum JobKind
 
     /// <summary>Database maintenance after an import (D-54; filled in slice 4.4).</summary>
     Maintenance,
+
+    /// <summary>Setup (slice 4.2): the sizes of the newest published files and the free space of the worker's disks, for the estimate.</summary>
+    Probe,
+
+    /// <summary>Setup (slice 4.2, D-51): create the first administrator in Keycloak from an encrypted payload.</summary>
+    FirstAdmin,
+}
+
+/// <summary>Which worker loop runs a job: the long data chain, or the short control jobs that must not wait hours behind it.</summary>
+public enum JobLane
+{
+    Data,
+    Control,
+}
+
+/// <summary>
+/// Rule <c>job-lane-v1</c> (ADR 0018 "Slice 4.2"): downloads, imports and maintenance form the data lane (one chain at a time, rule
+/// job-chain-v1); the setup's probe and first-admin jobs form the control lane, which the worker runs beside the data lane so the first
+/// administrator is created while a download of hours is still running.
+/// </summary>
+public static class JobLanes
+{
+    public const string Version = "job-lane-v1";
+
+    public static JobLane Of(JobKind kind) => kind switch
+    {
+        JobKind.Download or JobKind.Import or JobKind.Maintenance => JobLane.Data,
+        JobKind.Probe or JobKind.FirstAdmin => JobLane.Control,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind."),
+    };
+
+    /// <summary>The kinds of a lane, in declaration order.</summary>
+    public static IReadOnlyList<JobKind> Kinds(JobLane lane) => [.. Enum.GetValues<JobKind>().Where(k => Of(k) == lane)];
 }
 
 /// <summary>The external sources a chain downloads and imports, in chain order (ADR 0018 §3).</summary>
@@ -119,4 +152,16 @@ public static class JobErrorCodes
     public const string CancelledByAdmin = "cancelled_by_admin";
     public const string EarlierJobFailed = "earlier_job_failed";
     public const string Unexpected = "unexpected";
+
+    /// <summary>First admin (slice 4.2): an account with that user name exists and setup did not create it; it is never taken over.</summary>
+    public const string UserExists = "user_exists";
+
+    /// <summary>First admin: the identity provider's password policy refused the password.</summary>
+    public const string PasswordPolicy = "password_policy";
+
+    /// <summary>First admin: the identity provider could not be reached or answered with an error.</summary>
+    public const string IdentityUnavailable = "identity_unavailable";
+
+    /// <summary>First admin: the identity provider refused the worker's bootstrap credentials.</summary>
+    public const string IdentityRefused = "identity_refused";
 }

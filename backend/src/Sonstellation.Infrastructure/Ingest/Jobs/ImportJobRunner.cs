@@ -13,7 +13,7 @@ namespace Sonstellation.Infrastructure.Ingest.Jobs;
 /// <summary>
 /// The <c>import</c> job (ADR 0018 §3): runs the existing pipeline of its source (ADR 0014; unchanged) on the files of the chain's download, or
 /// on the payload's path. The pipelines are idempotent, so a resumed import simply runs again. While it runs, the pipeline's own stage
-/// (<c>catalog.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
+/// (<c>ingest.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
 /// </summary>
 public sealed partial class ImportJobRunner(
     IJobQueue queue,
@@ -26,6 +26,10 @@ public sealed partial class ImportJobRunner(
     ILogger<ImportJobRunner> logger) : IJobRunner
 {
     internal static TimeSpan StagePollInterval { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The running pipeline's stage. The table lives in schema <c>ingest</c> (4.1 asked <c>catalog</c>, and the error was swallowed).</summary>
+    internal const string StageQuery =
+        "SELECT stage FROM ingest.import_run WHERE source = @s AND state = 'Processing' ORDER BY requested_at DESC LIMIT 1";
 
     public JobKind Kind => JobKind.Import;
 
@@ -126,8 +130,7 @@ public sealed partial class ImportJobRunner(
             while (!cancellationToken.IsCancellationRequested)
             {
                 await Task.Delay(StagePollInterval, cancellationToken).ConfigureAwait(false);
-                await using var command = dataSource.CreateCommand(
-                    "SELECT stage FROM catalog.import_run WHERE source = @s AND state = 'Processing' ORDER BY requested_at DESC LIMIT 1");
+                await using var command = dataSource.CreateCommand(StageQuery);
                 command.Parameters.AddWithValue("s", source);
                 if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string stage && stage != last)
                 {

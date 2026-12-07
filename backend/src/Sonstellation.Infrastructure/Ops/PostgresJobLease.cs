@@ -84,6 +84,14 @@ internal sealed class PostgresJobLease(NpgsqlDataSource dataSource, NpgsqlConnec
         await EnsureHeldAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken)
+    {
+        await using var command = Fenced($"SELECT j.encrypted_payload FROM ops.job j WHERE {Fence}");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) throw new LeaseLostException(Job.Id);
+        return reader.IsDBNull(0) ? null : reader.GetFieldValue<byte[]>(0);
+    }
+
     public async Task CompleteAsync(JobOutcome outcome, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(outcome);

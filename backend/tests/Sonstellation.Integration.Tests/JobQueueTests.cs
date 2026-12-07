@@ -275,7 +275,11 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
         await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "UPDATE ops.job SET state = 'succeeded'"));
         await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "DELETE FROM ops.job"));
         await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "INSERT INTO ops.job_log (job_id, at, level, message) SELECT id, now(), 'info', 'x' FROM ops.job LIMIT 1"));
-        await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "UPDATE ops.installation SET updated_at = now()"));
+        // Slice 4.2: setup moves the installation forward through the API (the trigger keeps it forward only); never its adoption marker.
+        await AsRoleAsync("sonstellation_ops_api", "UPDATE ops.installation SET updated_at = now()");
+        await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "UPDATE ops.installation SET adopted = true"));
+        await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "DELETE FROM ops.installation"));
+        await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "SELECT ops.adopt_existing_installation()"));
         await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", "SELECT * FROM ops.__ef_migrations_history"));
 
         await AsRoleAsync("sonstellation_ops_worker", "UPDATE ops.job SET state = 'running', lease_until = now() WHERE chain_order = 0");
