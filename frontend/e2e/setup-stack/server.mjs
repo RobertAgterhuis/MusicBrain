@@ -50,9 +50,11 @@ createServer((request, response) => {
     if (prefix !== null) {
       const year = /^data\/(\d{4})\/$/.exec(prefix)?.[1];
       const dump = file("discogs/discogs_20261201_releases.xml.gz");
+      // Like the real listing: the month's checksum file next to its dump (the resolver skips a month without one, slice 4.3).
       const body =
-        year === "2026" && dump
-          ? `<a href="?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz">discogs_20261201_releases.xml.gz</a>`
+        year === "2026" && dump && file("discogs/discogs_20261201_CHECKSUM.txt")
+          ? `<a href="?download=data%2F2026%2Fdiscogs_20261201_CHECKSUM.txt">discogs_20261201_CHECKSUM.txt</a>\n` +
+            `<a href="?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz">discogs_20261201_releases.xml.gz</a>`
           : "<p>No files</p>";
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": String(Buffer.byteLength(body)) });
       return void response.end(request.method === "HEAD" ? undefined : body);

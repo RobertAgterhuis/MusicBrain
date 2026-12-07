@@ -17,7 +17,7 @@ else
   echo "Reset the break-glass administrator $BREAK_GLASS_USERNAME."
 fi
 # The password as a JSON string on standard input (backslash and double quote escaped; new-env generates letters and digits only).
-escaped=${E2E_ADMIN_PASSWORD//\/\\}
+escaped=${E2E_ADMIN_PASSWORD//\\/\\\\}
 escaped=${escaped//\"/\\\"}
 printf '{"type":"password","temporary":false,"value":"%s"}' "$escaped" | $kc update "users/$id/reset-password" --config "$cfg" -r sonstellation -f - >/dev/null
 $kc add-roles --config "$cfg" -r sonstellation --uid "$id" --rolename sonstellation-admin

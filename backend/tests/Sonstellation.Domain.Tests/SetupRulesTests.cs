@@ -142,6 +142,8 @@ public sealed class SetupRulesTests
     [InlineData("http://evil.example:3000", null, false)] // a rebound page still sends its own origin
     [InlineData("http://evil.example:3000", "same-origin", false)]
     [InlineData("http://api:8080", null, false)] // never a browser origin
+    [InlineData("http://192.168.1.10:3000", null, false)] // an address, but not this computer
+    [InlineData("http://[2001:db8::7]:3000", null, false)]
     [InlineData("null", null, false)] // sandboxed frames and file:// pages
     [InlineData("ftp://localhost", null, false)]
     [InlineData("not a url", null, false)]
@@ -239,6 +241,10 @@ public sealed class SetupRulesTests
     [Theory]
     [InlineData("correct horse\nbattery")]
     [InlineData("correct horse\u0000battery")]
+    [InlineData("correct horse\u2028battery")] // line separator
+    [InlineData("correct horse\u2029battery")] // paragraph separator
+    [InlineData("correct horse\uE000battery")] // private use
+    [InlineData("correct horse\u0378battery")] // not assigned
     [InlineData("correct horse​battery")]
     public void Control_and_invisible_characters_are_refused_in_a_password(string password) =>
         Assert.Contains(("password", "invalid_characters"), FirstAdminRules.Validate("robert@example.org", password, password));

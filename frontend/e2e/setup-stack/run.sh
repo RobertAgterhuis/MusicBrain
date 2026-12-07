@@ -11,6 +11,15 @@ for arg in "$@"; do case "$arg" in --keep) keep=1 ;; --build) build=(--build) ;;
 compose=(docker compose -p sonst-setup-e2e -f "$root/infra/docker-compose.yml" -f "$root/frontend/e2e/setup-stack/docker-compose.e2e.yml"
   --env-file "$root/.env" --env-file "$root/frontend/e2e/setup-stack/e2e.env")
 
+# Compose lets the shell's environment win over --env-file. A developer's shell often carries another stack's values (POSTGRES_*,
+# KEYCLOAK_*, AUTH_*): drop every key the two files set, so this stack is built from them alone.
+for file in "$root/.env" "$root/frontend/e2e/setup-stack/e2e.env"; do
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in ''|\#*) continue ;; esac
+    unset "${line%%=*}" 2>/dev/null || true
+  done < "$file"
+done
+
 "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
 "${compose[@]}" up -d --wait --wait-timeout 600 "${build[@]}"
 status=0

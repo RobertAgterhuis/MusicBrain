@@ -46,6 +46,10 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d --wait
 run again (it adds keys a newer version needs). It writes `COMPOSE_PROFILES=app,worker`, which is why a plain `up` also starts the web
 tier, the API and the **worker**. The worker must run: it does the imports, and afterwards the daily check for new source data.
 
+Compose lets variables in your shell win over `.env`. If your shell already exports names such as `POSTGRES_PASSWORD` or `KEYCLOAK_ADMIN`
+(developers: from another checkout), start from a clean shell — otherwise the stack is created with those values and `.env` no longer
+matches it.
+
 Keep `.env` and `infra/secrets/` private and back them up together: the certificate decrypts the stored keys for external services. On
 Linux and macOS both are created readable by you alone; on Windows they inherit the folder's permissions, so keep the repository in your
 own profile or restrict the folder.

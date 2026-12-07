@@ -18,6 +18,11 @@ A visual, explorable map of the music world: every artist is a star, every conne
 | `evals/` | AI eval scenarios (Phase 2) |
 | `docs/` | Brief, ADRs, domain model, design, risks, backlog, terminology |
 
+## Install with Docker (self-hosted)
+
+To run Sonstellation rather than develop it: **[docs/install.md](docs/install.md)** — prerequisites, the Docker Desktop disk cap, ports,
+`infra/setup/new-env`, `docker compose up`, what the first-run setup does and how long it takes, stop and restart, break-glass.
+
 ## Prerequisites
 
 .NET SDK 10.0.401 (`global.json`), Node 22 (`.nvmrc`), Docker.
