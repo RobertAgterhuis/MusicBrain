@@ -19,9 +19,9 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
 //   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
 //   add --allow-large-delete to an import when the source really shrank by more than 5 % (rule delete-guard-v1)
-//   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; a data lane for download/import/maintenance and
-//                                                                 a control lane for probe/first-admin jobs from ops.job, rule job-lane-v1)
-// Scheduled runs (Quartz.NET) follow with the daily update check (slice 4.3); until then a job is enqueued by an administrator or the setup.
+//   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; a data lane for download/import/maintenance/
+//                                                                 update-check and a control lane for probe/first-admin jobs, rule job-lane-v1)
+// Scheduled work: the worker loop enqueues the daily update check itself (rule update-check-schedule-v1, ops.schedule; no Quartz.NET, ADR 0018).
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
     ?? throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).");

@@ -300,7 +300,7 @@ public sealed class JobProcessorTests
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => anonymous.ListAsync(5, CancellationToken.None));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.GetAsync(Guid.Empty, CancellationToken.None));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.CancelAsync(Guid.Empty, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], false, CancellationToken.None));
+        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], CancellationToken.None));
         Assert.Empty(queue.Enqueued);
         Assert.Empty(queue.CancelAudits);
     }
@@ -311,25 +311,30 @@ public sealed class JobProcessorTests
         var queue = new FakeQueue(null);
         var service = Service(queue, new Caller(true, true, "robert"));
 
-        Assert.NotNull(await service.EnqueueImportChainAsync([DataSource.Discogs, DataSource.MusicBrainz], false, CancellationToken.None));
+        Assert.NotNull(await service.EnqueueImportChainAsync([DataSource.Discogs, DataSource.MusicBrainz], CancellationToken.None));
 
         var (jobs, by) = Assert.Single(queue.Enqueued);
         Assert.Equal("robert", by);
         Assert.Equal(JobChain.Plan([DataSource.MusicBrainz, DataSource.Discogs]), jobs.Select(j => j.Plan));
         Assert.All(jobs, j => Assert.Equal("{}", j.Payload));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.EnqueueImportChainAsync([], false, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.EnqueueImportChainAsync([], CancellationToken.None));
     }
 
     [Fact]
-    public async Task Only_an_admin_enqueue_can_allow_a_large_delete_and_only_on_the_imports()
+    public void A_guard_lift_travels_with_the_release_it_is_for_and_a_refusal_records_its_release()
     {
-        var queue = new FakeQueue(null);
+        var payload = new JobPayload(AllowLargeDelete: true, ForVersion: "20261201");
+        Assert.Equal("""{"allowLargeDelete":true,"forVersion":"20261201"}""", payload.ToJson());
+        Assert.Equal(payload, JobPayload.FromJson(payload.ToJson()));
+        Assert.Null(JobPayload.FromJson("""{"allowLargeDelete":true}""").ForVersion);
 
-        await Service(queue, new Caller(true, true, "robert")).EnqueueImportChainAsync([DataSource.MusicBrainz], true, CancellationToken.None);
-
-        var (jobs, _) = Assert.Single(queue.Enqueued);
-        Assert.All(jobs, j => Assert.Equal(j.Plan.Kind == JobKind.Import, JobPayload.FromJson(j.Payload).AllowLargeDelete == true));
-        Assert.Equal("""{"allowLargeDelete":true}""", jobs.Single(j => j.Plan.Kind == JobKind.Import).Payload);
+        Assert.Equal("""{"refusedVersion":"20261201"}""", new ImportRefusal("20261201").ToJson());
+        Assert.Equal("20261201", ImportRefusal.FromJson("""{"refusedVersion":"20261201"}""")!.RefusedVersion);
+        Assert.Null(ImportRefusal.FromJson(null));
+        Assert.Null(ImportRefusal.FromJson(""));
+        Assert.Null(ImportRefusal.FromJson("{not json"));
+        Assert.Null(ImportRefusal.FromJson("""{"version":"x"}"""));
+        Assert.Null(ImportRefusal.FromJson("""{"refusedVersion":""}"""));
     }
 
     [Fact]
@@ -356,7 +361,7 @@ public sealed class JobProcessorTests
 
         await service.ListAsync(500, CancellationToken.None);
         var detail = await service.GetAsync(job.Id, CancellationToken.None);
-        await service.EnqueueImportChainAsync([DataSource.Wikimedia], false, CancellationToken.None);
+        await service.EnqueueImportChainAsync([DataSource.Wikimedia], CancellationToken.None);
 
         Assert.Equal(JobService.MaxChains, queue.ListedChains);
         Assert.Equal(job, detail!.Job);

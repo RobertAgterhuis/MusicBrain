@@ -648,3 +648,38 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check ("alles ok ga verder met 4.1"). Next: 4.1 worker and job
     queue (ADR 0018) in lane `lane-worker`, with 4.5 help system in parallel in lane `lane-help` (frontend only; the setup, update and
     maintenance guides follow once 4.2–4.4 exist).
+54. 2026-12-07 — **Slices 4.1 worker + job queue and 4.5 help (part 1), two lanes merged into `phase-4`** (user asleep, handed over to 4.6:
+    "neem nooit de keuze die voor jou makkelijk is").
+    - 4.1 (ADR 0018): schema `ops` (job, job_log, installation; own EF context), rules `job-state-v1`, `job-chain-v1`, `disk-check-v2`,
+      `checksum-file-v1`, `installation-v1`, `delete-guard-v1` (Critical, Stryker 100 %); lease on the database clock plus a session advisory
+      lock per running job; download with allow-list, manual redirects, range resume, SHA-256; MusicBrainz extraction (SharpZipLib 1.4.2,
+      MIT); compose `worker` service under `profiles: [worker]`. Independent review: 4 Medium (heartbeat died on one DB error, mass delete
+      from a short dump, disk check blind under Docker Desktop, no clean-up) + 8 Low — all fixed test-first.
+    - After the merge: the automated security review found `delete-guard-v1` compared one source's deletes with the whole relation table
+      (with 12 M Discogs credits MusicBrainz could lose all its relations unguarded) → counted per source. Migrating the local DB found
+      every `Ingest` command but `worker` failing DI validation (payload protector without key ring) → it now lives with the key ring;
+      composition tests build both graphs. Local DB migrated (`ops` schema; installation still `not_started` until 4.2 adopts it).
+    - 4.5 part 1: `/help` (How-to with screenshots, 11 guides, account, administration, architecture SVGs, glossary from
+      `docs/Terminology.md` + new `Terminology.nl.md`, release notes from `release.md`/`release.nl.md`, search, print), own small Markdown
+      parser (no new dependency). Review: help screenshots missing from the Docker image (`public/` not copied) + Lows (link schemes,
+      search caps, reserved ids, focus after search) fixed. Dutch wording settled: trail = "spoor", personal link = "eigen link".
+    - e2e: at 12 workers the shared `next start` starved (server renders 8–9 s; a filter navigation never committed in 15 s although its
+      RSC answered in 0.2 s — trace network timings). Local workers capped at 6 (`PW_WORKERS`); suite 1.8 → 1.4 min.
+    - Verified: .NET Domain 735, Application 361, Architecture 10, Integration 483; Vitest 367; Playwright + axe 101 passed twice in a
+      row; CI green. Next: 4.2 setup (lane `lane-setup`) and 4.3 + 4.4 (lane `lane-ops`) in parallel.
+55. 2026-12-07 — **Slices 4.3 data updates and 4.4 maintenance, lane `lane-ops` merged into `phase-4`** (ADR 0018 "Slices 4.3 and 4.4" and
+    "Review of 4.3 and 4.4").
+    - 4.3: daily `update-check` from an `ops.schedule` row in the worker loop (rule `update-check-schedule-v1`; **no Quartz**, deviation from
+      kit rule 17 — the queue's own transaction and lock already give "once"), `ops.source_status` (a failed check keeps the last good
+      answer; one source failing never stops the others), `ops.disk_probe` from the worker; admin endpoints data status, data updates
+      (409 while a chain runs, typed 422 with the shortfall), check now; "Source data" card en/nl.
+    - 4.4: rule `maintenance-v2` on schema `catalog` only: invalid `_ccnew`/`_ccold` leftovers dropped on every attempt, `VACUUM (ANALYZE)`
+      (never FULL), statistics-based bloat estimate (no extension), `REINDEX INDEX CONCURRENTLY` at >= 30 % and >= 64 MiB; "Database" card.
+    - Independent review (no High): the delete-guard lift applied to whatever dump came next -> bound to the refused release
+      (`large-delete-override-v2`; the dialog names the version); the reindex disk check had no room for WAL -> `reindex-space-v1`
+      (2 x index + `max_wal_size` + max(2 GiB, 5 %); no rebuild when the database disk is unknown — the note 27 incident); five Lows fixed.
+    - The user's `next dev` on port 3000 died once while lanes ran (cause not proven; lanes now stop only the exact PID on their own port).
+    - Journeys that start jobs are opt-in (`OPS_E2E=1`) so they never enqueue real work on the local stack. The daily check only runs while
+      the worker runs and only once the installation is `completed` (4.2 adopts the existing one).
+    - Verified after the merge: .NET Domain 840, Application 385, Architecture 10, Integration 525; Vitest 391; Playwright + axe 104 passed
+      twice in a row; local DB migrated (`UpdatesAndMaintenance`). Coverage gate and Stryker 100 % ran in the lane on the same code.

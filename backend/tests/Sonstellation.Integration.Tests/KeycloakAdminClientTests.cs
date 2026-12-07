@@ -311,7 +311,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
     [Fact]
     public async Task A_redirect_is_never_followed()
     {
-        _stub.Redirect("/realms/master/protocol/openid-connect/token", "http://evil.example/steal");
+        _stub.Redirect("/realms/sonstellation/protocol/openid-connect/token", "http://evil.example/steal");
         var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
             new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
@@ -364,15 +364,14 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Keycloak:AdminUrl"] = url,
-            ["KEYCLOAK_ADMIN"] = "admin",
-            ["KEYCLOAK_ADMIN_PASSWORD"] = "pw",
+            ["Keycloak:SetupClientSecret"] = "a-secret-that-is-never-printed",
         }).Build();
 
         if (ok)
         {
             var options = KeycloakAdminOptions.FromConfiguration(configuration)!;
-            Assert.Equal(("sonstellation", "sonstellation-admin"), (options.Realm, options.AdminRole));
-            Assert.DoesNotContain("pw", options.ToString(), StringComparison.Ordinal);
+            Assert.Equal(("sonstellation", "sonstellation-admin", "sonstellation-setup"), (options.Realm, options.AdminRole, options.ClientId));
+            Assert.DoesNotContain("never-printed", options.ToString(), StringComparison.Ordinal);
         }
         else
         {

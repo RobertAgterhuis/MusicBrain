@@ -1,6 +1,6 @@
 ---
 title: Beheer
-summary: De instellingenpagina voor beheerders — AI-aanbieder, modellen, budget en limieten, prijzen, alleen-schrijven-sleutels, het wijzigingslog en verwijderde accounts — en het noodaccount.
+summary: Voor beheerders — de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, budget en limieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
 ---
 
 ## Voor wie {#who}
@@ -66,23 +66,129 @@ rechten in Keycloak. **Verwijderde accounts om in Keycloak weg te halen** toont 
 
 Dat verwijdert ook een leeg account dat de persoon intussen opnieuw kan zijn begonnen. *Niets te doen* betekent dat de lijst leeg is.
 
-## Het noodaccount {#break-glass}
-
-Het account `e2e-admin` is de noodbeheerder: het bestaat voor tests en voor het moment dat geen andere beheerder kan inloggen. Het
-wachtwoord staat alleen in het `.env`-bestand van de server, nooit in de app of de documentatie. Log er zo nodig mee in en herstel daarna
-de gewone beheerdersaccounts in Keycloak.
-
 ## Installatie {#setup}
 
-> **Komt in deze versie.** Het installatiescherm bij de eerste start — de volledige databases downloaden en importeren met zichtbare
-> voortgang, de sleutels voor externe diensten en het eerste beheerdersaccount — wordt gebouwd. De handleiding volgt hier.
+De eerste keer dat Sonstellation start, leidt elke pagina naar het installatiescherm. Het downloadt en importeert de muziekdata, laat je
+sleutels voor externe diensten invoeren en maakt je beheerdersaccount aan. Als je op **Installatie afronden** drukt, verdwijnt het scherm voorgoed.
+
+![Het installatiescherm: zeven stappen, van het welkom tot Afronden](shot:setup-welcome)
+
+**Alleen op de computer waarop Sonstellation draait.** Open daar `http://localhost:3000`. Het installatiescherm toont zich alleen zolang
+het webadres uitsluitend op deze computer is gepubliceerd (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, de standaard) en er geen
+reverse proxy voor staat (`SONSTELLATION_TRUSTED_PROXY_HOPS=0`). Waarom: zolang er geen beheerder is, kan wie het scherm bereikt zichzelf
+beheerder maken, en achter Docker ziet elke bezoeker er hetzelfde uit als jij. Dus:
+
+- vanaf een andere computer zie je *De installatie loopt* en verder niets;
+- met elk ander bind-adres zie je *Installeren kan alleen op deze computer* — op elke computer, ook de jouwe. Zet het adres terug op
+  `127.0.0.1`, voer `docker compose up -d` opnieuw uit en rond eerst de installatie af;
+- rond de installatie af **voordat** je er een proxy voor zet of het bind-adres wijzigt.
+
+De stappen:
+
+| Stap | Wat er gebeurt |
+|---|---|
+| **Welkom** | Wat de installatie gaat doen. |
+| **Schijfruimte** | De worker meet hoe groot de nieuwste releases van de bronnen zijn en hoeveel ruimte er vrij is. **Opnieuw meten** herhaalt dat. |
+| **Bronnen** | Kies wat je importeert. MusicBrainz is verplicht. Wikimedia (invloeden, korte beschrijvingen) vraagt om je contact: een e-mailadres of een https-adres, dat Wikimedia bij elk verzoek vereist. Discogs voegt credits toe. Onder de lijst lees je hoeveel ruimte de selectie nodig heeft en of dat past. |
+| **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
+| **Sleutels** | De Anthropic-sleutel voor routeverhalen en vragen in gewone taal. Zonder sleutel werken die twee niet; al het andere wel. Je kunt dit overslaan en de sleutel later op de instellingenpagina invoeren. |
+| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. |
+| **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. Daarna: **Inloggen als beheerder**. |
+
+![De importstap: een regel per taak met de voortgang, en de laatste logregels](shot:setup-import)
+
+Als een stap mislukt, zegt het scherm waarom en wat je kunt doen. De gebruikelijke gevallen:
+
+- *Niet genoeg ruimte*: maak schijfruimte vrij, of verhoog in Docker Desktop **Settings → Resources → Disk image size** (en houd die
+  onder de vrije ruimte van de schijf waarop hij staat), en kies dan **Opnieuw meten**.
+- *De import is gestopt: de bron was niet bereikbaar*: controleer de internetverbinding en kies dan **Bronnen kiezen en opnieuw
+  proberen**; bestanden die al gedownload en gecontroleerd zijn, worden niet opnieuw opgehaald.
+- *Er bestaat al een account met dit e-mailadres*: kies een ander e-mailadres; de installatie neemt nooit een account over dat ze niet zelf
+  heeft aangemaakt.
+
+Een installatie die al geïmporteerde data had voordat dit scherm bestond, geldt als geïnstalleerd: die toont het scherm nooit. Bronnen
+die je hebt weggelaten, kun je later toevoegen onder [Data-updates](#data-updates).
+
+## Het noodaccount {#break-glass}
+
+De noodbeheerder is er voor het moment dat geen enkele beheerder kan inloggen: de enige beheerder is het wachtwoord kwijt, of het account
+is verwijderd. Het is het account `e2e-admin@example.invalid` met de rol *sonstellation-admin*; het wachtwoord is `E2E_ADMIN_PASSWORD` in
+het `.env`-bestand van de server, nooit in de app of de documentatie.
+
+Een nieuwe installatie heeft dit account **niet** totdat je erom vraagt. Op de computer waarop Sonstellation draait, in de map van de
+repository:
+
+- Windows: `pwsh -File infra/setup/break-glass.ps1`
+- Linux en macOS: `bash infra/setup/break-glass.sh`
+
+Het script maakt het account aan, of zet wachtwoord en rol opnieuw als het al bestaat, via de eigen beheerder van Keycloak uit `.env`. De
+stack moet draaien; het script toont geen geheimen. Daarna:
+
+1. Log in bij Sonstellation met `e2e-admin@example.invalid` en het wachtwoord uit `.env`.
+2. Herstel je eigen account in de Keycloak-console (`http://localhost:8081`, log in met `KEYCLOAK_ADMIN` en `KEYCLOAK_ADMIN_PASSWORD`
+   uit `.env`): **Users** → je account → **Credentials** voor een nieuw wachtwoord, **Role mapping** voor de rol *sonstellation-admin*.
+3. Zet het noodaccount weer uit: **Users** → `e2e-admin@example.invalid` → **Enabled** uit.
+
+Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voorgoed verdwenen.
 
 ## Data-updates {#data-updates}
 
-> **Komt in deze versie.** Het controleren op nieuwe data van MusicBrainz, Discogs en Wikimedia en de knop **Nu bijwerken** worden gebouwd.
-> De handleiding volgt hier.
+Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
+worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd** is en wat er **Gepubliceerd** is, met de downloadgrootte.
+
+- **Nieuwe data beschikbaar** — er is een nieuwere uitgave gepubliceerd (voor Wikimedia: de teksten zijn meer dan 30 dagen geleden
+  opgehaald).
+- **Actueel**, **Niet geïnstalleerd**, **Nog niet gecontroleerd** — wat er staat.
+- *De laatste controle mislukte (…)* — de bron was niet bereikbaar (`source_unavailable`) of het antwoord was niet te lezen
+  (`check_failed`); de nieuwste uitgave van daarvoor blijft op de kaart staan. De andere bronnen worden wel gecontroleerd.
+
+**De dagelijkse controle.** Eén keer per dag vraagt de worker elke bron naar zijn nieuwste uitgave (de eerste keer direct na de
+installatie). Er wordt niets gedownload. **Nu controleren** vraagt het meteen; de kaart toont de **Laatste controle** en ongeveer wanneer
+de **volgende controle** is.
+
+**Bijwerken.** Vink de bronnen aan die je wilt bijwerken; standaard die met nieuwe data. De kaart zegt hoeveel er gedownload wordt en
+hoeveel vrije schijfruimte het bijwerken nodig heeft, tegenover wat de worker heeft gemeten. **Nu bijwerken…** vraagt om bevestiging met de
+downloadgrootte en hoe lang dezelfde update de vorige keer duurde. Daarna downloadt en importeert de worker en voert hij
+[onderhoud](#maintenance) uit; de stappen en hun voortgang staan op de kaart.
+
+- Sonstellation **blijft bruikbaar** tijdens het bijwerken: de import vervangt de data ter plekke, en bezoekers zien de oude data tot hij
+  klaar is.
+- Er loopt maar één reeks taken tegelijk: de knoppen wachten zolang er een loopt.
+- *Niet genoeg ruimte* — maak ruimte vrij op de getoonde schijf en probeer het opnieuw.
+
+**Als een import wordt geweigerd.** Een import die in één keer meer dan 5 % van de artiesten of verbindingen zou verwijderen, stopt
+(*verwijderbeveiliging*) en er verandert niets. Controleer de uitgave (meestal is de dump kapot of afgebroken). Alleen na zo'n weigering
+biedt de kaart **Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat**, met de uitgave die is geweigerd; aanvinken
+komt in het wijzigingslog. De toestemming geldt **alleen voor die uitgave**: is er intussen een nieuwere verschenen, dan downloadt de
+update die, beoordeelt de beveiliging haar opnieuw, en kun je een weigering van de nieuwe uitgave daarna op dezelfde manier toestaan.
+
+**Vrije ruimte onder Docker Desktop.** Op Windows en macOS bewaart Docker Desktop zijn data in een virtuele schijf. De vrije ruimte op de
+kaart is die van die schijf, niet van het station waar hij op staat: controleer dat station ook. Als de worker een paar minuten niets heeft
+gemeld, zegt de kaart dat: start de worker (`docker compose --profile worker up -d worker`).
 
 ## Onderhoud {#maintenance}
 
-> **Komt in deze versie.** De kaart voor databaseonderhoud — grootte, vrije schijfruimte, laatste run en **Onderhoud nu uitvoeren** — wordt
-> gebouwd. De handleiding volgt hier.
+Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
+
+- **Opschonen en analyseren** van elke catalogustabel, zodat de database de nieuwe data kent en de ruimte van verwijderde rijen hergebruikt.
+- **Opnieuw opbouwen** van een index die minstens 30 % groter is geworden dan nodig en minstens 64 MB, zonder bezoekers te blokkeren. Voor
+  elke herbouw kijkt de worker naar de vrije ruimte op de schijf van de database: tweemaal de index, de maximale grootte van het
+  write-ahead log en een reserve (5 % van de schijf, minstens 2 GB) moeten vrij zijn; zonder ruimte slaat hij de index over en meldt dat.
+  Een volle databaseschijf legt de database stil, dus de worker gokt nooit: kent hij de schijf van de database niet
+  (`Worker__DatabaseDiskPath` is niet ingesteld), dan bouwt hij niets opnieuw op en zegt de kaart *Geen index opnieuw opgebouwd*.
+- **Opruimen** van wat een onderbroken herbouw heeft achtergelaten, aan het begin van elke run en direct na een mislukte herbouw.
+
+**Waarschuwingen op de kaart.** *… is een geldige index met de naam van een kopie van een onderbroken herbouw* — onderhoud heeft hem met
+rust gelaten en bouwt hem nooit opnieuw op; bekijk hem met de hand (werk voor een databasebeheerder). *… kon niet opnieuw worden
+opgebouwd* — de oude index is nog in gebruik en er is niets verloren; de reden staat in het log van de worker.
+
+Persoonlijke data (kaarten, notities, accounts) en de instellingen raakt het onderhoud nooit aan.
+
+**Onderhoud nu uitvoeren** start het meteen (het wacht zolang er een andere reeks taken loopt). Op de volledige data duurt het minuten;
+Sonstellation blijft bruikbaar. De kaart toont de grootte van de database, de vrije schijfruimte en de laatste run met wat die deed.
+
+## Als een taak vastzit {#jobs}
+
+Een taak die lange tijd geen voortgang maakt — de stap en de voortgangsbalk op de kaart veranderen niet — betekent meestal dat de worker
+hangt. Herstart hem: `docker compose restart worker`. Zijn taken komen vrij en de worker gaat met elke taak verder vanaf de laatste
+afgeronde stap; er gaat niets verloren en niets gebeurt twee keer.

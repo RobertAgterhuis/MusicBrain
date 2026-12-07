@@ -3,6 +3,7 @@
 // FR-110 server actions (Next.js checks that they come from this site's own pages). Each one refreshes the session if needed, calls the API
 // with the admin's token and answers with a status only — never a stored value.
 import { revalidatePath } from "next/cache";
+import { diskShortage } from "@/lib/admin-ops";
 import { cookies, headers } from "next/headers";
 import { isCredentialKind } from "@/lib/admin-kinds";
 import { decimal, priceRows, type PriceRow } from "@/lib/admin-prices";
@@ -159,4 +160,57 @@ export async function resolveDeletion(_previous: DeletionState, form: FormData):
   if (response.status === 204) return { status: "done" };
   if (response.status === 404) return { status: "gone" };
   return { status: response.status === 401 ? "signedOut" : "error" };
+}
+
+export type OpsState = {
+  status: "idle" | "started" | "busy" | "diskShort" | "invalid" | "signedOut" | "error";
+  /** For diskShort: what the update needs and what the worker last measured, in bytes, and on which disk. */
+  requiredBytes?: number;
+  freeBytes?: number;
+  disk?: string;
+};
+
+const SOURCE_NAMES = new Set(["musicbrainz", "wikimedia", "discogs"]);
+
+function opsOutcome(status: number): OpsState {
+  if (status === 202) return { status: "started" };
+  if (status === 409) return { status: "busy" };
+  if (status === 400) return { status: "invalid" };
+  return { status: status === 401 ? "signedOut" : "error" };
+}
+
+/** Slice 4.3 (D-53): update the chosen sources now — download, import, maintenance — as one chain; the API checks the disk and the guard. */
+export async function requestDataUpdate(_previous: OpsState, form: FormData): Promise<OpsState> {
+  const sources = form.getAll("source").filter((s): s is string => typeof s === "string" && SOURCE_NAMES.has(s));
+  if (sources.length === 0) return { status: "invalid" };
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const { response, error } = await (
+    await api(bearer)
+  ).POST("/api/v1/admin/data-updates", {
+    body: { sources: [...new Set(sources)], allowLargeDelete: form.get("allowLargeDelete") === "on" },
+  });
+  revalidatePath("/[locale]/admin", "page");
+  // The contract's typed 422 (DiskSpaceProblem); any other 422 falls through to the general outcome.
+  const shortage = response.status === 422 ? diskShortage(error) : null;
+  if (shortage) return { status: "diskShort", ...shortage };
+  return opsOutcome(response.status);
+}
+
+/** Slice 4.3: check the sources for new releases now instead of waiting for the daily check. */
+export async function checkForUpdates(): Promise<OpsState> {
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const { response } = await (await api(bearer)).POST("/api/v1/admin/data-status/check");
+  revalidatePath("/[locale]/admin", "page");
+  return opsOutcome(response.status);
+}
+
+/** Slice 4.4 (D-54): run database maintenance now. */
+export async function runMaintenance(): Promise<OpsState> {
+  const bearer = await token();
+  if (!bearer) return { status: "signedOut" };
+  const { response } = await (await api(bearer)).POST("/api/v1/admin/database/maintenance");
+  revalidatePath("/[locale]/admin", "page");
+  return opsOutcome(response.status);
 }

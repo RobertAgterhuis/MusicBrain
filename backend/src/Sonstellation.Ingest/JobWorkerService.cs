@@ -7,10 +7,12 @@ namespace Sonstellation.Ingest;
 /// <summary>
 /// D-50 / ADR 0018 §1: the worker loops, one per lane (rule job-lane-v1): one data job and one control job at a time; an idle loop waits. On shutdown the running
 /// job is released (running → queued), so the next start resumes it at its last finished step. At start it removes partial files no
-/// unfinished job resumes; once a day it prunes finished jobs older than 90 days (processing register).
+/// unfinished job resumes; once a day it prunes finished jobs older than 90 days (processing register). Between data jobs it measures its
+/// disks and enqueues the daily update check when it is due (<see cref="WorkerSchedule"/>, slices 4.3 and 4.4).
 /// </summary>
 internal sealed partial class JobWorkerService(
-    JobProcessor processor, DataFolderCleanup cleanup, JobHousekeeping housekeeping, TimeProvider time, ILogger<JobWorkerService> logger)
+    JobProcessor processor, DataFolderCleanup cleanup, JobHousekeeping housekeeping, WorkerSchedule schedule, TimeProvider time,
+    ILogger<JobWorkerService> logger)
     : BackgroundService
 {
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(5);
@@ -52,10 +54,34 @@ internal sealed partial class JobWorkerService(
         var workerId = $"{_workerId}:{lane.ToString().ToLowerInvariant()}";
         while (!stoppingToken.IsCancellationRequested)
         {
+            if (lane == JobLane.Data)
+            {
+                try
+                {
+                    // Slices 4.3, 4.4: disk probe and the daily update check. Their failure never keeps a queued job from running.
+                    await schedule.RunDueAsync(workerId, stoppingToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
+#pragma warning disable CA1031 // The schedule is retried at the next loop; the operator log has the reason.
+                catch (Exception ex)
+#pragma warning restore CA1031
+                {
+                    LogScheduleFailed(logger, ex);
+                }
+            }
+
             try
             {
                 if (lane == JobLane.Data) await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
-                if (await processor.RunNextAsync(workerId, lane, stoppingToken).ConfigureAwait(false)) continue;
+                if (await processor.RunNextAsync(workerId, lane, stoppingToken).ConfigureAwait(false))
+                {
+                    // A data job changes the disks a lot (downloads, imports, rebuilt indexes): the admin screen sees it at once.
+                    if (lane == JobLane.Data) await schedule.ProbeIfDueAsync(workerId, stoppingToken, force: true).ConfigureAwait(false);
+                    continue;
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -87,6 +113,9 @@ internal sealed partial class JobWorkerService(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Worker loop {Lane} failed; retrying")]
     private static partial void LogLoopFailed(ILogger logger, Exception exception, JobLane lane);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Worker schedule (disk probe, daily update check) failed; retrying at the next loop")]
+    private static partial void LogScheduleFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Worker start: removing partial files failed; continuing without")]
     private static partial void LogCleanupFailed(ILogger logger, Exception exception);

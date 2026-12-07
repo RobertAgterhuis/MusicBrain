@@ -314,6 +314,7 @@ public sealed class SetupRulesTests
     [InlineData(JobKind.Download, JobLane.Data)]
     [InlineData(JobKind.Import, JobLane.Data)]
     [InlineData(JobKind.Maintenance, JobLane.Data)]
+    [InlineData(JobKind.UpdateCheck, JobLane.Data)]
     [InlineData(JobKind.Probe, JobLane.Control)]
     [InlineData(JobKind.FirstAdmin, JobLane.Control)]
     public void Job_lane_v1_keeps_short_control_jobs_apart_from_the_data_chain(JobKind kind, JobLane lane) =>
@@ -329,7 +330,7 @@ public sealed class SetupRulesTests
     [Fact]
     public void Kinds_of_a_lane_are_listed_in_order()
     {
-        Assert.Equal([JobKind.Download, JobKind.Import, JobKind.Maintenance], JobLanes.Kinds(JobLane.Data));
+        Assert.Equal([JobKind.Download, JobKind.Import, JobKind.Maintenance, JobKind.UpdateCheck], JobLanes.Kinds(JobLane.Data));
         Assert.Equal([JobKind.Probe, JobKind.FirstAdmin], JobLanes.Kinds(JobLane.Control));
     }
 

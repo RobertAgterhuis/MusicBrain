@@ -676,6 +676,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/data-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source data: installed against newest published release per source, the worker's disks and what an update needs (slice 4.3). */
+        get: operations["getDataStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small. */
+        post: operations["requestDataUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-status/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs. */
+        post: operations["checkForDataUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/database": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Database: size, the worker's disks and the last maintenance run with what it did (slice 4.4). */
+        get: operations["getDatabaseStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/database/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs. */
+        post: operations["runDatabaseMaintenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup/status": {
         parameters: {
             query?: never;
@@ -683,7 +768,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v1). */
+        /** The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v2). */
         get: operations["getSetupStatus"];
         put?: never;
         post?: never;
@@ -980,11 +1065,70 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
         };
+        /** @description Slice 4.3 "Source data" card: the sources, the worker's disks, the estimate for the chosen sources, the daily check (next and last), the newest chain and whether it is unfinished, and the sources whose last import rule delete-guard-v1 refused, each with the release it refused. */
+        DataStatusResponse: {
+            sources: components["schemas"]["SourceStatusDto"][];
+            disk: null | components["schemas"]["DiskProbeDto"];
+            estimate: components["schemas"]["UpdateEstimateDto"];
+            /** Format: date-time */
+            nextCheckAt: null | string;
+            /** Format: date-time */
+            lastCheckAt: null | string;
+            chain: null | components["schemas"]["JobChainDto"];
+            chainRunning: boolean;
+            guardFailures: components["schemas"]["RefusedImportDto"][];
+        };
+        /** @description Start a data update of these sources (musicbrainz | wikimedia | discogs); allowLargeDelete lifts rule delete-guard-v1, only for a chosen source whose last import it refused and only for the release it refused (rule large-delete-override-v2, see guardFailures). */
+        DataUpdateRequest: {
+            sources: string[];
+            allowLargeDelete: boolean;
+        };
+        /** @description Slice 4.4 "Database" card: the database's size, the worker's disks, the last maintenance run, and whether a chain is unfinished. */
+        DatabaseStatusResponse: {
+            /** Format: int64 */
+            databaseBytes: number | string;
+            disk: null | components["schemas"]["DiskProbeDto"];
+            lastMaintenance: null | components["schemas"]["MaintenanceRunDto"];
+            chainRunning: boolean;
+        };
         /** @description FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date. */
         DiscographyDto: {
             items: components["schemas"]["ReleaseGroupDto"][];
             /** Format: int32 */
             total: number | string;
+        };
+        /** @description The worker's last look at its disks (rule disk-check-v2): fresh when measured in the last 5 minutes; shared when data and database are one file system; virtualDisk under Docker Desktop or WSL 2, whose disk image hides the host drive's free space (ADR 0018, review 4.1 M3). */
+        DiskProbeDto: {
+            /** Format: date-time */
+            probedAt: string;
+            fresh: boolean;
+            /** Format: int64 */
+            dataFreeBytes: number | string;
+            /** Format: int64 */
+            dataTotalBytes: null | number | string;
+            /** Format: int64 */
+            databaseFreeBytes: null | number | string;
+            /** Format: int64 */
+            databaseTotalBytes: null | number | string;
+            shared: boolean;
+            virtualDisk: boolean;
+        };
+        /** @description 422 of a data update (application/problem+json): the disks cannot hold it by rule disk-check-v2 on the worker's last measurement; disk is data | database | shared. */
+        DiskSpaceProblem: {
+            title: string;
+            /** Format: int32 */
+            status: number | string;
+            detail: string;
+            /** Format: int64 */
+            requiredBytes: number | string;
+            /** Format: int64 */
+            freeBytes: number | string;
+            disk: string;
+        };
+        /** @description The chain a request enqueued (follow it in the job list). */
+        EnqueuedChainResponse: {
+            /** Format: uuid */
+            chainId: string;
         };
         ExternalLinkDto: {
             kind: string;
@@ -1011,7 +1155,7 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
-        /** @description A chain of jobs in chain order (rule job-chain-v1). State: failed or cancelled when a job ended so, running while one runs, succeeded when all did, else queued. */
+        /** @description A chain of jobs in chain order (rule job-chain-v2). State: failed or cancelled when a job ended so, running while one runs, succeeded when all did, else queued. */
         JobChainDto: {
             /** Format: uuid */
             chainId: string;
@@ -1026,7 +1170,7 @@ export interface components {
             job: components["schemas"]["JobDto"];
             log: components["schemas"]["JobLogLineDto"][];
         };
-        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
+        /** @description D-50 / ADR 0018: a worker job. Kind download | import | maintenance | update-check, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance, update-check and the setup kinds); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel. */
         JobDto: {
             /** Format: uuid */
             id: string;
@@ -1081,6 +1225,37 @@ export interface components {
             members: components["schemas"]["LineupMemberDto"][];
             dataVersion: string;
             orderRule: string;
+        };
+        /** @description A maintenance run (rule maintenance-v2): state, error code, times, and what it did; the report fields are null for a run that stored none. */
+        MaintenanceRunDto: {
+            /** Format: uuid */
+            jobId: string;
+            state: string;
+            errorCode: null | string;
+            requestedBy: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int64 */
+            durationMilliseconds: null | number | string;
+            /** Format: int32 */
+            tablesVacuumed: null | number | string;
+            /** Format: int32 */
+            indexesEstimated: null | number | string;
+            rebuilt: components["schemas"]["RebuiltIndexDto"][];
+            skipped: components["schemas"]["SkippedIndexDto"][];
+            droppedLeftovers: string[];
+            /** Format: int32 */
+            thresholdPercent: null | number | string;
+            /** Format: int64 */
+            thresholdBytes: null | number | string;
+            warnings: components["schemas"]["MaintenanceWarningDto"][];
+        };
+        /** @description Something for the administrator to look at after maintenance: code suspect_index_name (a valid index named like a rebuild copy, left alone), database_disk_unknown (no index rebuilt: Worker__DatabaseDiskPath is not set) or rebuild_failed; subject is the index, null for the whole run. */
+        MaintenanceWarningDto: {
+            code: string;
+            subject: null | string;
         };
         MapCreatedResponse: {
             /** Format: uuid */
@@ -1313,6 +1488,21 @@ export interface components {
             dataVersion: null | string;
             rules: string[];
         };
+        /** @description An index maintenance rebuilt: size before and after and the estimated bloat that triggered it. */
+        RebuiltIndexDto: {
+            index: string;
+            /** Format: int64 */
+            bytesBefore: number | string;
+            /** Format: int64 */
+            bytesAfter: number | string;
+            /** Format: int64 */
+            estimatedBloatBytes: number | string;
+        };
+        /** @description A source whose last import rule delete-guard-v1 refused, and the release it refused: a lift of the guard counts for that release only. */
+        RefusedImportDto: {
+            source: string;
+            version: string;
+        };
         /** @description FR-011 / FR-014 / R-02: a typed, sourced, dated relation. */
         RelationDto: {
             /** Format: uuid */
@@ -1464,6 +1654,34 @@ export interface components {
             to: string;
             label: string;
         };
+        /** @description An index at the threshold that was not rebuilt, and why: disk_space (rule reindex-space-v1), database_disk_unknown or rebuild_failed. */
+        SkippedIndexDto: {
+            index: string;
+            /** Format: int64 */
+            bytes: number | string;
+            /** Format: int64 */
+            estimatedBloatBytes: number | string;
+            reason: string;
+        };
+        /** @description Slice 4.3: one source on the admin screen; advice not_installed | up_to_date | update_available | unknown (rule source-release-v2: unknown also when the installed release cannot be dated); versions as the source names them; checkError (source_unavailable, check_failed, …) and lastImportError are stable codes. */
+        SourceStatusDto: {
+            source: string;
+            installedVersion: null | string;
+            /** Format: date-time */
+            installedReleasedAt: null | string;
+            /** Format: date-time */
+            importedAt: null | string;
+            availableVersion: null | string;
+            /** Format: date-time */
+            availableReleasedAt: null | string;
+            /** Format: int64 */
+            availableBytes: null | number | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+            checkError: null | string;
+            advice: string;
+            lastImportError: null | string;
+        };
         /** @description FR-060: seeded jump; the seed is echoed so the URL reproduces it. Outcome found, isolated or budget_exceeded. */
         SurpriseResponse: {
             /** Format: uuid */
@@ -1518,6 +1736,24 @@ export interface components {
             trailId: string;
             /** Format: int32 */
             stepCount: number | string;
+        };
+        /** @description What updating the named sources needs (rule disk-check-v2 summed over the sources): the download, the files on the data disk, the database's growth, whether it fits the worker's last fresh probe (null when unknown), and how long the same update took last time. */
+        UpdateEstimateDto: {
+            sources: string[];
+            /** Format: int64 */
+            downloadBytes: null | number | string;
+            /** Format: int64 */
+            filesBytes: null | number | string;
+            /** Format: int64 */
+            databaseGrowthBytes: null | number | string;
+            fits: null | boolean;
+            /** Format: int64 */
+            requiredBytes: null | number | string;
+            /** Format: int64 */
+            freeBytes: null | number | string;
+            disk: null | string;
+            /** Format: int64 */
+            lastDurationSeconds: null | number | string;
         };
         /** @description One file: applied, deleted, unchanged, conflict (both texts and Sonstellation's version, for the person to choose), invalid or ignored (with a reason code). */
         VaultImportItemDto: {
@@ -4613,6 +4849,346 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getDataStatus: {
+        parameters: {
+            query?: {
+                sources?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataStatusResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    requestDataUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnqueuedChainResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["DiskSpaceProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    checkForDataUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnqueuedChainResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getDatabaseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    runDatabaseMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnqueuedChainResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {

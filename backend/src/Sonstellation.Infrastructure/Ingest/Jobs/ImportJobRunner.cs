@@ -38,7 +38,9 @@ public sealed partial class ImportJobRunner(
         ArgumentNullException.ThrowIfNull(lease);
         var job = lease.Job;
         var source = job.Source ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "An import job needs a source.");
-        var input = DataPaths.Resolve(options.DataRoot, await InputAsync(job, cancellationToken).ConfigureAwait(false));
+        var payload = JobPayload.FromJson(job.Payload);
+        var (path, version) = await InputAsync(job, payload, cancellationToken).ConfigureAwait(false);
+        var input = DataPaths.Resolve(options.DataRoot, path);
         if (!File.Exists(input) && !Directory.Exists(input))
         {
             throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "The files to import are not in the data folder.");
@@ -53,12 +55,19 @@ public sealed partial class ImportJobRunner(
 
         DataPaths.RequireSpace(disk, options.DataRoot, options.DatabaseDiskPath, DiskCheck.ForImport(DataPaths.SizeOf(input)), 0,
             $"the {source.Name()} import");
-        var payload = JobPayload.FromJson(job.Payload);
-        var importOptions = new ImportOptions(AllowLargeDelete: payload.AllowLargeDelete == true);
+        // Rule large-delete-override-v2: the lift counts only for the release the administrator saw refused.
+        var importOptions = new ImportOptions(AllowLargeDelete: LargeDeleteOverride.Honours(payload.AllowLargeDelete, payload.ForVersion, version));
         if (importOptions.AllowLargeDelete)
         {
-            await lease.LogAsync(JobLogLevel.Warning, $"An administrator allowed this import to delete more than {DeleteGuard.Version} permits.",
-                cancellationToken).ConfigureAwait(false);
+            await lease.LogAsync(JobLogLevel.Warning,
+                $"An administrator allowed this import of release {version} to delete more than {DeleteGuard.Version} permits.", cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else if (payload.AllowLargeDelete == true)
+        {
+            await lease.LogAsync(JobLogLevel.Warning,
+                $"The permission to delete more than {DeleteGuard.Version} permits was given for release {payload.ForVersion ?? "(none)"}; "
+                + $"this import is of {version ?? "(unknown)"}, so the guard applies.", cancellationToken).ConfigureAwait(false);
         }
 
         await lease.ReportAsync(new JobProgress("import"), cancellationToken).ConfigureAwait(false);
@@ -77,6 +86,8 @@ public sealed partial class ImportJobRunner(
         }
         catch (LargeDeleteRefusedException refused)
         {
+            // The refused release is the job's result: an administrator's override is bound to it (rule large-delete-override-v2).
+            if (version is not null) await lease.SetResultAsync(new ImportRefusal(version).ToJson(), cancellationToken).ConfigureAwait(false);
             throw new JobFailedException(JobErrorCodes.DeleteGuard, refused.Message);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not JobFailedException and not LeaseLostException)
@@ -98,12 +109,17 @@ public sealed partial class ImportJobRunner(
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The payload's path, else the path the chain's download of the same source stored.</summary>
-    private async Task<string> InputAsync(JobRecord job, CancellationToken cancellationToken)
+    /// <summary>
+    /// What to import and which release it is: the payload's path (a release nobody recorded: null), else the path and release the chain's
+    /// download of the same source stored.
+    /// </summary>
+    private async Task<(string Path, string? Version)> InputAsync(JobRecord job, JobPayload payload, CancellationToken cancellationToken)
     {
-        if (JobPayload.FromJson(job.Payload).Path is { Length: > 0 } path) return path;
-        return (await ChainDownloadAsync(queue, job, cancellationToken).ConfigureAwait(false))?.Result?.Path
-            ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "No finished download of this source in the chain.");
+        if (payload.Path is { Length: > 0 } path) return (path, null);
+        var download = (await ChainDownloadAsync(queue, job, cancellationToken).ConfigureAwait(false))?.Result;
+        return download?.Path is { } stored
+            ? (stored, download.Version)
+            : throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "No finished download of this source in the chain.");
     }
 
     /// <summary>The succeeded download of the same source earlier in the job's chain, with its stored release; null when there is none.</summary>
@@ -136,6 +152,7 @@ public sealed partial class ImportJobRunner(
                 {
                     last = stage;
                     await lease.ReportAsync(new JobProgress("import:" + stage), cancellationToken).ConfigureAwait(false);
+                    await lease.LogAsync(JobLogLevel.Info, $"Import stage: {stage}.", cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -149,22 +166,10 @@ public sealed partial class ImportJobRunner(
     private static partial void LogFailed(ILogger logger, Exception exception, Guid jobId, DataSource source);
 }
 
-/// <summary>The <c>maintenance</c> job (D-54): delegates to <see cref="IDatabaseMaintenance"/>, which slice 4.4 fills.</summary>
+/// <summary>The <c>maintenance</c> job (D-54): delegates to <see cref="IDatabaseMaintenance"/> (slice 4.4: <see cref="PostgresDatabaseMaintenance"/>).</summary>
 public sealed class MaintenanceJobRunner(IDatabaseMaintenance maintenance) : IJobRunner
 {
     public JobKind Kind => JobKind.Maintenance;
 
     public Task RunAsync(IJobLease lease, CancellationToken cancellationToken) => maintenance.RunAsync(lease, cancellationToken);
-}
-
-/// <summary>Slice 4.1 placeholder of <see cref="IDatabaseMaintenance"/>: records that maintenance follows in slice 4.4 and succeeds.</summary>
-public sealed class DeferredDatabaseMaintenance : IDatabaseMaintenance
-{
-    public async Task RunAsync(IJobLease lease, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(lease);
-        await lease.ReportAsync(new JobProgress("skipped"), cancellationToken).ConfigureAwait(false);
-        await lease.LogAsync(JobLogLevel.Info, "Database maintenance arrives in slice 4.4 (D-54); nothing was done.", cancellationToken)
-            .ConfigureAwait(false);
-    }
 }

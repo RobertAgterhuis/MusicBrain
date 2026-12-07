@@ -57,6 +57,29 @@ public static class DiskCheck
     /// <summary>An import of <paramref name="inputBytes"/> already on disk: only the database grows.</summary>
     public static DiskDemand ForImport(long inputBytes) => new(0, DatabaseGrowth(inputBytes));
 
+    /// <summary>A Wikimedia snapshot of the top 10,000 artists was about 60 MB (2026-12-06); 1 GiB leaves ample room.</summary>
+    public const long WikimediaSnapshotEstimate = 1L << 30;
+
+    /// <summary>
+    /// The whole demand of updating one source (its download and its import): MusicBrainz is extracted, Discogs is read compressed, Wikimedia
+    /// is a snapshot of <see cref="WikimediaSnapshotEstimate"/> whatever <paramref name="publishedBytes"/> says.
+    /// </summary>
+    public static DiskDemand ForSource(DataSource source, long publishedBytes) => source switch
+    {
+        DataSource.MusicBrainz => ForDownload(publishedBytes, extracts: true),
+        DataSource.Discogs => ForDownload(publishedBytes, extracts: false),
+        _ => ForDownload(WikimediaSnapshotEstimate, extracts: false),
+    };
+
+    /// <summary>Demands that land on the disks one after the other and all stay (archives are kept, the database keeps growing): their sum, saturated.</summary>
+    public static DiskDemand Sum(IEnumerable<DiskDemand> demands)
+    {
+        // Stryker disable once Statement : Aggregate refuses a null sequence with the same ArgumentNullException; the check only states it.
+        ArgumentNullException.ThrowIfNull(demands);
+        return demands.Aggregate(new DiskDemand(0, 0), (total, d) => new DiskDemand(Add(total.Files, d.Files), Add(total.DatabaseGrowth, d.DatabaseGrowth)));
+    }
+
+
     public static DiskDecision Decide(DiskDemand demand, DiskSpaces spaces)
     {
         ArgumentNullException.ThrowIfNull(demand);

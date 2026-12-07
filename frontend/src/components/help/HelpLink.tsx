@@ -14,7 +14,7 @@ export function HelpLink({
 }: {
   guide: string;
   section?: string;
-  topic: "artist" | "path" | "admin" | "time";
+  topic: "artist" | "path" | "admin" | "time" | "adminDataUpdates" | "adminMaintenance";
   className?: string;
 }) {
   const t = useTranslations("help");

@@ -12,9 +12,10 @@ public sealed record JobDetail(JobRecord Job, IReadOnlyList<JobLogLine> Log);
 /// <summary>
 /// The public part of a job's payload (no secrets: ADR 0018 §5 puts those in the encrypted payload). <see cref="Path"/> lets an import run on
 /// given files instead of the chain's download (development and tests); it is relative to the worker's data folder.
-/// <see cref="AllowLargeDelete"/> lifts rule delete-guard-v1 for an import; only an administrator's enqueue sets it.
+/// <see cref="AllowLargeDelete"/> with <see cref="ForVersion"/> lifts rule delete-guard-v1 for an import of exactly that release (rule
+/// large-delete-override-v2); only an administrator's update request sets them.
 /// </summary>
-public sealed record JobPayload(string? Path = null, bool? AllowLargeDelete = null)
+public sealed record JobPayload(string? Path = null, bool? AllowLargeDelete = null, string? ForVersion = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -24,6 +25,32 @@ public sealed record JobPayload(string? Path = null, bool? AllowLargeDelete = nu
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
     public static JobPayload FromJson(string json) => JsonSerializer.Deserialize<JobPayload>(json, Json) ?? new JobPayload();
+}
+
+/// <summary>
+/// The result a failed import stores when rule delete-guard-v1 refused it: the release it would have applied. An administrator's override is
+/// bound to this release (rule large-delete-override-v2).
+/// </summary>
+public sealed record ImportRefusal(string RefusedVersion)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public string ToJson() => JsonSerializer.Serialize(this, Json);
+
+    /// <summary>The refusal in a job's stored result; null when there is none or it names no release.</summary>
+    public static ImportRefusal? FromJson(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        try
+        {
+            var refusal = JsonSerializer.Deserialize<ImportRefusal>(json, Json);
+            return string.IsNullOrEmpty(refusal?.RefusedVersion) ? null : refusal;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>
@@ -57,19 +84,17 @@ public sealed class JobService(IJobQueue queue, ICurrentUser user, IIdGenerator 
 
     /// <summary>
     /// Enqueues a download-and-import chain for the given sources in rule job-chain-v1 order, ending with maintenance. Null while another chain
-    /// is unfinished (one chain at a time; the update screen of slice 4.3 calls this). <paramref name="allowLargeDelete"/> lets this chain's
-    /// imports delete more than rule delete-guard-v1 allows: an administrator's explicit choice when a source really shrank.
+    /// is unfinished (one chain at a time). The delete guard cannot be lifted here: that is only possible through
+    /// <see cref="DataUpdateService.RequestUpdateAsync"/>, bound to a refused release (rule large-delete-override-v2).
     /// </summary>
-    public Task<Guid?> EnqueueImportChainAsync(IReadOnlyCollection<DataSource> sources, bool allowLargeDelete, CancellationToken cancellationToken)
+    public Task<Guid?> EnqueueImportChainAsync(IReadOnlyCollection<DataSource> sources, CancellationToken cancellationToken)
     {
         var actor = RequireAdmin();
         ArgumentNullException.ThrowIfNull(sources);
         var plan = JobChain.Plan(sources);
         if (plan.Count == 0) throw new ArgumentException("Name at least one source.", nameof(sources));
         var payload = new JobPayload().ToJson();
-        var importPayload = new JobPayload(AllowLargeDelete: allowLargeDelete ? true : null).ToJson();
-        return queue.EnqueueChainAsync([.. plan.Select(p => new NewJob(p, p.Kind == JobKind.Import ? importPayload : payload))], actor.Display,
-            cancellationToken);
+        return queue.EnqueueChainAsync([.. plan.Select(p => new NewJob(p, payload))], actor.Display, cancellationToken);
     }
 
     private Actor RequireAdmin()

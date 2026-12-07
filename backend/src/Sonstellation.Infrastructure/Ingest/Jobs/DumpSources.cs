@@ -56,7 +56,11 @@ public sealed partial class DumpSources(SourceDownloader downloader, WorkerOptio
         foreach (var y in new[] { year, year - 1 })
         {
             var listing = await downloader.GetTextAsync(DiscogsUri("prefix", $"data/{y}/"), 1 << 20, cancellationToken).ConfigureAwait(false);
-            var latest = DiscogsReleases().Matches(listing).Select(m => m.Groups["date"].Value).Where(d => d.StartsWith(y.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            // The newest month that lists both its releases dump and its checksum file (slice 4.3): a month still being uploaded is skipped, not
+            // reported as checksum_missing.
+            var checksummed = DiscogsChecksums().Matches(listing).Select(m => m.Groups["date"].Value).ToHashSet(StringComparer.Ordinal);
+            var latest = DiscogsReleases().Matches(listing).Select(m => m.Groups["date"].Value)
+                .Where(d => d.StartsWith(y.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) && checksummed.Contains(d))
                 .Order(StringComparer.Ordinal).LastOrDefault();
             if (latest is null) continue;
             var sums = await ChecksumsAsync(DiscogsUri("download", $"data/{y}/discogs_{latest}_CHECKSUM.txt"), cancellationToken).ConfigureAwait(false);
@@ -84,4 +88,7 @@ public sealed partial class DumpSources(SourceDownloader downloader, WorkerOptio
 
     [GeneratedRegex(@"discogs_(?<date>\d{8})_releases\.xml\.gz", RegexOptions.CultureInvariant)]
     private static partial Regex DiscogsReleases();
+
+    [GeneratedRegex(@"discogs_(?<date>\d{8})_CHECKSUM\.txt", RegexOptions.CultureInvariant)]
+    private static partial Regex DiscogsChecksums();
 }

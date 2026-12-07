@@ -136,6 +136,9 @@ builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
 builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
 builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
 builder.Services.AddSingleton(SetupNetworks.FromConfiguration(builder.Configuration));
+// Slices 4.3 and 4.4: source data updates and database maintenance on the admin screen.
+builder.Services.AddScoped<Sonstellation.Application.Ops.DataUpdateService>();
+builder.Services.AddScoped<Sonstellation.Application.Ops.DatabaseStatusService>();
 
 // FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);

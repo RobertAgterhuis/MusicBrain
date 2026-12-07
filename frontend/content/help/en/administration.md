@@ -1,6 +1,6 @@
 ---
 title: Administration
-summary: The settings page for administrators — AI provider, models, budget and limits, prices, write-only keys, the change log and deleted accounts — and the break-glass account.
+summary: For administrators — the first-run setup, the settings page (AI provider, models, budget and limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
 ---
 
 ## Who it is for {#who}
@@ -64,23 +64,124 @@ rights in Keycloak. **Deleted accounts to remove in Keycloak** lists them by id 
 
 That also deletes an empty account the person may have started again in the meantime. *Nothing to do* means the list is empty.
 
-## The break-glass account {#break-glass}
-
-The account `e2e-admin` is the break-glass administrator: it exists for tests and for the moment no other administrator can sign in. Its
-password is only in the server's `.env` file, never in the app or the documentation. Use it to sign in when needed, then fix the regular
-administrator accounts in Keycloak.
-
 ## Setup {#setup}
 
-> **Coming in this version.** The first-run setup screen — downloading and importing the full databases with visible progress, the keys
-> for external services and the first administrator account — is being built. Its guide follows here.
+The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, lets you enter keys
+for external services and creates your administrator account. When you press **Finish setup** the screen disappears for good.
+
+![The setup screen: seven steps, from the welcome to Finish](shot:setup-welcome)
+
+**Only on the computer that runs Sonstellation.** Open `http://localhost:3000` there. The setup screen shows itself only while the web
+address is published on this computer alone (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, the default) and no reverse proxy is in
+front (`SONSTELLATION_TRUSTED_PROXY_HOPS=0`). Why: until an administrator exists, whoever reaches the screen could make themselves one,
+and behind Docker every visitor looks the same as you. So:
+
+- from another computer you see *Setup is in progress* and nothing else;
+- with any other bind address you see *Setup opens only on this computer* — on every computer, yours included. Set the address back to
+  `127.0.0.1`, run `docker compose up -d` again and finish setup first;
+- finish setup **before** you put a proxy in front or change the bind address.
+
+The steps:
+
+| Step | What happens |
+|---|---|
+| **Welcome** | What setup will do. |
+| **Disk space** | The worker measures how large the newest releases of the sources are and how much room is free. **Measure again** repeats it. |
+| **Sources** | Choose what to import. MusicBrainz is required. Wikimedia (influences, short descriptions) asks for your contact: an e-mail address or an https address, which Wikimedia requires in every request. Discogs adds credits. Under the list you read how much room the selection needs and whether it fits. |
+| **Import** | The worker downloads and imports the sources one after the other, then tidies the database. You see each job with its progress, speed and the time left, and the latest log lines. On the full databases this takes hours; you can close the page, and go on with the next steps meanwhile. |
+| **Keys** | The Anthropic key for route stories and plain-language questions. Without it those two do not work; everything else does. You can skip it and enter it later on the settings page. |
+| **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak) and then gives up its own right to create accounts. |
+| **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. Afterwards: **Sign in as administrator**. |
+
+![The import step: one line per job with its progress, and the latest log lines](shot:setup-import)
+
+When a step fails the screen says why and what to do. The usual ones:
+
+- *Not enough room*: free disk space, or on Docker Desktop raise **Settings → Resources → Disk image size** (and keep it below the free
+  space of the drive that holds it), then **Measure again**.
+- *The import stopped: the source could not be reached*: check the internet connection, then **Choose sources and try again**; files that
+  were already downloaded and checked are not fetched again.
+- *An account with this e-mail address exists already*: choose another e-mail address; setup never takes over an account it did not make.
+
+An installation that already held imported data before this screen existed counts as set up: it never shows the screen. Sources you left
+out can be added later under [Data updates](#data-updates).
+
+## The break-glass account {#break-glass}
+
+The break-glass administrator is for the moment no administrator can sign in: the only administrator forgot the password, or the account
+was removed. It is the account `e2e-admin@example.invalid` with the role *sonstellation-admin*; its password is `E2E_ADMIN_PASSWORD` in the
+server's `.env` file, never in the app or the documentation.
+
+A new installation does **not** have this account until you ask for it. On the computer that runs Sonstellation, in the repository folder:
+
+- Windows: `pwsh -File infra/setup/break-glass.ps1`
+- Linux and macOS: `bash infra/setup/break-glass.sh`
+
+The script creates the account, or resets its password and role when it exists, through Keycloak's own administrator from `.env`. It needs
+the stack to be running and prints no secret. Then:
+
+1. Sign in to Sonstellation with `e2e-admin@example.invalid` and the password from `.env`.
+2. Repair your own account in the Keycloak console (`http://localhost:8081`, sign in with `KEYCLOAK_ADMIN` and
+   `KEYCLOAK_ADMIN_PASSWORD` from `.env`): **Users** → your account → **Credentials** for a new password, **Role mapping** for the role
+   *sonstellation-admin*.
+3. Switch the break-glass account off again: **Users** → `e2e-admin@example.invalid` → **Enabled** off.
+
+The setup screen cannot be used for this: once setup is finished it is gone for good.
 
 ## Data updates {#data-updates}
 
-> **Coming in this version.** Checking for new MusicBrainz, Discogs and Wikimedia data and the **Update now** button are being built. Their
-> guide follows here.
+Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly) and texts fetched from Wikimedia. The
+**Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
+
+- **New data available** — a newer release is published (for Wikimedia: the texts were fetched more than 30 days ago).
+- **Up to date**, **Not installed**, **Not checked yet** — as it says.
+- *The last check failed (…)* — the source could not be reached (`source_unavailable`) or its answer could not be read (`check_failed`);
+  the newest release seen before stays on the card. The other sources are still checked.
+
+**The daily check.** Once a day the worker asks every source for its newest release (the first time right after setup). It downloads
+nothing. **Check now** asks at once; the card shows the **Last check** and roughly when the **next check** is.
+
+**Updating.** Tick the sources to update; by default those with new data. The card says how much is downloaded and how much free disk the
+update needs, against what the worker measured. **Update now…** asks for confirmation with the download size and how long the same update
+took last time. Then the worker downloads, imports and runs [maintenance](#maintenance); the steps and their progress show on the card.
+
+- Sonstellation **stays usable** during an update: the import replaces the data in place, and visitors see the old data until it is done.
+- Only one job chain runs at a time: the buttons wait while one runs.
+- *Not enough room* — free disk on the drive shown, then try again.
+
+**When an import is refused.** An import that would remove more than 5 % of the artists or connections at once stops (*delete guard*), and
+nothing changes. Check the release (a broken or truncated dump is the usual cause). Only after such a refusal the card offers **Allow this
+import to remove more than the delete guard permits**, naming the release that was refused; ticking it is recorded in the change log.
+The permission counts **for that release only**: when a newer release has been published since, the update downloads that one, the guard
+judges it afresh, and a refusal of the new release can be approved in turn.
+
+**Free disk under Docker Desktop.** On Windows and macOS, Docker Desktop keeps its data in a virtual disk. The free space the card shows is
+that disk's, not the drive it lives on: check that drive too. When the worker has not reported for a few minutes, the card says so: start
+the worker (`docker compose --profile worker up -d worker`).
 
 ## Maintenance {#maintenance}
 
-> **Coming in this version.** The database maintenance card — size, free disk, last run and **Run maintenance now** — is being built. Its
-> guide follows here.
+After every import the worker maintains the database, and the **Database** card shows the result:
+
+- **Vacuum and analyse** every catalogue table, so the database knows the new data and reuses the space of removed rows.
+- **Rebuild** an index that has grown at least 30 % larger than it needs and by at least 64 MB, without blocking visitors. Before each
+  rebuild the worker checks the free space on the database's disk: twice the index, the write-ahead log's maximum size and a reserve
+  (5 % of the disk, at least 2 GB) must be free; without room it skips the index and says so. A full database disk stops the database,
+  so the worker never guesses: when it does not know the database's disk (`Worker__DatabaseDiskPath` is not set) it rebuilds nothing
+  and the card says *No index was rebuilt*.
+- **Clean up** what an interrupted rebuild left behind, at the start of every run and right after a rebuild that failed.
+
+**Warnings on the card.** *… is a valid index named like the copy of an interrupted rebuild* — maintenance left it alone and never
+rebuilds it; look at it by hand (a database administrator's job). *… could not be rebuilt* — the old index is still in use and nothing is
+lost; the worker's log has the reason.
+
+Personal data (maps, notes, accounts) and the settings are never touched by maintenance.
+
+**Run maintenance now** starts it at once (it waits while another job chain runs). It takes minutes on the full data; Sonstellation stays
+usable. The card shows the database size, the free disk and the last run with what it did.
+
+## When a job is stuck {#jobs}
+
+A job that stops making progress for a long time — the step and the progress bar on the card do not change — usually means the worker
+hangs. Restart it: `docker compose restart worker`. Its jobs are released and the worker continues each one from its last finished step;
+nothing is lost or done twice.

@@ -8,7 +8,7 @@ namespace Sonstellation.Infrastructure.Ops.Migrations;
 /// Slice 4.2 (ADR 0018 "Slice 4.2"): job kinds probe and first-admin (control lane, rule job-lane-v1); rule installation-v2 adopts an existing
 /// catalogue as completed; the API role may finish setup (forward only, by trigger).
 /// </summary>
-public partial class _20261207030522_SetupKindsAndAdoption : Migration
+public partial class _20261207070654_SetupKindsAndAdoption : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -30,7 +30,7 @@ public partial class _20261207030522_SetupKindsAndAdoption : Migration
             name: "ck_job_kind",
             schema: "ops",
             table: "job",
-            sql: "kind in ('download', 'import', 'maintenance', 'probe', 'first-admin')");
+            sql: "kind in ('download', 'import', 'maintenance', 'update-check', 'probe', 'first-admin')");
 
         // Slice 4.2 (ADR 0018 "Slice 4.2"):
         // - rule installation-v2: an installation that never started setup but already holds a completed MusicBrainz import is adopted as
@@ -119,6 +119,6 @@ public partial class _20261207030522_SetupKindsAndAdoption : Migration
             name: "ck_job_kind",
             schema: "ops",
             table: "job",
-            sql: "kind in ('download', 'import', 'maintenance')");
+            sql: "kind in ('download', 'import', 'maintenance', 'update-check')");
     }
 }

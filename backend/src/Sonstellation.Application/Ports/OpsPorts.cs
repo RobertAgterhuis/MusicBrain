@@ -193,6 +193,9 @@ public interface IDiskSpace
 
     /// <summary>An identity of the file system holding <paramref name="path"/>; two paths with the same identity share their free space. Null when unknown.</summary>
     string? FileSystemId(string path);
+
+    /// <summary>The size of the file system holding <paramref name="path"/> (for the admin screen); null when unknown.</summary>
+    long? TotalBytes(string path) => null;
 }
 
 /// <summary>Encrypts a job payload that holds a secret (ADR 0018 §5: the first admin's password), with a purpose per job kind.</summary>
@@ -203,7 +206,7 @@ public interface IJobPayloadProtector
     string Unprotect(string purpose, byte[] ciphertext);
 }
 
-/// <summary>Database maintenance after an import (D-54). Slice 4.1 has the interface only; 4.4 fills it (ANALYZE, REINDEX above a bloat threshold).</summary>
+/// <summary>Database maintenance after an import (D-54, slice 4.4): VACUUM (ANALYZE) of the catalogue, REINDEX above a bloat threshold.</summary>
 public interface IDatabaseMaintenance
 {
     Task RunAsync(IJobLease lease, CancellationToken cancellationToken);
@@ -228,4 +231,101 @@ public interface IInstallationStore
 
     /// <summary>Whether a MusicBrainz import has ever completed (the catalogue is there).</summary>
     Task<bool> CatalogueImportedAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>How a scheduled enqueue went (rule update-check-schedule-v1).</summary>
+public enum ScheduledEnqueue
+{
+    /// <summary>Not due yet, or another worker holds the schedule right now.</summary>
+    NotDue,
+
+    /// <summary>Setup is not complete: nothing is scheduled before it (D-49).</summary>
+    SetupIncomplete,
+
+    /// <summary>Another chain is unfinished; the schedule moved on by the retry delay.</summary>
+    Busy,
+
+    Enqueued,
+}
+
+/// <summary>A schedule row of <c>ops.schedule</c>: when it runs next and when it last enqueued.</summary>
+public sealed record ScheduleState(string Name, DateTimeOffset NextRunAt, DateTimeOffset? LastRunAt);
+
+/// <summary>
+/// The jobs the API and the worker enqueue with more than a bare chain (slices 4.3, 4.4): an audited chain, a scheduled chain, and the
+/// newest finished jobs per kind and source for the admin screen.
+/// </summary>
+public interface IJobHistory
+{
+    /// <summary>
+    /// Like <see cref="IJobQueue.EnqueueChainAsync"/>, with the administrator's audit row written in the same transaction (FR-110); null (and no
+    /// audit row) while another chain is unfinished.
+    /// </summary>
+    Task<Guid?> EnqueueAuditedChainAsync(IReadOnlyList<NewJob> jobs, string requestedBy, AuditEntry audit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The worker's schedule (rule update-check-schedule-v1), in one transaction: when <paramref name="schedule"/> is due and setup is complete,
+    /// enqueue <paramref name="job"/> as a chain of one and move the schedule <paramref name="interval"/> on; when another chain is unfinished, move
+    /// it <paramref name="retry"/> on instead. Two workers never enqueue the same run (the schedule row is locked, others skip it).
+    /// </summary>
+    Task<ScheduledEnqueue> EnqueueIfDueAsync(string schedule, NewJob job, string requestedBy, TimeSpan interval, TimeSpan retry,
+        CancellationToken cancellationToken);
+
+    Task<ScheduleState?> GetScheduleAsync(string schedule, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Per kind and source, the newest job that ran and ended (succeeded, failed, or cancelled while running; a job cancelled before it started
+    /// is skipped); with <paramref name="succeededOnly"/>, the newest that succeeded.
+    /// </summary>
+    Task<IReadOnlyList<JobRecord>> LatestFinishedAsync(bool succeededOnly, CancellationToken cancellationToken);
+}
+
+/// <summary>The newest published release of a source, as an update check last saw it. On a failed check the last good answer is kept.</summary>
+public sealed record SourceCheck(
+    DataSource Source,
+    string? AvailableVersion,
+    long? AvailableBytes,
+    DateTimeOffset? AvailableSeenAt,
+    DateTimeOffset CheckedAt,
+    string? ErrorCode);
+
+/// <summary>What the last completed import of a source applied (<c>ingest.import_run</c>): its release as the pipeline recorded it, and when.</summary>
+public sealed record InstalledRelease(DataSource Source, string SourceVersion, DateTimeOffset ImportedAt);
+
+/// <summary>
+/// The worker's last look at its disks (the API cannot see them): free and total bytes of the data folder's and the database's file systems,
+/// whether they are one (rule disk-check-v2), and whether they live on a virtual disk that only grows (Docker Desktop, WSL 2: ADR 0018 M3).
+/// </summary>
+public sealed record DiskProbe(
+    DateTimeOffset ProbedAt,
+    long DataFreeBytes,
+    long? DataTotalBytes,
+    long? DatabaseFreeBytes,
+    long? DatabaseTotalBytes,
+    bool Shared,
+    bool VirtualDisk);
+
+/// <summary>The worker measures its disks for <see cref="DiskProbe"/>.</summary>
+public interface IWorkerDiskProbe
+{
+    DiskProbe Probe(DateTimeOffset at);
+}
+
+/// <summary>Source and disk status for the admin screen (slices 4.3, 4.4): written by the worker, read by the API.</summary>
+public interface IOpsStatusStore
+{
+    /// <summary>Stores a check; with an error code the last good available release stays as it was.</summary>
+    Task SaveSourceCheckAsync(SourceCheck check, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SourceCheck>> GetSourceChecksAsync(CancellationToken cancellationToken);
+
+    /// <summary>Per source, the newest completed import.</summary>
+    Task<IReadOnlyList<InstalledRelease>> GetInstalledAsync(CancellationToken cancellationToken);
+
+    Task SaveDiskProbeAsync(DiskProbe probe, string workerId, CancellationToken cancellationToken);
+
+    Task<DiskProbe?> GetDiskProbeAsync(CancellationToken cancellationToken);
+
+    /// <summary>The size of the database on disk (<c>pg_database_size</c>).</summary>
+    Task<long> GetDatabaseBytesAsync(CancellationToken cancellationToken);
 }

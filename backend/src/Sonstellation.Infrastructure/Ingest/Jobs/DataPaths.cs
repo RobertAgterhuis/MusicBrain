@@ -64,13 +64,7 @@ public static class DataPaths
     /// </summary>
     public static void RequireSpace(IDiskSpace disk, string dataPath, string? databasePath, DiskDemand demand, long alreadyThere, string what)
     {
-        ArgumentNullException.ThrowIfNull(disk);
-        ArgumentNullException.ThrowIfNull(demand);
-        var dataFree = Math.Max(0, disk.FreeBytes(dataPath));
-        dataFree = dataFree > long.MaxValue - Math.Max(0, alreadyThere) ? long.MaxValue : dataFree + Math.Max(0, alreadyThere);
-        long? databaseFree = databasePath is null ? null : Math.Max(0, disk.FreeBytes(databasePath));
-        var shared = databasePath is not null && SameFileSystem(disk, dataPath, databasePath);
-        var decision = DiskCheck.Decide(demand, new DiskSpaces(dataFree, databaseFree, shared));
+        var decision = Decide(disk, dataPath, databasePath, demand, alreadyThere);
         if (!decision.Allowed)
         {
             var where = decision.Disk switch
@@ -83,6 +77,18 @@ public static class DataPaths
             throw new JobFailedException(JobErrorCodes.DiskSpace,
                 $"Not enough free disk for {what}: {Gib(decision.Required)} GiB needed on {where} ({DiskCheck.Version}), {Gib(decision.Free)} GiB available.");
         }
+    }
+
+    /// <summary>Rule disk-check-v2 on the worker's own disks, without refusing: the caller decides what a refusal means (a failed job, a skipped rebuild).</summary>
+    public static DiskDecision Decide(IDiskSpace disk, string dataPath, string? databasePath, DiskDemand demand, long alreadyThere)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        ArgumentNullException.ThrowIfNull(demand);
+        var dataFree = Math.Max(0, disk.FreeBytes(dataPath));
+        dataFree = dataFree > long.MaxValue - Math.Max(0, alreadyThere) ? long.MaxValue : dataFree + Math.Max(0, alreadyThere);
+        long? databaseFree = databasePath is null ? null : Math.Max(0, disk.FreeBytes(databasePath));
+        var shared = databasePath is not null && SameFileSystem(disk, dataPath, databasePath);
+        return DiskCheck.Decide(demand, new DiskSpaces(dataFree, databaseFree, shared));
     }
 
     /// <summary>Whether two paths share their free space; an unknown identity counts as shared (the safe assumption).</summary>

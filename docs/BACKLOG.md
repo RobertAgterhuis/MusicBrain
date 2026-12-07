@@ -21,6 +21,11 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
 | Trademark check (EUIPO / BOIP) and domain registration for *Sonstellation* | D-04 | Before any public launch |
 | Full text that behaves like fuzzy search without holding everything in memory | Kit rule 19 (open topic) | Relevant if trigram search misses NFR-01 |
+| Least-privilege worker login (today the worker connects as the database owner). Grants it needs: `CONNECT` on the database; `USAGE` on `catalog`, `ingest`, `ops`; the pipelines' DML on `catalog` and `ingest` plus `CREATE` for their staging tables; on `ops` what the migrations grant `sonstellation_ops_worker`; `MAINTAIN` on every catalogue table (or `pg_maintain`) for `VACUUM`, `ANALYZE`, `REINDEX … CONCURRENTLY`; `SELECT` on the catalogue tables for `pg_stats`; `pg_read_all_settings` is not needed (`max_wal_size` is readable by all). Gap: `DROP INDEX` of a leftover needs ownership — a `SECURITY DEFINER` function that accepts only invalid `_cc(new|old)N` indexes in `catalog` | Slices 4.3/4.4 (ADR 0018), with D-20 | Not implemented; decide with the API's least-privilege login |
+| "New data available" indicator in the account menu for administrators | Slice 4.3 (ADR 0018) | MusicBrainz publishes twice a week, so it would be lit most of the time; `/api/account` is cookie-only by design |
+| A sentence per update-check error code on the Source data card (today the stable code is shown) | Slice 4.3 (ADR 0018) | Codes: `source_unavailable`, `check_failed`, the downloader's own |
+| Maintenance: clean up a rebuild copy left by a cancelled rebuild or a lost connection at once (today the next attempt's leftovers step does it); measure the Wikimedia fetch instead of the fixed 1 GiB estimate | Slices 4.3/4.4 review | Small; only matters on a nearly full disk |
+| Bytes-per-second model for the update time estimate (today: how long the same update took last time) | Slice 4.3 (ADR 0018) | Needs a few real updates to fit |
 | Web session hardening before hosting: `AUTH_SECRET` rotation (list of candidate keys), server-side session revocation (back-channel logout or a session id list) | Slice 2.2b security review (ADR 0004) | Today a stolen cookie works until the Keycloak session ends (≤ 10 h) |
 
 ## Data (found during Phase 1)
@@ -122,3 +127,4 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | In-memory index of the notable search terms (kit rule 19 D) with a parity test against search-ranking-v2 | Slice 4.0l research | Search p95 80 ms against 150 ms; only worth it if search becomes the bottleneck |
 | `PathFinder`: an import that swaps the data between the search and the fetch can answer 500 (dictionary lookup); re-check the data version or answer `budget_exceeded` | Review of 4.0k | Pre-existing; more ids are fetched since alternatives |
 | Artist page: the connections model is in the HTML twice (server table + list-view props) | Review of 4.0h | Page weight only, bounded by the neighbourhood cap |
+| Help search: snippet offsets come from the normalised text and can start a few words off on punctuation-heavy text | Review of 4.5 | Cosmetic |

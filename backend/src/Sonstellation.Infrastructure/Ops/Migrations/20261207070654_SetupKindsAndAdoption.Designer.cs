@@ -13,8 +13,8 @@ using Sonstellation.Infrastructure.Ops;
 namespace Sonstellation.Infrastructure.Ops.Migrations;
 
 [DbContext(typeof(OpsDbContext))]
-[Migration("20261207030522_SetupKindsAndAdoption")]
-partial class _20261207030522_SetupKindsAndAdoption
+[Migration("20261207070654_SetupKindsAndAdoption")]
+partial class _20261207070654_SetupKindsAndAdoption
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -26,6 +26,57 @@ partial class _20261207030522_SetupKindsAndAdoption
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Ops.DiskProbeRow", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<long>("DataFreeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("data_free_bytes");
+
+                b.Property<long?>("DataTotalBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("data_total_bytes");
+
+                b.Property<long?>("DatabaseFreeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("database_free_bytes");
+
+                b.Property<long?>("DatabaseTotalBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("database_total_bytes");
+
+                b.Property<DateTimeOffset>("ProbedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("probed_at");
+
+                b.Property<bool>("Shared")
+                    .HasColumnType("boolean")
+                    .HasColumnName("shared");
+
+                b.Property<bool>("VirtualDisk")
+                    .HasColumnType("boolean")
+                    .HasColumnName("virtual_disk");
+
+                b.Property<string>("WorkerId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("worker_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_disk_probe");
+
+                b.ToTable("disk_probe", "ops", t =>
+                    {
+                        t.HasCheckConstraint("ck_disk_probe_bytes", "data_free_bytes >= 0 and (data_total_bytes is null or data_total_bytes >= 0) and (database_free_bytes is null or database_free_bytes >= 0) and (database_total_bytes is null or database_total_bytes >= 0)");
+
+                        t.HasCheckConstraint("ck_disk_probe_single_row", "id = 1");
+                    });
+            });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Ops.InstallationRow", b =>
             {
@@ -223,13 +274,74 @@ partial class _20261207030522_SetupKindsAndAdoption
 
                 b.ToTable("job", "ops", t =>
                     {
-                        t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'probe', 'first-admin')");
+                        t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'update-check', 'probe', 'first-admin')");
 
                         t.HasCheckConstraint("ck_job_progress", "bytes_done >= 0 and (bytes_total is null or bytes_total >= 0) and rows >= 0 and attempt >= 0");
 
                         t.HasCheckConstraint("ck_job_source", "source is null or source in ('musicbrainz', 'wikimedia', 'discogs')");
 
                         t.HasCheckConstraint("ck_job_state", "state in ('queued', 'running', 'succeeded', 'failed', 'cancelled')");
+                    });
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Ops.ScheduleRow", b =>
+            {
+                b.Property<string>("Name")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("name");
+
+                b.Property<DateTimeOffset?>("LastRunAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_run_at");
+
+                b.Property<DateTimeOffset>("NextRunAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_run_at");
+
+                b.HasKey("Name")
+                    .HasName("pk_schedule");
+
+                b.ToTable("schedule", "ops");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Ops.SourceStatusRow", b =>
+            {
+                b.Property<string>("Source")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("source");
+
+                b.Property<long?>("AvailableBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("available_bytes");
+
+                b.Property<DateTimeOffset?>("AvailableSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("available_seen_at");
+
+                b.Property<string>("AvailableVersion")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("available_version");
+
+                b.Property<DateTimeOffset>("CheckedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("checked_at");
+
+                b.Property<string>("ErrorCode")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("error_code");
+
+                b.HasKey("Source")
+                    .HasName("pk_source_status");
+
+                b.ToTable("source_status", "ops", t =>
+                    {
+                        t.HasCheckConstraint("ck_source_status_bytes", "available_bytes is null or available_bytes >= 0");
+
+                        t.HasCheckConstraint("ck_source_status_source", "source in ('musicbrainz', 'discogs')");
                     });
             });
 

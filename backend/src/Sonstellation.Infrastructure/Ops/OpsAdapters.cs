@@ -62,6 +62,19 @@ public sealed class FileSystemDiskSpace : IDiskSpace
         return new DriveInfo(Path.GetFullPath(path)).AvailableFreeSpace;
     }
 
+    public long? TotalBytes(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        try
+        {
+            return new DriveInfo(Path.GetFullPath(path)).TotalSize;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
     public string? FileSystemId(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -111,7 +124,10 @@ public static class OpsServiceCollectionExtensions
         services.AddDbContext<OpsDbContext>((sp, o) => o
             .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>(), n => n.MigrationsHistoryTable(OpsDbContext.MigrationsHistoryTable, OpsDbContext.Schema))
             .UseSnakeCaseNamingConvention());
-        services.AddSingleton<IJobQueue, PostgresJobQueue>();
+        services.AddSingleton<PostgresJobQueue>();
+        services.AddSingleton<IJobQueue>(sp => sp.GetRequiredService<PostgresJobQueue>());
+        services.AddSingleton<IJobHistory>(sp => sp.GetRequiredService<PostgresJobQueue>());
+        services.AddSingleton<IOpsStatusStore, PostgresOpsStatusStore>();
         services.AddSingleton<IInstallationStore, PostgresInstallationStore>();
         return services;
     }
