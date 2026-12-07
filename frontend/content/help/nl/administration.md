@@ -79,10 +79,52 @@ de gewone beheerdersaccounts in Keycloak.
 
 ## Data-updates {#data-updates}
 
-> **Komt in deze versie.** Het controleren op nieuwe data van MusicBrainz, Discogs en Wikimedia en de knop **Nu bijwerken** worden gebouwd.
-> De handleiding volgt hier.
+Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
+worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd** is en wat er **Gepubliceerd** is, met de downloadgrootte.
+
+- **Nieuwe data beschikbaar** — er is een nieuwere uitgave gepubliceerd (voor Wikimedia: de teksten zijn meer dan 30 dagen geleden
+  opgehaald).
+- **Actueel**, **Niet geïnstalleerd**, **Nog niet gecontroleerd** — wat er staat.
+- *De laatste controle mislukte (…)* — de bron was niet bereikbaar; de nieuwste uitgave van daarvoor blijft op de kaart staan.
+
+**De dagelijkse controle.** Eén keer per dag vraagt de worker elke bron naar zijn nieuwste uitgave (de eerste keer direct na de
+installatie). Er wordt niets gedownload. **Nu controleren** vraagt het meteen; de kaart toont de **Laatste controle** en ongeveer wanneer
+de **volgende controle** is.
+
+**Bijwerken.** Vink de bronnen aan die je wilt bijwerken; standaard die met nieuwe data. De kaart zegt hoeveel er gedownload wordt en
+hoeveel vrije schijfruimte het bijwerken nodig heeft, tegenover wat de worker heeft gemeten. **Nu bijwerken…** vraagt om bevestiging met de
+downloadgrootte en hoe lang dezelfde update de vorige keer duurde. Daarna downloadt en importeert de worker en voert hij
+[onderhoud](#maintenance) uit; de stappen en hun voortgang staan op de kaart.
+
+- Sonstellation **blijft bruikbaar** tijdens het bijwerken: de import vervangt de data ter plekke, en bezoekers zien de oude data tot hij
+  klaar is.
+- Er loopt maar één reeks taken tegelijk: de knoppen wachten zolang er een loopt.
+- *Niet genoeg ruimte* — maak ruimte vrij op de getoonde schijf en probeer het opnieuw.
+
+**Als een import wordt geweigerd.** Een import die in één keer meer dan 5 % van de artiesten of verbindingen zou verwijderen, stopt
+(*verwijderbeveiliging*) en er verandert niets. Controleer de uitgave (meestal is de dump kapot of afgebroken). Alleen na zo'n weigering
+biedt de kaart **Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat**; aanvinken komt in het wijzigingslog.
+
+**Vrije ruimte onder Docker Desktop.** Op Windows en macOS bewaart Docker Desktop zijn data in een virtuele schijf. De vrije ruimte op de
+kaart is die van die schijf, niet van het station waar hij op staat: controleer dat station ook. Als de worker een paar minuten niets heeft
+gemeld, zegt de kaart dat: start de worker (`docker compose --profile worker up -d worker`).
 
 ## Onderhoud {#maintenance}
 
-> **Komt in deze versie.** De kaart voor databaseonderhoud — grootte, vrije schijfruimte, laatste run en **Onderhoud nu uitvoeren** — wordt
-> gebouwd. De handleiding volgt hier.
+Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
+
+- **Opschonen en analyseren** van elke catalogustabel, zodat de database de nieuwe data kent en de ruimte van verwijderde rijen hergebruikt.
+- **Opnieuw opbouwen** van een index die minstens 30 % groter is geworden dan nodig en minstens 64 MB, zonder bezoekers te blokkeren. Voor
+  elke herbouw kijkt de worker of er ruimte is voor een kopie van de index; zonder ruimte slaat hij hem over en meldt dat.
+- **Opruimen** van wat een onderbroken herbouw heeft achtergelaten.
+
+Persoonlijke data (kaarten, notities, accounts) en de instellingen raakt het onderhoud nooit aan.
+
+**Onderhoud nu uitvoeren** start het meteen (het wacht zolang er een andere reeks taken loopt). Op de volledige data duurt het minuten;
+Sonstellation blijft bruikbaar. De kaart toont de grootte van de database, de vrije schijfruimte en de laatste run met wat die deed.
+
+## Als een taak vastzit {#jobs}
+
+Een taak die lange tijd geen voortgang maakt — de stap en de voortgangsbalk op de kaart veranderen niet — betekent meestal dat de worker
+hangt. Herstart hem: `docker compose restart worker`. Zijn taken komen vrij en de worker gaat met elke taak verder vanaf de laatste
+afgeronde stap; er gaat niets verloren en niets gebeurt twee keer.

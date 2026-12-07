@@ -132,6 +132,9 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 // D-50 / ADR 0018: the worker's job queue; the API enqueues and reads, only the worker moves a job.
 builder.Services.AddSonstellationOps();
 builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
+// Slices 4.3 and 4.4: source data updates and database maintenance on the admin screen.
+builder.Services.AddScoped<Sonstellation.Application.Ops.DataUpdateService>();
+builder.Services.AddScoped<Sonstellation.Application.Ops.DatabaseStatusService>();
 
 // FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);

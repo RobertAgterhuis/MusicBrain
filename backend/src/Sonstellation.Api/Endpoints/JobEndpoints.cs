@@ -43,7 +43,7 @@ internal static class JobEndpoints
             _ => TypedResults.NotFound(),
         };
 
-    private static JobChainDto ToChain(IGrouping<Guid, JobRecord> chain)
+    internal static JobChainDto ToChain(IGrouping<Guid, JobRecord> chain)
     {
         var jobs = chain.OrderBy(j => j.ChainOrder).ToList();
         var states = jobs.Select(j => j.State).ToList();

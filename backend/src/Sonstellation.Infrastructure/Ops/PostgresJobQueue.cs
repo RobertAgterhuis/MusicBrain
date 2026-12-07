@@ -37,7 +37,7 @@ public static class JobLogText
 /// job-state-v1 and each one is logged in <c>ops.job_log</c> (kit rule 17).
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1711", Justification = "The adapter of IJobQueue (ADR 0018).")]
-public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator ids) : IJobQueue
+public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator ids) : IJobQueue, IJobHistory
 {
     /// <summary>Advisory lock class of a job lock ('OPS1'); the object id is <c>hashtext(job id)</c>. A collision only delays a claim.</summary>
     internal const int JobLockClass = 0x4F50_5331;
@@ -59,17 +59,118 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         if (jobs.Count == 0) throw new ArgumentException("A chain has at least one job.", nameof(jobs));
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@k)", connection, tx))
+        await LockEnqueueAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        if (await IsBusyAsync(connection, tx, cancellationToken).ConfigureAwait(false)) return null;
+
+        var chainId = await InsertChainAsync(connection, tx, jobs, requestedBy, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return chainId;
+    }
+
+    public async Task<Guid?> EnqueueAuditedChainAsync(IReadOnlyList<NewJob> jobs, string requestedBy, AuditEntry audit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(audit);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestedBy);
+        if (jobs.Count == 0) throw new ArgumentException("A chain has at least one job.", nameof(jobs));
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await LockEnqueueAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        if (await IsBusyAsync(connection, tx, cancellationToken).ConfigureAwait(false)) return null;
+
+        var chainId = await InsertChainAsync(connection, tx, jobs, requestedBy, cancellationToken).ConfigureAwait(false);
+        // FR-110: who asked, when and for what, in the same transaction as the jobs it caused; never a payload.
+        await using (var insert = new NpgsqlCommand("""
+            INSERT INTO admin.audit (id, at, actor_subject, actor_name, action, target, old_value, new_value)
+            VALUES (@id, @at, @subject, @name, @action, @target, NULL, @new)
+            """, connection, tx))
         {
-            lockCommand.Parameters.AddWithValue("k", EnqueueLock);
-            await lockCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            insert.Parameters.AddWithValue("id", audit.Id);
+            insert.Parameters.AddWithValue("at", audit.At);
+            insert.Parameters.AddWithValue("subject", audit.Actor.Subject);
+            insert.Parameters.AddWithValue("name", (object?)audit.Actor.Name ?? DBNull.Value);
+            insert.Parameters.AddWithValue("action", audit.Action.ToString());
+            insert.Parameters.AddWithValue("target", audit.Target);
+            insert.Parameters.AddWithValue("new", (object?)audit.NewValue ?? DBNull.Value);
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await using (var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running'))", connection, tx))
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return chainId;
+    }
+
+    public async Task<ScheduledEnqueue> EnqueueIfDueAsync(string schedule, NewJob job, string requestedBy, TimeSpan interval, TimeSpan retry,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schedule);
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentException.ThrowIfNullOrWhiteSpace(requestedBy);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // The schedule row is the lock: a second worker skips it while the first decides, and finds it not due afterwards.
+        await using (var due = new NpgsqlCommand("""
+            SELECT s.next_run_at <= now() FROM ops.schedule s WHERE s.name = @name FOR UPDATE SKIP LOCKED
+            """, connection, tx))
         {
-            if ((bool)(await busy.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!) return null;
+            due.Parameters.AddWithValue("name", schedule);
+            if (await due.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true) return ScheduledEnqueue.NotDue;
         }
 
+        await using (var setup = new NpgsqlCommand("SELECT phase FROM ops.installation WHERE id = 1", connection, tx))
+        {
+            if (await setup.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not "completed") return ScheduledEnqueue.SetupIncomplete;
+        }
+
+        await LockEnqueueAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        var busy = await IsBusyAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        if (!busy) await InsertChainAsync(connection, tx, [job], requestedBy, cancellationToken).ConfigureAwait(false);
+        await using (var move = new NpgsqlCommand("""
+            UPDATE ops.schedule SET next_run_at = now() + @after, last_run_at = CASE WHEN @busy THEN last_run_at ELSE now() END WHERE name = @name
+            """, connection, tx))
+        {
+            move.Parameters.AddWithValue("after", busy ? retry : interval);
+            move.Parameters.AddWithValue("busy", busy);
+            move.Parameters.AddWithValue("name", schedule);
+            await move.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return busy ? ScheduledEnqueue.Busy : ScheduledEnqueue.Enqueued;
+    }
+
+    public async Task<ScheduleState?> GetScheduleAsync(string schedule, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT name, next_run_at, last_run_at FROM ops.schedule WHERE name = @name");
+        command.Parameters.AddWithValue("name", schedule);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) return null;
+        return new ScheduleState(reader.GetString(0), reader.GetFieldValue<DateTimeOffset>(1),
+            reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
+    }
+
+    public Task<IReadOnlyList<JobRecord>> LatestFinishedAsync(bool succeededOnly, CancellationToken cancellationToken) => QueryAsync($"""
+        SELECT DISTINCT ON (j.kind, j.source) {Columns} FROM ops.job j
+        WHERE j.state IN ('succeeded', 'failed', 'cancelled') AND (NOT @succeeded OR j.state = 'succeeded') AND j.finished_at IS NOT NULL
+          AND j.started_at IS NOT NULL
+        ORDER BY j.kind, j.source, j.finished_at DESC, j.id DESC
+        """, p => p.AddWithValue("succeeded", succeededOnly), cancellationToken);
+
+    private static async Task LockEnqueueAsync(NpgsqlConnection connection, NpgsqlTransaction tx, CancellationToken cancellationToken)
+    {
+        await using var lockCommand = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@k)", connection, tx);
+        lockCommand.Parameters.AddWithValue("k", EnqueueLock);
+        await lockCommand.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> IsBusyAsync(NpgsqlConnection connection, NpgsqlTransaction tx, CancellationToken cancellationToken)
+    {
+        await using var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running'))", connection, tx);
+        return (bool)(await busy.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    private async Task<Guid> InsertChainAsync(
+        NpgsqlConnection connection, NpgsqlTransaction tx, IReadOnlyList<NewJob> jobs, string requestedBy, CancellationToken cancellationToken)
+    {
         var chainId = ids.NewId();
         foreach (var job in jobs)
         {
@@ -89,7 +190,6 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
         return chainId;
     }
 

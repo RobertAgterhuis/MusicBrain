@@ -3748,6 +3748,350 @@
           }
         }
       }
+    },
+    "/api/v1/admin/data-status": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Source data: installed against newest published release per source, the worker's disks and what an update needs (slice 4.3).",
+        "operationId": "getDataStatus",
+        "parameters": [
+          {
+            "name": "sources",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data-updates": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small.",
+        "operationId": "requestDataUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data-status/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs.",
+        "operationId": "checkForDataUpdates",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Database: size, the worker's disks and the last maintenance run with what it did (slice 4.4).",
+        "operationId": "getDatabaseStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database/maintenance": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs.",
+        "operationId": "runDatabaseMaintenance",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4367,6 +4711,136 @@
         },
         "description": "ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters."
       },
+      "DataStatusResponse": {
+        "required": [
+          "sources",
+          "disk",
+          "estimate",
+          "nextCheckAt",
+          "lastCheckAt",
+          "chain",
+          "chainRunning",
+          "guardFailures"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatusDto"
+            }
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiskProbeDto"
+              }
+            ]
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/UpdateEstimateDto"
+          },
+          "nextCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "chain": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobChainDto"
+              }
+            ]
+          },
+          "chainRunning": {
+            "type": "boolean"
+          },
+          "guardFailures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Slice 4.3 \"Source data\" card: the sources, the worker's disks, the estimate for the chosen sources, the daily check (next and last), the newest chain and whether it is unfinished, and the sources whose last import rule delete-guard-v1 refused."
+      },
+      "DataUpdateRequest": {
+        "required": [
+          "sources",
+          "allowLargeDelete"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowLargeDelete": {
+            "type": "boolean"
+          }
+        },
+        "description": "Start a data update of these sources (musicbrainz | wikimedia | discogs); allowLargeDelete lifts rule delete-guard-v1, and only for a chosen source whose last import it refused (rule large-delete-override-v1)."
+      },
+      "DatabaseStatusResponse": {
+        "required": [
+          "databaseBytes",
+          "disk",
+          "lastMaintenance",
+          "chainRunning"
+        ],
+        "type": "object",
+        "properties": {
+          "databaseBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiskProbeDto"
+              }
+            ]
+          },
+          "lastMaintenance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MaintenanceRunDto"
+              }
+            ]
+          },
+          "chainRunning": {
+            "type": "boolean"
+          }
+        },
+        "description": "Slice 4.4 \"Database\" card: the database's size, the worker's disks, the last maintenance run, and whether a chain is unfinished."
+      },
       "DiscographyDto": {
         "required": [
           "items",
@@ -4390,6 +4864,83 @@
           }
         },
         "description": "FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date."
+      },
+      "DiskProbeDto": {
+        "required": [
+          "probedAt",
+          "fresh",
+          "dataFreeBytes",
+          "dataTotalBytes",
+          "databaseFreeBytes",
+          "databaseTotalBytes",
+          "shared",
+          "virtualDisk"
+        ],
+        "type": "object",
+        "properties": {
+          "probedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fresh": {
+            "type": "boolean"
+          },
+          "dataFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "dataTotalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseTotalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "virtualDisk": {
+            "type": "boolean"
+          }
+        },
+        "description": "The worker's last look at its disks (rule disk-check-v2): fresh when measured in the last 5 minutes; shared when data and database are one file system; virtualDisk under Docker Desktop or WSL 2, whose disk image hides the host drive's free space (ADR 0018, review 4.1 M3)."
+      },
+      "EnqueuedChainResponse": {
+        "required": [
+          "chainId"
+        ],
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The chain a request enqueued (follow it in the job list)."
       },
       "ExternalLinkDto": {
         "required": [
@@ -4754,6 +5305,121 @@
           }
         },
         "description": "FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id)."
+      },
+      "MaintenanceRunDto": {
+        "required": [
+          "jobId",
+          "state",
+          "errorCode",
+          "requestedBy",
+          "startedAt",
+          "finishedAt",
+          "durationMilliseconds",
+          "tablesVacuumed",
+          "indexesEstimated",
+          "rebuilt",
+          "skipped",
+          "droppedLeftovers",
+          "thresholdPercent",
+          "thresholdBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "durationMilliseconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "tablesVacuumed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "indexesEstimated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rebuilt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebuiltIndexDto"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedIndexDto"
+            }
+          },
+          "droppedLeftovers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thresholdPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "thresholdBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "A maintenance run (rule maintenance-v1): state, error code, times, and what it did; the report fields are null for a run that stored none."
       },
       "MapCreatedResponse": {
         "required": [
@@ -5664,6 +6330,45 @@
         },
         "description": "FR-080: outcome found, cannot_express, invalid (errors say why; nothing ran) or timed_out. The interpreted query (contracts/query-schema.json, canonical form) is shown to the visitor and can be edited; null when none was read. Of the model's answer only the validated query (its values included) is returned, never its reason."
       },
+      "RebuiltIndexDto": {
+        "required": [
+          "index",
+          "bytesBefore",
+          "bytesAfter",
+          "estimatedBloatBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "bytesBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "bytesAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "estimatedBloatBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "An index maintenance rebuilt: size before and after and the estimated bloat that triggered it."
+      },
       "RelationDto": {
         "required": [
           "id",
@@ -5933,6 +6638,126 @@
         },
         "description": "FR-093 / D-41: a personal link on a shared map, as anyone with the link sees it."
       },
+      "SkippedIndexDto": {
+        "required": [
+          "index",
+          "bytes",
+          "estimatedBloatBytes",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "estimatedBloatBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "An index at the threshold that was not rebuilt, and why (disk_space)."
+      },
+      "SourceStatusDto": {
+        "required": [
+          "source",
+          "installedVersion",
+          "installedReleasedAt",
+          "importedAt",
+          "availableVersion",
+          "availableReleasedAt",
+          "availableBytes",
+          "checkedAt",
+          "checkError",
+          "advice",
+          "lastImportError"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "installedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "installedReleasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "importedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "availableVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "availableReleasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "availableBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "checkError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "advice": {
+            "type": "string"
+          },
+          "lastImportError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Slice 4.3: one source on the admin screen; advice not_installed | up_to_date | update_available | unknown (rule source-release-v1); versions as the source names them; checkError and lastImportError are stable codes."
+      },
       "SurpriseResponse": {
         "required": [
           "from",
@@ -6135,6 +6960,95 @@
             "format": "int32"
           }
         }
+      },
+      "UpdateEstimateDto": {
+        "required": [
+          "sources",
+          "downloadBytes",
+          "filesBytes",
+          "databaseGrowthBytes",
+          "fits",
+          "requiredBytes",
+          "freeBytes",
+          "disk",
+          "lastDurationSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "downloadBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "filesBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseGrowthBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "requiredBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastDurationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "What updating the named sources needs (rule disk-check-v2 summed over the sources): the download, the files on the data disk, the database's growth, whether it fits the worker's last fresh probe (null when unknown), and how long the same update took last time."
       },
       "VaultImportItemDto": {
         "required": [

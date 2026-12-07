@@ -13,7 +13,7 @@ namespace Sonstellation.Infrastructure.Ingest.Jobs;
 /// <summary>
 /// The <c>import</c> job (ADR 0018 §3): runs the existing pipeline of its source (ADR 0014; unchanged) on the files of the chain's download, or
 /// on the payload's path. The pipelines are idempotent, so a resumed import simply runs again. While it runs, the pipeline's own stage
-/// (<c>catalog.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
+/// (<c>ingest.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
 /// </summary>
 public sealed partial class ImportJobRunner(
     IJobQueue queue,
@@ -127,12 +127,13 @@ public sealed partial class ImportJobRunner(
             {
                 await Task.Delay(StagePollInterval, cancellationToken).ConfigureAwait(false);
                 await using var command = dataSource.CreateCommand(
-                    "SELECT stage FROM catalog.import_run WHERE source = @s AND state = 'Processing' ORDER BY requested_at DESC LIMIT 1");
+                    "SELECT stage FROM ingest.import_run WHERE source = @s AND state = 'Processing' ORDER BY requested_at DESC LIMIT 1");
                 command.Parameters.AddWithValue("s", source);
                 if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string stage && stage != last)
                 {
                     last = stage;
                     await lease.ReportAsync(new JobProgress("import:" + stage), cancellationToken).ConfigureAwait(false);
+                    await lease.LogAsync(JobLogLevel.Info, $"Import stage: {stage}.", cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -146,22 +147,10 @@ public sealed partial class ImportJobRunner(
     private static partial void LogFailed(ILogger logger, Exception exception, Guid jobId, DataSource source);
 }
 
-/// <summary>The <c>maintenance</c> job (D-54): delegates to <see cref="IDatabaseMaintenance"/>, which slice 4.4 fills.</summary>
+/// <summary>The <c>maintenance</c> job (D-54): delegates to <see cref="IDatabaseMaintenance"/> (slice 4.4: <see cref="PostgresDatabaseMaintenance"/>).</summary>
 public sealed class MaintenanceJobRunner(IDatabaseMaintenance maintenance) : IJobRunner
 {
     public JobKind Kind => JobKind.Maintenance;
 
     public Task RunAsync(IJobLease lease, CancellationToken cancellationToken) => maintenance.RunAsync(lease, cancellationToken);
-}
-
-/// <summary>Slice 4.1 placeholder of <see cref="IDatabaseMaintenance"/>: records that maintenance follows in slice 4.4 and succeeds.</summary>
-public sealed class DeferredDatabaseMaintenance : IDatabaseMaintenance
-{
-    public async Task RunAsync(IJobLease lease, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(lease);
-        await lease.ReportAsync(new JobProgress("skipped"), cancellationToken).ConfigureAwait(false);
-        await lease.LogAsync(JobLogLevel.Info, "Database maintenance arrives in slice 4.4 (D-54); nothing was done.", cancellationToken)
-            .ConfigureAwait(false);
-    }
 }

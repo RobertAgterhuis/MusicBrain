@@ -404,7 +404,10 @@
         "credential_set": "Sleutel ingesteld",
         "credential_cleared": "Sleutel verwijderd",
         "account_deletion_handled": "Inlogaccount verwijderd",
-        "job_cancel_requested": "Annuleren van taak gevraagd"
+        "job_cancel_requested": "Annuleren van taak gevraagd",
+        "data_update_requested": "Bijwerken van data gestart",
+        "update_check_requested": "Controle op nieuwe data gestart",
+        "maintenance_requested": "Onderhoud gestart"
       },
       "hidden": "waarde niet getoond"
     },
@@ -419,6 +422,128 @@
         "gone": "Al afgehandeld.",
         "signedOut": "Je sessie is verlopen. Log opnieuw in.",
         "error": "Dat is niet gelukt. Probeer het opnieuw."
+      }
+    },
+    "dataStatus": {
+      "title": "Brondata",
+      "intro": "Sonstellation is gebouwd uit openbare datadumps. Elke dag kijkt de worker of een bron een nieuwere uitgave heeft; er wordt niets gedownload tot jij kiest voor bijwerken.",
+      "unavailable": "De status van de brondata kon niet worden gelezen. De rest van dit scherm werkt gewoon.",
+      "advice": {
+        "update_available": "Nieuwe data beschikbaar",
+        "up_to_date": "Actueel",
+        "not_installed": "Niet geïnstalleerd",
+        "unknown": "Nog niet gecontroleerd"
+      },
+      "installed": "Geïnstalleerd",
+      "fetched": "Laatst opgehaald",
+      "available": "Gepubliceerd",
+      "none": "nog niets",
+      "unknown": "nog niet bekend",
+      "checkError": "De laatste controle mislukte ({code}); de nieuwste uitgave van daarvoor staat er.",
+      "importError": "De laatste import mislukte ({code}).",
+      "deleteGuard": "De laatste import stopte omdat hij in één keer te veel data zou verwijderen (verwijderbeveiliging). Controleer de uitgave en sta het hieronder toe als het klopt.",
+      "lastCheck": "Laatste controle {when}",
+      "neverChecked": "Nog niet gecontroleerd",
+      "nextCheck": "volgende controle rond {when}",
+      "busy": "Er loopt een reeks taken; wacht tot die klaar is.",
+      "checkNow": "Nu controleren",
+      "checkIntro": "Vraagt elke bron naar zijn nieuwste uitgave. Downloadt niets.",
+      "disks": {
+        "never": "De worker heeft zijn schijven nog niet gemeld. Draait de worker?",
+        "free": "{free} vrij",
+        "freeOf": "{free} vrij van {total}",
+        "shared": "Schijf van de worker: {space}.",
+        "apart": "Dataschijf: {data}. Databaseschijf: {database}.",
+        "stale": "Gemeten {when}: de worker heeft sindsdien niets gemeld. Draait hij?",
+        "virtual": "Docker Desktop en WSL 2 melden de vrije ruimte van hun virtuele schijf, niet van het station waar die op staat. Controleer dat station ook."
+      },
+      "disk": {
+        "data": "dataschijf",
+        "database": "databaseschijf",
+        "shared": "schijf"
+      },
+      "update": {
+        "title": "Bijwerken",
+        "choose": "Bronnen om bij te werken",
+        "now": "Nu bijwerken…",
+        "nothingChosen": "Kies minstens één bron.",
+        "sizeUnknown": "De grootte van een gekozen bron is nog niet bekend. Controleer eerst.",
+        "needs": "Download {download}; heeft ongeveer {need} vrije schijfruimte nodig.",
+        "fits": "Download {download}; heeft {need} nodig op de {disk}, {free} is vrij.",
+        "tooBig": "Niet genoeg ruimte: heeft {need} nodig op de {disk}, maar {free} is vrij. Maak eerst ruimte.",
+        "override": "Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat ({sources}). Alleen als je hebt gecontroleerd dat de uitgave klopt."
+      },
+      "confirm": {
+        "title": "{sources} bijwerken?",
+        "download": "Downloadt {size}.",
+        "downloadUnknown": "De downloadgrootte is nog niet bekend.",
+        "duration": "Duurde de vorige keer ongeveer {hours, plural, =0 {} one {# uur } other {# uur }}{minutes, plural, one {# minuut} other {# minuten}}.",
+        "durationUnder": "Duurde de vorige keer minder dan een minuut.",
+        "durationUnknown": "De eerste keer bijwerken van deze bronnen: dat kan uren duren.",
+        "usable": "Sonstellation blijft bruikbaar: de import vervangt de data ter plekke, en bezoekers zien de oude data tot hij klaar is.",
+        "maintenance": "Direct na de import draait databaseonderhoud.",
+        "cancel": "Annuleren",
+        "start": "Bijwerken starten"
+      },
+      "status": {
+        "started": "Bijwerken gestart. De voortgang staat hierboven.",
+        "checkStarted": "Controle gestart.",
+        "busy": "Er loopt nog een andere reeks taken. Probeer het opnieuw als die klaar is.",
+        "diskShort": "Niet genoeg vrije schijfruimte: heeft {need} nodig, {free} is vrij.",
+        "invalid": "Die combinatie is niet toegestaan.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "chain": {
+        "running": "Bezig, gestart door {by}:",
+        "ended": {
+          "succeeded": "Laatste reeks, gestart door {by}: klaar.",
+          "failed": "Laatste reeks, gestart door {by}: mislukt.",
+          "cancelled": "Laatste reeks, gestart door {by}: geannuleerd."
+        },
+        "kind": {
+          "download": "Download",
+          "import": "Import",
+          "maintenance": "Onderhoud",
+          "updateCheck": "Controle op nieuwe data",
+          "other": "Taak"
+        },
+        "state": {
+          "queued": "wacht",
+          "running": "bezig",
+          "succeeded": "klaar",
+          "failed": "mislukt",
+          "cancelled": "geannuleerd"
+        },
+        "progress": "Voortgang"
+      }
+    },
+    "maintenance": {
+      "title": "Database",
+      "intro": "Na elke import werkt de worker de databasestatistieken bij, ruimt op en bouwt indexen die te groot zijn geworden opnieuw op. Je kunt het ook nu laten draaien.",
+      "unavailable": "De status van de database kon niet worden gelezen. De rest van dit scherm werkt gewoon.",
+      "size": "Grootte van de database: {size}",
+      "lastTitle": "Laatste onderhoud",
+      "never": "Nog niet gedraaid.",
+      "last": {
+        "succeeded": "Klaar {when}, gestart door {by}.",
+        "failed": "Mislukt {when} ({code}), gestart door {by}.",
+        "cancelled": "Geannuleerd {when}, gestart door {by}."
+      },
+      "took": "duurde {hours, plural, =0 {} one {# uur } other {# uur }}{minutes, plural, one {# minuut} other {# minuten}}",
+      "tookUnder": "duurde minder dan een minuut",
+      "summary": "{tables, plural, one {# tabel} other {# tabellen}} opgeschoond en geanalyseerd; {indexes, plural, one {# index} other {# indexen}} gecontroleerd, {rebuilt} opnieuw opgebouwd (drempel: {percent} % opzwelling en minstens {min}).",
+      "rebuilt": "opnieuw opgebouwd: {before} → {after}",
+      "skipped": "niet opnieuw opgebouwd ({size}): te weinig vrije schijfruimte voor een kopie",
+      "leftovers": "{count, plural, one {# restant van een onderbroken herbouw verwijderd.} other {# restanten van onderbroken herbouw verwijderd.}}",
+      "runNow": "Onderhoud nu uitvoeren",
+      "runIntro": "Duurt minuten; Sonstellation blijft bruikbaar.",
+      "busy": "Er loopt een reeks taken; onderhoud wacht tot die klaar is.",
+      "status": {
+        "started": "Onderhoud gestart.",
+        "busy": "Er loopt nog een andere reeks taken. Probeer het opnieuw als die klaar is.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat lukte niet. Probeer het opnieuw."
       }
     }
   },
@@ -990,7 +1115,9 @@
       "artist": "de artiestpagina",
       "path": "routes en verhalen",
       "admin": "de instellingen",
-      "time": "het tijdpaneel"
+      "time": "het tijdpaneel",
+      "adminDataUpdates": "het bijwerken van brondata",
+      "adminMaintenance": "databaseonderhoud"
     },
     "diagramText": "Het diagram in woorden",
     "glossary": {

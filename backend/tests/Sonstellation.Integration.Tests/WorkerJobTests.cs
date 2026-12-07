@@ -71,6 +71,8 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             await File.WriteAllTextAsync(Path.Combine(_dataRoot, old, "x"), "x");
         }
 
+        // The import shows the pipeline's stage (ingest.import_run) in its log; polled often so the small fixture import is seen.
+        ImportJobRunner.StagePollInterval = TimeSpan.FromMilliseconds(20);
         await RunChainAsync(DataSource.MusicBrainz, DataSource.Discogs);
 
         var chain = await LastChainAsync();
@@ -93,9 +95,11 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         Assert.Equal("musicbrainz/" + MbVersion + "/extracted", DownloadResult.FromJson(chain[0].Result)!.Path);
         Assert.Equal("done", chain[1].Step);
         Assert.True(chain[1].Rows > 0);
-        Assert.Equal("skipped", chain[4].Step);
+        Assert.Equal("done", chain[4].Step);
+        Assert.True(MaintenanceReport.FromJson(chain[4].Result)!.TablesVacuumed > 0);
         var importLog = await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None);
         Assert.Contains(importLog, l => l.Message.StartsWith("Import run", StringComparison.Ordinal));
+        Assert.Contains(importLog, l => l.Message.StartsWith("Import stage: ", StringComparison.Ordinal));
         Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
             l => l.Message.Contains("Worker__DatabaseDiskPath is not set", StringComparison.Ordinal));
         Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
@@ -586,7 +590,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             new DownloadJobRunner(downloader, new DumpSources(downloader, options, _time), options, disk, data, _time, NullLoggerFactory.Instance),
             new ImportJobRunner(Queue, options, disk, data, db.Services.GetRequiredService<MusicBrainzPipeline>(),
                 db.Services.GetRequiredService<WikimediaPipeline>(), db.Services.GetRequiredService<DiscogsPipeline>(), NullLogger<ImportJobRunner>.Instance),
-            new MaintenanceJobRunner(new DeferredDatabaseMaintenance()),
+            new MaintenanceJobRunner(new PostgresDatabaseMaintenance(data, options, disk)),
         ];
         var timing = heartbeat is { } beat ? new JobProcessorOptions(JobProcessorOptions.Default.Lease, beat) : JobProcessorOptions.Default;
         return new JobProcessor(Queue, runners, timing, TimeProvider.System, NullLogger<JobProcessor>.Instance, [Cleanup(options)]);
@@ -619,8 +623,9 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         using (var xml = File.OpenRead(FixturePath.Discogs)) xml.CopyTo(gzip);
         var releases = buffer.ToArray();
         var name = $"discogs_{DiscogsDate}_releases.xml.gz";
+        // November has both files; December too; a January dump still being uploaded has no checksum yet and is skipped (slice 4.3).
         _stub.Text(DiscogsKey("prefix", "data/2026/"),
-            $"""<a href="?download=data%2F2026%2Fdiscogs_20261101_releases.xml.gz">old</a><a href="?download=data%2F2026%2F{name}">new</a>""");
+            $"""<a href="?download=data%2F2026%2Fdiscogs_20261101_releases.xml.gz">old</a><a href="?download=data%2F2026%2Fdiscogs_20261101_CHECKSUM.txt">old sums</a><a href="?download=data%2F2026%2F{name}">new</a><a href="?download=data%2F2026%2Fdiscogs_{DiscogsDate}_CHECKSUM.txt">sums</a><a href="?download=data%2F2026%2Fdiscogs_20261231_releases.xml.gz">uploading</a>""");
         _stub.Text(DiscogsKey("download", $"data/2026/discogs_{DiscogsDate}_CHECKSUM.txt"),
             $"{new string('2', 64)} discogs_{DiscogsDate}_artists.xml.gz\n{checksum ?? Sha(releases)} {name}\n");
         // The file itself is served through a same-host redirect, as a mirror might.

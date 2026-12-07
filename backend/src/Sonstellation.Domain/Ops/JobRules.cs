@@ -9,8 +9,11 @@ public enum JobKind
     /// <summary>Run an existing ingest pipeline on downloaded files (ADR 0014).</summary>
     Import,
 
-    /// <summary>Database maintenance after an import (D-54; filled in slice 4.4).</summary>
+    /// <summary>Database maintenance after an import, or on an administrator's request (D-54, slice 4.4).</summary>
     Maintenance,
+
+    /// <summary>Compare the installed source releases with the newest published ones (D-53, slice 4.3); reads, never downloads a dump.</summary>
+    UpdateCheck,
 }
 
 /// <summary>The external sources a chain downloads and imports, in chain order (ADR 0018 §3).</summary>
@@ -59,13 +62,14 @@ public static class JobStates
 public sealed record JobPlan(int Order, JobKind Kind, DataSource? Source);
 
 /// <summary>
-/// Rule <c>job-chain-v1</c> (ADR 0018 §3): a setup or update run is a chain in a fixed order — MusicBrainz → Wikimedia → Discogs → maintenance;
+/// Rule <c>job-chain-v2</c> (ADR 0018 §3): a setup or update run is a chain in a fixed order — MusicBrainz → Wikimedia → Discogs → maintenance;
 /// per source a download, then its import. Wikimedia comes after the MusicBrainz import because its fetch reads the imported artists.
 /// A job may start only when every earlier job of its chain has succeeded; once one fails or is cancelled, the later ones are cancelled.
+/// v2 (slices 4.3, 4.4) adds the chains of one job: a maintenance run and an update check, which need no source.
 /// </summary>
 public static class JobChain
 {
-    public const string Version = "job-chain-v1";
+    public const string Version = "job-chain-v2";
 
     private static readonly DataSource[] SourceOrder = [DataSource.MusicBrainz, DataSource.Wikimedia, DataSource.Discogs];
 
@@ -84,6 +88,11 @@ public static class JobChain
         if (plan.Count > 0) plan.Add(new JobPlan(plan.Count, JobKind.Maintenance, null));
         return plan;
     }
+
+    /// <summary>A chain of one job that needs no source: maintenance or an update check. A download or an import always belongs to a source chain.</summary>
+    public static IReadOnlyList<JobPlan> Alone(JobKind kind) => kind is JobKind.Maintenance or JobKind.UpdateCheck
+        ? [new JobPlan(0, kind, null)]
+        : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only maintenance and update checks run alone.");
 
     /// <summary>Whether a job may start: every earlier job of the chain has succeeded.</summary>
     public static bool IsReady(IEnumerable<JobState> earlier)

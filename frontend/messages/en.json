@@ -404,7 +404,10 @@
         "credential_set": "Key set",
         "credential_cleared": "Key removed",
         "account_deletion_handled": "Sign-in account removed",
-        "job_cancel_requested": "Job cancel requested"
+        "job_cancel_requested": "Job cancel requested",
+        "data_update_requested": "Data update started",
+        "update_check_requested": "Update check started",
+        "maintenance_requested": "Maintenance started"
       },
       "hidden": "value not shown"
     },
@@ -417,6 +420,128 @@
       "status": {
         "done": "Done.",
         "gone": "Already handled.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      }
+    },
+    "dataStatus": {
+      "title": "Source data",
+      "intro": "Sonstellation is built from public data dumps. Each day the worker checks whether a source has published a newer release; nothing is downloaded until you choose to update.",
+      "unavailable": "The source data status could not be read. The rest of this screen still works.",
+      "advice": {
+        "update_available": "New data available",
+        "up_to_date": "Up to date",
+        "not_installed": "Not installed",
+        "unknown": "Not checked yet"
+      },
+      "installed": "Installed",
+      "fetched": "Last fetched",
+      "available": "Published",
+      "none": "nothing yet",
+      "unknown": "not known yet",
+      "checkError": "The last check failed ({code}); the newest release seen before is shown.",
+      "importError": "The last import failed ({code}).",
+      "deleteGuard": "The last import stopped because it would have removed too much data at once (delete guard). Check the release, then allow it below if it is right.",
+      "lastCheck": "Last check {when}",
+      "neverChecked": "Not checked yet",
+      "nextCheck": "next check around {when}",
+      "busy": "A job chain is running; wait until it has finished.",
+      "checkNow": "Check now",
+      "checkIntro": "Asks every source for its newest release. Downloads nothing.",
+      "disks": {
+        "never": "The worker has not reported its disks yet. Is the worker running?",
+        "free": "{free} free",
+        "freeOf": "{free} free of {total}",
+        "shared": "Worker disk: {space}.",
+        "apart": "Data disk: {data}. Database disk: {database}.",
+        "stale": "Measured {when}: the worker has not reported since. Is it running?",
+        "virtual": "Docker Desktop and WSL 2 report the free space of their virtual disk, not of the drive that holds it. Check that drive too."
+      },
+      "disk": {
+        "data": "data disk",
+        "database": "database disk",
+        "shared": "disk"
+      },
+      "update": {
+        "title": "Update",
+        "choose": "Sources to update",
+        "now": "Update now…",
+        "nothingChosen": "Choose at least one source.",
+        "sizeUnknown": "The size of a chosen source is not known yet. Check now first.",
+        "needs": "Download {download}; needs about {need} of free disk.",
+        "fits": "Download {download}; needs {need} on the {disk}, {free} is free.",
+        "tooBig": "Not enough room: needs {need} on the {disk}, only {free} is free. Free some space first.",
+        "override": "Allow this import to remove more than the delete guard permits ({sources}). Only when you have checked that the release is right."
+      },
+      "confirm": {
+        "title": "Update {sources}?",
+        "download": "Downloads {size}.",
+        "downloadUnknown": "The download size is not known yet.",
+        "duration": "Took about {hours, plural, =0 {} one {# hour } other {# hours }}{minutes, plural, one {# minute} other {# minutes}} last time.",
+        "durationUnder": "Took less than a minute last time.",
+        "durationUnknown": "The first update of these sources: it can take hours.",
+        "usable": "Sonstellation stays usable: the import replaces the data in place, and visitors see the old data until it is done.",
+        "maintenance": "Database maintenance runs right after the import.",
+        "cancel": "Cancel",
+        "start": "Start update"
+      },
+      "status": {
+        "started": "Update started. Progress shows above.",
+        "checkStarted": "Check started.",
+        "busy": "Another job chain is still running. Try again when it has finished.",
+        "diskShort": "Not enough free disk: needs {need}, {free} is free.",
+        "invalid": "That combination is not allowed.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      },
+      "chain": {
+        "running": "Running, started by {by}:",
+        "ended": {
+          "succeeded": "Last run, started by {by}: finished.",
+          "failed": "Last run, started by {by}: failed.",
+          "cancelled": "Last run, started by {by}: cancelled."
+        },
+        "kind": {
+          "download": "Download",
+          "import": "Import",
+          "maintenance": "Maintenance",
+          "updateCheck": "Update check",
+          "other": "Job"
+        },
+        "state": {
+          "queued": "waiting",
+          "running": "running",
+          "succeeded": "done",
+          "failed": "failed",
+          "cancelled": "cancelled"
+        },
+        "progress": "Progress"
+      }
+    },
+    "maintenance": {
+      "title": "Database",
+      "intro": "After every import the worker updates the database statistics, cleans up and rebuilds indexes that have grown too large. You can also run it now.",
+      "unavailable": "The database status could not be read. The rest of this screen still works.",
+      "size": "Database size: {size}",
+      "lastTitle": "Last maintenance",
+      "never": "Not run yet.",
+      "last": {
+        "succeeded": "Finished {when}, started by {by}.",
+        "failed": "Failed {when} ({code}), started by {by}.",
+        "cancelled": "Cancelled {when}, started by {by}."
+      },
+      "took": "took {hours, plural, =0 {} one {# hour } other {# hours }}{minutes, plural, one {# minute} other {# minutes}}",
+      "tookUnder": "took less than a minute",
+      "summary": "{tables, plural, one {# table} other {# tables}} vacuumed and analysed; {indexes, plural, one {# index} other {# indexes}} checked, {rebuilt} rebuilt (threshold: {percent} % bloat and at least {min}).",
+      "rebuilt": "rebuilt: {before} → {after}",
+      "skipped": "not rebuilt ({size}): not enough free disk for a copy",
+      "leftovers": "{count, plural, one {Removed # leftover of an interrupted rebuild.} other {Removed # leftovers of interrupted rebuilds.}}",
+      "runNow": "Run maintenance now",
+      "runIntro": "Takes minutes; Sonstellation stays usable.",
+      "busy": "A job chain is running; maintenance waits until it has finished.",
+      "status": {
+        "started": "Maintenance started.",
+        "busy": "Another job chain is still running. Try again when it has finished.",
         "signedOut": "Your session ended. Sign in again.",
         "error": "That did not work. Try again."
       }
@@ -990,7 +1115,9 @@
       "artist": "the artist page",
       "path": "routes and stories",
       "admin": "the settings",
-      "time": "the time panel"
+      "time": "the time panel",
+      "adminDataUpdates": "source data updates",
+      "adminMaintenance": "database maintenance"
     },
     "diagramText": "The diagram in words",
     "glossary": {

@@ -19,10 +19,16 @@ public static class WorkerServiceCollectionExtensions
         services.AddSingleton(sp => new SourceDownloader(new HttpClient(SourceDownloader.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan }, options));
         services.AddSingleton<DumpSources>();
         services.AddSingleton<IDiskSpace, FileSystemDiskSpace>();
-        services.AddSingleton<IDatabaseMaintenance, DeferredDatabaseMaintenance>();
+        services.AddSingleton<IDatabaseMaintenance>(sp => new PostgresDatabaseMaintenance(
+            sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), options, sp.GetRequiredService<IDiskSpace>()));
         services.AddSingleton<IJobRunner, DownloadJobRunner>();
         services.AddSingleton<IJobRunner, ImportJobRunner>();
         services.AddSingleton<IJobRunner, MaintenanceJobRunner>();
+        services.AddSingleton<IJobRunner, UpdateCheckJobRunner>();
+        // Slices 4.3, 4.4: the worker's disk probe and its daily update check (rule update-check-schedule-v1), run from the worker loop.
+        services.AddSingleton<IWorkerDiskProbe>(sp => new WorkerDiskProbe(options, sp.GetRequiredService<IDiskSpace>()));
+        services.AddSingleton<IRandomSource, Platform.SplitMixRandomSource>();
+        services.AddSingleton<WorkerSchedule>();
         services.AddSingleton<DataFolderCleanup>();
         services.AddSingleton<IJobCleanup>(sp => sp.GetRequiredService<DataFolderCleanup>());
         services.AddSingleton<JobHousekeeping>();
