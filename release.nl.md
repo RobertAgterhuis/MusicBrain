@@ -40,6 +40,12 @@ en de AI legt alleen uit, verzint nooit iets.
   wijzigingslog en de lijst met verwijderde accounts die nog uit de aanmeldservice moeten.
 - **Help**: deze handleidingen, stap-voor-stapinstructies met schermafbeeldingen, een woordenlijst, zoeken en afdrukken, in het Engels
   en het Nederlands.
+- **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de
+  muziekdata met zichtbare voortgang, legt de optionele sleutels uit en maakt je beheerdersaccount aan.
+- **Brondata**: de worker kijkt elke dag of MusicBrainz, Discogs of Wikimedia nieuwere data heeft gepubliceerd; een beheerder ziet
+  **Nieuwe data beschikbaar** en kiest **Nu bijwerken**, na een controle van de vrije schijfruimte.
+- **Database**: na elke import draait het onderhoud, en de kaart **Database** toont de grootte, de vrije schijfruimte en de laatste run,
+  met **Onderhoud nu uitvoeren**.
 
 ### Verbeterd
 - **Het uiterlijk van elk scherm** past nu bij de ontwerpen: het zijpaneel over een volledige hemel, de levende hemel op de startpagina,

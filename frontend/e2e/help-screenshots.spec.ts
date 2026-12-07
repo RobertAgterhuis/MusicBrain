@@ -2,11 +2,12 @@
 // public/help/{locale}/{name}.png at 1280×800 in the dark theme with reduced motion (the sky stands still, so shots repeat). Runs on the full
 // local dump through the API; the AI is never called (the story is the recorded eval answer, as in phase-2-demo.spec.ts) and signed-in parts
 // are mocked in the browser (account, note, marks), so no real account, e-mail address or key appears. Screens that the server renders only
-// for a real session (My maps, a map, Your data, AI and your notes, the settings) need a Keycloak sign-in and are not made here.
+// for a real session (My maps, a map, Your data, AI and your notes, the settings) need a Keycloak sign-in: help-screenshots-signed-in.spec.ts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { artistUrl, KINGS_X } from "./fixtures";
+import { hydrated, SHOT_USE, shot, skyReady } from "./help-shots";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";
@@ -14,10 +15,9 @@ const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 /** Phase 2 demo route without credits: the recorded story belongs to it. */
 const WITHOUT_CREDITS = "member_of,side_project,solo_project,collaboration,featured_on,influenced_by,similar_to";
 const evals = path.resolve(__dirname, "../../evals/narration");
-const out = (locale: string, name: string) => path.resolve(__dirname, `../public/help/${locale}/${name}.png`);
 
 test.skip(!process.env.HELP_SCREENSHOTS, "set HELP_SCREENSHOTS=1 to make the help screenshots");
-test.use({ viewport: { width: 1280, height: 800 }, colorScheme: "dark", reducedMotion: "reduce" });
+test.use(SHOT_USE);
 test.describe.configure({ mode: "serial" });
 
 function recordedStory(): string {
@@ -38,26 +38,6 @@ function recordedStory(): string {
     { type: "end", segmentsEmitted: segments.length, segmentsDropped: 0, evidenceCoverage: 1 },
   ];
   return events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
-}
-
-async function hydrated(page: Page) {
-  await expect(page.getByTestId("account").first()).not.toHaveAttribute("data-state", "loading", { timeout: 20_000 });
-}
-
-async function skyReady(page: Page) {
-  await expect(page.getByTestId("sky")).toHaveAttribute("data-sky-phase", /ready|unavailable/, { timeout: 30_000 });
-  await page.waitForTimeout(1500);
-}
-
-/**
- * Anything that could carry a person's details is masked in the header's colour; the mouse is moved away from hover effects. The PNG is
- * stored as a palette image (sharp, Next.js's own image library), which keeps every shot well under 300 KB.
- */
-async function shot(page: Page, locale: string, name: string) {
-  await page.mouse.move(1279, 799);
-  const png = await page.screenshot({ mask: [page.getByTestId("account")], maskColor: "#0b0c1a", animations: "disabled" });
-  const sharp = (await import("sharp")).default;
-  await sharp(png).png({ palette: true, quality: 90, effort: 10, compressionLevel: 9 }).toFile(out(locale, name));
 }
 
 /** A signed-in visitor without a real account: the account endpoint and the personal reads are answered in the browser. */

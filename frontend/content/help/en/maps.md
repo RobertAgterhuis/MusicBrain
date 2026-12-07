@@ -13,6 +13,8 @@ pause of 30 minutes, after 500 steps or when you keep it (rule `trail-session-v1
 
 ## Maps {#maps}
 
+![My maps: your maps at the top, the recent trails below with Keep as map](shot:my-maps)
+
 A **map** is a named collection of artists with your notes, links, tags and favourites on them. Make one in two ways:
 
 - Under **Recent trails**, give a trail a **Map name** and press **Keep as map**. The trail is kept as long as the map exists.
@@ -27,6 +29,8 @@ control or text-direction characters.
 **A new map…** with a name — by default *Around* and the artist's name — and press **Add**. The message *Added to … — open the map* links to it.
 
 ## The map page {#map-page}
+
+![A map: your maps and the legend on the left, the artists with your note and the relations among them on the right](shot:map)
 
 Open a map from **My maps**. On a wide screen the map's artists fill the sky between two panels:
 

@@ -11,6 +11,8 @@ eigen gedachten. Dit staat uit tot je het aanzet, per soort inhoud, en je kunt h
 
 ## Jouw keuze {#consent}
 
+![AI en je notities: waar je inhoud naartoe zou gaan, en een schakelaar voor je notities en een voor je eigen links](shot:ai-consent)
+
 Open **Je gegevens** in het accountmenu en kies **AI en je notities** (of de link in het verhaalpaneel).
 
 | Soort inhoud | Wat er wordt verstuurd als het mag |

@@ -92,6 +92,17 @@ export function jobFraction(job: Job): number | null {
 }
 
 /** The sources an update would take by default: every source with an update available, in the canonical order. */
+/**
+ * The daily check as the card words it: a time only when it lies ahead. A new installation's schedule starts at the epoch ("due at once")
+ * and a stopped worker falls behind, so a time that has passed means "as soon as the worker runs", never a date in the past.
+ */
+export function nextCheck(nextCheckAt: string | null | undefined, now: Date): { due: true } | { due: false; at: Date } | null {
+  if (!nextCheckAt) return null;
+  const at = new Date(nextCheckAt);
+  if (Number.isNaN(at.getTime())) return null;
+  return at.getTime() > now.getTime() ? { due: false, at } : { due: true };
+}
+
 export function defaultChoice(sources: readonly SourceStatus[]): DataSourceName[] {
   return DATA_SOURCES.filter((name) => sources.some((s) => s.source === name && s.advice === "update_available"));
 }

@@ -448,6 +448,7 @@
       "lastCheck": "Last check {when}",
       "neverChecked": "Not checked yet",
       "nextCheck": "next check around {when}",
+      "nextCheckDue": "next check as soon as the worker runs",
       "busy": "A job chain is running; wait until it has finished.",
       "checkNow": "Check now",
       "checkIntro": "Asks every source for its newest release. Downloads nothing.",

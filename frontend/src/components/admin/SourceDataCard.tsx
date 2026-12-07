@@ -13,6 +13,7 @@ import {
   DATA_SOURCES,
   durationParts,
   formatBytes,
+  nextCheck,
   refusedAmong,
   type DataSourceName,
   type DataStatus,
@@ -22,7 +23,8 @@ import { localeTag } from "@/lib/format";
 
 const LABEL: Record<DataSourceName, string> = { musicbrainz: "MusicBrainz", wikimedia: "Wikimedia", discogs: "Discogs" };
 
-export function SourceDataCard({ status }: { status: DataStatus }) {
+/** `now` is the server's render time (ISO): the browser's clock would make the server's and the browser's first render differ. */
+export function SourceDataCard({ status, now }: { status: DataStatus; now: string }) {
   const t = useTranslations("admin.dataStatus");
   const locale = useLocale();
   const router = useRouter();
@@ -44,6 +46,7 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
   const refusedText = refused.map((r) => `${LABEL[r.source as DataSourceName] ?? r.source} ${r.version}`).join(", ");
   const [lift, setLift] = useState(false);
   const busy = status.chainRunning;
+  const next = nextCheck(status.nextCheckAt, new Date(now));
 
   function choose(source: DataSourceName, on: boolean) {
     const next = DATA_SOURCES.filter((s) => (s === source ? on : picked.includes(s)));
@@ -67,7 +70,7 @@ export function SourceDataCard({ status }: { status: DataStatus }) {
 
       <p className="mt-3 text-caption text-text-secondary" data-testid="update-check-times">
         {status.lastCheckAt ? t("lastCheck", { when: when.format(new Date(status.lastCheckAt)) }) : t("neverChecked")}
-        {status.nextCheckAt ? ` · ${t("nextCheck", { when: when.format(new Date(status.nextCheckAt)) })}` : null}
+        {next ? ` · ${next.due ? t("nextCheckDue") : t("nextCheck", { when: when.format(next.at) })}` : null}
       </p>
 
       {status.chain ? <ChainProgress chain={status.chain} testId="source-data-chain" /> : null}

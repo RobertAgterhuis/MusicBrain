@@ -9,6 +9,7 @@ import {
   durationParts,
   formatBytes,
   jobFraction,
+  nextCheck,
   parseSources,
   withChoice,
   type DataStatus,
@@ -196,5 +197,25 @@ describe("refreshWhileVisible (review L5: one refresh loop, paused while the tab
     vi.advanceTimersByTime(5000);
     expect(tick).toHaveBeenCalledTimes(3);
     stop();
+  });
+});
+
+describe("nextCheck", () => {
+  const now = new Date("2026-12-07T12:00:00Z");
+
+  it("names a time only when it lies ahead", () => {
+    expect(nextCheck("2026-12-08T06:20:00Z", now)).toEqual({ due: false, at: new Date("2026-12-08T06:20:00Z") });
+  });
+
+  it("is due when the time has passed: a new installation starts at the epoch, a stopped worker falls behind", () => {
+    expect(nextCheck("1970-01-01T00:00:00Z", now)).toEqual({ due: true });
+    expect(nextCheck("2026-12-07T12:00:00Z", now)).toEqual({ due: true });
+    expect(nextCheck("2026-12-05T06:20:00Z", now)).toEqual({ due: true });
+  });
+
+  it("is nothing without a schedule or with a time that is no time", () => {
+    expect(nextCheck(null, now)).toBeNull();
+    expect(nextCheck(undefined, now)).toBeNull();
+    expect(nextCheck("soon", now)).toBeNull();
   });
 });

@@ -11,6 +11,8 @@ off unless you turn it on, per kind of content, and you can turn it off at any m
 
 ## Your choice {#consent}
 
+![AI and your notes: where your content would go, and a switch each for your notes and your personal links](shot:ai-consent)
+
 Open **Your data** in the account menu and choose **AI and your notes** (or the link in the story panel).
 
 | Kind of content | What is sent when allowed |

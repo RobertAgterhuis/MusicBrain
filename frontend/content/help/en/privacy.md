@@ -17,6 +17,8 @@ do not keep are deleted after 90 days.
 
 ## Download your data {#download}
 
+![Your data and account: download everything as a ZIP, or delete your account](shot:your-data)
+
 Open **Your data** in the account menu and press **Download my data (.zip)**. The ZIP holds:
 
 - a README that explains the files;

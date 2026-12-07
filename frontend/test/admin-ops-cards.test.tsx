@@ -22,6 +22,8 @@ const { SourceDataCard, OverrideNotice } = await import("@/components/admin/Sour
 const { DatabaseCard } = await import("@/components/admin/DatabaseCard");
 
 const GiB = 1024 ** 3;
+/** The server's render time: a day before the fixture's next check. */
+const NOW = "2026-12-09T12:00:00Z";
 
 function status(over: Partial<DataStatus> = {}): DataStatus {
   return {
@@ -108,7 +110,7 @@ const attr = (html: string, testId: string, name: string) =>
 
 describe("SourceDataCard", () => {
   it("shows badges, sizes, the estimate, the duration last time and the Docker Desktop caveat", () => {
-    const html = render(<SourceDataCard status={status()} />);
+    const html = render(<SourceDataCard now={NOW} status={status()} />);
     expect(html).toContain("New data available");
     expect(html).toContain("Up to date");
     expect(html).toContain("6.0 GB");
@@ -122,7 +124,7 @@ describe("SourceDataCard", () => {
   });
 
   it("offers the override only when a refused source is chosen", () => {
-    const html = render(<SourceDataCard status={status({ estimate: { ...status().estimate, sources: ["discogs"] } })} />);
+    const html = render(<SourceDataCard now={NOW} status={status({ estimate: { ...status().estimate, sources: ["discogs"] } })} />);
     expect(html).toContain('data-testid="allow-large-delete"');
     expect(html).toContain("(Discogs 20261101)");
   });
@@ -130,6 +132,7 @@ describe("SourceDataCard", () => {
   it("turns Update off while a chain runs or the update does not fit, and shows the chain", () => {
     const running = render(
       <SourceDataCard
+        now={NOW}
         status={status({
           chainRunning: true,
           chain: {
@@ -166,22 +169,35 @@ describe("SourceDataCard", () => {
     expect(running).toContain("fetch:mbdump.tar.bz2");
     expect(running).toContain('value="0.25"');
 
-    const tooBig = render(<SourceDataCard status={status({ estimate: { ...status().estimate, fits: false, freeBytes: GiB } })} />);
+    const tooBig = render(
+      <SourceDataCard now={NOW} status={status({ estimate: { ...status().estimate, fits: false, freeBytes: GiB } })} />,
+    );
     expect(tooBig).toMatch(/<button[^>]*disabled=""[^>]*data-testid="update-now"/);
     expect(tooBig).toContain("Not enough room");
     expect(attr(tooBig, "update-estimate", "data-fits")?.slice(1).find(Boolean)).toBe("false");
   });
 
   it("renders in Dutch with Dutch number notation", () => {
-    const html = render(<SourceDataCard status={status()} />, "nl");
+    const html = render(<SourceDataCard now={NOW} status={status()} />, "nl");
     expect(html).toContain("Nieuwe data beschikbaar");
     expect(html).toContain("6,0 GB");
     expect(html).toContain("Duurde de vorige keer ongeveer 2 uur 5 minuten.");
   });
 
+  it("names the next check only when it lies ahead; a check that is due waits for the worker", () => {
+    const ahead = render(<SourceDataCard now={NOW} status={status()} />);
+    expect(ahead).toContain("next check around");
+    expect(ahead).not.toContain("as soon as the worker runs");
+    const due = render(<SourceDataCard now={NOW} status={status({ nextCheckAt: "1970-01-01T00:00:00Z" })} />);
+    expect(due).toContain("next check as soon as the worker runs");
+    expect(due).not.toContain("1970");
+    const dutch = render(<SourceDataCard now={NOW} status={status({ nextCheckAt: "1970-01-01T00:00:00Z" })} />, "nl");
+    expect(dutch).toContain("volgende controle zodra de worker draait");
+  });
+
   it("says when the worker has not reported its disks", () => {
-    expect(render(<SourceDataCard status={status({ disk: null })} />)).toContain("Is the worker running?");
-    const stale = render(<SourceDataCard status={status({ disk: { ...status().disk!, fresh: false } })} />);
+    expect(render(<SourceDataCard now={NOW} status={status({ disk: null })} />)).toContain("Is the worker running?");
+    const stale = render(<SourceDataCard now={NOW} status={status({ disk: { ...status().disk!, fresh: false } })} />);
     expect(stale).toContain("the worker has not reported since");
   });
 });
@@ -190,7 +206,7 @@ describe("the guard override names the release it is for (review M1)", () => {
   const chosen = () => status({ estimate: { ...status().estimate, sources: ["discogs"] } });
 
   it("in the box and in the confirmation, English and Dutch", () => {
-    const html = render(<SourceDataCard status={chosen()} />);
+    const html = render(<SourceDataCard now={NOW} status={chosen()} />);
     expect(html).toContain("(Discogs 20261101)");
     // Not ticked yet: the confirmation says the guard stays on for that release.
     expect(html).toContain("The delete guard stays on: Discogs 20261101 was refused before");
@@ -200,11 +216,11 @@ describe("the guard override names the release it is for (review M1)", () => {
     expect(render(<OverrideNotice lift releases="Discogs 20261101" />, "nl")).toContain(
       "De verwijderbeveiliging wordt alleen opgeheven voor Discogs 20261101",
     );
-    expect(render(<SourceDataCard status={chosen()} />, "nl")).toContain("De verwijderbeveiliging blijft aan: Discogs 20261101");
+    expect(render(<SourceDataCard now={NOW} status={chosen()} />, "nl")).toContain("De verwijderbeveiliging blijft aan: Discogs 20261101");
   });
 
   it("says nothing of it when no chosen source was refused", () => {
-    const html = render(<SourceDataCard status={status()} />);
+    const html = render(<SourceDataCard now={NOW} status={status()} />);
     expect(html).not.toContain("The delete guard");
     expect(html).not.toContain('data-testid="allow-large-delete"');
   });

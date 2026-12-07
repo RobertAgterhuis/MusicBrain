@@ -14,6 +14,8 @@ worden na 90 dagen verwijderd (regel `trail-retention-v1`).
 
 ## Kaarten {#maps}
 
+![Mijn kaarten: bovenaan je kaarten, daaronder de recente sporen met Bewaar als kaart](shot:my-maps)
+
 Een **kaart** is een verzameling artiesten met een naam, met je notities, links, tags en favorieten erop. Je maakt er een op twee manieren:
 
 - Geef onder **Recente sporen** een spoor een **Naam van de kaart** en druk op **Bewaar als kaart**. Het spoor blijft bewaard zolang de kaart
@@ -30,6 +32,8 @@ erop staan) of **Een nieuwe kaart…** met een naam — standaard *Rond* en de n
 *Toegevoegd aan … — open de kaart* linkt ernaar.
 
 ## De kaartpagina {#map-page}
+
+![Een kaart: links je kaarten en de legenda, rechts de artiesten met je notitie en de relaties ertussen](shot:map)
 
 Open een kaart via **Mijn kaarten**. Op een breed scherm vullen de artiesten van de kaart de hemel tussen twee panelen:
 

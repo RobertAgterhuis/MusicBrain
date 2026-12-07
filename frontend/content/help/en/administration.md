@@ -17,6 +17,8 @@ Signed out, the settings page shows **Sign in to manage Sonstellation**. After s
 
 ## AI settings {#ai-settings}
 
+![The settings screen: provider, models, the monthly budget and the daily limits per user](shot:admin-settings)
+
 | Field | What it does |
 |---|---|
 | **Provider** | **Anthropic**, or **OpenAI-compatible** for Ollama, Azure OpenAI or another compatible service. |
@@ -161,6 +163,7 @@ Sonstellation is built from the public dumps of MusicBrainz (twice a week), Disc
 
 **The daily check.** Once a day the worker asks every source for its newest release (the first time right after setup). It downloads
 nothing. **Check now** asks at once; the card shows the **Last check** and roughly when the **next check** is.
+*Next check as soon as the worker runs* means a check is due and the worker has not got to it: see that the worker is running.
 
 **Updating.** Tick the sources to update; by default those with new data. The card says how much is downloaded and how much free disk the
 update needs, against what the worker measured. **Update now…** asks for confirmation with the download size and how long the same update

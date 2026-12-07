@@ -141,7 +141,7 @@ export default async function AdminPage({ params, searchParams }: { params: Para
               </div>
               <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("dataStatus.intro")}</p>
               {view.dataStatus ? (
-                <SourceDataCard status={withChoice(view.dataStatus, chosen)} />
+                <SourceDataCard status={withChoice(view.dataStatus, chosen)} now={new Date().toISOString()} />
               ) : (
                 <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="source-data-unavailable">
                   {t("dataStatus.unavailable")}

@@ -37,6 +37,12 @@ time, and keep your journeys as maps with your own notes and links — with ever
 - **Settings for administrators**: AI provider and models, budget and daily limits, prices, write-only keys, a change log and the list
   of deleted accounts to remove from the sign-in service.
 - **Help**: these guides, step-by-step how-tos with screenshots, a glossary, search and print, in English and Dutch.
+- **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
+  data with visible progress, explains the optional keys and creates your administrator account.
+- **Source data**: the worker checks every day whether MusicBrainz, Discogs or Wikimedia published newer data; an administrator sees
+  **New data available** and chooses **Update now**, after a check of the free disk space.
+- **Database**: maintenance runs after every import, and the **Database** card shows the size, the free disk space and the last run,
+  with **Run maintenance now**.
 
 ### Improved
 - **The look of every screen** now matches the designs: the side panel over a full sky, the living landing sky, the route across the
