@@ -73,15 +73,28 @@ sleutels voor externe diensten invoeren en maakt je beheerdersaccount aan. Als j
 
 ![Het installatiescherm: zeven stappen, van het welkom tot Afronden](shot:setup-welcome)
 
-**Alleen op de computer waarop Sonstellation draait.** Open daar `http://localhost:3000`. Het installatiescherm toont zich alleen zolang
-het webadres uitsluitend op deze computer is gepubliceerd (`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, de standaard) en er geen
-reverse proxy voor staat (`SONSTELLATION_TRUSTED_PROXY_HOPS=0`). Waarom: zolang er geen beheerder is, kan wie het scherm bereikt zichzelf
-beheerder maken, en achter Docker ziet elke bezoeker er hetzelfde uit als jij. Dus:
+**Alleen op de computer waarop Sonstellation draait.** Open daar `http://localhost:3000`, rechtstreeks in een browser. Het
+installatiescherm toont zich alleen zolang het webadres uitsluitend op deze computer is gepubliceerd
+(`SONSTELLATION_BIND_ADDRESS=127.0.0.1` in `.env`, de standaard), er geen reverse proxy is opgegeven
+(`SONSTELLATION_TRUSTED_PROXY_HOPS=0`) en het verzoek rechtstreeks van je browser komt onder de naam `localhost`. Waarom: zolang er geen
+beheerder is, kan wie het scherm bereikt zichzelf beheerder maken, en achter Docker, een proxy of een tunnel ziet elke bezoeker er
+hetzelfde uit als jij. Dus:
 
 - vanaf een andere computer zie je *De installatie loopt* en verder niets;
 - met elk ander bind-adres zie je *Installeren kan alleen op deze computer* — op elke computer, ook de jouwe. Zet het adres terug op
   `127.0.0.1`, voer `docker compose up -d` opnieuw uit en rond eerst de installatie af;
-- rond de installatie af **voordat** je er een proxy voor zet of het bind-adres wijzigt.
+- met een opgegeven reverse proxy zie je *De installatie is gesloten achter een reverse proxy*; zet
+  `SONSTELLATION_TRUSTED_PROXY_HOPS=0` totdat de installatie is afgerond;
+- via een proxy, een tunnel of een CDN zie je *Installeren kan niet via een proxy of tunnel*, ook als die op deze computer zelf draait;
+- onder een andere naam dan `localhost` (je publieke hostnaam, de naam van de computer) zie je *Open de installatie via localhost*;
+- rond de installatie af **voordat** je er een proxy of tunnel voor zet of het bind-adres wijzigt.
+
+Twee dingen kan de installatie niet zien; houd de tijd dat ze openstaat daarom kort: een proxy of tunnel op deze computer die geen
+enkele doorstuur-header toevoegt en zich als `localhost` voordoet, en andere programma's of accounts op deze computer — die bereiken
+`localhost:3000` net als je browser. Installeer Sonstellation op een computer die je zelf beheert, en start een tunnel pas daarna.
+
+Terwijl de server opstart, zijn database bijwerkt of niet draait, zegt elke pagina *Sonstellation start op* en probeert ze het vanzelf
+opnieuw.
 
 De stappen:
 
@@ -92,7 +105,7 @@ De stappen:
 | **Bronnen** | Kies wat je importeert. MusicBrainz is verplicht. Wikimedia (invloeden, korte beschrijvingen) vraagt om je contact: een e-mailadres of een https-adres, dat Wikimedia bij elk verzoek vereist. Discogs voegt credits toe. Onder de lijst lees je hoeveel ruimte de selectie nodig heeft en of dat past. |
 | **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
 | **Sleutels** | De Anthropic-sleutel voor routeverhalen en vragen in gewone taal. Zonder sleutel werken die twee niet; al het andere wel. Je kunt dit overslaan en de sleutel later op de instellingenpagina invoeren. |
-| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. |
+| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
 | **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. Daarna: **Inloggen als beheerder**. |
 
 ![De importstap: een regel per taak met de voortgang, en de laatste logregels](shot:setup-import)
@@ -105,9 +118,19 @@ Als een stap mislukt, zegt het scherm waarom en wat je kunt doen. De gebruikelij
   proberen**; bestanden die al gedownload en gecontroleerd zijn, worden niet opnieuw opgehaald.
 - *Er bestaat al een account met dit e-mailadres*: kies een ander e-mailadres; de installatie neemt nooit een account over dat ze niet zelf
   heeft aangemaakt.
+- *Het verzoek heeft meer dan een uur op de worker gewacht*: de worker draaide niet, dus het wachtwoord is weggegooid. Controleer de
+  worker (`docker compose ps`) en vul het account opnieuw in.
+- *De inlogdienst was niet bereikbaar*: Keycloak was uit of traag. Bestaat het account eenmaal, dan wordt er nooit meer om gevraagd:
+  opnieuw op **Account aanmaken** drukken na zo'n fout rondt de stap af zonder een tweede account te maken.
 
-Een installatie die al geïmporteerde data had voordat dit scherm bestond, geldt als geïnstalleerd: die toont het scherm nooit. Bronnen
-die je hebt weggelaten, kun je later toevoegen onder [Data-updates](#data-updates).
+De installatie, het verzoek om de eerste beheerder en het afronden staan in het [wijzigingslog](#change-log), onder de naam *setup*; het
+adres van de beheerder staat er niet in. Na **Installatie afronden** controleert de worker bij elke start dat de eigen toegang van de
+installatie tot Keycloak weg is; lukt dat niet, dan staat in het log van de worker wat je met de hand moet weghalen (de
+*realm-management*-rollen van de client `sonstellation-setup`).
+
+Een installatie die al geïmporteerde data had voordat dit scherm bestond, geldt als geïnstalleerd: die toont het scherm nooit, en in het
+wijzigingslog staat *Bestaande installatie overgenomen*. Bronnen die je hebt weggelaten, kun je later toevoegen onder
+[Data-updates](#data-updates).
 
 ## Het noodaccount {#break-glass}
 

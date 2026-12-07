@@ -2,7 +2,9 @@
 // sources and its own Keycloak (e2e/setup-stack/run.sh brings it up; the journey locks setup, so every run needs a new stack).
 // Opt-in: SETUP_E2E=1 with E2E_BASE_URL=http://localhost:13000. Also photographs every step at 1440×900 and 390×844 into artifacts/setup/
 // and, with HELP_SCREENSHOTS=1, the help screenshots (1280×800, en and nl) into public/help/.
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
@@ -18,6 +20,35 @@ const PHONE = { width: 390, height: 844 };
 const HELP = { width: 1280, height: 800 };
 /** Made for this run only; never printed. */
 const ADMIN = { email: `first.admin.${randomBytes(4).toString("hex")}@example.invalid`, password: randomBytes(18).toString("base64url") };
+
+/** A value of the repository's .env (the stack was started from it); never printed. */
+function envValue(key: string): string {
+  const line = readFileSync(path.resolve(__dirname, "../../.env"), "utf8")
+    .split(/\r?\n/)
+    .find((l) => l.startsWith(`${key}=`));
+  if (!line) throw new Error(`${key} is not in .env`);
+  return line.slice(key.length + 1);
+}
+
+/**
+ * A request from inside the stack's network (the fixtures container, which has Node): a client that is not this computer's browser.
+ * Redirects are not followed. No secret goes in or comes out.
+ */
+function fromStack(
+  url: string,
+  method: "GET" | "POST" = "GET",
+  headers: Record<string, string> = {},
+): { status: number; location: string | null; body: string } {
+  const script = `fetch(process.argv[1], { method: process.argv[2], headers: JSON.parse(process.argv[3]), redirect: "manual" })
+    .then(async (r) => console.log(JSON.stringify({ status: r.status, location: r.headers.get("location"), body: await r.text() })))
+    .catch((e) => { console.error(String(e)); process.exit(1); });`;
+  const container = process.env.SETUP_E2E_FIXTURES_CONTAINER ?? "sonst-setup-e2e-fixtures-1";
+  const out = execFileSync("docker", ["exec", container, "node", "-e", script, url, method, JSON.stringify(headers)], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return JSON.parse(out) as { status: number; location: string | null; body: string };
+}
 
 const wizard = (page: Page) => page.getByTestId("setup-wizard");
 const atStep = (page: Page, step: string) => expect(wizard(page)).toHaveAttribute("data-step", step, { timeout: 15_000 });
@@ -66,6 +97,7 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   expect((await api.get("/api/setup/progress", { headers: { Host: "evil.example:13000" } })).status()).toBe(404);
   const hostile: Record<string, string>[] = [
     { Origin: "http://evil.example:13000" },
+    { Origin: "http://localhost:5173" }, // setup-origin-v2: another program's page on this computer
     { "Sec-Fetch-Site": "cross-site" },
     { "Sec-Fetch-Site": "same-site" },
   ];
@@ -74,6 +106,35 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
     expect((await api.post("/api/setup/finish", { headers, data: {} })).status()).toBe(404);
   }
   expect((await api.post("/api/setup/unknown", { data: {} })).status()).toBe(404);
+
+  // S-M1 (setup-access-v3): a request passed on by a proxy, tunnel or CDN on this computer comes from loopback too — refused, and told why.
+  for (const header of ["X-Forwarded-For", "Forwarded", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Via", "CF-Connecting-IP"]) {
+    expect((await api.get("/api/setup/progress", { headers: { [header]: "203.0.113.7" } })).status(), header).toBe(404);
+  }
+  const tunnelled = await api.get("/en/setup", { headers: { Via: "1.1 tunnel" } });
+  expect(tunnelled.status()).toBe(200);
+  expect(await tunnelled.text()).toContain('data-testid="setup-forwarded"');
+  expect(await tunnelled.text()).not.toContain('data-testid="setup-wizard"');
+
+  // Another machine (here: another container on the stack's network, so not the host gateway): told that setup is under way and where
+  // to finish it; the setup calls are 404s; every page leads to /setup on the name the visitor used.
+  const remote = fromStack("http://web:3000/en/setup");
+  expect(remote.status).toBe(200);
+  expect(remote.body).toContain('data-testid="setup-remote"');
+  expect(remote.body).not.toContain('data-testid="setup-wizard"');
+  expect(fromStack("http://web:3000/api/setup/progress").status).toBe(404);
+  expect(fromStack("http://web:3000/api/setup/finish", "POST").status).toBe(404);
+  const led = fromStack("http://web:3000/en/artist/c8f5272e-8a94-4807-9099-70181e92fc46");
+  expect([led.status, led.location]).toEqual([307, "/setup"]);
+
+  // The same web image published beyond this computer, and behind a declared reverse proxy: setup is closed for everyone, and says why.
+  const exposed = fromStack("http://web-exposed:3000/en/setup");
+  expect(exposed.body).toContain('data-testid="setup-exposed"');
+  expect(fromStack("http://web-exposed:3000/api/setup/progress").status).toBe(404);
+  const proxied = fromStack("http://web-proxied:3000/en/setup", "GET", { "X-Forwarded-For": "127.0.0.1" });
+  expect(proxied.body).toContain('data-testid="setup-proxy"');
+  expect(fromStack("http://web-proxied:3000/api/setup/progress", "GET", { "X-Forwarded-For": "127.0.0.1" }).status).toBe(404);
+
   expect((await (await api.get("/api/setup/progress")).json()).chain).toEqual([]);
 
   await expectNoSeriousA11yViolations(page);
@@ -177,6 +238,24 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   await expect(page.getByTestId("signed-in-as")).toContainText(ADMIN.email);
   await expect(page.getByTestId("settings-form")).toBeVisible();
   await expect(page.getByTestId("settings-wikimedia-contact")).toHaveValue("");
+  // S-L4: setup left its trail in the change log, as actor setup, without the address.
+  await expect(page.getByText("First administrator requested in setup")).toBeVisible();
+  await expect(page.getByText("Setup finished", { exact: false })).toBeVisible();
+
+  // S-M2 / C-M1: the setup client still signs in to Keycloak, but may no longer touch the realm's users (403).
+  const keycloak = process.env.SETUP_E2E_KEYCLOAK_URL ?? "http://localhost:18081";
+  const token = await fetch(`${keycloak}/realms/sonstellation/protocol/openid-connect/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: "sonstellation-setup",
+      client_secret: envValue("SONSTELLATION_SETUP_CLIENT_SECRET"),
+    }),
+  });
+  expect(token.status).toBe(200);
+  const { access_token: accessToken } = (await token.json()) as { access_token: string };
+  const users = await fetch(`${keycloak}/admin/realms/sonstellation/users?max=1`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  expect(users.status).toBe(403);
 
   // Setup is gone: the page and every setup call are 404s, and the app's pages open as usual.
   expect((await api.get("/en/setup")).status()).toBe(404);

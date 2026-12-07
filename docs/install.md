@@ -42,17 +42,28 @@ bash infra/setup/new-env.sh               # Linux, macOS, Git Bash
 docker compose -f infra/docker-compose.yml --env-file .env up -d --wait
 ```
 
-`new-env` prints no secret, never changes a value that is already in `.env` and never replaces an existing certificate, so it is safe to
-run again (it adds keys a newer version needs). It writes `COMPOSE_PROFILES=app,worker`, which is why a plain `up` also starts the web
-tier, the API and the **worker**. The worker must run: it does the imports, and afterwards the daily check for new source data.
+`new-env` prints no secret and never replaces an existing certificate. What it does with `.env` depends on whether there is one:
+
+- **No `.env` yet** (a new installation): it writes the whole file from `.env.example`, with fresh random secrets,
+  `SONSTELLATION_ENVIRONMENT=Production` and `COMPOSE_PROFILES=app,worker` — which is why a plain `up` also starts the web tier, the API
+  and the **worker**. The worker must run: it does the imports, and afterwards the daily check for new source data.
+- **A `.env` exists**: nothing in it is changed. It first keeps a copy (`.env.backup-<date>-<time>`), then fills keys whose value is
+  empty and adds keys that are missing at the end, under a dated comment. Your comments and every other line stay as they are. It never
+  sets `SONSTELLATION_ENVIRONMENT` or `COMPOSE_PROFILES` there: those two turn a stack into a self-hosted one, and that is your decision
+  (see [Existing development installations](#existing-development-installations)). A second run changes nothing and makes no new copy.
+
+It stops with an explanation, before writing anything, when `infra/secrets` cannot be written, and when the certificate exists but
+`.env` has no password for it (a `.env` that was lost): a new password would not open the old certificate. Restore `.env` from your
+backup in that case.
 
 Compose lets variables in your shell win over `.env`. If your shell already exports names such as `POSTGRES_PASSWORD` or `KEYCLOAK_ADMIN`
 (developers: from another checkout), start from a clean shell — otherwise the stack is created with those values and `.env` no longer
 matches it.
 
-Keep `.env` and `infra/secrets/` private and back them up together: the certificate decrypts the stored keys for external services. On
-Linux and macOS both are created readable by you alone; on Windows they inherit the folder's permissions, so keep the repository in your
-own profile or restrict the folder.
+Keep `.env` and `infra/secrets/` private and back them up together: the certificate decrypts the stored keys for external services.
+`new-env` makes `.env` and its copies readable by your account alone (mode 600; on Windows an access list with only you on it). The
+certificate is protected by its password; on Windows it is yours alone as well, on Linux and macOS it stays readable (mode 644) because
+the containers run as another user and must read it — so keep the repository folder itself out of other users' reach there.
 
 Then open **<http://localhost:3000>** on the same computer.
 
@@ -74,17 +85,31 @@ The step-by-step guide with screenshots is in the app: **Help → Administration
 ### Setup works only on this computer
 
 Until an administrator exists, whoever reaches the setup screen could make themselves one. So setup answers only when **all** of these
-hold (rule `setup-access-v2`):
+hold (rules `setup-access-v3`, `setup-host-v2`, `setup-origin-v2`):
 
 - the web port is published on a loopback address: `SONSTELLATION_BIND_ADDRESS=127.0.0.1` (the default);
-- no reverse proxy is declared: `SONSTELLATION_TRUSTED_PROXY_HOPS=0` (the default) — or, behind a proxy, the visitor's own address is
-  loopback;
-- the request names this computer (`localhost`, `127.0.0.1`, `[::1]`) and comes from the page itself (defence against DNS rebinding and
-  cross-site requests).
+- no reverse proxy is declared: `SONSTELLATION_TRUSTED_PROXY_HOPS=0` (the default);
+- the request came straight from a browser on this computer: it carries none of the headers a proxy, tunnel or CDN adds
+  (`X-Forwarded-For`, `Forwarded`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Real-IP`, `Via`, `CF-Connecting-IP`, `True-Client-IP`);
+- the request names this computer (`localhost`, `127.0.0.1`, `[::1]` — not your public host name) and comes from the setup page itself,
+  on the same address and port (defence against DNS rebinding and against other pages and programs on this computer).
 
-With any other bind address the setup page says *Setup opens only on this computer* to everybody, including you. **Finish setup before
-you change the bind address or put a proxy in front.** Docker cannot tell your browser from another computer's once the port is open to
-the network, which is why the bind address itself is part of the rule.
+Otherwise the setup page says why to everybody, including you — *Setup opens only on this computer*, *Setup is closed behind a reverse
+proxy*, *Setup does not open through a proxy or tunnel*, *Open setup at localhost* — and every setup call is a 404. **Finish setup
+before you change the bind address or put a proxy or tunnel in front.** Docker cannot tell your browser from another computer's once the
+port is open to the network, and a proxy or tunnel on this computer makes every remote visitor arrive from this computer; that is why
+these settings themselves are part of the rule.
+
+**What this cannot see.** Two things remain while setup is open, so keep that time short and do not run a tunnel or proxy to port 3000
+until setup is finished:
+
+- a proxy or tunnel on this computer that adds **none** of those headers **and** rewrites the host name to `localhost` is
+  indistinguishable from your browser;
+- any program running on this computer under any account can reach `localhost:3000` just as your browser can. Setup is meant for a
+  computer you control.
+
+While the API cannot be reached or is still starting, every page says *Sonstellation is starting* and tries again by itself; the app is
+never shown before the API has said that setup is finished.
 
 ## How long it takes
 
@@ -120,10 +145,37 @@ After setup is finished:
 
 1. Put a TLS-terminating reverse proxy in front; Keycloak runs with plain http enabled for localhost use and must not be exposed without TLS.
 2. Set `SONSTELLATION_TRUSTED_PROXY_HOPS` to the number of proxies, `SONSTELLATION_BIND_ADDRESS` to the address the proxy reaches, and
-   `AUTH_URL`, `Site__PublicUrl` and the Keycloak host name settings to the public addresses.
+   `Site__PublicUrl` and the Keycloak host name settings to the public addresses, and change Keycloak's redirect addresses as described
+   under [Changing the web address or port](#changing-the-web-address-or-port).
 3. `docker compose … up -d` again.
 
+Inside the Compose network the containers talk plain **http** to each other: the web tier and the API to Keycloak
+(`http://keycloak:8080`), the worker to Keycloak's admin API during setup (with the setup client's secret and, once, the first
+administrator's password), the web tier to the API. That network is a private bridge on this one computer, never published, so nothing
+leaves the machine unencrypted; it does mean the Compose file is for a single host. Do not stretch that network over several machines
+(Swarm overlay, a remote Docker context) without putting TLS between the services first.
+
 Public hosting itself is not part of this variant (BACKLOG, D-49).
+
+## Changing the web address or port
+
+Keycloak learns where the web tier lives **once**, when the realm is imported at the very first start: `Site__PublicUrl` (default
+`http://localhost:3000`) is written into the sign-in client's redirect addresses. Changing `WEB_PORT` or `Site__PublicUrl` in `.env`
+afterwards does not change Keycloak, and signing in then fails with *Invalid parameter: redirect_uri*. To change the address of an
+installation that has already started:
+
+1. In `.env`, set `WEB_PORT` (if the port changes) and `Site__PublicUrl` to the new address, for example `http://localhost:3005`. Keep
+   the two in step: `Site__PublicUrl` must be the address you type in the browser.
+2. Open the Keycloak console at <http://localhost:8081> and sign in with `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD` from `.env`.
+3. Choose the realm **sonstellation** (top left) → **Clients** → **sonstellation-web** → tab **Settings**.
+4. Under **Access settings**, replace the old address by the new one in three fields:
+   - **Valid redirect URIs**: `http://localhost:3005/api/auth/callback/keycloak`
+   - **Valid post logout redirect URIs**: `http://localhost:3005/*`
+   - **Web origins**: `http://localhost:3005`
+5. **Save**, then start the stack again: `docker compose -f infra/docker-compose.yml --env-file .env up -d`.
+
+Before the very first start you only need step 1. Do this after setup is finished, or — for a new port on `localhost` — before you open
+the setup screen: setup itself needs no sign-in, but its last step sends you to the sign-in page.
 
 ## If no administrator can sign in (break-glass)
 
@@ -141,7 +193,25 @@ you run the script. Help: Administration → The break-glass account.
 ## Existing development installations
 
 An installation that already holds an imported catalogue is **adopted** as set up when the `ops` migrations run (`Ingest migrate` or the
-worker's start): it never shows the setup screen, and the daily update check starts. Its Keycloak realm is not re-imported, so it has no
-`sonstellation-setup` client; the first-administrator job is never offered there. Run `new-env` once to add the new keys
-(`SONSTELLATION_SETUP_CLIENT_SECRET`, the certificate, `COMPOSE_PROFILES`) before the next `up`: Compose refuses to start without them, and
-the API and worker now run in Production mode and refuse to start without the key-ring certificate.
+worker's start): it never shows the setup screen, and the daily update check starts. The adoption is on the admin screen's change log.
+Its Keycloak realm is not re-imported, so it has no `sonstellation-setup` client; the first-administrator job is never offered there.
+A worker **container** on such an installation logs one warning at its start (`identity_refused`: Keycloak does not know the setup
+client) — with no such client there is nothing to revoke, and the warning says so; a worker run from source without the secret
+configured stays silent.
+
+Compose now refuses to start Keycloak without `SONSTELLATION_SETUP_CLIENT_SECRET`. In a **development checkout** (PostgreSQL, Keycloak
+and telemetry in Docker; API and web tier run from source) add just that key:
+
+```bash
+pwsh -File infra/setup/new-env.ps1 -Developer    # Windows
+bash infra/setup/new-env.sh --dev                # Linux, macOS, Git Bash
+```
+
+The developer switch keeps a copy of `.env`, adds that one key and nothing else: no other key, no certificate, no
+`SONSTELLATION_ENVIRONMENT`, no `COMPOSE_PROFILES` — the next `up` starts exactly the containers it started before. Without the switch,
+`new-env` on an existing `.env` also adds the other missing keys and the key-ring certificate, but still never those two: an existing
+installation becomes a self-hosted one (API, web tier and worker in containers, Production mode) only when you set
+`SONSTELLATION_ENVIRONMENT=Production` and `COMPOSE_PROFILES=app,worker` in `.env` yourself.
+
+From source, start the web tier with `npm run dev` or `npm start` (in `frontend/`), not with a bare `next dev`: those scripts tell the
+web tier which address each request came from, which the per-visitor rate limit and the setup screen need.

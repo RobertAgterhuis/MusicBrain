@@ -46,5 +46,31 @@ services:
       fixtures:
         condition: service_healthy
 
+  # The web image twice more, never published: as if its port were published beyond this computer, and as if a reverse proxy were
+  # declared. The journey asks them from inside the network what the setup page says then (ADR 0018 "Review of 4.2"). The image is the
+  # one Compose builds for the web service of this project.
+  web-exposed:
+    profiles: ["app"]
+    image: sonst-setup-e2e-web
+    pull_policy: never
+    environment:
+      SONSTELLATION_API_URL: http://api:8080
+      SONSTELLATION_TRUSTED_PROXY_HOPS: "0"
+      SONSTELLATION_BIND_ADDRESS: 0.0.0.0
+    depends_on:
+      web:
+        condition: service_started
+  web-proxied:
+    profiles: ["app"]
+    image: sonst-setup-e2e-web
+    pull_policy: never
+    environment:
+      SONSTELLATION_API_URL: http://api:8080
+      SONSTELLATION_TRUSTED_PROXY_HOPS: "1"
+      SONSTELLATION_BIND_ADDRESS: 127.0.0.1
+    depends_on:
+      web:
+        condition: service_started
+
 volumes:
   fixtures: {}

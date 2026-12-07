@@ -367,7 +367,10 @@ that was not taken. **One choice refines a user decision (D-51) and needs the us
   column), is read once by the runner and deleted with the job's success; it is never logged, never in `progress`, never in the audit.
   Both services therefore run on the protected key ring (certificate) — the 4.1 review's L9 condition.
 
-### Who may use setup (rules `setup-access-v2`, `setup-host-v1`, `setup-origin-v1`)
+### Who may use setup (rules `setup-access-v2`, `setup-host-v1`, `setup-origin-v1` — now v3 / v2 / v2, see "Review of 4.2")
+
+> The review below tightened this section: the public host is no longer accepted, a declared proxy closes setup entirely, forwarded
+> requests are refused, and the origin rule compares the port. Where this section and "Review of 4.2" differ, the review wins.
 
 - **Measured:** behind Docker's port mapping the web container sees every browser — the host's own and any other computer's when the port
   is published on `0.0.0.0` — as the network gateway (`::ffff:172.31.250.1` on the test stack). A check on "the peer is the gateway" alone
@@ -459,3 +462,134 @@ that was not taken. **One choice refines a user decision (D-51) and needs the us
   token of that client gets 403 on listing and creating users; the worker container has no `KEYCLOAK_ADMIN*`. With the rule's bind
   address `0.0.0.0` the page is *Setup opens only on this computer* and every setup call 404; with one hop declared the page is *Setup is
   in progress* and the calls 404; no job was created in either case.
+
+### Review of 4.2 (two independent reviews of `f1f72d7..5e8d2cd`, code and security; fixed 2026-12-07)
+
+Every finding was fixed test-first. Each item names what was chosen and what was not. Three items deviate from the wording of the
+review's proposed fix; they are marked **Deviation** and explained.
+
+**H1 — `new-env` turned a developer's `.env` into a self-hosted one.** Run on an existing `.env` it filled
+`SONSTELLATION_ENVIRONMENT=Production` and `COMPOSE_PROFILES=app,worker`; the next `up -d` would have started API, web tier and worker
+containers on the developer's ports against the full-dump database.
+
+- A `.env` that exists is never rewritten: a timestamped copy first (`.env.backup-YYYYMMDD-HHMMSS`, only when something will change),
+  every line kept byte for byte (comments, unknown keys, the file's own line endings), a key with an empty value filled in place, missing
+  keys appended under a dated comment. The two self-hosted keys are **never** set there; the script says so. Only a fresh `.env` gets
+  them. A second run changes nothing and makes no copy.
+- `-Developer` / `--dev` adds `SONSTELLATION_SETUP_CLIENT_SECRET` and nothing else (no other key, no certificate). Compose's `:?`
+  message and `docs/install.md` point at it.
+- Tests run both scripts on temporary trees (`frontend/test/new-env.test.ts`): existing developer `.env` stays without the two keys,
+  comments kept, copy made, second run idempotent, the two scripts agree.
+- *Not taken:* refusing to run on an existing `.env` (a newer version could then never add a key it needs); appending a duplicate
+  `KEY=value` under an empty `KEY=` (two definitions of one key, and which wins differs between Compose and a shell loader); for the
+  developer switch without any `.env`, refusing — it writes a copy of `.env.example` with that one secret instead, because Compose needs
+  the file and the developer fills the rest.
+
+**S-M1 — a proxy or tunnel on the same computer made remote visitors "local"** (rules `setup-access-v3`, `setup-host-v2`).
+
+- While setup is open only loopback `Host` names are accepted; the public host (`Site__PublicUrl`) is gone from the rule. The API keeps
+  its Compose service name (`api`) for the web tier's own hop only.
+- With zero declared hops a request that carries `X-Forwarded-For`, `Forwarded`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Real-IP`,
+  `Via`, `CF-Connecting-IP` or `True-Client-IP` is not local. With hops above zero setup answers nobody — this closes the forged
+  `X-Forwarded-For` residual measured in the slice.
+- Where the check sits: Next.js adds `x-forwarded-*` headers of its own before a route handler runs, so the web tier cannot look at the
+  request it is handed. The peer stamp (`scripts/peer-server.cjs`), which sees the raw request, marks a forwarded one with
+  `x-sonstellation-forwarded: <process token>` and strips any incoming copy. The API looks at the headers after its own
+  forwarded-headers middleware consumed what the web container stamped; a consumed `X-Forwarded-Proto` leaves `X-Original-Proto`,
+  which counts as forwarded too.
+- **Residual, stated in `docs/install.md` and help `#setup`:** a proxy or tunnel on the same computer that adds none of those headers
+  and rewrites `Host` to a loopback name, and any local process or account, are indistinguishable from the browser. D-52 (localhost
+  only, no setup code) accepts the second; the first is its consequence. A one-time setup code would close both (BACKLOG).
+- *Not taken:* keeping the public host for convenience (it is exactly the name a tunnel presents); a deny-list in the API alone (the
+  web tier renders the wizard and must refuse too); trusting a declared hop count during setup (nothing proves a proxy really appends).
+
+**S-M2 / C-L9 — the setup client kept `manage-users` when the first-administrator job never ran** (adopted installations, or a chain
+that never reaches it). The worker's control lane runs `SetupAccessRevoker` as soon as the phase is `completed` (at start, or within
+seconds of finish): with a fresh token it asks Keycloak; 403 is success (the rights are gone already); otherwise it removes the
+client's own realm-management roles and proves it with a second probe that must answer 403. Idempotent; a failure is a warning in the
+worker log, logged once per kind of failure, and is retried every five minutes and at every later start; once settled it is not asked
+again in that process. No secret configured = nothing to revoke. An adopted realm that has no such client refuses the token
+(`identity_refused`), which Keycloak does not distinguish from a wrong secret — so that case is a warning too, and the warning says
+that such a realm has nothing to revoke; treating a refused token as success would hide a wrong secret on a client that still holds
+the right. Setup cannot finish without the administrator
+(`setup-finish-v1`), so no second revocation at finish is needed — the job revokes, and the worker re-checks after completion.
+*Not taken:* revoking from the API at finish (the API holds no Keycloak rights, D-42); revoking only inside the job (the finding).
+
+**C-M1 — permanent lock when the revocation succeeded and the job then failed.** A retry got 403 for ever and finish stayed 409.
+
+- The account is now recorded durably **before** the revocation: `ops.installation.admin_created_at`, written by the runner right after
+  the role is mapped. Rule `first-admin-run-v1` (Domain, Critical): `Decide(setupCompleted, accountRecorded)` → refuse / create /
+  revoke-only. A job that finds the record never touches Keycloak's users: it only revokes (403 on a fresh token = already revoked =
+  success) and completes; `setup-finish-v1` and the wizard read the same record (`adminCreated` in the progress contract), not the
+  state of a job.
+- Tests cover every interruption point: after create, after the role, after the record, after the revocation, before the job reports.
+  Between "user created" and "recorded" a retry finds the user by its setup marker attribute and continues (as before).
+- *Not taken:* inferring success from "403 with a valid token and an earlier job in state X" (a heuristic over job history that
+  housekeeping deletes); keeping the right until finish (longer-lived privilege, see the slice's own reasoning).
+
+**C-M2 — setup unusable under `next dev` / `next start`** (no peer stamp → no client address → never local). **Deviation.** The review
+proposed letting the API decide locality in direct binding. That is not safe: `next dev` listens on every interface by default, the
+API would then see the web tier's loopback address for every visitor, and a `Host` header is forgeable — the same hole the peer stamp
+exists to close. Instead `npm run dev`, `npm start` and Playwright's web server start Next.js through
+`scripts/next-with-peer.cjs`, which preloads the same stamp (`peer-preload.cjs`, idempotent) into the Next.js process. A bare
+`next dev` gets a page of its own (*Setup cannot tell who is asking*, with the command to use). The misleading comment in
+`client-ip.ts` is corrected. *Not taken:* the API-decides shortcut; a custom Next.js server for development.
+
+**C-M3 / S-L5 — any 404 on the status was cached as "completed" for ever.**
+
+- `GET /setup/status` now always answers 200 with the phase, exempt from the locality, host and origin rules (it says nothing but the
+  phase), with `Cache-Control: private, max-age=5`. The other setup endpoints answer a host refusal as a 404 problem with
+  `code: "setup_host"`.
+- The web tier caches `completed` only on that explicit answer. Anything else — unreachable, 5xx, an unexpected body — is
+  `unavailable`: every page is a 503 *Sonstellation is starting* page that retries, never the ungated app.
+- A host refusal is logged once per host in both tiers (API: at most 16 distinct hosts) and shown as a configuration page (*The web
+  tier reaches the API under a name setup does not accept* / *Open setup at localhost*), not a silent bypass.
+- *Not taken:* a typed marker on a still-refusable status (two ways to be wrong instead of one); failing open while the API is down.
+
+**Lows.**
+
+- **S-L1** `setup-origin-v2`: the `Origin` must equal the request's own scheme-less origin including the port — the loopback web origin
+  actually served — not merely be a loopback name. *Not taken:* a configured list of origins (drifts from `WEB_PORT`).
+- **S-L2** `.env`, its copies and (on Windows) the PFX are owner-only: `chmod 600`, and `icacls` with inheritance removed. **Deviation:**
+  on Linux and macOS the PFX stays 644 and `infra/secrets` 755 — the API and worker containers run as another uid and must read the
+  bind-mounted file; 600 would stop them from starting. It is encrypted with the password from `.env`. Owner-only on Windows was
+  verified readable through Docker Desktop's bind mount. *Not taken:* `chown` to the image's uid (needs root); a Compose secret (BACKLOG).
+- **S-L3 / C-L5** every setup write (key, contact, enqueue, finish, the administrator request) takes one transaction-level advisory
+  lock — shared for the writes, exclusive for `CompleteAsync` — and re-reads the phase under it, so nothing is written after
+  completion and finish cannot race an enqueue. *Not taken:* a `WHERE phase <> 'completed'` per statement (does not cover the job
+  queue's insert or two-statement writes).
+- **S-L4** durable audit rows as actor `setup`: `first_admin_requested` (no e-mail address, no value), `setup_finished`,
+  `installation_adopted` (written inside `ops.adopt_existing_installation()`, so the migration, `Ingest migrate` and the worker all
+  leave it, once). The admin screen labels them (three additive keys in the admin `actions` messages).
+- **S-L6** a queued first-administrator payload expires after one hour (`first-admin-run-v1`, `PayloadLifetime`): the runner refuses
+  it and the progress read wipes it, the job fails with `payload_expired`. Residual: with the worker stopped **and** the wizard closed
+  the encrypted payload stays until either returns (BACKLOG). *Not taken:* a shorter life (a first start can sit behind image pulls).
+- **S-L7** plain http to Keycloak inside the Compose network is documented (`docs/install.md`, "Opening it to your network"): a
+  private bridge on one host; do not stretch it over machines without TLS between the services.
+- **C-L1** the clean-up and "running" reads select by lane and kind in SQL; no `ListRecentAsync(20)` window (25 probes no longer hide
+  an orphaned import).
+- **C-L2** script parity: lines without `=` skipped by both, CRLF files handled and kept, `openssl` errors shown (never a secret), a
+  clear refusal when `infra/secrets` is not writable, and — `.env` lost but the PFX kept — a refusal with instructions instead of a new
+  password that cannot open the old certificate.
+- **C-L3** the API has a `startup` health check (`installation`: the phase can be read, so `ops` is migrated) on `/health/startup`; the
+  container's health check is the API asking itself (`dotnet Sonstellation.Api.dll healthcheck` — the chiseled image has no shell or
+  curl); the web container waits for `service_healthy`. A status error during boot is the *starting* page. **Deviation:** not
+  `/health/ready` — readiness already requires an imported catalogue, which is what setup is there to produce; the web tier would never
+  start on a new installation.
+- **C-L4** the migration's `Down` removes probe and first-admin rows before narrowing the kind check; functions are
+  `CREATE OR REPLACE`.
+- **C-L6** the wizard polls through the ops lane's `refreshWhileVisible`: no overlapping requests, aborted on unmount, paused while the
+  tab is hidden.
+- **C-L7** every variable `docs/install.md` or the Compose file names is in `.env.example` with a comment; the steps to change
+  Keycloak's redirect addresses after `WEB_PORT` / `Site__PublicUrl` change are in `docs/install.md`; the README's local start is
+  corrected (SDK and Node versions, the developer switch, the launcher).
+- **C-L8** a Keycloak timeout is `identity_unavailable` (retry offered), not `unexpected`.
+
+**Journey additions** (`frontend/e2e/setup.spec.ts`, isolated stack): another container on the network sees *Setup is in progress*,
+404 on the calls and a redirect that stays on its own host; a `Via` header gives *Setup does not open through a proxy or tunnel*; each
+forwarding header gives 404; the same web image with bind address `0.0.0.0` (`web-exposed`) and with one declared hop (`web-proxied`)
+shows its page and 404s; an `Origin` on another loopback port is refused; after the administrator exists a fresh token of
+`sonstellation-setup` gets **403** on listing users; the change log shows the setup rows.
+
+**Known limitations after the review:** the two residuals of S-M1; the payload residual of S-L6; the PFX mode on Linux and macOS;
+`setup-access-v3` measured on Docker Desktop for Windows only (another runtime's gateway address fails closed).
