@@ -56,6 +56,60 @@ public sealed class SetupRulesTests
         InstallationPhase phase, bool local, bool publicStatus, bool open) =>
         Assert.Equal(open, SetupAccess.Answers(phase, local, publicStatus));
 
+    private static readonly string[] ExtraHosts = ["api", "music.example.org"];
+
+    [Theory]
+    [InlineData("localhost", true)]
+    [InlineData("LOCALHOST", true)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("127.0.0.2", true)]
+    [InlineData("[::1]", true)]
+    [InlineData("::1", true)]
+    [InlineData("api", true)] // the web container's server-side call (compose-internal name, configured)
+    [InlineData("music.example.org", true)] // the configured public web host
+    [InlineData("evil.example", false)] // DNS rebinding: a hostile name that now resolves to 127.0.0.1
+    [InlineData("localhost.evil.example", false)]
+    [InlineData("127.0.0.1.nip.io", false)]
+    [InlineData("api.evil.example", false)]
+    [InlineData("0.0.0.0", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Setup_host_v1_accepts_loopback_names_and_configured_hosts_only(string? host, bool allowed) =>
+        Assert.Equal(allowed, SetupAccess.IsAllowedHost(host, ExtraHosts));
+
+    [Fact]
+    public void Without_configured_hosts_only_loopback_names_are_accepted()
+    {
+        Assert.True(SetupAccess.IsAllowedHost("localhost", []));
+        Assert.False(SetupAccess.IsAllowedHost("api", []));
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsAllowedHost("localhost", null!));
+    }
+
+    [Theory]
+    [InlineData(null, null, true)] // a server-side call (the BFF) or a client without either header
+    [InlineData(null, "same-origin", true)]
+    [InlineData(null, "none", true)] // typed in the address bar
+    [InlineData(null, "same-site", false)] // another port or subdomain of the same site is another origin
+    [InlineData(null, "cross-site", false)]
+    [InlineData(null, "CROSS-SITE", false)]
+    [InlineData("http://localhost:3000", "same-origin", true)]
+    [InlineData("http://127.0.0.1:3000", null, true)]
+    [InlineData("http://[::1]:3000", null, true)]
+    [InlineData("https://music.example.org", null, true)]
+    [InlineData("http://evil.example:3000", null, false)] // a rebound page still sends its own origin
+    [InlineData("http://evil.example:3000", "same-origin", false)]
+    [InlineData("http://api:8080", null, false)] // never a browser origin
+    [InlineData("null", null, false)] // sandboxed frames and file:// pages
+    [InlineData("ftp://localhost", null, false)]
+    [InlineData("not a url", null, false)]
+    [InlineData("http://localhost:3000", "cross-site", false)]
+    public void Setup_origin_v1_refuses_a_cross_site_or_foreign_origin_request(string? origin, string? fetchSite, bool allowed) =>
+        Assert.Equal(allowed, SetupAccess.IsTrustedOrigin(origin, fetchSite, ["music.example.org"]));
+
+    [Fact]
+    public void Origin_checks_need_the_list() =>
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsTrustedOrigin(null, null, null!));
+
     [Theory]
     [InlineData(InstallationPhase.NotStarted, true, true)]
     [InlineData(InstallationPhase.NotStarted, false, false)] // no catalogue: a new installation
@@ -96,6 +150,23 @@ public sealed class SetupRulesTests
         Assert.True(email.Length > FirstAdminRules.MaxEmailLength);
         Assert.Contains(("email", "invalid"), FirstAdminRules.Validate(email, "correct horse battery", "correct horse battery"));
     }
+
+    [Fact]
+    public void An_email_address_of_exactly_254_characters_with_a_64_character_local_part_is_accepted()
+    {
+        var domain = string.Join('.', Enumerable.Repeat(new string('b', 61), 3)) + "." + new string('c', 3);
+        var email = new string('a', 64) + "@" + domain;
+        email = email[..(FirstAdminRules.MaxEmailLength - 4)] + ".org";
+        Assert.Equal(FirstAdminRules.MaxEmailLength, email.Length);
+        Assert.Equal(64, email.IndexOf('@', StringComparison.Ordinal));
+        Assert.Empty(FirstAdminRules.Validate(email, "correct horse battery", "correct horse battery"));
+    }
+
+    [Fact]
+    public void Normalising_needs_an_address() => Assert.Throws<ArgumentNullException>(() => FirstAdminRules.Normalise(null!));
+
+    [Fact]
+    public void A_disk_estimate_needs_a_selection() => Assert.Throws<ArgumentNullException>(() => SetupDiskEstimate.Demand(null!));
 
     [Fact]
     public void A_local_part_longer_than_64_characters_is_refused() =>
@@ -163,6 +234,7 @@ public sealed class SetupRulesTests
     [InlineData("example.org", false)]
     [InlineData("https://example.org/a;b", false)] // would break the User-Agent's comment syntax
     [InlineData("https://example.org/(x)", false)]
+    [InlineData("https://example.org/@robert", true)] // an @ in an https URL's path is a URL, not an e-mail address
     [InlineData("robert@example.org\r\nX-Injected: 1", false)]
     [InlineData("", false)]
     [InlineData(null, false)]

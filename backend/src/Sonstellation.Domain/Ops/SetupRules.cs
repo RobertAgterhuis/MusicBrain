@@ -17,14 +17,45 @@ public static class SetupAccess
     public static bool IsLocal(IPAddress? client, IReadOnlyCollection<IPNetwork> localNetworks)
     {
         ArgumentNullException.ThrowIfNull(localNetworks);
-        if (client is null) return false;
-        var address = client.IsIPv4MappedToIPv6 ? client.MapToIPv4() : client;
-        return IPAddress.IsLoopback(address) || localNetworks.Any(n => n.Contains(address));
+        // IPv4-mapped IPv6 addresses (::ffff:172.31.0.1, how Node and Kestrel report IPv4 peers on a dual-stack socket) count as their IPv4
+        // address: IPAddress.IsLoopback and IPNetwork.Contains both handle them (tested).
+        return client is not null && (IPAddress.IsLoopback(client) || localNetworks.Any(n => n.Contains(client)));
     }
 
     /// <summary>Whether a setup endpoint answers at all; otherwise it is a 404 (there is nothing to discover).</summary>
     public static bool Answers(InstallationPhase phase, bool local, bool publicStatus) =>
         phase != InstallationPhase.Completed && (local || publicStatus);
+
+    /// <summary>
+    /// Rule <c>setup-host-v1</c> (DNS-rebinding defence): the request's host name (without port) must be a loopback name — <c>localhost</c> or a
+    /// loopback address — or one of <paramref name="configuredHosts"/> (the compose-internal API name, the public web host). A page whose own
+    /// name was rebound to 127.0.0.1 still sends that name, so its requests are refused although the client address is loopback.
+    /// </summary>
+    public static bool IsAllowedHost(string? host, IReadOnlyCollection<string> configuredHosts)
+    {
+        ArgumentNullException.ThrowIfNull(configuredHosts);
+        if (string.IsNullOrEmpty(host)) return false;
+        if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)) return true;
+        var bare = host.StartsWith('[') && host.EndsWith(']') ? host[1..^1] : host;
+        if (IPAddress.TryParse(bare, out var address)) return IPAddress.IsLoopback(address);
+        return configuredHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Rule <c>setup-origin-v1</c> (cross-site request defence) for a request that changes something: refused when the browser says it is not
+    /// same-origin (<c>Sec-Fetch-Site</c> other than <c>same-origin</c> or <c>none</c>), or when it names an <c>Origin</c> that is not an
+    /// http(s) origin on a loopback name or a <paramref name="webHosts"/> host. Server-side calls (the web tier's BFF) send neither header.
+    /// </summary>
+    public static bool IsTrustedOrigin(string? origin, string? secFetchSite, IReadOnlyCollection<string> webHosts)
+    {
+        ArgumentNullException.ThrowIfNull(webHosts);
+        if (secFetchSite is not null && secFetchSite is not ("same-origin" or "none")) return false;
+        if (origin is null) return true;
+        return Uri.TryCreate(origin, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"
+            && (string.Equals(url.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+                || (IPAddress.TryParse(url.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address))
+                || webHosts.Any(h => string.Equals(h, url.Host, StringComparison.OrdinalIgnoreCase)));
+    }
 }
 
 /// <summary>
@@ -118,6 +149,7 @@ public static class WikimediaContact
     /// <summary>The User-Agent for Wikimedia requests, e.g. <c>Sonstellation/0.1 (https://github.com/…; you@example.org)</c>.</summary>
     public static string UserAgent(string contact)
     {
+        // Stryker disable once String : the message is for the developer; the exception type is the behaviour.
         if (!IsValid(contact)) throw new ArgumentException("Not a valid Wikimedia contact (wikimedia-contact-v1).", nameof(contact));
         return $"Sonstellation/{ProductVersion} ({ProjectUrl}; {contact.Trim()})";
     }

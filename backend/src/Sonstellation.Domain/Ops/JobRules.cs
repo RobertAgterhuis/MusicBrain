@@ -39,6 +39,7 @@ public static class JobLanes
     {
         JobKind.Download or JobKind.Import or JobKind.Maintenance => JobLane.Data,
         JobKind.Probe or JobKind.FirstAdmin => JobLane.Control,
+        // Stryker disable once String : the message is for the developer; the exception type is the behaviour.
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind."),
     };
 

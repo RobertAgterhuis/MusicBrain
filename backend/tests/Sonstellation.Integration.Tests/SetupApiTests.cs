@@ -43,6 +43,8 @@ public sealed class SetupApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("ConnectionStrings:Sonstellation", Database.ConnectionString);
         builder.UseSetting("ForwardedHeaders:KnownNetworks:0", WebContainer + "/32");
         builder.UseSetting("Setup:LocalNetworks:0", HostGateway + "/32");
+        builder.UseSetting("Setup:AllowedHosts:0", "api");
+        builder.UseSetting("Site:PublicUrl", "https://music.example.org");
         builder.UseSetting("RateLimiting:PermitPerMinutePerIp", "100000");
         builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestPeer>());
     }
@@ -114,6 +116,72 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job"));
     }
 
+    [Theory]
+    [InlineData("evil.example")] // DNS rebinding: the page's own name now resolves to 127.0.0.1
+    [InlineData("evil.example:8080")]
+    [InlineData("localhost.evil.example")]
+    [InlineData("api.evil.example")]
+    public async Task A_rebound_host_name_gets_a_404_although_the_client_is_loopback(string host)
+    {
+        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/progress"), ("GET", "/api/v1/setup/status"), ("POST", "/api/v1/setup/finish") })
+        {
+            var response = await SendAsync(method, path, "127.0.0.1", null, method == "GET" ? null : "{}", host: host);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("localhost:8080")]
+    [InlineData("127.0.0.1:8080")]
+    [InlineData("[::1]:8080")]
+    [InlineData("api:8080")] // the web container's server-side call (Setup__AllowedHosts)
+    [InlineData("music.example.org")] // the public web host (Site__PublicUrl)
+    public async Task Loopback_and_configured_host_names_are_answered(string host) =>
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync("GET", "/api/v1/setup/progress", "127.0.0.1", null, host: host)).StatusCode);
+
+    [Theory]
+    [InlineData("http://evil.example:3000", null)]
+    [InlineData("http://evil.example:3000", "same-origin")]
+    [InlineData("null", null)]
+    [InlineData(null, "cross-site")]
+    [InlineData(null, "same-site")]
+    [InlineData("http://localhost:3000", "cross-site")]
+    public async Task A_cross_site_change_is_refused_and_changes_nothing(string? origin, string? fetchSite)
+    {
+        foreach (var (method, path, body) in new[]
+                 {
+                     ("POST", "/api/v1/setup/admin", HostileAdmin),
+                     ("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-evil-0123456789"}"""),
+                     ("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"evil@example.org"}"""),
+                     ("POST", "/api/v1/setup/finish", "{}"),
+                     ("POST", "/api/v1/setup/start", """{"sources":["musicbrainz"]}"""),
+                     ("POST", "/api/v1/setup/probe", "{}"),
+                 })
+        {
+            var response = await SendAsync(method, path, "127.0.0.1", null, body, origin: origin, fetchSite: fetchSite);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job"));
+        Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM admin.credential"));
+        Assert.Equal("not_started", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
+    }
+
+    [Theory]
+    [InlineData(null, null)] // the BFF calls server-side and sends neither header
+    [InlineData("http://localhost:3000", "same-origin")]
+    [InlineData("https://music.example.org", null)]
+    [InlineData(null, "none")]
+    public async Task A_same_origin_change_is_accepted(string? origin, string? fetchSite)
+    {
+        var response = await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", "127.0.0.1", null, """{"contact":"https://example.org/contact"}""",
+            origin: origin, fetchSite: fetchSite);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    private const string HostileAdmin = """{"email":"evil@example.org","password":"correct horse battery","passwordConfirmation":"correct horse battery"}""";
+
     [Fact]
     public async Task The_status_answers_a_remote_visitor_with_the_phase_only_and_may_be_cached_briefly()
     {
@@ -126,10 +194,14 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         Assert.Equal("not_started", body.GetProperty("phase").GetString());
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string method, string path, string? peer, string? forwardedFor, string? json = null)
+    private async Task<HttpResponseMessage> SendAsync(
+        string method, string path, string? peer, string? forwardedFor, string? json = null, string? host = null, string? origin = null, string? fetchSite = null)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
         if (peer is not null) request.Headers.Add("X-Test-Peer", peer);
+        if (host is not null) request.Headers.Host = host;
+        if (origin is not null) request.Headers.Add("Origin", origin);
+        if (fetchSite is not null) request.Headers.Add("Sec-Fetch-Site", fetchSite);
         if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
         if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         return await factory.CreateClient().SendAsync(request);

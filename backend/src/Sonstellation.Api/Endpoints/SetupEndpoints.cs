@@ -9,11 +9,13 @@ using Sonstellation.Infrastructure.Ops;
 namespace Sonstellation.Api.Endpoints;
 
 /// <summary>
-/// D-52: the networks whose clients count as local for setup besides loopback (<c>Setup__LocalNetworks</c>, CIDR list). In Docker Compose this
-/// is the host gateway as the web container sees it: on Docker Desktop every browser on the host appears to come from there, and with the web
-/// port published on 127.0.0.1 only nothing else can reach it.
+/// D-52: who setup answers. <see cref="Local"/>: networks whose clients count as local besides loopback (<c>Setup__LocalNetworks</c>, CIDR list;
+/// in Docker Compose the host gateway as the web container sees it — on Docker Desktop every browser on the host appears to come from there,
+/// and with the web port published on 127.0.0.1 only nothing else can reach it). <see cref="Hosts"/>: host names accepted besides loopback names
+/// (rule setup-host-v1: <c>Setup__AllowedHosts</c>, e.g. <c>api</c> for the web container's calls, plus the host of <c>Site__PublicUrl</c>).
+/// <see cref="WebHosts"/>: browser origins accepted besides loopback (rule setup-origin-v1: the host of <c>Site__PublicUrl</c>).
 /// </summary>
-public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local)
+public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local, IReadOnlyCollection<string> Hosts, IReadOnlyCollection<string> WebHosts)
 {
     public static SetupNetworks FromConfiguration(IConfiguration configuration)
     {
@@ -30,7 +32,10 @@ public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local)
             networks.Add(network);
         }
 
-        return new SetupNetworks(networks);
+        var webHosts = Uri.TryCreate(configuration["Site:PublicUrl"], UriKind.Absolute, out var site) ? new[] { site.Host } : [];
+        var hosts = (configuration.GetSection("Setup:AllowedHosts").Get<string[]>() ?? [])
+            .Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Concat(webHosts).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new SetupNetworks(networks, hosts, webHosts);
     }
 }
 
@@ -57,7 +62,14 @@ internal static class SetupEndpoints
                 var phase = await http.RequestServices.GetRequiredService<InstallationPhaseCache>().GetAsync(http.RequestAborted);
                 var local = SetupAccess.IsLocal(http.Connection.RemoteIpAddress, http.RequestServices.GetRequiredService<SetupNetworks>().Local);
                 var isStatus = http.GetEndpoint()?.Metadata.GetMetadata<PublicStatus>() is not null;
-                if (!SetupAccess.Answers(phase, local, isStatus)) return TypedResults.NotFound();
+                var networks = http.RequestServices.GetRequiredService<SetupNetworks>();
+                // Rules setup-host-v1 and setup-origin-v1: a loopback client is not enough. A page whose name was rebound to 127.0.0.1, or any
+                // site the operator's browser visits, could otherwise drive setup from that browser (DNS rebinding, cross-site requests).
+                var trusted = SetupAccess.IsAllowedHost(http.Request.Host.Host, networks.Hosts)
+                    && (HttpMethods.IsGet(http.Request.Method) || SetupAccess.IsTrustedOrigin(
+                        http.Request.Headers.Origin.Count > 0 ? http.Request.Headers.Origin.ToString() : null,
+                        http.Request.Headers.TryGetValue("Sec-Fetch-Site", out var site) ? site.ToString() : null, networks.WebHosts));
+                if (!trusted || !SetupAccess.Answers(phase, local, isStatus)) return TypedResults.NotFound();
                 http.Response.Headers.CacheControl = isStatus ? $"private, max-age={StatusMaxAgeSeconds}" : "no-store";
                 try
                 {
