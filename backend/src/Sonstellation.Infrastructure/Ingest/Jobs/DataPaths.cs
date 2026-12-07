@@ -20,22 +20,76 @@ public static class DataPaths
     /// <summary>The relative form stored in a job result: forward slashes, whatever the platform.</summary>
     public static string Relative(params string[] parts) => string.Join('/', parts);
 
+    /// <summary>The folder a source's releases are downloaded to: <c>musicbrainz/&lt;release&gt;/</c>, <c>discogs/&lt;release&gt;/</c>, <c>wikimedia/&lt;job&gt;/</c>.</summary>
+    public static string SourceFolder(DataSource source) => source switch
+    {
+        DataSource.MusicBrainz => "musicbrainz",
+        DataSource.Discogs => "discogs",
+        DataSource.Wikimedia => "wikimedia",
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
+    };
+
+    /// <summary>The folder of one Wikimedia download job's snapshot.</summary>
+    public static string WikimediaFolder(Guid jobId) => Relative(SourceFolder(DataSource.Wikimedia), jobId.ToString("N"));
+
+    /// <summary>
+    /// Deletes a file or folder below the data folder (never the folder itself, never outside it: the path goes through <see cref="Resolve"/>).
+    /// Returns whether something was deleted.
+    /// </summary>
+    public static bool Delete(string dataRoot, string relative)
+    {
+        var full = Resolve(dataRoot, relative);
+        if (File.Exists(full))
+        {
+            File.Delete(full);
+            return true;
+        }
+
+        if (!Directory.Exists(full)) return false;
+        Directory.Delete(full, recursive: true);
+        return true;
+    }
+
     /// <summary>Bytes of a file, or of every file below a folder; 0 when neither exists.</summary>
     public static long SizeOf(string path) =>
         File.Exists(path) ? new FileInfo(path).Length
         : Directory.Exists(path) ? new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)
         : 0;
 
-    /// <summary>Rule disk-check-v1 on the file system of <paramref name="path"/>; refuses with disk_space and the numbers in the job log.</summary>
-    public static void RequireSpace(IDiskSpace disk, string path, long estimateBytes, long alreadyThere, string what)
+    /// <summary>
+    /// Rule disk-check-v2: <paramref name="demand"/> against the data folder (<paramref name="dataPath"/>, where <paramref name="alreadyThere"/>
+    /// bytes of the job's own files already lie) and the database disk (<paramref name="databasePath"/>, null when unknown). When both are one
+    /// file system, or either identity is unknown, both shares count against that one free space. Refuses with disk_space and the numbers in
+    /// the job log.
+    /// </summary>
+    public static void RequireSpace(IDiskSpace disk, string dataPath, string? databasePath, DiskDemand demand, long alreadyThere, string what)
     {
         ArgumentNullException.ThrowIfNull(disk);
-        var decision = DiskCheck.Decide(Math.Max(0, estimateBytes), Math.Max(0, disk.FreeBytes(path)) + Math.Max(0, alreadyThere));
+        ArgumentNullException.ThrowIfNull(demand);
+        var dataFree = Math.Max(0, disk.FreeBytes(dataPath));
+        dataFree = dataFree > long.MaxValue - Math.Max(0, alreadyThere) ? long.MaxValue : dataFree + Math.Max(0, alreadyThere);
+        long? databaseFree = databasePath is null ? null : Math.Max(0, disk.FreeBytes(databasePath));
+        var shared = databasePath is not null && SameFileSystem(disk, dataPath, databasePath);
+        var decision = DiskCheck.Decide(demand, new DiskSpaces(dataFree, databaseFree, shared));
         if (!decision.Allowed)
         {
+            var where = decision.Disk switch
+            {
+                DiskVolume.Data => "the data disk",
+                DiskVolume.Database => "the database disk",
+                _ => databasePath is null ? "the data disk (the database disk is unknown, so its growth is counted here too)"
+                    : "the disk the data folder and the database share",
+            };
             throw new JobFailedException(JobErrorCodes.DiskSpace,
-                $"Not enough free disk for {what}: {Gib(decision.Required)} GiB needed (estimate × 2.5, {DiskCheck.Version}), {Gib(decision.Free)} GiB available.");
+                $"Not enough free disk for {what}: {Gib(decision.Required)} GiB needed on {where} ({DiskCheck.Version}), {Gib(decision.Free)} GiB available.");
         }
+    }
+
+    /// <summary>Whether two paths share their free space; an unknown identity counts as shared (the safe assumption).</summary>
+    public static bool SameFileSystem(IDiskSpace disk, string a, string b)
+    {
+        ArgumentNullException.ThrowIfNull(disk);
+        return disk.FileSystemId(a) is not { } first || disk.FileSystemId(b) is not { } second || string.Equals(first, second, StringComparison.Ordinal);
     }
 
     internal static string Gib(long bytes) => (bytes / (double)WorkerOptions.Gigabyte).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);

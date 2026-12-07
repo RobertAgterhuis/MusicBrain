@@ -246,6 +246,64 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         Directory.Delete(broken, recursive: true);
     }
 
+    // Review 4.1, M2: a dump that would delete more than 5 % of the relations rolls back whole unless an administrator allowed it.
+    [Fact]
+    public async Task A_dump_that_deletes_more_than_five_percent_is_rolled_back_unless_allowed()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var shrunk = Path.Combine(Path.GetTempPath(), "sonst-shrunk-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, shrunk);
+        try
+        {
+            var relations = Path.Combine(shrunk, "mbdump", "l_artist_artist");
+            var lines = await File.ReadAllLinesAsync(relations);
+            await File.WriteAllLinesAsync(relations, lines.Take(lines.Length / 2));
+
+            var refused = await Assert.ThrowsAsync<LargeDeleteRefusedException>(() => Pipeline.RunAsync(shrunk, CancellationToken.None));
+            Assert.Equal("catalog.relation", refused.Table);
+            Assert.True(refused.Deleted * 100 > refused.RowsBefore * 5);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash)); // nothing applied
+            Assert.Equal("Failed", await db.ScalarAsync<string>("SELECT state FROM ingest.import_run ORDER BY requested_at DESC LIMIT 1"));
+
+            var allowed = await Pipeline.RunAsync(shrunk, new ImportOptions(AllowLargeDelete: true), CancellationToken.None);
+            Assert.Equal(ImportRunState.Completed, allowed.State);
+            Assert.NotEqual(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(shrunk, recursive: true);
+            await Pipeline.RunAsync(Fixture, new ImportOptions(AllowLargeDelete: true), CancellationToken.None); // restore for the other tests
+        }
+
+        Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+    }
+
+    [Theory]
+    [InlineData("artist")]
+    [InlineData("l_artist_artist")]
+    public async Task An_empty_core_table_is_refused_before_anything_is_applied(string table)
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var emptied = Path.Combine(Path.GetTempPath(), "sonst-empty-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, emptied);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(emptied, "mbdump", table), "");
+
+            var refused = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                Pipeline.RunAsync(emptied, new ImportOptions(AllowLargeDelete: true), CancellationToken.None));
+
+            Assert.Contains(table, refused.Message, StringComparison.Ordinal);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(emptied, recursive: true);
+        }
+    }
+
     private static void CopyDirectory(string from, string to)
     {
         foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(dir.Replace(from, to, StringComparison.Ordinal));

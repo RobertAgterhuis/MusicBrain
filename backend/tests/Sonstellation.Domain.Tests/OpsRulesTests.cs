@@ -2,7 +2,7 @@ using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Domain.Tests;
 
-/// <summary>Rules job-state-v1, job-chain-v1, disk-check-v1, installation-v1 (ADR 0018); MC/DC over every pair of states.</summary>
+/// <summary>Rules job-state-v1, job-chain-v1, disk-check-v2, delete-guard-v1, installation-v1 (ADR 0018); MC/DC over every pair of states.</summary>
 public sealed class OpsRulesTests
 {
     private static readonly HashSet<(JobState, JobState)> Allowed =
@@ -96,32 +96,86 @@ public sealed class OpsRulesTests
     }
 
     [Theory]
-    [InlineData(0, 0, true, 0)]
-    [InlineData(100, 250, true, 250)]
-    [InlineData(100, 249, false, 250)]
-    [InlineData(1, 3, true, 3)] // 2.5 rounds up: never ask for less than the rule says
-    [InlineData(1, 2, false, 3)]
-    [InlineData(11_416_941_228, 28_542_353_070, true, 28_542_353_070)] // Discogs releases 2026-12-01
-    [InlineData(11_416_941_228, 28_542_353_069, false, 28_542_353_070)]
-    public void Disk_check_v1_needs_two_and_a_half_times_the_estimate(long estimate, long free, bool allowed, long required)
-    {
-        var decision = DiskCheck.Decide(estimate, free);
+    [InlineData(0, 0)]
+    [InlineData(100, 250)]
+    [InlineData(1, 3)] // 2.5 rounds up: never ask for less than the rule says
+    [InlineData(2, 5)]
+    [InlineData(11_416_941_228, 28_542_353_070)] // Discogs releases 2026-12-01
+    [InlineData(long.MaxValue / 5, long.MaxValue / 5 * 5 / 2 + 1)]
+    [InlineData(long.MaxValue / 5 + 1, long.MaxValue)] // saturates instead of overflowing
+    public void Database_growth_is_two_and_a_half_times_the_input_rounded_up(long input, long growth) =>
+        Assert.Equal(growth, DiskCheck.DatabaseGrowth(input));
 
-        Assert.Equal(new DiskDecision(allowed, required, free), decision);
+    [Fact]
+    public void A_download_needs_its_archive_its_extraction_when_extracted_and_the_growth_of_its_import()
+    {
+        Assert.Equal(new DiskDemand(100, 250), DiskCheck.ForDownload(100, extracts: false));
+        Assert.Equal(new DiskDemand(200, 250), DiskCheck.ForDownload(100, extracts: true));
+        Assert.Equal(new DiskDemand(long.MaxValue, long.MaxValue), DiskCheck.ForDownload(long.MaxValue / 2 + 1, extracts: true));
+        Assert.Equal(new DiskDemand(long.MaxValue - 1, long.MaxValue), DiskCheck.ForDownload(long.MaxValue / 2, extracts: true));
+        Assert.Equal(new DiskDemand(0, 250), DiskCheck.ForImport(100));
+    }
+
+    // MC/DC over the three conditions: database free known, shared file system, and (when separate) which disk is short.
+    [Theory]
+    [InlineData(350, null, false, true, 350, DiskVolume.Shared)] // database disk unknown: both demands on the data disk
+    [InlineData(349, null, false, false, 350, DiskVolume.Shared)]
+    [InlineData(350, 1_000L, true, true, 350, DiskVolume.Shared)] // one file system (Docker Desktop): counted together
+    [InlineData(349, 1_000L, true, false, 350, DiskVolume.Shared)]
+    [InlineData(100, 250L, false, true, 250, DiskVolume.Database)] // separate disks: each holds its own share
+    [InlineData(99, 1_000L, false, false, 100, DiskVolume.Data)]
+    [InlineData(1_000, 249L, false, false, 250, DiskVolume.Database)]
+    public void Disk_check_v2_counts_files_and_growth_together_on_one_file_system(
+        long dataFree, long? databaseFree, bool shared, bool allowed, long required, DiskVolume disk)
+    {
+        var decision = DiskCheck.Decide(new DiskDemand(100, 250), new DiskSpaces(dataFree, databaseFree, shared));
+
+        Assert.Equal(new DiskDecision(allowed, required, disk == DiskVolume.Database ? databaseFree!.Value : dataFree, disk), decision);
     }
 
     [Fact]
-    public void Disk_check_refuses_an_estimate_that_would_overflow()
+    public void Disk_check_refuses_a_demand_that_would_overflow()
     {
-        Assert.Equal(new DiskDecision(false, long.MaxValue, long.MaxValue), DiskCheck.Decide(long.MaxValue / 5 + 1, long.MaxValue));
-        Assert.True(DiskCheck.Decide(long.MaxValue / 5, long.MaxValue).Allowed);
+        var decision = DiskCheck.Decide(new DiskDemand(long.MaxValue, 1), new DiskSpaces(long.MaxValue, null, false));
+
+        Assert.Equal(new DiskDecision(false, long.MaxValue, long.MaxValue, DiskVolume.Shared), decision);
+        Assert.False(DiskCheck.Decide(new DiskDemand(long.MaxValue - 1, 1), new DiskSpaces(long.MaxValue, null, false)).Allowed);
+        Assert.True(DiskCheck.Decide(new DiskDemand(long.MaxValue - 2, 1), new DiskSpaces(long.MaxValue, null, false)).Allowed);
+        Assert.False(DiskCheck.Decide(new DiskDemand(long.MaxValue, 0), new DiskSpaces(long.MaxValue, long.MaxValue, false)).Allowed);
+        Assert.False(DiskCheck.Decide(new DiskDemand(0, long.MaxValue), new DiskSpaces(long.MaxValue, long.MaxValue, false)).Allowed);
     }
 
     [Fact]
     public void Disk_check_refuses_negative_input()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(-1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.DatabaseGrowth(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.ForDownload(-1, false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(new DiskDemand(-1, 0), new DiskSpaces(0, null, false)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(new DiskDemand(0, -1), new DiskSpaces(0, null, false)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(new DiskDemand(0, 0), new DiskSpaces(-1, null, false)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskCheck.Decide(new DiskDemand(0, 0), new DiskSpaces(0, -1, false)));
+        Assert.Throws<ArgumentNullException>(() => DiskCheck.Decide(null!, new DiskSpaces(0, null, false)));
+        Assert.Throws<ArgumentNullException>(() => DiskCheck.Decide(new DiskDemand(0, 0), null!));
+    }
+
+    [Theory]
+    [InlineData(0, 0, false, true)]
+    [InlineData(100, 5, false, true)] // exactly 5 % is still allowed
+    [InlineData(100, 6, false, false)]
+    [InlineData(100, 6, true, true)] // an administrator's explicit override
+    [InlineData(19, 1, false, false)] // 5.26 %: no rounding down
+    [InlineData(20, 1, false, true)]
+    [InlineData(0, 1, false, false)]
+    [InlineData(long.MaxValue, long.MaxValue / 20, false, true)] // no overflow on the largest tables
+    [InlineData(long.MaxValue, long.MaxValue / 20 + 1, false, false)]
+    public void Delete_guard_v1_allows_at_most_five_percent_unless_overridden(long before, long deleted, bool allow, bool allowed) =>
+        Assert.Equal(allowed, DeleteGuard.Allows(before, deleted, allow));
+
+    [Fact]
+    public void Delete_guard_refuses_negative_counts()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => DeleteGuard.Allows(-1, 0, false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DeleteGuard.Allows(0, -1, true));
     }
 
     [Theory]

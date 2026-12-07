@@ -18,12 +18,15 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia-fetch <snapshot-dir> [--top N]   (network; needs Wikimedia__UserAgent)
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
 //   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
+//   add --allow-large-delete to an import when the source really shrank by more than 5 % (rule delete-guard-v1)
 //   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; claims download/import/maintenance jobs from ops.job)
 // Scheduled runs (Quartz.NET) follow with the daily update check (slice 4.3); until then a job is enqueued by an administrator or the setup.
 var builder = Host.CreateApplicationBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
     ?? throw new InvalidOperationException("Set ConnectionStrings__Sonstellation in the environment (ADR 0009).");
 var command = args.FirstOrDefault(a => !a.StartsWith('-')) ?? "help";
+// Rule delete-guard-v1: an import that would delete more than 5 % of the artists or relations is rolled back unless this flag is given.
+var importOptions = new ImportOptions(AllowLargeDelete: args.Contains("--allow-large-delete"));
 
 builder.Services.AddSonstellationObservability(builder.Configuration, "sonstellation-ingest");
 builder.Services.AddSingleton(TimeProvider.System);
@@ -62,13 +65,13 @@ switch (command)
         await host.RunAsync();
         return 0;
     case "musicbrainz" when args.Length >= 2:
-        Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], CancellationToken.None));
+        Print(await host.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(args[1], importOptions, CancellationToken.None));
         return 0;
     case "wikimedia" when args.Length >= 2:
-        Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], CancellationToken.None));
+        Print(await host.Services.GetRequiredService<WikimediaPipeline>().RunAsync(args[1], importOptions, CancellationToken.None));
         return 0;
     case "discogs" when args.Length >= 2:
-        Print(await host.Services.GetRequiredService<DiscogsPipeline>().RunAsync(args[1], CancellationToken.None));
+        Print(await host.Services.GetRequiredService<DiscogsPipeline>().RunAsync(args[1], importOptions, CancellationToken.None));
         return 0;
     case "wikimedia-fetch" when args.Length >= 2:
         {
@@ -83,7 +86,8 @@ switch (command)
                 while (await reader.ReadAsync()) qids.Add(reader.GetString(0));
             }
 
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+            // No automatic redirects: the fetcher checks every hop against the Wikimedia hosts (ADR 0018 §4).
+            using var http = new HttpClient(SourceDownloader.CreateHandler()) { Timeout = TimeSpan.FromSeconds(90) };
             var fetcher = new WikimediaFetcher(http, options, TimeProvider.System, host.Services.GetRequiredService<ILogger<WikimediaFetcher>>());
             Console.WriteLine($"Snapshot {await fetcher.FetchAsync(qids, args[1], CancellationToken.None)} written to {args[1]} ({qids.Count} artists).");
             return 0;
@@ -91,6 +95,7 @@ switch (command)
 
     default:
         Console.WriteLine("Usage: Sonstellation.Ingest migrate | worker | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir> | discogs <releases-dump>");
+        Console.WriteLine("       Imports refuse to delete more than 5 % of the artists or relations (delete-guard-v1); add --allow-large-delete when the source really shrank.");
         return 2;
 }
 

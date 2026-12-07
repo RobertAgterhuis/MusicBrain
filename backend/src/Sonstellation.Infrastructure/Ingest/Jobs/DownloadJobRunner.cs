@@ -34,8 +34,9 @@ public sealed partial class DownloadJobRunner(
         ArgumentNullException.ThrowIfNull(lease);
         return lease.Job.Source switch
         {
-            DataSource.MusicBrainz => DumpAsync(lease, "musicbrainz", sources.ResolveMusicBrainzAsync, extract: true, cancellationToken),
-            DataSource.Discogs => DumpAsync(lease, "discogs", sources.ResolveDiscogsAsync, extract: false, cancellationToken),
+            DataSource.MusicBrainz => DumpAsync(lease, DataPaths.SourceFolder(DataSource.MusicBrainz), sources.ResolveMusicBrainzAsync, extract: true,
+                cancellationToken),
+            DataSource.Discogs => DumpAsync(lease, DataPaths.SourceFolder(DataSource.Discogs), sources.ResolveDiscogsAsync, extract: false, cancellationToken),
             DataSource.Wikimedia => WikimediaAsync(lease, cancellationToken),
             _ => throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "A download job needs a source."),
         };
@@ -67,8 +68,9 @@ public sealed partial class DownloadJobRunner(
         var total = release.Files.Sum(f => f.Size);
         var onDisk = release.Files.Sum(f => Math.Max(DataPaths.SizeOf(Path.Combine(directory, f.Name)), DataPaths.SizeOf(Path.Combine(directory, f.Name + ".part"))));
         await lease.ReportAsync(new JobProgress("disk-check", onDisk, total), cancellationToken).ConfigureAwait(false);
-        DataPaths.RequireSpace(disk, directory, total, onDisk, $"the {folder} download");
+        DataPaths.RequireSpace(disk, directory, options.DatabaseDiskPath, DiskCheck.ForDownload(total, extract), onDisk, $"the {folder} download");
 
+        var extracted = done.Contains("extract") && Directory.Exists(Path.Combine(directory, "extracted"));
         long finished = 0;
         foreach (var file in release.Files)
         {
@@ -79,6 +81,12 @@ public sealed partial class DownloadJobRunner(
                 await FetchAsync(lease, file, target, step, finished, total, cancellationToken).ConfigureAwait(false);
                 await lease.StepDoneAsync(step, cancellationToken).ConfigureAwait(false);
             }
+            else if (!extracted)
+            {
+                // A resumed job: the file was verified by an earlier attempt, but it lay on disk while no worker held the job. What is
+                // extracted or imported must still be the published file (review 4.1, M2).
+                await ReverifyAsync(lease, file, target, finished, total, cancellationToken).ConfigureAwait(false);
+            }
 
             finished += file.Size;
         }
@@ -87,7 +95,7 @@ public sealed partial class DownloadJobRunner(
         if (extract)
         {
             path = DataPaths.Relative(folder, release.Version, "extracted");
-            if (!done.Contains("extract") || !Directory.Exists(Path.Combine(directory, "extracted")))
+            if (!extracted)
             {
                 await ExtractAsync(lease, directory, release, cancellationToken).ConfigureAwait(false);
                 await lease.StepDoneAsync("extract", cancellationToken).ConfigureAwait(false);
@@ -141,6 +149,20 @@ public sealed partial class DownloadJobRunner(
         await lease.LogAsync(JobLogLevel.Info, $"{file.Name} verified (SHA-256).", cancellationToken).ConfigureAwait(false);
     }
 
+    private static async Task ReverifyAsync(IJobLease lease, DumpFile file, string target, long before, long total, CancellationToken cancellationToken)
+    {
+        var sha = await SourceDownloader.Sha256Async(target,
+            bytes => lease.ReportAsync(new JobProgress("verify:" + file.Name, before + bytes, total), cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (new FileInfo(target).Length != file.Size || !ChecksumFile.Matches(file.Sha256, sha))
+        {
+            File.Delete(target);
+            throw new JobFailedException(JobErrorCodes.ChecksumMismatch,
+                $"{file.Name} changed on disk since it was verified (SHA-256); the file was deleted. Start the update again to download it anew.");
+        }
+
+        await lease.LogAsync(JobLogLevel.Info, $"{file.Name} verified again (SHA-256) before it is used.", cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task ExtractAsync(IJobLease lease, string directory, DownloadResult release, CancellationToken cancellationToken)
     {
         var final = Path.Combine(directory, "extracted");
@@ -148,8 +170,9 @@ public sealed partial class DownloadJobRunner(
         if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
         if (Directory.Exists(final)) Directory.Delete(final, recursive: true);
         var compressed = release.Files.Sum(f => f.Size);
-        // The extracted tables were 5.4 GiB from 8.3 GiB of archives (2026-12-02); the import's own check covers the database.
-        DataPaths.RequireSpace(disk, directory, compressed, 0, "extracting the MusicBrainz dump");
+        // The extracted tables were 5.4 GiB from 8.3 GiB of archives (2026-12-02): the compressed size bounds them; the import's growth follows.
+        DataPaths.RequireSpace(disk, directory, options.DatabaseDiskPath, new DiskDemand(compressed, DiskCheck.DatabaseGrowth(compressed)), 0,
+            "extracting the MusicBrainz dump");
         long before = 0;
         long written = 0;
         foreach (var file in release.Files)
@@ -168,6 +191,13 @@ public sealed partial class DownloadJobRunner(
         if (missing.Count > 0)
         {
             throw new JobFailedException(JobErrorCodes.ArchiveInvalid, $"The MusicBrainz archives lack {string.Join(", ", missing.Take(5))}.");
+        }
+
+        // An empty core table would make the import delete what the catalogue projects from it (review 4.1, M2).
+        var empty = MusicBrainz.MusicBrainzPipeline.CoreTables.Where(t => new FileInfo(Path.Combine(staging, "mbdump", t)).Length == 0).ToList();
+        if (empty.Count > 0)
+        {
+            throw new JobFailedException(JobErrorCodes.ArchiveInvalid, $"The MusicBrainz archives hold empty core tables: {string.Join(", ", empty.Take(5))}.");
         }
 
         Directory.Move(staging, final);
@@ -191,10 +221,11 @@ public sealed partial class DownloadJobRunner(
                 "Set Wikimedia__UserAgent with a contact URL, e.g. \"Sonstellation/0.1 (https://example.org/contact)\" (Wikimedia policy).");
         }
 
-        var relative = DataPaths.Relative("wikimedia", lease.Job.Id.ToString("N"));
+        var relative = DataPaths.WikimediaFolder(lease.Job.Id);
         var directory = DataPaths.Resolve(options.DataRoot, relative);
         Directory.CreateDirectory(directory);
-        DataPaths.RequireSpace(disk, directory, WikimediaEstimate, 0, "the Wikimedia snapshot");
+        DataPaths.RequireSpace(disk, directory, options.DatabaseDiskPath, DiskCheck.ForDownload(WikimediaEstimate, extracts: false), 0,
+            "the Wikimedia snapshot");
 
         await lease.ReportAsync(new JobProgress("artists"), cancellationToken).ConfigureAwait(false);
         var qids = new List<string>();
@@ -209,7 +240,8 @@ public sealed partial class DownloadJobRunner(
         await lease.ReportAsync(new JobProgress("fetch", Rows: qids.Count), cancellationToken).ConfigureAwait(false);
         await lease.LogAsync(JobLogLevel.Info, $"Fetching Wikidata influences and lead sections for {qids.Count} artists.", cancellationToken)
             .ConfigureAwait(false);
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        // ADR 0018 §4 (review 4.1, L3): no automatic redirects; the fetcher checks every hop against the Wikimedia hosts and caps responses.
+        using var http = new HttpClient(SourceDownloader.CreateHandler()) { Timeout = TimeSpan.FromSeconds(90) };
         var fetcher = new WikimediaFetcher(http, fetchOptions, time, loggers.CreateLogger<WikimediaFetcher>());
         var snapshot = await fetcher.FetchAsync(qids, directory, cancellationToken).ConfigureAwait(false);
         await lease.SetResultAsync(new DownloadResult(snapshot, [], relative).ToJson(), cancellationToken).ConfigureAwait(false);

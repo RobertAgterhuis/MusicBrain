@@ -114,11 +114,64 @@ public sealed class WikimediaFetcherTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("https://query.wikidata.org/sparql", true)]
+    [InlineData("https://www.wikidata.org/w/api.php", true)]
+    [InlineData("https://wikidata.org/w/api.php", true)]
+    [InlineData("https://en.wikipedia.org/api/rest_v1/page/summary/X", true)]
+    [InlineData("https://zh-min-nan.wikipedia.org/api/rest_v1/page/summary/X", true)]
+    [InlineData("https://EN.WIKIPEDIA.ORG/x", true)]
+    [InlineData("http://en.wikipedia.org/x", false)] // https only
+    [InlineData("https://en.wikipedia.org:8443/x", false)] // default port only
+    [InlineData("https://user@en.wikipedia.org/x", false)]
+    [InlineData("https://e.wikipedia.org/x", false)] // a language is 2 to 12 letters
+    [InlineData("https://abcdefghijklm.wikipedia.org/x", false)]
+    [InlineData("https://en.m.wikipedia.org/x", false)]
+    [InlineData("https://en.wikipedia.org.evil.example/x", false)]
+    [InlineData("https://evil.example/x", false)]
+    [InlineData("https://commons.wikimedia.org/x", false)]
+    public void Only_wikidata_and_language_wikipedia_hosts_are_allowed(string uri, bool allowed) =>
+        Assert.Equal(allowed, WikimediaHosts.IsAllowed(new Uri(uri)));
+
+    [Fact]
+    public async Task A_redirect_off_the_wikimedia_hosts_is_refused_and_one_on_them_is_followed()
+    {
+        _handler.Redirect("summary/Moved", "https://en.wikipedia.org/api/rest_v1/page/summary/Target");
+        _handler.Respond("summary/Target", Summary("Target"));
+        _handler.Redirect("summary/Evil", "https://evil.example/steal");
+
+        var followed = await _fetcher.FetchSummaryAsync("Q1", "en", "Moved", CancellationToken.None);
+        var refused = await Assert.ThrowsAsync<Sonstellation.Application.Ports.JobFailedException>(
+            () => _fetcher.FetchSummaryAsync("Q2", "en", "Evil", CancellationToken.None));
+
+        Assert.Equal("Target", followed!.Title);
+        Assert.Equal(Sonstellation.Domain.Ops.JobErrorCodes.HostNotAllowed, refused.ErrorCode);
+        Assert.DoesNotContain(_handler.Requests, r => r.Uri.Contains("evil.example", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_response_over_the_size_cap_is_refused()
+    {
+        _handler.Respond("summary/Huge", "\"" + new string('x', (int)WikimediaFetcher.MaxResponseBytes) + "\"");
+
+        var refused = await Assert.ThrowsAsync<Sonstellation.Application.Ports.JobFailedException>(
+            () => _fetcher.FetchSummaryAsync("Q3", "en", "Huge", CancellationToken.None));
+
+        Assert.Equal(Sonstellation.Domain.Ops.JobErrorCodes.FileTooLarge, refused.ErrorCode);
+    }
+
+    private static string Summary(string title) =>
+        """{"type":"standard","title":"TITLE","extract":"A band.","revision":"1","content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/TITLE"}}}"""
+            .Replace("TITLE", title, StringComparison.Ordinal);
+
     private sealed class CannedHandler : HttpMessageHandler
     {
         private readonly List<(string Match, HttpStatusCode Status, string Body, bool Once)> _answers = [];
+        private readonly List<(string Match, string Location)> _redirects = [];
 
         public List<(string Uri, string UserAgent)> Requests { get; } = [];
+
+        public void Redirect(string match, string location) => _redirects.Add((match, location));
 
         public void Respond(string match, string json) => _answers.Add((match, HttpStatusCode.OK, json, false));
 
@@ -130,6 +183,13 @@ public sealed class WikimediaFetcherTests : IDisposable
         {
             var uri = Uri.UnescapeDataString(request.RequestUri!.ToString());
             Requests.Add((uri, request.Headers.UserAgent.ToString()));
+            if (_redirects.FirstOrDefault(r => uri.Contains(r.Match, StringComparison.Ordinal)) is { Location: { } location })
+            {
+                var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+                redirect.Headers.Location = new Uri(location);
+                return Task.FromResult(redirect);
+            }
+
             var i = _answers.FindIndex(a => uri.Contains(a.Match, StringComparison.Ordinal));
             if (i < 0) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
             var answer = _answers[i];

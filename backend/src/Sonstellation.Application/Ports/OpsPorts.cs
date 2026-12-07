@@ -1,3 +1,4 @@
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Ports;
@@ -89,8 +90,17 @@ public interface IJobQueue
     /// </summary>
     Task<int> ApplyCancelRequestsAsync(CancellationToken cancellationToken);
 
-    /// <summary>API: records an administrator's cancel request; the worker applies it (only the worker changes a job's state).</summary>
-    Task<CancelRequest> RequestCancelAsync(Guid jobId, CancellationToken cancellationToken);
+    /// <summary>
+    /// API: records an administrator's cancel request, with its audit row in the same transaction (only when it was newly requested); the
+    /// worker applies it (only the worker changes a job's state).
+    /// </summary>
+    Task<CancelRequest> RequestCancelAsync(Guid jobId, AuditEntry audit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Worker housekeeping (processing register): deletes chains whose jobs are all final and finished before <paramref name="olderThan"/>,
+    /// with their log lines. Returns the number of jobs deleted.
+    /// </summary>
+    Task<int> PruneFinishedAsync(DateTimeOffset olderThan, CancellationToken cancellationToken);
 
     Task<JobRecord?> GetAsync(Guid jobId, CancellationToken cancellationToken);
 
@@ -134,6 +144,16 @@ public interface IJobLease : IAsyncDisposable
 /// <summary>Raised by a fenced write when another worker owns the job now.</summary>
 public sealed class LeaseLostException(Guid jobId) : Exception($"Job {jobId}: the lease is held by another worker.");
 
+/// <summary>
+/// Files a job leaves behind (review 4.1, M4). Called while the job is still held, just before its outcome is written — succeeded, failed, or
+/// cancelled by an administrator; never on a shutdown release or a lost lease, whose files the next holder resumes. The processor ignores its
+/// errors: clean-up never changes how a job ends.
+/// </summary>
+public interface IJobCleanup
+{
+    Task BeforeEndAsync(IJobLease lease, JobOutcome outcome, CancellationToken cancellationToken);
+}
+
 /// <summary>A job runner per kind (ADR 0018 §3).</summary>
 public interface IJobRunner
 {
@@ -148,10 +168,13 @@ public sealed class JobFailedException(string errorCode, string message) : Excep
     public string ErrorCode { get; } = errorCode;
 }
 
-/// <summary>Free bytes on the file system holding a path (rule disk-check-v1).</summary>
+/// <summary>Free bytes on the file system holding a path, and which file system that is (rule disk-check-v2).</summary>
 public interface IDiskSpace
 {
     long FreeBytes(string path);
+
+    /// <summary>An identity of the file system holding <paramref name="path"/>; two paths with the same identity share their free space. Null when unknown.</summary>
+    string? FileSystemId(string path);
 }
 
 /// <summary>Encrypts a job payload that holds a secret (ADR 0018 §5: the first admin's password), with a purpose per job kind.</summary>

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ops;
 
@@ -19,6 +20,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     {
         await using var scope = db.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<OpsDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<Sonstellation.Infrastructure.Admin.AdminDbContext>().Database.MigrateAsync();
         await ExecuteAsync("DELETE FROM ops.job");
     }
 
@@ -282,6 +284,109 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
         await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_worker", "DELETE FROM ops.installation"));
     }
 
+    [Fact]
+    public async Task The_api_role_can_only_insert_a_queued_job_with_no_lease_progress_or_result()
+    {
+        const string Columns = "id, chain_id, chain_order, kind, state, completed_steps, bytes_done, rows, attempt, requested_by, created_at, payload";
+        const string Queued = "gen_random_uuid(), gen_random_uuid(), 0, 'maintenance', 'queued', '{}', 0, 0, 0, 'x', now(), '{}'";
+
+        await AsRoleAsync("sonstellation_ops_api", $"INSERT INTO ops.job ({Columns}) VALUES ({Queued})");
+        // Review 4.1, L6: column-level INSERT keeps the lease, timing and result columns out of the API's reach ...
+        foreach (var (column, value) in new[] { ("lease_owner", "'w'"), ("lease_until", "now()"), ("started_at", "now()"), ("finished_at", "now()"),
+                     ("result", "'{}'"), ("error_code", "'x'"), ("step", "'x'"), ("bytes_total", "1"), ("cancel_requested_at", "now()") })
+        {
+            await Assert.ThrowsAsync<PostgresException>(() =>
+                AsRoleAsync("sonstellation_ops_api", $"INSERT INTO ops.job ({Columns}, {column}) VALUES ({Queued}, {value})"));
+        }
+
+        // ... and a trigger refuses any insert, by any role, that is not a fresh queued job.
+        foreach (var fresh in new[]
+                 {
+                     Queued.Replace("'queued'", "'running'", StringComparison.Ordinal),
+                     Queued.Replace("'{}', 0, 0, 0", "'{}', 0, 0, 1", StringComparison.Ordinal),
+                     Queued.Replace("'{}', 0, 0, 0", "'{\"fetch\"}', 5, 0, 0", StringComparison.Ordinal),
+                 })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => AsRoleAsync("sonstellation_ops_api", $"INSERT INTO ops.job ({Columns}) VALUES ({fresh})"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+            await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync($"INSERT INTO ops.job ({Columns}) VALUES ({fresh})"));
+        }
+
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync($"INSERT INTO ops.job ({Columns}, lease_owner) VALUES ({Queued}, 'w')"));
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM ops.job"));
+    }
+
+    [Fact]
+    public async Task Concurrent_enqueues_create_exactly_one_chain()
+    {
+        var results = await Task.WhenAll(Enumerable.Range(0, 12)
+            .Select(i => Task.Run(() => Queue.EnqueueChainAsync(Chain(DataSource.Discogs), $"admin{i}", CancellationToken.None))));
+
+        Assert.Single(results, r => r is not null);
+        Assert.Equal(1L, await ScalarAsync<long>("SELECT count(DISTINCT chain_id) FROM ops.job"));
+    }
+
+    [Fact]
+    public async Task A_cancel_request_writes_its_audit_row_in_the_same_statement_and_an_unknown_job_writes_none()
+    {
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None))!.Value;
+        var job = (await Queue.GetChainAsync(chain, CancellationToken.None))[0];
+        var audit = AuditEntry.JobCancelRequested(Guid.NewGuid(), DateTimeOffset.UtcNow, new Actor("subject-9", "admin"), job.Id);
+        await ExecuteAsync("DELETE FROM admin.audit WHERE action = 'JobCancelRequested'");
+
+        Assert.Equal(CancelRequest.Requested, await Queue.RequestCancelAsync(job.Id, audit, CancellationToken.None));
+        Assert.Equal(CancelRequest.NotFound, await Queue.RequestCancelAsync(Guid.NewGuid(), audit with { Id = Guid.NewGuid() }, CancellationToken.None));
+
+        Assert.Equal($"subject-9|admin|job:{job.Id}|||",
+            await ScalarAsync<string>("""
+                SELECT actor_subject || '|' || actor_name || '|' || target || '|' || coalesce(old_value, '') || '|' || coalesce(new_value, '') || '|'
+                FROM admin.audit WHERE action = 'JobCancelRequested'
+                """));
+    }
+
+    [Fact]
+    public async Task Pruning_removes_only_whole_finished_chains_older_than_the_cut_off_with_their_logs()
+    {
+        var old = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "a", CancellationToken.None))!.Value;
+        await ExecuteAsync($"UPDATE ops.job SET state = 'succeeded', finished_at = now() - interval '100 days', created_at = now() - interval '101 days'");
+        await ExecuteAsync($"INSERT INTO ops.job_log (job_id, at, level, message) SELECT id, now(), 'info', 'x' FROM ops.job WHERE chain_id = '{old}'");
+        var recent = (await Queue.EnqueueChainAsync(Chain(DataSource.Wikimedia), "b", CancellationToken.None))!.Value;
+        await ExecuteAsync($"UPDATE ops.job SET state = 'failed', finished_at = now() - interval '10 days' WHERE chain_id = '{recent}'");
+        var unfinished = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "c", CancellationToken.None))!.Value;
+        await ExecuteAsync($"UPDATE ops.job SET created_at = now() - interval '200 days' WHERE chain_id = '{unfinished}'");
+
+        var pruned = await Queue.PruneFinishedAsync(DateTimeOffset.UtcNow.AddDays(-90), CancellationToken.None);
+
+        Assert.Equal(3, pruned);
+        Assert.Empty(await Queue.GetChainAsync(old, CancellationToken.None));
+        Assert.Equal(0L, await ScalarAsync<long>($"SELECT count(*) FROM ops.job_log l WHERE NOT EXISTS (SELECT FROM ops.job j WHERE j.id = l.job_id)"));
+        Assert.Equal(3, (await Queue.GetChainAsync(recent, CancellationToken.None)).Count);
+        Assert.Equal(3, (await Queue.GetChainAsync(unfinished, CancellationToken.None)).Count);
+    }
+
+    [Fact]
+    public async Task A_claim_that_fails_after_taking_the_job_lock_releases_it_so_another_worker_can_claim()
+    {
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await ExecuteAsync("""
+            CREATE OR REPLACE FUNCTION ops.test_refuse_boom() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN IF NEW.lease_owner = 'boom' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$;
+            CREATE TRIGGER test_refuse_boom BEFORE UPDATE ON ops.job FOR EACH ROW EXECUTE FUNCTION ops.test_refuse_boom();
+            """);
+        try
+        {
+            await Assert.ThrowsAsync<PostgresException>(() => Queue.ClaimAsync("boom", Lease, CancellationToken.None));
+
+            await using var lease = await Queue.ClaimAsync("w2", Lease, CancellationToken.None);
+            Assert.NotNull(lease);
+            Assert.Equal(1L, await ScalarAsync<long>("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted")); // w2's only
+        }
+        finally
+        {
+            await ExecuteAsync("DROP TRIGGER IF EXISTS test_refuse_boom ON ops.job; DROP FUNCTION IF EXISTS ops.test_refuse_boom()");
+        }
+    }
+
     private async Task<IJobLease?> ClaimWithRetriesAsync(string worker)
     {
         for (var i = 0; i < 20; i++)
@@ -320,4 +425,12 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     }
 
     private Task<T> ScalarAsync<T>(string sql) => db.ScalarAsync<T>(sql);
+}
+
+/// <summary>A cancel request with a throwaway audit entry, for tests about the queue's state rather than the audit.</summary>
+internal static class JobQueueTestExtensions
+{
+    public static Task<CancelRequest> RequestCancelAsync(this IJobQueue queue, Guid jobId, CancellationToken cancellationToken) =>
+        queue.RequestCancelAsync(jobId, AuditEntry.JobCancelRequested(Guid.NewGuid(), DateTimeOffset.UtcNow, new Actor("test", "test"), jobId),
+            cancellationToken);
 }

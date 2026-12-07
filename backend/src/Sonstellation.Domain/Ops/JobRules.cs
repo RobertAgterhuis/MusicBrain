@@ -112,6 +112,9 @@ public static class JobErrorCodes
     public const string SourceUnavailable = "source_unavailable";
     public const string ArchiveInvalid = "archive_invalid";
     public const string ImportFailed = "import_failed";
+
+    /// <summary>Rule delete-guard-v1: the import would delete more than 5 % of the artists or relations; rolled back (override: allowLargeDelete).</summary>
+    public const string DeleteGuard = "delete_guard";
     public const string ConfigurationMissing = "configuration_missing";
     public const string CancelledByAdmin = "cancelled_by_admin";
     public const string EarlierJobFailed = "earlier_job_failed";

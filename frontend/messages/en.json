@@ -403,7 +403,8 @@
         "setting_changed": "Setting changed",
         "credential_set": "Key set",
         "credential_cleared": "Key removed",
-        "account_deletion_handled": "Sign-in account removed"
+        "account_deletion_handled": "Sign-in account removed",
+        "job_cancel_requested": "Job cancel requested"
       },
       "hidden": "value not shown"
     },

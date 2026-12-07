@@ -22,9 +22,13 @@ public sealed partial class DiscogsPipeline(NpgsqlDataSource dataSource, ImportR
 
     private const long LockKey = 0x5345_4E47_4443; // "SENGDC"
 
-    public async Task<ImportResult> RunAsync(string releasesDump, CancellationToken cancellationToken)
+    public Task<ImportResult> RunAsync(string releasesDump, CancellationToken cancellationToken) =>
+        RunAsync(releasesDump, ImportOptions.Default, cancellationToken);
+
+    public async Task<ImportResult> RunAsync(string releasesDump, ImportOptions options, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(releasesDump);
+        ArgumentNullException.ThrowIfNull(options);
         var dumpName = DumpName(releasesDump);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -48,8 +52,8 @@ public sealed partial class DiscogsPipeline(NpgsqlDataSource dataSource, ImportR
             await IngestSql.ExecuteAsync(connection, EmbeddedSql.Read("Ingest/Discogs/project.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
-            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Discogs/apply.sql"), "dc_stage.apply_count", cancellationToken)
-                .ConfigureAwait(false);
+            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Discogs/apply.sql"), "dc_stage.apply_count", options,
+                cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var sourceVersion = $"dc-{dumpName}-{sha[..16]}.{Hash8(PipelineVersion)}";

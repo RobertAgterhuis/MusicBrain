@@ -15,9 +15,15 @@ public sealed record JobProcessorOptions(TimeSpan Lease, TimeSpan HeartbeatInter
 /// cancelled; a lost lease stops it without writing (the new holder owns the job); a shutdown releases the job so the next worker resumes it.
 /// </summary>
 public sealed partial class JobProcessor(
-    IJobQueue queue, IEnumerable<IJobRunner> runners, JobProcessorOptions options, TimeProvider time, ILogger<JobProcessor> logger)
+    IJobQueue queue,
+    IEnumerable<IJobRunner> runners,
+    JobProcessorOptions options,
+    TimeProvider time,
+    ILogger<JobProcessor> logger,
+    IEnumerable<IJobCleanup>? cleanups = null)
 {
     private readonly Dictionary<JobKind, IJobRunner> _runners = runners.ToDictionary(r => r.Kind);
+    private readonly IReadOnlyList<IJobCleanup> _cleanups = [.. cleanups ?? []];
 
     /// <summary>Runs the next ready job; false when there was none.</summary>
     public async Task<bool> RunNextAsync(string workerId, CancellationToken stoppingToken)
@@ -49,6 +55,7 @@ public sealed partial class JobProcessor(
             }
 
             await runner.RunAsync(lease, run.Token).ConfigureAwait(false);
+            await CleanUpAsync(lease, JobOutcome.Succeeded).ConfigureAwait(false);
             await lease.CompleteAsync(JobOutcome.Succeeded, CancellationToken.None).ConfigureAwait(false);
             LogFinished(logger, job.Id, JobState.Succeeded, null);
         }
@@ -108,9 +115,30 @@ public sealed partial class JobProcessor(
         await TryAsync(lease, async () =>
         {
             await lease.LogAsync(level, message, CancellationToken.None).ConfigureAwait(false);
+            await CleanUpAsync(lease, outcome).ConfigureAwait(false);
             await lease.CompleteAsync(outcome, CancellationToken.None).ConfigureAwait(false);
         }).ConfigureAwait(false);
         LogFinished(logger, lease.Job.Id, outcome.State, outcome.ErrorCode);
+    }
+
+    /// <summary>Clean-up never changes how a job ends: its errors go to the operator log only (a lost lease still surfaces at the outcome's write).</summary>
+    private async Task CleanUpAsync(IJobLease lease, JobOutcome outcome)
+    {
+        foreach (var cleanup in _cleanups)
+        {
+            try
+            {
+                await cleanup.BeforeEndAsync(lease, outcome, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not LeaseLostException)
+            {
+                LogCleanupFailed(logger, ex, lease.Job.Id);
+            }
+            catch (LeaseLostException)
+            {
+                return;
+            }
+        }
     }
 
     private async Task TryAsync(IJobLease lease, Func<Task> write)
@@ -125,14 +153,34 @@ public sealed partial class JobProcessor(
         }
     }
 
+    /// <summary>
+    /// Renews the lease until the run ends. A failed renewal (a database blip) is logged and tried again at the next tick; only when renewals
+    /// have failed for longer than the lease itself is the lease counted as lost and the work cancelled (another worker may own the job by
+    /// then). It never throws: the run's outcome must not depend on how the heartbeat ended (review 4.1, M1).
+    /// </summary>
     private async Task HeartbeatAsync(IJobLease lease, CancellationTokenSource run, StopReason stop, CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(options.HeartbeatInterval, time);
+        DateTimeOffset? failingSince = null;
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                var status = await lease.HeartbeatAsync(cancellationToken).ConfigureAwait(false);
+                LeaseStatus status;
+                try
+                {
+                    status = await lease.HeartbeatAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    var now = time.GetUtcNow();
+                    failingSince ??= now;
+                    LogHeartbeatFailed(logger, ex, lease.Job.Id);
+                    if (now - failingSince.Value < options.Lease) continue;
+                    status = LeaseStatus.Lost;
+                }
+
+                failingSince = null;
                 if (status == LeaseStatus.Held) continue;
                 stop.Value = status;
                 await run.CancelAsync().ConfigureAwait(false);
@@ -158,6 +206,12 @@ public sealed partial class JobProcessor(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: lease lost to another worker; this run stops without writing")]
     private static partial void LogLeaseLost(ILogger logger, Guid jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: clean-up of its files failed; the job ends as it would have")]
+    private static partial void LogCleanupFailed(ILogger logger, Exception exception, Guid jobId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Job {JobId}: lease renewal failed; retrying at the next heartbeat")]
+    private static partial void LogHeartbeatFailed(ILogger logger, Exception exception, Guid jobId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Job {JobId} released for the next worker (shutdown)")]
     private static partial void LogReleased(ILogger logger, Guid jobId);

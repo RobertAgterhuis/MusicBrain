@@ -10,7 +10,9 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
+using Sonstellation.Infrastructure.Admin;
 using Sonstellation.Infrastructure.Ingest.Discogs;
 using Sonstellation.Infrastructure.Ingest.Jobs;
 using Sonstellation.Infrastructure.Ingest.MusicBrainz;
@@ -45,6 +47,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         await using (var scope = db.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<OpsDbContext>().Database.MigrateAsync();
+            await scope.ServiceProvider.GetRequiredService<Sonstellation.Infrastructure.Admin.AdminDbContext>().Database.MigrateAsync();
         }
 
         await db.ScalarAsync<int>("WITH d AS (DELETE FROM ops.job RETURNING 1) SELECT count(*)::int FROM d");
@@ -61,13 +64,30 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     {
         ServeMusicBrainz();
         ServeDiscogs();
+        // Review 4.1, M4: an older release of each source is on the volume, plus a folder that is not a release.
+        foreach (var old in new[] { "musicbrainz/20260101-000000", "discogs/20260101", "musicbrainz/fixture" })
+        {
+            Directory.CreateDirectory(Path.Combine(_dataRoot, old));
+            await File.WriteAllTextAsync(Path.Combine(_dataRoot, old, "x"), "x");
+        }
 
         await RunChainAsync(DataSource.MusicBrainz, DataSource.Discogs);
 
         var chain = await LastChainAsync();
         Assert.All(chain, j => Assert.Equal(JobState.Succeeded, j.State));
-        Assert.Equal(Directory.GetFiles(Path.Combine(FixturePath.MusicBrainz, "mbdump")).Length,
-            Directory.GetFiles(Path.Combine(_dataRoot, "musicbrainz", MbVersion, "extracted", "mbdump")).Length);
+        Assert.Contains(await Queue.GetLogAsync(chain[0].Id, 50, CancellationToken.None),
+            l => l.Message.StartsWith($"Extracted {MusicBrainzArchive.Tables.Count} tables", StringComparison.Ordinal));
+        // After the import: older releases and the extracted tables are gone; the current archives and other folders stay.
+        Assert.False(Directory.Exists(Path.Combine(_dataRoot, "musicbrainz", "20260101-000000")));
+        Assert.False(Directory.Exists(Path.Combine(_dataRoot, "discogs", "20260101")));
+        Assert.True(Directory.Exists(Path.Combine(_dataRoot, "musicbrainz", "fixture")));
+        Assert.False(Directory.Exists(Path.Combine(_dataRoot, "musicbrainz", MbVersion, "extracted")));
+        Assert.True(File.Exists(Path.Combine(_dataRoot, "musicbrainz", MbVersion, "mbdump.tar.bz2")));
+        Assert.True(File.Exists(Path.Combine(_dataRoot, "discogs", DiscogsDate, $"discogs_{DiscogsDate}_releases.xml.gz")));
+        Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
+            l => l.Message == "Deleting an older release: musicbrainz/20260101-000000.");
+        Assert.Contains(await Queue.GetLogAsync(chain[3].Id, 50, CancellationToken.None),
+            l => l.Message == "Deleting an older release: discogs/20260101.");
         Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM catalog.artist") > 100);
         Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM catalog.relation WHERE source = 'Discogs'") > 0);
         Assert.Equal("musicbrainz/" + MbVersion + "/extracted", DownloadResult.FromJson(chain[0].Result)!.Path);
@@ -78,6 +98,8 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         Assert.Contains(importLog, l => l.Message.StartsWith("Import run", StringComparison.Ordinal));
         Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
             l => l.Message.Contains("Worker__DatabaseDiskPath is not set", StringComparison.Ordinal));
+        Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
+            l => l.Message == $"Deleting the extracted tables (the archive is kept): musicbrainz/{MbVersion}/extracted.");
 
         // Kit rule 17 / R-03: a second chain verifies the files already there instead of fetching them, and its imports change nothing.
         var getsBefore = _stub.Requests.Count(r => r.StartsWith("GET", StringComparison.Ordinal) && r.Contains(".tar.bz2", StringComparison.Ordinal));
@@ -194,13 +216,13 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     public async Task Too_little_free_disk_refuses_the_download_before_a_byte_is_written()
     {
         var releases = ServeDiscogs();
-        _freeBytes = releases.Length * 2; // the rule wants 2.5 ×
+        _freeBytes = releases.Length * 3; // one disk for data and database: the archive plus 2.5 × for the import = 3.5 ×
 
         await RunDownloadAsync(DataSource.Discogs);
 
         var job = (await LastChainAsync())[0];
         Assert.Equal(JobErrorCodes.DiskSpace, job.ErrorCode);
-        Assert.Contains(await Queue.GetLogAsync(job.Id, 20, CancellationToken.None), l => l.Message.Contains("disk-check-v1", StringComparison.Ordinal));
+        Assert.Contains(await Queue.GetLogAsync(job.Id, 20, CancellationToken.None), l => l.Message.Contains("disk-check-v2", StringComparison.Ordinal));
         Assert.DoesNotContain(_stub.Requests, r => r.StartsWith("GET", StringComparison.Ordinal) && r.Contains("releases.xml.gz", StringComparison.Ordinal));
     }
 
@@ -337,6 +359,9 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         Assert.False(downloader.IsAllowed(new Uri("https://user:pw@data.discogs.com/")));
         Assert.False(downloader.IsAllowed(new Uri("http://127.0.0.1/")));
         Assert.False(downloader.IsAllowed(new Uri("ftp://data.discogs.com/")));
+        Assert.True(downloader.IsAllowed(new Uri("https://data.discogs.com:443/x")));
+        Assert.False(downloader.IsAllowed(new Uri("https://data.discogs.com:8443/x"))); // review 4.1, L4: the default port only
+        Assert.False(downloader.IsAllowed(new Uri("https://data.metabrainz.org:22/LATEST")));
     }
 
     [Fact]
@@ -349,6 +374,179 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         }
 
         Assert.Equal(0, DataPaths.SizeOf(Path.Combine(_dataRoot, "missing")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_resumed_download_verifies_its_finished_file_again_and_refuses_one_that_changed(bool changed)
+    {
+        var releases = ServeDiscogs();
+        var name = $"discogs_{DiscogsDate}_releases.xml.gz";
+        await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        var release = new DownloadResult(DiscogsDate, [new DumpFile(name, new Uri(_stub.BaseUri, "files/" + name), Sha(releases), releases.Length)]);
+        await db.ScalarAsync<int>($"""
+            WITH u AS (UPDATE ops.job SET result = '{release.ToJson()}'::jsonb, completed_steps = ARRAY['resolve', 'fetch:{name}']
+                       WHERE chain_order = 0 RETURNING 1) SELECT count(*)::int FROM u
+            """);
+        var target = Path.Combine(_dataRoot, "discogs", DiscogsDate, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        var onDisk = releases.ToArray();
+        if (changed) onDisk[^1] ^= 0xFF; // same length, other content: replaced while no worker held the job
+        await File.WriteAllBytesAsync(target, onDisk);
+
+        await Processor().RunNextAsync("w", CancellationToken.None);
+
+        var job = (await LastChainAsync())[0];
+        Assert.DoesNotContain(_stub.Requests, r => r.StartsWith("GET", StringComparison.Ordinal) && r.Contains(name, StringComparison.Ordinal));
+        if (changed)
+        {
+            Assert.Equal((JobState.Failed, JobErrorCodes.ChecksumMismatch), (job.State, job.ErrorCode));
+            Assert.False(File.Exists(target));
+        }
+        else
+        {
+            Assert.Equal(JobState.Succeeded, job.State);
+            Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None), l => l.Message == $"{name} verified again (SHA-256) before it is used.");
+        }
+    }
+
+    [Fact]
+    public async Task A_download_cancelled_by_an_administrator_deletes_its_partial_files()
+    {
+        var stall = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ServeDiscogs(stall: stall);
+        await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        var part = Path.Combine(_dataRoot, "discogs", DiscogsDate, $"discogs_{DiscogsDate}_releases.xml.gz.part");
+
+        var run = Processor(heartbeat: TimeSpan.FromMilliseconds(100)).RunNextAsync("w", CancellationToken.None);
+        for (var i = 0; i < 500 && !(File.Exists(part) && new FileInfo(part).Length > 0); i++) await Task.Delay(20);
+        var job = (await LastChainAsync())[0];
+        var audit = AuditEntry.JobCancelRequested(Guid.NewGuid(), DateTimeOffset.UtcNow, new Actor("admin-subject", "admin"), job.Id);
+        Assert.Equal(CancelRequest.Requested, await Queue.RequestCancelAsync(job.Id, audit, CancellationToken.None));
+        await run.WaitAsync(TimeSpan.FromSeconds(30));
+        stall.TrySetResult();
+
+        var cancelled = (await LastChainAsync())[0];
+        Assert.Equal((JobState.Cancelled, JobErrorCodes.CancelledByAdmin), (cancelled.State, cancelled.ErrorCode));
+        Assert.False(File.Exists(part));
+        Assert.False(File.Exists(part + ".etag"));
+        Assert.Contains(await Queue.GetLogAsync(job.Id, 50, CancellationToken.None),
+            l => l.Message.StartsWith("Deleting a partial file of this download: discogs/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task At_worker_start_partial_files_no_unfinished_chain_resumes_are_removed()
+    {
+        await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        var release = new DownloadResult(DiscogsDate, [new DumpFile("a.xml.gz", new Uri(_stub.BaseUri, "a"), new string('a', 64), 10)]);
+        await db.ScalarAsync<int>(
+            $"WITH u AS (UPDATE ops.job SET result = '{release.ToJson()}'::jsonb WHERE chain_order = 0 RETURNING 1) SELECT count(*)::int FROM u");
+        string[] owned = [$"discogs/{DiscogsDate}/a.xml.gz.part"];
+        string[] orphans = ["discogs/20261101/b.xml.gz.part", "discogs/20261101/b.xml.gz.part.etag", "musicbrainz/20261101-000000/extracted.part/x"];
+        string[] kept = ["musicbrainz/20261101-000000/mbdump.tar.bz2", "musicbrainz/fixture/y.part"];
+        foreach (var file in owned.Concat(orphans).Concat(kept))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_dataRoot, file))!);
+            await File.WriteAllTextAsync(Path.Combine(_dataRoot, file), "x");
+        }
+
+        var removed = await Cleanup().RemoveOrphanPartsAsync(CancellationToken.None);
+
+        Assert.Equal(3, removed);
+        Assert.All(orphans, f => Assert.False(File.Exists(Path.Combine(_dataRoot, f))));
+        Assert.All(owned.Concat(kept), f => Assert.True(File.Exists(Path.Combine(_dataRoot, f))));
+    }
+
+    [Fact]
+    public async Task The_disk_check_counts_download_and_database_growth_together_only_on_one_file_system()
+    {
+        var releases = ServeDiscogs();
+        var databaseDisk = Path.Combine(_dataRoot, "pgdata");
+        long free = releases.Length * 3; // each disk alone holds its share (1 × and 2.5 ×), together they do not (3.5 ×)
+        var shared = new FakeDisk(() => free, fileSystemOf: _ => "254:1");
+        var separate = new FakeDisk(() => free, fileSystemOf: p => p.StartsWith(databaseDisk, StringComparison.Ordinal) ? "254:2" : "254:1");
+
+        await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        await Processor(databaseDisk, shared).RunNextAsync("w", CancellationToken.None);
+        var refused = (await LastChainAsync())[0];
+        var refusedLog = await Queue.GetLogAsync(refused.Id, 20, CancellationToken.None);
+        await db.ScalarAsync<int>("WITH d AS (DELETE FROM ops.job RETURNING 1) SELECT count(*)::int FROM d");
+        await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        await Processor(databaseDisk, separate).RunNextAsync("w", CancellationToken.None);
+
+        Assert.Equal(JobErrorCodes.DiskSpace, refused.ErrorCode);
+        Assert.Contains(refusedLog, l => l.Message.Contains("on the disk the data folder and the database share (disk-check-v2)", StringComparison.Ordinal));
+        Assert.Equal(JobState.Succeeded, (await LastChainAsync())[0].State);
+    }
+
+    [Fact]
+    public void The_mount_table_names_the_device_of_the_longest_mount_point_holding_a_path()
+    {
+        const string MountInfo = """
+            22 1 0:21 / / rw,relatime - overlay overlay rw
+            30 22 254:1 /docker/volumes/data/_data /data rw,relatime - ext4 /dev/vda1 rw
+            31 22 254:1 /docker/volumes/pgdata/_data /pgdata ro,relatime - ext4 /dev/vda1 rw
+            32 30 0:50 /host /data/host\040mount rw - fakeowner grpcfuse rw
+            bad line
+            """;
+
+        Assert.Equal("254:1", MountTable.DeviceOf(MountInfo, "/data/musicbrainz/x"));
+        Assert.Equal("254:1", MountTable.DeviceOf(MountInfo, "/pgdata"));
+        Assert.Equal("0:50", MountTable.DeviceOf(MountInfo, "/data/host mount/x"));
+        Assert.Equal("0:21", MountTable.DeviceOf(MountInfo, "/datax"));
+        Assert.Null(MountTable.DeviceOf("", "/data"));
+        Assert.True(DataPaths.SameFileSystem(new FakeDisk(() => 0, fileSystemOf: p => p == "/a" ? "1:1" : null), "/a", "/b")); // unknown = shared
+        Assert.False(DataPaths.SameFileSystem(new FakeDisk(() => 0, fileSystemOf: p => p == "/a" ? "1:1" : "1:2"), "/a", "/b"));
+    }
+
+    [Fact]
+    public async Task An_empty_core_table_in_the_archives_fails_the_download_before_any_import()
+    {
+        ServeMusicBrainz(emptyTable: "artist");
+
+        await RunDownloadAsync(DataSource.MusicBrainz);
+
+        var chain = await LastChainAsync();
+        Assert.Equal((JobState.Failed, JobErrorCodes.ArchiveInvalid), (chain[0].State, chain[0].ErrorCode));
+        Assert.Equal(JobState.Cancelled, chain[1].State);
+        Assert.Contains(await Queue.GetLogAsync(chain[0].Id, 20, CancellationToken.None),
+            l => l.Message == "The MusicBrainz archives hold empty core tables: artist.");
+    }
+
+    [Fact]
+    public async Task A_truncated_member_is_refused()
+    {
+        Directory.CreateDirectory(_dataRoot);
+        var tar = Tar([("mbdump/gender", new byte[2000], TarEntryType.RegularFile, null)]);
+        var archive = Path.Combine(_dataRoot, "cut.tar.bz2");
+        await File.WriteAllBytesAsync(archive, Bz2(tar.AsSpan(0, 512 + 1000).ToArray())); // the header, then half of the data
+
+        var refused = await Assert.ThrowsAsync<JobFailedException>(() =>
+            MusicBrainzArchive.ExtractAsync(archive, Path.Combine(_dataRoot, "out"), 1 << 20, 1 << 20, _ => Task.CompletedTask, CancellationToken.None));
+
+        // TarReader itself throws at the cut in this runtime; the length check after the copy is the guard for a reader that would not.
+        Assert.Equal(JobErrorCodes.ArchiveInvalid, refused.ErrorCode);
+        Assert.True(refused.Message is "mbdump/gender is shorter than its header says." or "cut.tar.bz2 is not a readable tar.bz2 archive.", refused.Message);
+    }
+
+    [Fact]
+    public void Job_payload_secrets_need_a_protected_key_ring_outside_development()
+    {
+        var provider = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+        var unprotected = new DataProtectionJobPayloadProtector(provider, new(Protected: false, UnprotectedAllowed: false));
+        var development = new DataProtectionJobPayloadProtector(provider, new(Protected: false, UnprotectedAllowed: true));
+        var protectedRing = new DataProtectionJobPayloadProtector(provider, new(Protected: true, UnprotectedAllowed: false));
+
+        var sealedText = development.Protect("p", "secret");
+
+        Assert.Throws<InvalidOperationException>(() => unprotected.Protect("p", "secret"));
+        Assert.Throws<InvalidOperationException>(() => unprotected.Unprotect("p", sealedText)); // review 4.1, L9: no decrypting either
+        Assert.Equal("secret", protectedRing.Unprotect("p", sealedText));
+        // The worker's host refuses to start outside Development without the certificate (Program: requireProtectedKeyRing).
+        var empty = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+        Assert.Throws<InvalidOperationException>(() =>
+            new ServiceCollection().AddSonstellationDataProtection(empty, requireProtectedKeyRing: true));
     }
 
     private async Task RunChainAsync(params DataSource[] sources)
@@ -368,7 +566,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
 
     private async Task<IReadOnlyList<JobRecord>> LastChainAsync() => await Queue.ListRecentAsync(1, CancellationToken.None);
 
-    private JobProcessor Processor(string? databaseDisk = null)
+    private JobProcessor Processor(string? databaseDisk = null, IDiskSpace? diskSpace = null, TimeSpan? heartbeat = null)
     {
         var options = new WorkerOptions
         {
@@ -381,7 +579,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             DatabaseDiskPath = databaseDisk,
         };
         var downloader = new SourceDownloader(new HttpClient(SourceDownloader.CreateHandler()), options);
-        var disk = new FakeDisk(() => _freeBytes);
+        var disk = diskSpace ?? new FakeDisk(() => _freeBytes);
         var data = db.Services.GetRequiredService<NpgsqlDataSource>();
         IJobRunner[] runners =
         [
@@ -390,16 +588,21 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
                 db.Services.GetRequiredService<WikimediaPipeline>(), db.Services.GetRequiredService<DiscogsPipeline>(), NullLogger<ImportJobRunner>.Instance),
             new MaintenanceJobRunner(new DeferredDatabaseMaintenance()),
         ];
-        return new JobProcessor(Queue, runners, JobProcessorOptions.Default, TimeProvider.System, NullLogger<JobProcessor>.Instance);
+        var timing = heartbeat is { } beat ? new JobProcessorOptions(JobProcessorOptions.Default.Lease, beat) : JobProcessorOptions.Default;
+        return new JobProcessor(Queue, runners, timing, TimeProvider.System, NullLogger<JobProcessor>.Instance, [Cleanup(options)]);
     }
 
-    private void ServeMusicBrainz()
+    private DataFolderCleanup Cleanup(WorkerOptions? options = null) =>
+        new(options ?? new WorkerOptions { DataRoot = _dataRoot }, Queue, NullLogger<DataFolderCleanup>.Instance);
+
+    private void ServeMusicBrainz(string? emptyTable = null)
     {
         var root = FixturePath.MusicBrainz;
         var markers = MusicBrainzArchive.Markers.Where(m => File.Exists(Path.Combine(root, m)))
             .Select(m => (m, (byte[]?)File.ReadAllBytes(Path.Combine(root, m)), TarEntryType.RegularFile, (string?)null)).ToList();
         var tables = Directory.GetFiles(Path.Combine(root, "mbdump")).Select(Path.GetFileName).ToList();
-        (string, byte[]?, TarEntryType, string?) Table(string? t) => ("mbdump/" + t, File.ReadAllBytes(Path.Combine(root, "mbdump", t!)), TarEntryType.RegularFile, null);
+        (string, byte[]?, TarEntryType, string?) Table(string? t) =>
+            ("mbdump/" + t, t == emptyTable ? [] : File.ReadAllBytes(Path.Combine(root, "mbdump", t!)), TarEntryType.RegularFile, null);
         var core = TarBz2([.. markers, .. tables.Where(t => !DerivedTables.Contains(t)).Select(Table)]);
         var derived = TarBz2([.. markers, .. tables.Where(t => DerivedTables.Contains(t)).Select(Table)]);
         _stub.Text("/mb/LATEST", MbVersion + "\n");
@@ -430,11 +633,19 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
 
     private static string Sha(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 
-    private static byte[] TarBz2(IEnumerable<(string Name, byte[]? Data, TarEntryType Type, string? Link)> entries)
+    private static byte[] TarBz2(IEnumerable<(string Name, byte[]? Data, TarEntryType Type, string? Link)> entries) => Bz2(Tar(entries));
+
+    private static byte[] Bz2(byte[] data)
     {
         using var output = new MemoryStream();
-        using (var bzip2 = new BZip2OutputStream(output) { IsStreamOwner = false })
-        using (var tar = new TarWriter(bzip2, TarEntryFormat.Pax, leaveOpen: true))
+        using (var bzip2 = new BZip2OutputStream(output) { IsStreamOwner = false }) bzip2.Write(data);
+        return output.ToArray();
+    }
+
+    private static byte[] Tar(IEnumerable<(string Name, byte[]? Data, TarEntryType Type, string? Link)> entries)
+    {
+        using var output = new MemoryStream();
+        using (var tar = new TarWriter(output, TarEntryFormat.Ustar, leaveOpen: true))
         {
             foreach (var (name, data, type, link) in entries)
             {
@@ -458,9 +669,11 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         }
     }
 
-    private sealed class FakeDisk(Func<long> free) : IDiskSpace
+    private sealed class FakeDisk(Func<long> free, Func<string, long>? freeOf = null, Func<string, string?>? fileSystemOf = null) : IDiskSpace
     {
-        public long FreeBytes(string path) => free();
+        public long FreeBytes(string path) => freeOf?.Invoke(path) ?? free();
+
+        public string? FileSystemId(string path) => fileSystemOf is null ? "one-disk" : fileSystemOf(path);
     }
 }
 #pragma warning restore CA1001

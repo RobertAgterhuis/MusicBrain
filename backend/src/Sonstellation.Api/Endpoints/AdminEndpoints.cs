@@ -124,6 +124,7 @@ internal static class AdminEndpoints
         AuditAction.CredentialSet => "credential_set",
         AuditAction.CredentialCleared => "credential_cleared",
         AuditAction.AccountDeletionHandled => "account_deletion_handled",
+        AuditAction.JobCancelRequested => "job_cancel_requested",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

@@ -2,6 +2,7 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Infrastructure.Ops;
@@ -114,8 +115,24 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         }
         catch
         {
+            // Kit rule 17 (review 4.1, L1): a job lock taken before the claim failed is released explicitly, not left to the pool's reset.
+            await UnlockAllAsync(connection).ConfigureAwait(false);
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private static async Task UnlockAllAsync(NpgsqlConnection connection)
+    {
+        if (connection.State != System.Data.ConnectionState.Open) return;
+        try
+        {
+            await using var unlock = new NpgsqlCommand("SELECT pg_advisory_unlock_all()", connection);
+            await unlock.ExecuteNonQueryAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (NpgsqlException)
+        {
+            // The connection is broken; its session locks end with it.
         }
     }
 
@@ -252,25 +269,50 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         return moved;
     }
 
-    public async Task<CancelRequest> RequestCancelAsync(Guid jobId, CancellationToken cancellationToken)
+    public async Task<CancelRequest> RequestCancelAsync(Guid jobId, AuditEntry audit, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(audit);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        // One statement: the request and its audit row (FR-110: who, when, which job; never the payload) land together or not at all.
         await using var command = new NpgsqlCommand("""
             WITH requested AS (
                 UPDATE ops.job SET cancel_requested_at = now()
                 WHERE id = @id AND state IN ('queued', 'running') AND cancel_requested_at IS NULL
-                RETURNING id)
-            SELECT coalesce((SELECT 'requested' FROM requested),
+                RETURNING id),
+            audited AS (
+                INSERT INTO admin.audit (id, at, actor_subject, actor_name, action, target, old_value, new_value)
+                SELECT @audit_id, @at, @subject, @name, @action, @target, NULL, NULL FROM requested
+                RETURNING 1)
+            SELECT coalesce((SELECT 'requested' FROM requested WHERE EXISTS (SELECT 1 FROM audited)),
                             (SELECT CASE WHEN state IN ('queued', 'running') THEN 'requested' ELSE 'finished' END FROM ops.job WHERE id = @id),
                             'not_found')
             """, connection);
         command.Parameters.AddWithValue("id", jobId);
+        command.Parameters.AddWithValue("audit_id", audit.Id);
+        command.Parameters.AddWithValue("at", audit.At);
+        command.Parameters.AddWithValue("subject", audit.Actor.Subject);
+        command.Parameters.AddWithValue("name", (object?)audit.Actor.Name ?? DBNull.Value);
+        command.Parameters.AddWithValue("action", audit.Action.ToString());
+        command.Parameters.AddWithValue("target", audit.Target);
         return (string)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))! switch
         {
             "requested" => CancelRequest.Requested,
             "finished" => CancelRequest.AlreadyFinished,
             _ => CancelRequest.NotFound,
         };
+    }
+
+    public async Task<int> PruneFinishedAsync(DateTimeOffset olderThan, CancellationToken cancellationToken)
+    {
+        // Whole chains only, and only when every job is final: a chain's later jobs read the results of its earlier ones.
+        await using var command = dataSource.CreateCommand("""
+            WITH old AS (
+                SELECT chain_id FROM ops.job GROUP BY chain_id
+                HAVING bool_and(state IN ('succeeded', 'failed', 'cancelled')) AND coalesce(max(finished_at), max(created_at)) < @before)
+            DELETE FROM ops.job j USING old WHERE j.chain_id = old.chain_id
+            """);
+        command.Parameters.AddWithValue("before", olderThan);
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<JobRecord?> GetAsync(Guid jobId, CancellationToken cancellationToken) =>

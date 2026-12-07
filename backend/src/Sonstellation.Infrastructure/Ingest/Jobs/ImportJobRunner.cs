@@ -40,13 +40,20 @@ public sealed partial class ImportJobRunner(
             throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "The files to import are not in the data folder.");
         }
 
-        if (options.DatabaseDiskPath is { } databaseDisk)
+        if (options.DatabaseDiskPath is null)
         {
-            DataPaths.RequireSpace(disk, databaseDisk, DataPaths.SizeOf(input), 0, $"the {source.Name()} import (database disk)");
+            await lease.LogAsync(JobLogLevel.Warning,
+                "Worker__DatabaseDiskPath is not set: the database's growth is counted against the data folder's disk instead.", cancellationToken)
+                .ConfigureAwait(false);
         }
-        else
+
+        DataPaths.RequireSpace(disk, options.DataRoot, options.DatabaseDiskPath, DiskCheck.ForImport(DataPaths.SizeOf(input)), 0,
+            $"the {source.Name()} import");
+        var payload = JobPayload.FromJson(job.Payload);
+        var importOptions = new ImportOptions(AllowLargeDelete: payload.AllowLargeDelete == true);
+        if (importOptions.AllowLargeDelete)
         {
-            await lease.LogAsync(JobLogLevel.Warning, "Worker__DatabaseDiskPath is not set: the database disk was not checked before this import.",
+            await lease.LogAsync(JobLogLevel.Warning, $"An administrator allowed this import to delete more than {DeleteGuard.Version} permits.",
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -59,10 +66,14 @@ public sealed partial class ImportJobRunner(
         {
             result = source switch
             {
-                DataSource.MusicBrainz => await musicBrainz.RunAsync(input, cancellationToken).ConfigureAwait(false),
-                DataSource.Wikimedia => await wikimedia.RunAsync(input, cancellationToken).ConfigureAwait(false),
-                _ => await discogs.RunAsync(input, cancellationToken).ConfigureAwait(false),
+                DataSource.MusicBrainz => await musicBrainz.RunAsync(input, importOptions, cancellationToken).ConfigureAwait(false),
+                DataSource.Wikimedia => await wikimedia.RunAsync(input, importOptions, cancellationToken).ConfigureAwait(false),
+                _ => await discogs.RunAsync(input, importOptions, cancellationToken).ConfigureAwait(false),
             };
+        }
+        catch (LargeDeleteRefusedException refused)
+        {
+            throw new JobFailedException(JobErrorCodes.DeleteGuard, refused.Message);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not JobFailedException and not LeaseLostException)
         {
@@ -87,11 +98,17 @@ public sealed partial class ImportJobRunner(
     private async Task<string> InputAsync(JobRecord job, CancellationToken cancellationToken)
     {
         if (JobPayload.FromJson(job.Payload).Path is { Length: > 0 } path) return path;
+        return (await ChainDownloadAsync(queue, job, cancellationToken).ConfigureAwait(false))?.Result?.Path
+            ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "No finished download of this source in the chain.");
+    }
+
+    /// <summary>The succeeded download of the same source earlier in the job's chain, with its stored release; null when there is none.</summary>
+    internal static async Task<(JobRecord Job, DownloadResult? Result)?> ChainDownloadAsync(IJobQueue queue, JobRecord job, CancellationToken cancellationToken)
+    {
         var chain = await queue.GetChainAsync(job.ChainId, cancellationToken).ConfigureAwait(false);
         var download = chain.LastOrDefault(j => j.ChainOrder < job.ChainOrder && j.Kind == JobKind.Download && j.Source == job.Source
                                                 && j.State == JobState.Succeeded);
-        return DownloadResult.FromJson(download?.Result)?.Path
-            ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "No finished download of this source in the chain.");
+        return download is null ? null : (download, DownloadResult.FromJson(download.Result));
     }
 
     private static string PipelineSource(DataSource source) => source switch

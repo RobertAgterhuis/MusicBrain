@@ -185,8 +185,10 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
               <td className="whitespace-nowrap px-4 py-2 tabular">{format(e.at)}</td>
               <td className="px-4 py-2">{e.actor}</td>
               <td className="px-4 py-2">
-                {t(`actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared" | "account_deletion_handled"}`)} ·{" "}
-                <code>{e.target}</code>
+                {t(
+                  `actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared" | "account_deletion_handled" | "job_cancel_requested"}`,
+                )}{" "}
+                · <code>{e.target}</code>
               </td>
               <td className="px-4 py-2">
                 {e.action === "setting_changed" ? (

@@ -81,6 +81,9 @@ internal sealed class SourceStub : IAsyncDisposable
             {
                 await ctx.Response.Body.WriteAsync(data.AsMemory((int)from, cut));
                 await ctx.Response.Body.FlushAsync();
+                // Let the client read the flushed bytes before the reset: an immediate abort can overtake them under load, and the test
+                // then sees a fresh start instead of the range request it is about.
+                await Task.Delay(TimeSpan.FromMilliseconds(300));
                 ctx.Abort();
                 return;
             }

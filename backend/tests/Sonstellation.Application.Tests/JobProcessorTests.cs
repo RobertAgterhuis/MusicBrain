@@ -3,6 +3,7 @@ using Microsoft.Extensions.Time.Testing;
 using Sonstellation.Application.Admin;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Tests;
@@ -122,6 +123,52 @@ public sealed class JobProcessorTests
     }
 
     [Fact]
+    public async Task A_heartbeat_that_fails_once_keeps_the_run_going_and_it_succeeds()
+    {
+        var lease = new FakeLease(Job(JobKind.Download)) { HeartbeatFailures = 1 };
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new Runner(JobKind.Download, async (_, ct) => await finish.Task.WaitAsync(ct));
+
+        var run = Processor(new FakeQueue(lease), runner).RunNextAsync("w1", CancellationToken.None);
+        await runner.Started.Task;
+        for (var i = 1; i <= 2; i++)
+        {
+            _time.Advance(JobProcessorOptions.Default.HeartbeatInterval);
+            await WaitUntil(() => lease.Heartbeats == i);
+        }
+
+        finish.SetResult();
+        await run;
+
+        Assert.Equal(JobOutcome.Succeeded, lease.Outcome);
+    }
+
+    [Fact]
+    public async Task Heartbeats_that_keep_failing_for_longer_than_the_lease_cancel_the_work_without_an_outcome()
+    {
+        var lease = new FakeLease(Job(JobKind.Download)) { HeartbeatFailures = int.MaxValue };
+        var runner = new Runner(JobKind.Download, BlockUntilCancelled);
+
+        var run = Processor(new FakeQueue(lease), runner).RunNextAsync("w1", CancellationToken.None);
+        await runner.Started.Task;
+        // The first failure at 20 s; still failing 60 s (one lease) later, at 80 s, the run counts the lease as lost.
+        for (var i = 1; i <= 3; i++)
+        {
+            _time.Advance(JobProcessorOptions.Default.HeartbeatInterval);
+            await WaitUntil(() => lease.Heartbeats == i);
+        }
+
+        Assert.False(run.IsCompleted);
+        _time.Advance(JobProcessorOptions.Default.HeartbeatInterval);
+        await run.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(4, lease.Heartbeats);
+        Assert.Null(lease.Outcome);
+        Assert.False(lease.Released);
+        Assert.True(lease.Disposed);
+    }
+
+    [Fact]
     public async Task A_runner_that_meets_a_lost_lease_ends_quietly()
     {
         var lease = new FakeLease(Job(JobKind.Download));
@@ -161,32 +208,130 @@ public sealed class JobProcessorTests
     }
 
     [Fact]
+    public async Task Clean_up_runs_while_the_job_is_held_before_success_failure_or_an_admin_cancel_and_never_changes_the_outcome()
+    {
+        var succeeded = new FakeLease(Job(JobKind.Import));
+        var failed = new FakeLease(Job(JobKind.Download));
+        var cleanup = new Cleanup { Throw = true };
+
+        await Processor(new FakeQueue(succeeded), [cleanup], new Runner(JobKind.Import, (_, _) => Task.CompletedTask)).RunNextAsync("w", CancellationToken.None);
+        await Processor(new FakeQueue(failed), [cleanup], new Runner(JobKind.Download, (_, _) => throw new JobFailedException("x", "y")))
+            .RunNextAsync("w", CancellationToken.None);
+
+        Assert.Equal([(succeeded.Job.Id, JobState.Succeeded), (failed.Job.Id, JobState.Failed)], cleanup.Calls);
+        Assert.Equal(JobOutcome.Succeeded, succeeded.Outcome);
+        Assert.Equal(JobOutcome.Failed("x"), failed.Outcome);
+    }
+
+    [Fact]
+    public async Task Clean_up_does_not_run_on_a_shutdown_release_or_a_lost_lease()
+    {
+        var released = new FakeLease(Job(JobKind.Download));
+        var lost = new FakeLease(Job(JobKind.Download)) { NextHeartbeat = LeaseStatus.Lost };
+        var cleanup = new Cleanup();
+        var runner = new Runner(JobKind.Download, BlockUntilCancelled);
+        using var stop = new CancellationTokenSource();
+
+        var run = Processor(new FakeQueue(released), [cleanup], runner).RunNextAsync("w", stop.Token);
+        await runner.Started.Task;
+        await stop.CancelAsync();
+        await run;
+        var second = new Runner(JobKind.Download, BlockUntilCancelled);
+        var lostRun = Processor(new FakeQueue(lost), [cleanup], second).RunNextAsync("w", CancellationToken.None);
+        await second.Started.Task;
+        _time.Advance(JobProcessorOptions.Default.HeartbeatInterval);
+        await lostRun;
+
+        Assert.Empty(cleanup.Calls);
+        Assert.True(released.Released);
+    }
+
+    [Fact]
+    public async Task A_clean_up_that_meets_a_lost_lease_stops_and_the_run_ends_quietly()
+    {
+        var lease = new FakeLease(Job(JobKind.Download)) { LoseOnComplete = true };
+        var cleanup = new Cleanup { LoseLease = true };
+        var later = new Cleanup();
+
+        await Processor(new FakeQueue(lease), [cleanup, later], new Runner(JobKind.Download, (_, _) => Task.CompletedTask))
+            .RunNextAsync("w", CancellationToken.None);
+
+        Assert.Single(cleanup.Calls);
+        Assert.Empty(later.Calls);
+        Assert.Null(lease.Outcome);
+    }
+
+    [Fact]
+    public async Task Housekeeping_prunes_jobs_older_than_ninety_days_at_most_once_a_day()
+    {
+        var queue = new FakeQueue(null);
+        var housekeeping = new JobHousekeeping(queue, _time, NullLogger<JobHousekeeping>.Instance);
+
+        Assert.True(await housekeeping.RunIfDueAsync(CancellationToken.None));
+        _time.Advance(TimeSpan.FromHours(23));
+        Assert.False(await housekeeping.RunIfDueAsync(CancellationToken.None));
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.True(await housekeeping.RunIfDueAsync(CancellationToken.None));
+
+        var start = new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal([start.AddDays(-90), start.AddDays(1).AddDays(-90)], queue.Pruned);
+    }
+
+    [Fact]
     public async Task Job_service_requires_an_administrator()
     {
         var queue = new FakeQueue(null);
-        var anonymous = new JobService(queue, new Caller(false, false));
-        var user = new JobService(queue, new Caller(true, false));
+        var anonymous = Service(queue, new Caller(false, false));
+        var user = Service(queue, new Caller(true, false));
 
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => anonymous.ListAsync(5, CancellationToken.None));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.GetAsync(Guid.Empty, CancellationToken.None));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.CancelAsync(Guid.Empty, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], CancellationToken.None));
+        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], false, CancellationToken.None));
         Assert.Empty(queue.Enqueued);
+        Assert.Empty(queue.CancelAudits);
     }
 
     [Fact]
     public async Task Job_service_enqueues_the_chain_in_rule_order_as_the_admin()
     {
         var queue = new FakeQueue(null);
-        var service = new JobService(queue, new Caller(true, true, "robert"));
+        var service = Service(queue, new Caller(true, true, "robert"));
 
-        Assert.NotNull(await service.EnqueueImportChainAsync([DataSource.Discogs, DataSource.MusicBrainz], CancellationToken.None));
+        Assert.NotNull(await service.EnqueueImportChainAsync([DataSource.Discogs, DataSource.MusicBrainz], false, CancellationToken.None));
 
         var (jobs, by) = Assert.Single(queue.Enqueued);
         Assert.Equal("robert", by);
         Assert.Equal(JobChain.Plan([DataSource.MusicBrainz, DataSource.Discogs]), jobs.Select(j => j.Plan));
         Assert.All(jobs, j => Assert.Equal("{}", j.Payload));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.EnqueueImportChainAsync([], CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.EnqueueImportChainAsync([], false, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Only_an_admin_enqueue_can_allow_a_large_delete_and_only_on_the_imports()
+    {
+        var queue = new FakeQueue(null);
+
+        await Service(queue, new Caller(true, true, "robert")).EnqueueImportChainAsync([DataSource.MusicBrainz], true, CancellationToken.None);
+
+        var (jobs, _) = Assert.Single(queue.Enqueued);
+        Assert.All(jobs, j => Assert.Equal(j.Plan.Kind == JobKind.Import, JobPayload.FromJson(j.Payload).AllowLargeDelete == true));
+        Assert.Equal("""{"allowLargeDelete":true}""", jobs.Single(j => j.Plan.Kind == JobKind.Import).Payload);
+    }
+
+    [Fact]
+    public async Task A_cancel_request_is_audited_with_who_when_and_the_job_but_no_payload()
+    {
+        var queue = new FakeQueue(null);
+        var jobId = Guid.NewGuid();
+        var auditId = Guid.NewGuid();
+
+        await new JobService(queue, new Caller(true, true, "robert"), new Ids(() => auditId), _time).CancelAsync(jobId, CancellationToken.None);
+
+        var audit = Assert.Single(queue.CancelAudits);
+        Assert.Equal(new AuditEntry(auditId, _time.GetUtcNow(), new Actor("subject-1", "robert"), AuditAction.JobCancelRequested, $"job:{jobId}", null, null),
+            audit.Audit);
+        Assert.Equal(jobId, audit.JobId);
     }
 
     [Fact]
@@ -194,11 +339,11 @@ public sealed class JobProcessorTests
     {
         var job = Job(JobKind.Download);
         var queue = new FakeQueue(null) { Stored = job };
-        var service = new JobService(queue, new Caller(true, true, null));
+        var service = Service(queue, new Caller(true, true, null));
 
         await service.ListAsync(500, CancellationToken.None);
         var detail = await service.GetAsync(job.Id, CancellationToken.None);
-        await service.EnqueueImportChainAsync([DataSource.Wikimedia], CancellationToken.None);
+        await service.EnqueueImportChainAsync([DataSource.Wikimedia], false, CancellationToken.None);
 
         Assert.Equal(JobService.MaxChains, queue.ListedChains);
         Assert.Equal(job, detail!.Job);
@@ -213,10 +358,16 @@ public sealed class JobProcessorTests
         Assert.Equal("{}", new JobPayload().ToJson());
         Assert.Equal("musicbrainz/x", JobPayload.FromJson(new JobPayload("musicbrainz/x").ToJson()).Path);
         Assert.Null(JobPayload.FromJson("null").Path);
+        Assert.Null(JobPayload.FromJson("{}").AllowLargeDelete);
     }
 
     private JobProcessor Processor(FakeQueue queue, params IJobRunner[] runners) =>
         new(queue, runners, JobProcessorOptions.Default, _time, NullLogger<JobProcessor>.Instance);
+
+    private JobProcessor Processor(FakeQueue queue, IJobCleanup[] cleanups, params IJobRunner[] runners) =>
+        new(queue, runners, JobProcessorOptions.Default, _time, NullLogger<JobProcessor>.Instance, cleanups);
+
+    private JobService Service(FakeQueue queue, Caller caller) => new(queue, caller, new Ids(Guid.NewGuid), _time);
 
     private static async Task BlockUntilCancelled(IJobLease lease, CancellationToken cancellationToken) =>
         await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -241,6 +392,27 @@ public sealed class JobProcessorTests
             Started.TrySetResult();
             return run(lease, cancellationToken);
         }
+    }
+
+    private sealed class Cleanup : IJobCleanup
+    {
+        public bool Throw { get; init; }
+
+        public bool LoseLease { get; init; }
+
+        public List<(Guid Job, JobState State)> Calls { get; } = [];
+
+        public Task BeforeEndAsync(IJobLease lease, JobOutcome outcome, CancellationToken cancellationToken)
+        {
+            Calls.Add((lease.Job.Id, outcome.State));
+            if (LoseLease) throw new LeaseLostException(lease.Job.Id);
+            return Throw ? throw new IOException("disk gone") : Task.CompletedTask;
+        }
+    }
+
+    private sealed class Ids(Func<Guid> next) : IIdGenerator
+    {
+        public Guid NewId() => next();
     }
 
     private sealed record Caller(bool IsAuthenticated, bool IsAdministrator, string? Name = "admin") : ICurrentUser
@@ -268,10 +440,15 @@ public sealed class JobProcessorTests
 
         public List<(JobLogLevel Level, string Message)> Log { get; } = [];
 
+        /// <summary>How many heartbeats throw a transient database error before they work again.</summary>
+        public int HeartbeatFailures { get; init; }
+
         public Task<LeaseStatus> HeartbeatAsync(CancellationToken cancellationToken)
         {
             Heartbeats++;
-            return Task.FromResult(NextHeartbeat);
+            return Heartbeats <= HeartbeatFailures
+                ? Task.FromException<LeaseStatus>(new TimeoutException("database unreachable"))
+                : Task.FromResult(NextHeartbeat);
         }
 
         public Task ReportAsync(JobProgress progress, CancellationToken cancellationToken) => Task.CompletedTask;
@@ -330,7 +507,21 @@ public sealed class JobProcessorTests
             return Task.FromResult(0);
         }
 
-        public Task<CancelRequest> RequestCancelAsync(Guid jobId, CancellationToken cancellationToken) => Task.FromResult(CancelRequest.Requested);
+        public List<(Guid JobId, AuditEntry Audit)> CancelAudits { get; } = [];
+
+        public List<DateTimeOffset> Pruned { get; } = [];
+
+        public Task<CancelRequest> RequestCancelAsync(Guid jobId, AuditEntry audit, CancellationToken cancellationToken)
+        {
+            CancelAudits.Add((jobId, audit));
+            return Task.FromResult(CancelRequest.Requested);
+        }
+
+        public Task<int> PruneFinishedAsync(DateTimeOffset olderThan, CancellationToken cancellationToken)
+        {
+            Pruned.Add(olderThan);
+            return Task.FromResult(0);
+        }
 
         public Task<JobRecord?> GetAsync(Guid jobId, CancellationToken cancellationToken) => Task.FromResult(Stored?.Id == jobId ? Stored : null);
 

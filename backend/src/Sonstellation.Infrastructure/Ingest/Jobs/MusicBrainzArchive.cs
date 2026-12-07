@@ -78,7 +78,10 @@ public static partial class MusicBrainzArchive
     private static async Task<long> WriteAsync(TarEntry entry, string path, CancellationToken cancellationToken)
     {
         await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20, useAsync: true);
-        if (entry.DataStream is not { } data) return 0;
+        if (entry.DataStream is not { } data)
+        {
+            return entry.Length == 0 ? 0 : throw new JobFailedException(JobErrorCodes.ArchiveInvalid, $"{entry.Name} has no data.");
+        }
         var buffer = new byte[1 << 20];
         long written = 0;
         int read;
@@ -89,6 +92,8 @@ public static partial class MusicBrainzArchive
             await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
 
+        // A cut-off archive ends a member early; a short table file would make the import delete rows (review 4.1, M2).
+        if (written != entry.Length) throw new JobFailedException(JobErrorCodes.ArchiveInvalid, $"{entry.Name} is shorter than its header says.");
         return written;
     }
 

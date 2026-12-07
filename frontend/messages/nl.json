@@ -403,7 +403,8 @@
         "setting_changed": "Instelling gewijzigd",
         "credential_set": "Sleutel ingesteld",
         "credential_cleared": "Sleutel verwijderd",
-        "account_deletion_handled": "Inlogaccount verwijderd"
+        "account_deletion_handled": "Inlogaccount verwijderd",
+        "job_cancel_requested": "Annuleren van taak gevraagd"
       },
       "hidden": "waarde niet getoond"
     },

@@ -23,6 +23,9 @@ public static class WorkerServiceCollectionExtensions
         services.AddSingleton<IJobRunner, DownloadJobRunner>();
         services.AddSingleton<IJobRunner, ImportJobRunner>();
         services.AddSingleton<IJobRunner, MaintenanceJobRunner>();
+        services.AddSingleton<DataFolderCleanup>();
+        services.AddSingleton<IJobCleanup>(sp => sp.GetRequiredService<DataFolderCleanup>());
+        services.AddSingleton<JobHousekeeping>();
         services.AddSingleton<JobProcessor>();
         return services;
     }
