@@ -183,3 +183,141 @@ product (Claude's choices, to review at the gate). Where a fix replaces a choice
   - The payload protector also refuses to encrypt or decrypt with an unprotected ring that is not allowed.
   - **Before slice 4.2** stores the first admin's password, both services must move to a protected key ring: a certificate in the
     environment, never in git.
+
+## Slices 4.3 and 4.4: data updates and database maintenance (Claude's choices, 2026-12-07, to review at the gate)
+
+Requirements: D-53 (the worker checks daily, the admin screen shows "new data available" and "Update now", free-disk check first) and
+D-54 (maintenance after every import plus an admin card). Every choice below names the alternative that was not taken.
+
+### The daily check (rule `update-check-schedule-v1`)
+
+- **No Quartz.NET (deviation from kit rule 17).** A row in `ops.schedule` (`name`, `next_run_at`, `last_run_at`) is due-checked by the
+  worker loop between jobs with `SELECT … FOR UPDATE SKIP LOCKED`, and the `update-check` job is inserted in the same transaction as the
+  schedule moves on. *Alternative:* a Quartz trigger with its own job store. Not taken: a second scheduler, eleven more tables and a
+  second lock mechanism for one daily job; the queue already gives locking, restart recovery, logs, retention and fencing.
+- The interval is 24 h plus a jitter of 0–60 min (drawn per run), so several installations do not hit the sources at the same minute.
+  The row is seeded with `epoch`, and the check waits while `ops.installation` is not `completed`: the **first check runs right after
+  setup** (`SetupIncomplete` is reported, nothing is enqueued before). While another chain is unfinished the schedule moves 15 minutes on
+  and enqueues nothing, so **two checks never run at once** and an update never waits behind a check. Eight concurrent callers on a due
+  row: exactly one enqueues (integration test).
+- The worker may now insert jobs: column-level `INSERT` on `ops.job` (the same columns as the API), and the insert trigger still demands a
+  fresh queued job. *Alternative:* a hosted service in the API enqueues. Not taken: the API would need the scheduling, and with several API
+  instances the lock would be the same anyway.
+
+### What is checked (rule `source-release-v2`; v1 before the review below) and stored
+
+- MusicBrainz: the release named in `LATEST` and the sizes of both archives (HEAD). Discogs: the newest month that lists **both** the
+  releases file and its `CHECKSUM` file (the download needs both; an uploading month without a checksum is skipped — this also changes the
+  download job's choice). Wikimedia has no releases: "refresh offered" when its last import finished more than 30 days ago.
+- `ops.source_status` per source: available release, size, when it was seen, `checked_at` and an error code. **A failed check keeps the
+  last good answer** and records `source_unavailable` (or the downloader's own code), logs a warning and the job still **succeeds**: a
+  network failure is not a failed queue. *Alternative:* fail the job. Not taken: a red chain every night the source is down, and the
+  admin would lose the last known release.
+- The installed release is **computed live** from the newest completed `ingest.import_run` per source, never stored at check time
+  (*alternative*), so the card is right immediately after an update. MusicBrainz names a release `20261202-002233` (folder) but the import
+  records the dump's `TIMESTAMP` `2026-12-02 00:22:34.348957+00`: the comparison allows one hour (verified on the local dump, read only).
+- Outbound requests go only through the 4.1 downloader (host allow-list, manual redirects, no redirect off the list).
+
+### Admin API and screen
+
+- `GET /api/v1/admin/data-status[?sources=…]`, `POST /api/v1/admin/data-updates`, `POST /api/v1/admin/data-status/check`,
+  `GET /api/v1/admin/database`, `POST /api/v1/admin/database/maintenance`: `AdminOnly`, re-checked in the application layer; each POST is
+  audited **in the transaction that enqueues** (`data_update_requested`, `update_check_requested`, `maintenance_requested`); 409 while a
+  chain is unfinished; an update is 422 with `requiredBytes`, `freeBytes` and `disk` when rule `disk-check-v2` (summed over the chosen
+  sources) refuses on the worker's last measurement.
+- **The worker measures its disks** every minute and after each job into `ops.disk_probe` (one row), because the API cannot see the
+  worker's volumes; it also flags a Docker Desktop / WSL 2 kernel (`virtualDisk`), whose free space is the virtual disk's (review 4.1, M3).
+  A measurement older than 5 minutes is shown with a warning ("is the worker running?") and **refuses nothing**: the download job checks
+  again before it writes. *Alternative:* refuse without a fresh probe. Not taken: an admin could not start an update while the worker is
+  briefly restarting, and the job's own check is the real guard.
+- The time estimate is the sum of the durations of the newest succeeded download and import per chosen source plus maintenance; without
+  that history the confirmation says the first update can take hours. *Alternative:* a bytes-per-second model. Not taken: no data yet to
+  fit it.
+- **Large-delete override (rule `large-delete-override-v2`)**: the box appears, and the API accepts `allowLargeDelete`, only for a chosen
+  source whose newest finished import failed with `delete_guard`; only that source's import job gets the flag, and the audit row names it.
+  v2 (review M1, below): the override is bound to the **release that was refused**.
+- "The app stays usable" (confirmation text) is verified: the pipelines apply upserts and deletes in one transaction with row locks only,
+  readers see the old rows until the commit (MVCC), the result cache is keyed by the data version, and maintenance never takes a lock that
+  blocks reads (`VACUUM` without `FULL`, `REINDEX … CONCURRENTLY`).
+- **No account-menu indicator** for new data. MusicBrainz publishes twice a week, so it would be lit most of the time, and `/api/account`
+  is cookie-only by design. → BACKLOG proposal.
+- The page refreshes its server render every 5 s while a chain runs (`router.refresh()`), no client-side fetching: one loop for the
+  page, paused while the tab is hidden and caught up at once when it is shown again (review L5). Choosing sources
+  reloads the page with `?sources=`, so the disk rule is never copied into the browser.
+
+### Maintenance (rule `maintenance-v2`; v1 before the review below), replacing the 4.1 stub
+
+Steps, each resumable (`completed_steps`) and reported in the job's result JSON:
+
+1. **Leftovers**: invalid indexes named `…_ccnew[N]` / `…_ccold[N]` in `catalog` (what an interrupted `REINDEX CONCURRENTLY` leaves) are
+   dropped with `DROP INDEX CONCURRENTLY IF EXISTS`, identifiers through `format('%I.%I')`. Valid indexes with such names are kept.
+2. **`VACUUM (ANALYZE)` of every catalogue table** (relkind `r`/`m`). *Alternative:* only tables the statistics counters call changed, or
+   `ANALYZE` alone. Not taken: the counters are flushed asynchronously, so right after an import they can miss it; plain `VACUUM` also
+   makes the space of deleted rows reusable and sets the visibility map that index-only scans need. Never `VACUUM FULL` (it locks).
+3. **Bloat estimate from the statistics** (`pg_class`, `pg_stats`; an ioguix-style btree estimate: 8-byte alignment, 24-byte page header,
+   16-byte btree special space, 4-byte line pointer, fillfactor 90 unless set). An index whose columns lack statistics is skipped, never
+   guessed. *Alternative:* `pgstatindex` (`pgstattuple`). Not taken: it reads the whole index and needs an extension. Measured on the
+   fixtures: the estimate of two indexes 3.4 ms against `pgstatindex` 8.1 ms on a 1,346-page index; all 18 catalogue indexes 3.4 ms
+   (plan + run). The estimate's cost grows with the number of indexes, not with their size, which is why it was chosen for the full dump.
+4. **`REINDEX INDEX CONCURRENTLY`** when the estimated bloat is at least **30 % of the index and at least 64 MiB**, after a disk check on
+   the **database's** disk (rule `reindex-space-v1`, see the review below). Without room the index is
+   **skipped with a warning and the run continues** (*alternative:* fail the job — not taken: the rest of the maintenance is still useful).
+   Sizes before and after are logged and reported.
+
+- Only the `catalog` schema: `personal.*`, `admin.*` and `ops.*` are never touched (tested with a scratch schema).
+- Measured on the fixtures (throwaway stack, 10 tables, 18 indexes): a full run 107–205 ms. Integration tests: deleting 90 % of a table
+  raises the estimate to ≥ 70 % of the index; maintenance rebuilds it and the rebuilt size is within ±25 % of the prediction.
+
+### A least-privilege worker (not granted now)
+
+The worker still connects as the database owner (BACKLOG with D-20). A dedicated worker role would need: `CONNECT` on the database;
+`USAGE` on `catalog`, `ingest`, `ops`; the pipelines' DML on `catalog` and `ingest` plus `CREATE` for their staging tables; on `ops` what
+the migration grants the worker role; **`MAINTAIN` on every catalogue table** (PostgreSQL 17+, or membership of `pg_maintain`) for
+`VACUUM`, `ANALYZE` and `REINDEX … CONCURRENTLY`; `SELECT` on the catalogue tables for `pg_stats`; and — the one gap — **ownership** of
+the catalogue indexes for `DROP INDEX` of a leftover, which `MAINTAIN` does not cover. Option for then: run the leftover clean-up through
+a `SECURITY DEFINER` function owned by the schema owner that accepts only invalid `_cc(new|old)N` indexes in `catalog`.
+
+### Review of 4.3 and 4.4 (independent review of `96d76f0`, fixed 2026-12-07)
+
+- **M1 — the override is bound to a release (rule `large-delete-override-v2`).** v1 lifted the guard for "the next import of that
+  source", which is whatever release the new chain downloads: between the refusal and the click a newer dump can appear, and the
+  administrator would approve a delete they never saw refused. Now the refused import stores its release in the job result
+  (`{"refusedVersion": …}`, the chain's download version), the override payload carries `allowLargeDelete` + `forVersion`, and
+  `ImportJobRunner` honours it only when the release it is about to apply **equals** `forVersion` (`LargeDeleteOverride.Honours`, Critical
+  tier). Otherwise the guard applies as usual and the job fails with `delete_guard` again — recording the new release, which can then be
+  approved in turn. The box and the confirmation name the release; the audit row reads `allow-large-delete:discogs@20261201`. A refusal
+  that recorded no release (an import from a path, without a download) offers no override. `JobService.EnqueueImportChainAsync` lost its
+  `allowLargeDelete` parameter: an unbound lift is never honoured, so offering it would be a switch that does nothing.
+  *Alternative:* pin the new chain's download to the refused release. Not taken: the sources only keep recent dumps, so a pinned download
+  can fail days later, and "apply an old release" is a different feature than "approve this delete".
+- **M2 — rule `reindex-space-v1`.** v1 asked for one copy of the index, and measured the **data folder's** disk when
+  `Worker__DatabaseDiskPath` was not set. A rebuild writes a full copy and may spill its sort to temporary files of about the same size,
+  the write-ahead log can grow to `max_wal_size` meanwhile, and a full database disk stops PostgreSQL — under Docker Desktop it took
+  Docker down with it (working note 27: the C: disk incident, the Docker disk lost). So: free ≥ **2 × the index + `max_wal_size`** (read
+  from `pg_settings`) **+ a reserve of max(2 GiB, 5 % of the disk)**, measured on `Worker__DatabaseDiskPath` only. Without that path
+  **no index is rebuilt**: every due index is reported as skipped (`database_disk_unknown`) with a warning on the card and in the log;
+  vacuum and analyse still run. *Alternative:* fall back to the data folder's disk. Not taken: it is a different disk in the documented
+  compose setup, so the number says nothing. The download/import check (`disk-check-v2`) is unchanged.
+- **L1 — leftovers on every attempt.** The leftovers step was skipped on a resumed attempt (`completed_steps`), exactly when the attempt
+  before may have died inside a rebuild. It now runs at the start of every attempt, and a rebuild that fails (`PostgresException`) has its
+  own invalid `…_ccnew` dropped at once; the index is reported as skipped (`rebuild_failed`), the old index stays in use and the run goes
+  on with the next index. *Alternative:* fail the job on the first failed rebuild. Not taken: the other indexes and the report are still
+  worth having, and the warning is on the card.
+- **L2 — a valid `_cc*` index** is reported as a warning (`suspect_index_name`) and never rebuilt: rebuilding it would create
+  `…_ccnew_ccnew` names and hide that something is off. It is not dropped either (it may be in use).
+- **L3 — contract.** The three POSTs document `409` (`ProblemDetails`) and the update its typed `422` (`DiskSpaceProblem`:
+  `requiredBytes`, `freeBytes`, `disk`); the web tier reads the typed error.
+- **L4 — one source's error never stops the check of the next.** Any exception from a source's check except the job's own cancellation
+  (and a lost lease) stores `check_failed` for that source, logs the exception in the worker's log (never in the job log) and moves on.
+- **Smaller points.** Rule `source-release-v2`: an installed release whose name cannot be dated is `unknown`, not `not_installed` (which
+  offered a first install of something that is there). The maintenance duration adds up over attempts in every stored result. The
+  migration's `Down` takes back only its own column-level grant: the worker keeps the table-level `INSERT` on `ops.job` from `InitialOps`.
+
+### Known limitations
+
+- A failed rebuild is caught as `PostgresException`; a rebuild cut off by cancellation or a lost connection leaves its copy to the next
+  attempt's leftovers step.
+- The estimate is a statistical approximation; an index on expressions or with unusual column types can be over- or under-estimated.
+  An index that never gets statistics is never rebuilt by this rule.
+- Sizes of the Wikimedia fetch are a fixed 1 GiB estimate (`DiskCheck.WikimediaSnapshotEstimate`), not measured.
+- The check's error codes are the downloader's (plus `check_failed`); the card shows the code, not a sentence per code.

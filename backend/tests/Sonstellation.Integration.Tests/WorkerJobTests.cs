@@ -71,6 +71,8 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             await File.WriteAllTextAsync(Path.Combine(_dataRoot, old, "x"), "x");
         }
 
+        // The import shows the pipeline's stage (ingest.import_run) in its log; polled often so the small fixture import is seen.
+        ImportJobRunner.StagePollInterval = TimeSpan.FromMilliseconds(20);
         await RunChainAsync(DataSource.MusicBrainz, DataSource.Discogs);
 
         var chain = await LastChainAsync();
@@ -93,9 +95,11 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         Assert.Equal("musicbrainz/" + MbVersion + "/extracted", DownloadResult.FromJson(chain[0].Result)!.Path);
         Assert.Equal("done", chain[1].Step);
         Assert.True(chain[1].Rows > 0);
-        Assert.Equal("skipped", chain[4].Step);
+        Assert.Equal("done", chain[4].Step);
+        Assert.True(MaintenanceReport.FromJson(chain[4].Result)!.TablesVacuumed > 0);
         var importLog = await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None);
         Assert.Contains(importLog, l => l.Message.StartsWith("Import run", StringComparison.Ordinal));
+        Assert.Contains(importLog, l => l.Message.StartsWith("Import stage: ", StringComparison.Ordinal));
         Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
             l => l.Message.Contains("Worker__DatabaseDiskPath is not set", StringComparison.Ordinal));
         Assert.Contains(await Queue.GetLogAsync(chain[1].Id, 50, CancellationToken.None),
@@ -258,6 +262,46 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         await Queue.EnqueueChainAsync([new NewJob(new JobPlan(0, JobKind.Import, DataSource.Discogs), "{}")], "test", CancellationToken.None);
         await Processor().RunNextAsync("w", CancellationToken.None);
         Assert.Equal(JobErrorCodes.ConfigurationMissing, (await LastChainAsync())[0].ErrorCode);
+    }
+
+    // Review 4.3, M1 (rule large-delete-override-v2): the refused import records its release; a lift is honoured for that release only.
+    [Fact]
+    public async Task A_guard_lift_is_honoured_only_for_the_release_that_was_refused()
+    {
+        const string Shrunk = "20261212-002220";
+        ServeMusicBrainz();
+        await RunChainAsync(DataSource.MusicBrainz);
+        Assert.All(await LastChainAsync(), j => Assert.Equal(JobState.Succeeded, j.State));
+        try
+        {
+            ServeMusicBrainz(version: Shrunk, halvedTable: "l_artist_artist");
+            await RunChainAsync(DataSource.MusicBrainz);
+            var refused = (await LastChainAsync())[1];
+            Assert.Equal((JobState.Failed, JobErrorCodes.DeleteGuard), (refused.State, refused.ErrorCode));
+            Assert.Equal(Shrunk, ImportRefusal.FromJson(refused.Result)!.RefusedVersion);
+
+            // A lift given for another release (the administrator saw that one refused, not this one): the guard still applies.
+            await RunChainAsync(new JobPayload(AllowLargeDelete: true, ForVersion: MbVersion), DataSource.MusicBrainz);
+            var other = (await LastChainAsync())[1];
+            Assert.Equal((JobState.Failed, JobErrorCodes.DeleteGuard), (other.State, other.ErrorCode));
+            Assert.Contains(await Queue.GetLogAsync(other.Id, 50, CancellationToken.None), l => l.Level == JobLogLevel.Warning
+                && l.Message == $"The permission to delete more than delete-guard-v1 permits was given for release {MbVersion}; this import is of {Shrunk}, so the guard applies.");
+
+            // A lift without a release is never honoured.
+            await RunChainAsync(new JobPayload(AllowLargeDelete: true), DataSource.MusicBrainz);
+            Assert.Equal(JobErrorCodes.DeleteGuard, (await LastChainAsync())[1].ErrorCode);
+
+            await RunChainAsync(new JobPayload(AllowLargeDelete: true, ForVersion: Shrunk), DataSource.MusicBrainz);
+            var allowed = (await LastChainAsync())[1];
+            Assert.Equal(JobState.Succeeded, allowed.State);
+            Assert.Contains(await Queue.GetLogAsync(allowed.Id, 50, CancellationToken.None), l => l.Level == JobLogLevel.Warning
+                && l.Message == $"An administrator allowed this import of release {Shrunk} to delete more than delete-guard-v1 permits.");
+        }
+        finally
+        {
+            ServeMusicBrainz();
+            await RunChainAsync(DataSource.MusicBrainz); // the full fixture again for the other tests
+        }
     }
 
     [Fact]
@@ -549,9 +593,12 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             new ServiceCollection().AddSonstellationDataProtection(empty, requireProtectedKeyRing: true));
     }
 
-    private async Task RunChainAsync(params DataSource[] sources)
+    private Task RunChainAsync(params DataSource[] sources) => RunChainAsync(new JobPayload(), sources);
+
+    private async Task RunChainAsync(JobPayload importPayload, params DataSource[] sources)
     {
-        await Queue.EnqueueChainAsync([.. JobChain.Plan(sources).Select(p => new NewJob(p, "{}"))], "test", CancellationToken.None);
+        await Queue.EnqueueChainAsync([.. JobChain.Plan(sources).Select(p => new NewJob(p, p.Kind == JobKind.Import ? importPayload.ToJson() : "{}"))],
+            "test", CancellationToken.None);
         var processor = Processor();
         for (var i = 0; i < 20 && await processor.RunNextAsync("w", CancellationToken.None); i++)
         {
@@ -586,7 +633,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
             new DownloadJobRunner(downloader, new DumpSources(downloader, options, _time), options, disk, data, _time, NullLoggerFactory.Instance),
             new ImportJobRunner(Queue, options, disk, data, db.Services.GetRequiredService<MusicBrainzPipeline>(),
                 db.Services.GetRequiredService<WikimediaPipeline>(), db.Services.GetRequiredService<DiscogsPipeline>(), NullLogger<ImportJobRunner>.Instance),
-            new MaintenanceJobRunner(new DeferredDatabaseMaintenance()),
+            new MaintenanceJobRunner(new PostgresDatabaseMaintenance(data, options, disk)),
         ];
         var timing = heartbeat is { } beat ? new JobProcessorOptions(JobProcessorOptions.Default.Lease, beat) : JobProcessorOptions.Default;
         return new JobProcessor(Queue, runners, timing, TimeProvider.System, NullLogger<JobProcessor>.Instance, [Cleanup(options)]);
@@ -595,21 +642,29 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     private DataFolderCleanup Cleanup(WorkerOptions? options = null) =>
         new(options ?? new WorkerOptions { DataRoot = _dataRoot }, Queue, NullLogger<DataFolderCleanup>.Instance);
 
-    private void ServeMusicBrainz(string? emptyTable = null)
+    private void ServeMusicBrainz(string? emptyTable = null, string version = MbVersion, string? halvedTable = null)
     {
         var root = FixturePath.MusicBrainz;
         var markers = MusicBrainzArchive.Markers.Where(m => File.Exists(Path.Combine(root, m)))
             .Select(m => (m, (byte[]?)File.ReadAllBytes(Path.Combine(root, m)), TarEntryType.RegularFile, (string?)null)).ToList();
         var tables = Directory.GetFiles(Path.Combine(root, "mbdump")).Select(Path.GetFileName).ToList();
-        (string, byte[]?, TarEntryType, string?) Table(string? t) =>
-            ("mbdump/" + t, t == emptyTable ? [] : File.ReadAllBytes(Path.Combine(root, "mbdump", t!)), TarEntryType.RegularFile, null);
+        byte[] Rows(string t)
+        {
+            if (t == emptyTable) return [];
+            var file = Path.Combine(root, "mbdump", t);
+            if (t != halvedTable) return File.ReadAllBytes(file);
+            var lines = File.ReadAllLines(file);
+            return Encoding.UTF8.GetBytes(string.Concat(lines.Take(lines.Length / 2).Select(l => l + "\n")));
+        }
+
+        (string, byte[]?, TarEntryType, string?) Table(string? t) => ("mbdump/" + t, Rows(t!), TarEntryType.RegularFile, null);
         var core = TarBz2([.. markers, .. tables.Where(t => !DerivedTables.Contains(t)).Select(Table)]);
         var derived = TarBz2([.. markers, .. tables.Where(t => DerivedTables.Contains(t)).Select(Table)]);
-        _stub.Text("/mb/LATEST", MbVersion + "\n");
-        _stub.Text($"/mb/{MbVersion}/SHA256SUMS",
+        _stub.Text("/mb/LATEST", version + "\n");
+        _stub.Text($"/mb/{version}/SHA256SUMS",
             $"{new string('1', 64)} *mbdump-edit.tar.bz2\n{Sha(core)} *mbdump.tar.bz2\n{Sha(derived)} *mbdump-derived.tar.bz2\n");
-        _stub.File($"/mb/{MbVersion}/mbdump.tar.bz2", core);
-        _stub.File($"/mb/{MbVersion}/mbdump-derived.tar.bz2", derived);
+        _stub.File($"/mb/{version}/mbdump.tar.bz2", core);
+        _stub.File($"/mb/{version}/mbdump-derived.tar.bz2", derived);
     }
 
     private byte[] ServeDiscogs(int? cutAfter = null, TaskCompletionSource? stall = null, string? checksum = null)
@@ -619,8 +674,9 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         using (var xml = File.OpenRead(FixturePath.Discogs)) xml.CopyTo(gzip);
         var releases = buffer.ToArray();
         var name = $"discogs_{DiscogsDate}_releases.xml.gz";
+        // November has both files; December too; a January dump still being uploaded has no checksum yet and is skipped (slice 4.3).
         _stub.Text(DiscogsKey("prefix", "data/2026/"),
-            $"""<a href="?download=data%2F2026%2Fdiscogs_20261101_releases.xml.gz">old</a><a href="?download=data%2F2026%2F{name}">new</a>""");
+            $"""<a href="?download=data%2F2026%2Fdiscogs_20261101_releases.xml.gz">old</a><a href="?download=data%2F2026%2Fdiscogs_20261101_CHECKSUM.txt">old sums</a><a href="?download=data%2F2026%2F{name}">new</a><a href="?download=data%2F2026%2Fdiscogs_{DiscogsDate}_CHECKSUM.txt">sums</a><a href="?download=data%2F2026%2Fdiscogs_20261231_releases.xml.gz">uploading</a>""");
         _stub.Text(DiscogsKey("download", $"data/2026/discogs_{DiscogsDate}_CHECKSUM.txt"),
             $"{new string('2', 64)} discogs_{DiscogsDate}_artists.xml.gz\n{checksum ?? Sha(releases)} {name}\n");
         // The file itself is served through a same-host redirect, as a mirror might.

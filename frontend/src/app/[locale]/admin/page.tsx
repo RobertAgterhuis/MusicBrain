@@ -5,17 +5,22 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { CredentialRow } from "@/components/admin/CredentialRow";
+import { AutoRefresh } from "@/components/admin/AutoRefresh";
+import { DatabaseCard } from "@/components/admin/DatabaseCard";
 import { DeletionRow } from "@/components/admin/DeletionRow";
+import { SourceDataCard } from "@/components/admin/SourceDataCard";
 import { CREDENTIAL_KINDS, type CredentialKind } from "@/lib/admin-kinds";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HelpLink } from "@/components/help/HelpLink";
 import { routing } from "@/i18n/routing";
+import { parseSources, withChoice } from "@/lib/admin-ops";
 import { loadAdminView, type AuditEntry } from "@/lib/admin-server";
 import { authEnv } from "@/lib/auth/session";
 import { localeTag } from "@/lib/format";
 
 type Params = Promise<{ locale: string }>;
+type Search = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +31,15 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: t("metaTitle"), robots: { index: false, follow: false } };
 }
 
-export default async function AdminPage({ params }: { params: Params }) {
+export default async function AdminPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { locale } = await params;
+  const chosen = parseSources((await searchParams).sources);
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const t = await getTranslations("admin");
   const here = `/${locale}/admin`;
   const when = new Intl.DateTimeFormat(localeTag(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-  const view = authEnv() ? await loadAdminView() : null;
+  const view = authEnv() ? await loadAdminView(chosen) : null;
 
   return (
     <div className="min-h-screen bg-sky-950">
@@ -123,6 +129,43 @@ export default async function AdminPage({ params }: { params: Params }) {
               </ul>
             </section>
 
+            {/* One refresh loop for both cards while a job chain is unfinished. */}
+            <AutoRefresh active={Boolean(view.dataStatus?.chainRunning || view.database?.chainRunning)} />
+
+            <section aria-labelledby="source-data-title" className="mt-10" id="source-data">
+              <div className="flex items-center gap-3">
+                <h2 id="source-data-title" className="eyebrow text-text-muted">
+                  {t("dataStatus.title")}
+                </h2>
+                <HelpLink guide="administration" section="data-updates" topic="adminDataUpdates" />
+              </div>
+              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("dataStatus.intro")}</p>
+              {view.dataStatus ? (
+                <SourceDataCard status={withChoice(view.dataStatus, chosen)} />
+              ) : (
+                <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="source-data-unavailable">
+                  {t("dataStatus.unavailable")}
+                </p>
+              )}
+            </section>
+
+            <section aria-labelledby="database-title" className="mt-10" id="database">
+              <div className="flex items-center gap-3">
+                <h2 id="database-title" className="eyebrow text-text-muted">
+                  {t("maintenance.title")}
+                </h2>
+                <HelpLink guide="administration" section="maintenance" topic="adminMaintenance" />
+              </div>
+              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("maintenance.intro")}</p>
+              {view.database ? (
+                <DatabaseCard status={view.database} />
+              ) : (
+                <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="database-unavailable">
+                  {t("maintenance.unavailable")}
+                </p>
+              )}
+            </section>
+
             <section aria-labelledby="deletions-title" className="mt-10">
               <h2 id="deletions-title" className="eyebrow text-text-muted">
                 {t("deletions.title")}
@@ -165,7 +208,8 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
   const t = await getTranslations("admin.audit");
   if (entries.length === 0) return <p className="mt-3 text-small text-text-secondary">{t("empty")}</p>;
   return (
-    <div className="mt-3 overflow-x-auto rounded-panel glass">
+    // Scrolls sideways on a phone: focusable and named, so a keyboard can scroll it too (axe scrollable-region-focusable).
+    <div className="mt-3 overflow-x-auto rounded-panel glass" tabIndex={0} role="region" aria-label={t("title")}>
       <table className="w-full text-left text-small" data-testid="audit">
         <thead className="text-caption text-text-muted">
           <tr>
@@ -190,12 +234,24 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
               <td className="px-4 py-2">{e.actor}</td>
               <td className="px-4 py-2">
                 {t(
-                  `actions.${e.action as "setting_changed" | "credential_set" | "credential_cleared" | "account_deletion_handled" | "job_cancel_requested"}`,
+                  `actions.${
+                    e.action as
+                      | "setting_changed"
+                      | "credential_set"
+                      | "credential_cleared"
+                      | "account_deletion_handled"
+                      | "job_cancel_requested"
+                      | "data_update_requested"
+                      | "update_check_requested"
+                      | "maintenance_requested"
+                  }`,
                 )}{" "}
                 · <code>{e.target}</code>
               </td>
               <td className="px-4 py-2">
-                {e.action === "setting_changed" ? (
+                {e.action === "data_update_requested" && e.newValue ? (
+                  <code>{e.newValue}</code>
+                ) : e.action === "setting_changed" ? (
                   <>
                     <code>{e.oldValue ?? "—"}</code> → <code>{e.newValue ?? "—"}</code>
                   </>

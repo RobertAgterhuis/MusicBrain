@@ -260,6 +260,15 @@ public enum AuditAction
 
     /// <summary>ADR 0018: an administrator asked the worker to cancel a job (target: the job id).</summary>
     JobCancelRequested,
+
+    /// <summary>Slice 4.3 (D-53): an administrator started a data update (target: the sources; new value: a lifted delete guard, if any).</summary>
+    DataUpdateRequested,
+
+    /// <summary>Slice 4.3: an administrator asked for an update check now (target: <c>update-check</c>).</summary>
+    UpdateCheckRequested,
+
+    /// <summary>Slice 4.4 (D-54): an administrator started database maintenance (target: <c>maintenance</c>).</summary>
+    MaintenanceRequested,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -280,4 +289,20 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
     /// <summary>ADR 0018: an administrator asked the worker to cancel a job; the target is the job id, never its payload.</summary>
     public static AuditEntry JobCancelRequested(Guid id, DateTimeOffset at, Actor actor, Guid jobId) =>
         new(id, at, actor, AuditAction.JobCancelRequested, "job:" + jobId.ToString("D"), null, null);
+
+    /// <summary>Slice 4.3: a data update of <paramref name="sources"/> (wire names); <paramref name="largeDeleteFor"/> names the sources whose delete guard was lifted.</summary>
+    public static AuditEntry DataUpdateRequested(Guid id, DateTimeOffset at, Actor actor, IEnumerable<string> sources, IEnumerable<string> largeDeleteFor)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(largeDeleteFor);
+        var lifted = string.Join(",", largeDeleteFor);
+        return new(id, at, actor, AuditAction.DataUpdateRequested, "sources:" + string.Join(",", sources), null,
+            lifted.Length == 0 ? null : "allow-large-delete:" + lifted);
+    }
+
+    public static AuditEntry UpdateCheckRequested(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.UpdateCheckRequested, "update-check", null, null);
+
+    public static AuditEntry MaintenanceRequested(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.MaintenanceRequested, "maintenance", null, null);
 }

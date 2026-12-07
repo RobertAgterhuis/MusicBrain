@@ -77,10 +77,58 @@ administrator accounts in Keycloak.
 
 ## Data updates {#data-updates}
 
-> **Coming in this version.** Checking for new MusicBrainz, Discogs and Wikimedia data and the **Update now** button are being built. Their
-> guide follows here.
+Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly) and texts fetched from Wikimedia. The
+**Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
+
+- **New data available** — a newer release is published (for Wikimedia: the texts were fetched more than 30 days ago).
+- **Up to date**, **Not installed**, **Not checked yet** — as it says.
+- *The last check failed (…)* — the source could not be reached (`source_unavailable`) or its answer could not be read (`check_failed`);
+  the newest release seen before stays on the card. The other sources are still checked.
+
+**The daily check.** Once a day the worker asks every source for its newest release (the first time right after setup). It downloads
+nothing. **Check now** asks at once; the card shows the **Last check** and roughly when the **next check** is.
+
+**Updating.** Tick the sources to update; by default those with new data. The card says how much is downloaded and how much free disk the
+update needs, against what the worker measured. **Update now…** asks for confirmation with the download size and how long the same update
+took last time. Then the worker downloads, imports and runs [maintenance](#maintenance); the steps and their progress show on the card.
+
+- Sonstellation **stays usable** during an update: the import replaces the data in place, and visitors see the old data until it is done.
+- Only one job chain runs at a time: the buttons wait while one runs.
+- *Not enough room* — free disk on the drive shown, then try again.
+
+**When an import is refused.** An import that would remove more than 5 % of the artists or connections at once stops (*delete guard*), and
+nothing changes. Check the release (a broken or truncated dump is the usual cause). Only after such a refusal the card offers **Allow this
+import to remove more than the delete guard permits**, naming the release that was refused; ticking it is recorded in the change log.
+The permission counts **for that release only**: when a newer release has been published since, the update downloads that one, the guard
+judges it afresh, and a refusal of the new release can be approved in turn.
+
+**Free disk under Docker Desktop.** On Windows and macOS, Docker Desktop keeps its data in a virtual disk. The free space the card shows is
+that disk's, not the drive it lives on: check that drive too. When the worker has not reported for a few minutes, the card says so: start
+the worker (`docker compose --profile worker up -d worker`).
 
 ## Maintenance {#maintenance}
 
-> **Coming in this version.** The database maintenance card — size, free disk, last run and **Run maintenance now** — is being built. Its
-> guide follows here.
+After every import the worker maintains the database, and the **Database** card shows the result:
+
+- **Vacuum and analyse** every catalogue table, so the database knows the new data and reuses the space of removed rows.
+- **Rebuild** an index that has grown at least 30 % larger than it needs and by at least 64 MB, without blocking visitors. Before each
+  rebuild the worker checks the free space on the database's disk: twice the index, the write-ahead log's maximum size and a reserve
+  (5 % of the disk, at least 2 GB) must be free; without room it skips the index and says so. A full database disk stops the database,
+  so the worker never guesses: when it does not know the database's disk (`Worker__DatabaseDiskPath` is not set) it rebuilds nothing
+  and the card says *No index was rebuilt*.
+- **Clean up** what an interrupted rebuild left behind, at the start of every run and right after a rebuild that failed.
+
+**Warnings on the card.** *… is a valid index named like the copy of an interrupted rebuild* — maintenance left it alone and never
+rebuilds it; look at it by hand (a database administrator's job). *… could not be rebuilt* — the old index is still in use and nothing is
+lost; the worker's log has the reason.
+
+Personal data (maps, notes, accounts) and the settings are never touched by maintenance.
+
+**Run maintenance now** starts it at once (it waits while another job chain runs). It takes minutes on the full data; Sonstellation stays
+usable. The card shows the database size, the free disk and the last run with what it did.
+
+## When a job is stuck {#jobs}
+
+A job that stops making progress for a long time — the step and the progress bar on the card do not change — usually means the worker
+hangs. Restart it: `docker compose restart worker`. Its jobs are released and the worker continues each one from its last finished step;
+nothing is lost or done twice.

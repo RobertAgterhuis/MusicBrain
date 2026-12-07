@@ -47,6 +47,7 @@ internal static class AdminEndpoints
         admin.MapDelete("/account-deletions/{deletionId:guid}", ResolveAccountDeletion).WithName("resolveAccountDeletion")
             .WithSummary("Confirm the sign-in account is removed; the entry goes and the audit names no user (D-42).");
         admin.MapJobs();
+        admin.MapDataOps();
         return api;
     }
 
@@ -125,6 +126,9 @@ internal static class AdminEndpoints
         AuditAction.CredentialCleared => "credential_cleared",
         AuditAction.AccountDeletionHandled => "account_deletion_handled",
         AuditAction.JobCancelRequested => "job_cancel_requested",
+        AuditAction.DataUpdateRequested => "data_update_requested",
+        AuditAction.UpdateCheckRequested => "update_check_requested",
+        AuditAction.MaintenanceRequested => "maintenance_requested",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 
