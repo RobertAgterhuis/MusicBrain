@@ -42,6 +42,7 @@ public static class SetupAccess
     /// <summary>Whether the request's header names include one of <see cref="ForwardingHeaders"/> (names compare without case).</summary>
     public static bool IsForwarded(IEnumerable<string> headerNames)
     {
+        // Stryker disable once Statement : Any refuses a null sequence with the same ArgumentNullException; the check only states it.
         ArgumentNullException.ThrowIfNull(headerNames);
         return headerNames.Any(name => ForwardingHeaders.Contains(name, StringComparer.OrdinalIgnoreCase));
     }
