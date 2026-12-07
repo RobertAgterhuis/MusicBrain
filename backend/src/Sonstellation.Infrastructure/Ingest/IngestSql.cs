@@ -50,13 +50,24 @@ internal static class IngestSql
     {
         ArgumentNullException.ThrowIfNull(options);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
-        var before = new Dictionary<string, long>(StringComparer.Ordinal);
+        // Counted per scope the apply scripts delete in: a whole table, or one source's rows of catalog.relation. Guarding a source's deletes
+        // against the whole table would let one source lose nearly all its rows when the other sources are much larger (security review).
+        var before = new Dictionary<(string Table, string? Scope), long>();
         foreach (var table in GuardedTables)
         {
 #pragma warning disable CA2100 // table names come from the constant list above.
-            await using var count = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection, transaction) { CommandTimeout = 0 };
+            await using (var count = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection, transaction) { CommandTimeout = 0 })
 #pragma warning restore CA2100
-            before[table] = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            {
+                before[(table, null)] = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+        }
+
+        await using (var bySource = new NpgsqlCommand("SELECT source, count(*) FROM catalog.relation GROUP BY source", connection, transaction) { CommandTimeout = 0 })
+        await using (var reader = await bySource.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                before[("catalog.relation", SourceScope(reader.GetString(0)))] = reader.GetInt64(1);
         }
 
         await ExecuteAsync(connection, applySql, cancellationToken, transaction).ConfigureAwait(false);
@@ -73,13 +84,15 @@ internal static class IngestSql
             }
         }
 
-        foreach (var (table, rows) in before)
+        foreach (var scope in counts.Where(c => GuardedTables.Contains(c.Target)).GroupBy(c => (c.Target, c.Scope)))
         {
-            var deleted = counts.Where(c => c.Target == table).Sum(c => c.Deleted);
+            // A scope with no rows before the run (a new source) counts as empty: any delete in it is refused unless allowed.
+            var rows = before.GetValueOrDefault(scope.Key);
+            var deleted = scope.Sum(c => c.Deleted);
             if (!Domain.Ops.DeleteGuard.Allows(rows, deleted, options.AllowLargeDelete))
             {
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                throw new LargeDeleteRefusedException(table, rows, deleted);
+                throw new LargeDeleteRefusedException(scope.Key.Target, rows, deleted);
             }
         }
 
@@ -87,4 +100,7 @@ internal static class IngestSql
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return counts;
     }
+
+    /// <summary>The scope text the generated apply scripts write for one source's rows (<c>source = 'MusicBrainz'</c>).</summary>
+    internal static string SourceScope(string source) => $"source = '{source}'";
 }

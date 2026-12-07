@@ -128,8 +128,10 @@ product (Claude's choices, to review at the gate). Where a fix replaces a choice
   - A tar member shorter than its header fails the extraction (`archive_invalid`).
   - An empty core table (`artist`, `artist_credit`, `artist_credit_name`, `l_artist_artist`, `l_artist_url`, `link`, `link_type`,
     `release_group`, `url`) fails the extraction. `MusicBrainzPipeline` also refuses it at staging, for the command line.
-  - Rule **`delete-guard-v1`** (Domain, Critical): inside the apply transaction, the rows of `catalog.artist` and `catalog.relation` are
-    counted first. If the apply would delete more than 5 % of either, it rolls back whole (`delete_guard`) and nothing changes. The guard
+  - Rule **`delete-guard-v1`** (Domain, Critical): inside the apply transaction, the rows of `catalog.artist` and those of each source in
+    `catalog.relation` are counted first. If the apply would delete more than 5 % of the artists, or of one source's relations, it rolls
+    back whole (`delete_guard`) and nothing changes. Counting per source (automated security review after the merge): with 12 M Discogs
+    credits, 5 % of the whole relation table is more than all of MusicBrainz's own relations, so a whole-table count guarded nothing. The guard
     can be lifted for one run only, when the source really shrank: `allowLargeDelete` in the import job's payload, set only by an
     administrator's enqueue (`JobService`, `AdminOnly`), or `--allow-large-delete` on the command line. The worker logs a warning when it
     is set.

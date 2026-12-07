@@ -279,6 +279,42 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
     }
 
+    // Security review of 4.1: the guard counts per source. With Discogs credits the relation table is mostly other sources' rows, so half of
+    // MusicBrainz's own relations is far below 5 % of the whole table — it must still be refused.
+    [Fact]
+    public async Task The_guard_counts_one_sources_relations_not_the_whole_table()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        await ExecuteSqlAsync("""
+            INSERT INTO catalog.relation (id, type, role, from_kind, from_id, to_kind, to_id, begin_year, begin_month, begin_day, end_year,
+                end_month, end_day, ended, source, source_record_id, license, confidence, evidence_rule_id, evidence_rule_version,
+                evidence_relation_ids, import_run_id)
+            SELECT gen_random_uuid(), type, role, from_kind, from_id, to_kind, to_id, begin_year, begin_month, begin_day, end_year, end_month,
+                end_day, ended, 'Discogs', source_record_id || '-pad-' || g, license, confidence, evidence_rule_id, evidence_rule_version,
+                evidence_relation_ids, import_run_id
+            FROM catalog.relation, generate_series(1, 200) AS g WHERE source = 'MusicBrainz'
+            """);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var shrunk = Path.Combine(Path.GetTempPath(), "sonst-shrunk-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, shrunk);
+        try
+        {
+            var relations = Path.Combine(shrunk, "mbdump", "l_artist_artist");
+            var lines = await File.ReadAllLinesAsync(relations);
+            await File.WriteAllLinesAsync(relations, lines.Take(lines.Length / 2));
+
+            var refused = await Assert.ThrowsAsync<LargeDeleteRefusedException>(() => Pipeline.RunAsync(shrunk, CancellationToken.None));
+            Assert.Equal("catalog.relation", refused.Table);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(shrunk, recursive: true);
+            await ExecuteSqlAsync("DELETE FROM catalog.relation WHERE source = 'Discogs' AND source_record_id LIKE '%-pad-%'");
+            await Pipeline.RunAsync(Fixture, new ImportOptions(AllowLargeDelete: true), CancellationToken.None);
+        }
+    }
+
     [Theory]
     [InlineData("artist")]
     [InlineData("l_artist_artist")]
@@ -302,6 +338,14 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         {
             Directory.Delete(emptied, recursive: true);
         }
+    }
+
+    private async Task ExecuteSqlAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static void CopyDirectory(string from, string to)
