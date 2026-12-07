@@ -3754,7 +3754,7 @@
         "tags": [
           "Setup"
         ],
-        "summary": "The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v1).",
+        "summary": "The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v2).",
         "operationId": "getSetupStatus",
         "responses": {
           "200": {

@@ -6,7 +6,7 @@ using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Ops;
 
-/// <summary>Raised when a setup use case runs after setup completed (rule setup-access-v1): the API answers 404, there is nothing to discover.</summary>
+/// <summary>Raised when a setup use case runs after setup completed (rule setup-access-v2): the API answers 404, there is nothing to discover.</summary>
 public sealed class SetupClosedException() : Exception("Setup is completed.");
 
 /// <summary>One source as the probe found it: the newest release and its exact compressed size, or a stable error code.</summary>
@@ -74,7 +74,7 @@ public abstract record SetupAdminRequest
 
 /// <summary>
 /// D-49 / D-51 / D-52: the first-run setup's use cases. The API answers them only to a local client while setup is not completed (rule
-/// setup-access-v1, checked at the endpoint); every use case checks the phase again here. Changes are audited as actor <c>setup</c> (FR-110).
+/// setup-access-v2, checked at the endpoint); every use case checks the phase again here. Changes are audited as actor <c>setup</c> (FR-110).
 /// </summary>
 public sealed class SetupService(
     IInstallationStore installation,

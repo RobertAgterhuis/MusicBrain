@@ -10,43 +10,45 @@ using Sonstellation.Domain.Ops;
 namespace Sonstellation.Infrastructure.Ops;
 
 /// <summary>
-/// The worker's access to Keycloak's admin REST API (D-51): the bootstrap admin of the master realm, only in the worker, only for setup. The
-/// API never gets these credentials (D-42).
+/// The worker's access to Keycloak's admin REST API (D-51 refined, ADR 0018 "Slice 4.2"): the confidential client <c>sonstellation-setup</c> of
+/// the application's own realm, whose service account may manage that realm's users and nothing else (realm-management role
+/// <c>manage-users</c>, measured as the minimum) — never the bootstrap administrator of the master realm. The API gets no credential (D-42).
 /// </summary>
-public sealed record KeycloakAdminOptions(Uri Origin, string Realm, string AdminRole, string Username, string Password)
+public sealed record KeycloakAdminOptions(Uri Origin, string Realm, string AdminRole, string ClientId, string ClientSecret)
 {
     public const string SetupJobAttribute = "sonstellation_setup_job";
+    public const string DefaultClientId = "sonstellation-setup";
 
     /// <summary>
-    /// <c>Keycloak__AdminUrl</c> (the internal origin, e.g. <c>http://keycloak:8080</c>), <c>KEYCLOAK_ADMIN</c> and <c>KEYCLOAK_ADMIN_PASSWORD</c>;
-    /// null when any is missing (a first-admin job then fails with <c>configuration_missing</c>). The origin is the only place requests go: an
-    /// absolute http(s) URL without user info, path, query or fragment.
+    /// <c>Keycloak__AdminUrl</c> (the internal origin, e.g. <c>http://keycloak:8080</c>) and <c>Keycloak__SetupClientSecret</c>
+    /// (<c>SONSTELLATION_SETUP_CLIENT_SECRET</c> in .env); null when either is missing (a first-admin job then fails with
+    /// <c>configuration_missing</c>). The origin is the only place requests go: an absolute http(s) URL without user info, path, query or fragment.
     /// </summary>
     public static KeycloakAdminOptions? FromConfiguration(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var url = configuration["Keycloak:AdminUrl"];
-        var username = configuration["KEYCLOAK_ADMIN"];
-        var password = configuration["KEYCLOAK_ADMIN_PASSWORD"];
-        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) return null;
+        var secret = configuration["Keycloak:SetupClientSecret"];
+        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(secret)) return null;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var origin) || origin.Scheme is not ("http" or "https") || origin.UserInfo.Length > 0
             || origin.AbsolutePath != "/" || origin.Query.Length > 0 || origin.Fragment.Length > 0)
         {
             throw new InvalidOperationException("Keycloak__AdminUrl must be an origin such as http://keycloak:8080 (no path, user info, query or fragment).");
         }
 
+        var clientId = configuration["Keycloak:SetupClientId"];
         return new KeycloakAdminOptions(origin, configuration["Keycloak:Realm"] ?? "sonstellation", configuration["Keycloak:AdminRole"] ?? "sonstellation-admin",
-            username, password);
+            string.IsNullOrWhiteSpace(clientId) ? DefaultClientId : clientId.Trim(), secret);
     }
 
-    /// <summary>Never print the password.</summary>
-    public override string ToString() => $"KeycloakAdminOptions {{ Origin = {Origin}, Realm = {Realm}, AdminRole = {AdminRole}, Username = {Username} }}";
+    /// <summary>Never print the secret.</summary>
+    public override string ToString() => $"KeycloakAdminOptions {{ Origin = {Origin}, Realm = {Realm}, AdminRole = {AdminRole}, ClientId = {ClientId} }}";
 }
 
 /// <summary>
 /// <see cref="IIdentityAdmin"/> on Keycloak's admin REST API. Requests go only to the configured origin, never follow a redirect (the handler
-/// has automatic redirects off and any 3xx is an error), and every call takes a fresh token from the master realm with the password grant of
-/// <c>admin-cli</c> (setup makes a handful of calls; nothing is cached). Transient failures (connection, 5xx) are retried with back-off, because
+/// has automatic redirects off and any 3xx is an error), and every call takes a fresh token from the application's realm with the client
+/// credentials of the setup client (setup makes a handful of calls; nothing is cached, so a revoked right is felt at once). Transient failures (connection, 5xx) are retried with back-off, because
 /// Keycloak may still be starting when the worker gets the job. Errors carry stable codes and never Keycloak's text or the password.
 /// </summary>
 public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? options, TimeProvider time) : IIdentityAdmin
@@ -118,17 +120,62 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         var o = Options;
-        RoleRepresentation role;
-        using (var lookup = await SendAsync(HttpMethod.Get, $"admin/realms/{Uri.EscapeDataString(o.Realm)}/roles/{Uri.EscapeDataString(o.AdminRole)}", null,
-                   cancellationToken).ConfigureAwait(false))
-        {
-            Expect(lookup, HttpStatusCode.OK);
-            role = await lookup.Content.ReadFromJsonAsync<RoleRepresentation>(Json, cancellationToken).ConfigureAwait(false)
-                ?? throw new IdentityAdminException(JobErrorCodes.IdentityUnavailable, "Keycloak returned no role.");
-        }
-
+        // The role is read through the user's own mappings: looking a realm role up by name needs view-realm, which the setup client does not
+        // have (measured on Keycloak 26.8: 403 with manage-users only); "mapped" and "available" need manage-users alone.
+        if ((await RealmRolesAsync($"{UserPath(userId)}/role-mappings/realm", cancellationToken).ConfigureAwait(false)).Any(r => r.Name == o.AdminRole)) return;
+        var role = (await RealmRolesAsync($"{UserPath(userId)}/role-mappings/realm/available", cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(r => r.Name == o.AdminRole)
+            ?? throw new IdentityAdminException(JobErrorCodes.ConfigurationMissing,
+                $"The Keycloak realm has no role {o.AdminRole} the setup client may grant; import infra/keycloak/realm-sonstellation.json.");
         using var response = await SendAsync(HttpMethod.Post, $"{UserPath(userId)}/role-mappings/realm", new[] { role }, cancellationToken).ConfigureAwait(false);
         Expect(response, HttpStatusCode.NoContent);
+    }
+
+    public async Task RevokeSetupAccessAsync(CancellationToken cancellationToken)
+    {
+        var o = Options;
+        var users = $"admin/realms/{Uri.EscapeDataString(o.Realm)}/users";
+        string? accountId;
+        using (var lookup = await SendAsync(HttpMethod.Get, $"{users}?exact=true&username={Uri.EscapeDataString(ServiceAccountPrefix + o.ClientId)}", null,
+                   cancellationToken).ConfigureAwait(false))
+        {
+            // The token was accepted (the secret is right) and the admin API refuses: the rights are gone already.
+            if (lookup.StatusCode == HttpStatusCode.Forbidden) return;
+            Expect(lookup, HttpStatusCode.OK);
+            accountId = (await lookup.Content.ReadFromJsonAsync<List<UserRepresentation>>(Json, cancellationToken).ConfigureAwait(false) ?? [])
+                .FirstOrDefault(u => string.Equals(u.Username, ServiceAccountPrefix + o.ClientId, StringComparison.OrdinalIgnoreCase))?.Id;
+        }
+
+        if (accountId is null) throw new IdentityAdminException(JobErrorCodes.IdentityUnavailable, "Keycloak does not list the setup client's service account.");
+        MappingsRepresentation? mappings;
+        using (var own = await SendAsync(HttpMethod.Get, $"{UserPath(accountId)}/role-mappings", null, cancellationToken).ConfigureAwait(false))
+        {
+            Expect(own, HttpStatusCode.OK);
+            mappings = await own.Content.ReadFromJsonAsync<MappingsRepresentation>(Json, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Every right over the realm is a role of the realm-management client; an administrator may unmap a role it holds itself (measured).
+        if (mappings?.ClientMappings?.GetValueOrDefault(RealmManagementClient) is { Id: { Length: > 0 } clientId, Mappings: { Count: > 0 } roles })
+        {
+            using var removed = await SendAsync(HttpMethod.Delete, $"{UserPath(accountId)}/role-mappings/clients/{Uri.EscapeDataString(clientId)}", roles,
+                cancellationToken).ConfigureAwait(false);
+            Expect(removed, HttpStatusCode.NoContent);
+        }
+
+        // Proof, not trust: a fresh token must be refused where a moment ago it was served.
+        using var probe = await SendAsync(HttpMethod.Get, $"{users}?max=1", null, cancellationToken).ConfigureAwait(false);
+        if (probe.StatusCode != HttpStatusCode.Forbidden)
+        {
+            throw new IdentityAdminException(JobErrorCodes.SetupAccessNotRevoked,
+                $"Keycloak still lets the setup client manage users ({(int)probe.StatusCode}); remove its realm-management roles in the Keycloak console.");
+        }
+    }
+
+    private async Task<List<RoleRepresentation>> RealmRolesAsync(string relative, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, relative, null, cancellationToken).ConfigureAwait(false);
+        Expect(response, HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<List<RoleRepresentation>>(Json, cancellationToken).ConfigureAwait(false) ?? [];
     }
 
     /// <summary>
@@ -154,7 +201,7 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
 
     private KeycloakAdminOptions Options => options
         ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing,
-            "The worker has no Keycloak admin access: set Keycloak__AdminUrl, KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD for the worker (D-51).");
+            "The worker has no Keycloak access: set Keycloak__AdminUrl and SONSTELLATION_SETUP_CLIENT_SECRET for the worker (infra/setup/new-env).");
 
     private string UserPath(string userId) => $"admin/realms/{Uri.EscapeDataString(Options.Realm)}/users/{Uri.EscapeDataString(userId)}";
 
@@ -190,17 +237,17 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
         var o = Options;
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["grant_type"] = "password",
-            ["client_id"] = "admin-cli",
-            ["username"] = o.Username,
-            ["password"] = o.Password,
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = o.ClientId,
+            ["client_secret"] = o.ClientSecret,
         });
-        using var response = await http.PostAsync(new Uri(o.Origin, "realms/master/protocol/openid-connect/token"), form, cancellationToken)
-            .ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
+        using var response = await http.PostAsync(new Uri(o.Origin, $"realms/{Uri.EscapeDataString(o.Realm)}/protocol/openid-connect/token"), form,
+            cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
         {
+            // 404: the realm has no such client — an installation whose realm was imported before the setup client existed.
             throw new IdentityAdminException(JobErrorCodes.IdentityRefused,
-                "Keycloak refused the worker's bootstrap admin (KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD in .env).");
+                "Keycloak refused the worker's setup client (SONSTELLATION_SETUP_CLIENT_SECRET in .env must be the secret the realm was imported with).");
         }
 
         if ((int)response.StatusCode >= 500) throw new HttpRequestException("Keycloak token endpoint answered " + (int)response.StatusCode);
@@ -234,6 +281,13 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
     }
 
     private sealed record TokenResponse([property: JsonPropertyName("access_token")] string? AccessToken);
+
+    private const string ServiceAccountPrefix = "service-account-";
+    private const string RealmManagementClient = "realm-management";
+
+    private sealed record MappingsRepresentation(Dictionary<string, ClientMappingsRepresentation>? ClientMappings);
+
+    private sealed record ClientMappingsRepresentation(string? Id, List<RoleRepresentation>? Mappings);
 
     private sealed record RoleRepresentation(string? Id, string? Name, string? Description, bool? Composite, bool? ClientRole, string? ContainerId);
 

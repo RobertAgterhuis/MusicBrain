@@ -83,6 +83,9 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Substituted into the realm import (placeholder ${AUTH_KEYCLOAK_SECRET}); never stored in the JSON file (ADR 0009).
       AUTH_KEYCLOAK_SECRET: ${AUTH_KEYCLOAK_SECRET:?set AUTH_KEYCLOAK_SECRET in .env}
+      # The setup client's secret, substituted into the realm import (placeholder ${SONSTELLATION_SETUP_CLIENT_SECRET}). Required, because
+      # Keycloak would otherwise keep the placeholder text itself as the secret. Written by infra/setup/new-env.
+      SONSTELLATION_SETUP_CLIENT_SECRET: ${SONSTELLATION_SETUP_CLIENT_SECRET:?run infra/setup/new-env to add SONSTELLATION_SETUP_CLIENT_SECRET to .env}
       # The web tier's public address, substituted into the realm import's redirect URIs (placeholder ${SONSTELLATION_PUBLIC_URL}).
       SONSTELLATION_PUBLIC_URL: ${Site__PublicUrl:-http://localhost:3000}
     ports:
@@ -139,11 +142,15 @@ services:
       # Keycloak's metadata over the compose network is plain http (the browser-facing issuer is http://localhost too).
       Authentication__RequireHttpsMetadata: "false"
       # NFR-05: trust X-Forwarded-For only from the web container (its fixed address below), so rate limits are per end user and the setup
-      # check (D-52, rule setup-access-v1) sees the address the web tier vouches for.
+      # check (D-52, rule setup-access-v2) sees the address the web tier vouches for.
       ForwardedHeaders__KnownNetworks__0: ${SONSTELLATION_WEB_IP:-172.30.0.10}/32
-      # D-52: the host gateway is where every browser on this machine appears to come from (Docker Desktop and Linux docker-proxy; measured
-      # 2026-12-07, ADR 0018 "Slice 4.2"). With the web port published on 127.0.0.1 only, nothing else reaches it.
+      # D-52: the host gateway is where every client of a published port appears to come from (Docker Desktop and Linux docker-proxy;
+      # measured 2026-12-07, ADR 0018 "Slice 4.2") — this computer's browser, but equally any other machine once the port is published
+      # beyond loopback. So rule setup-access-v2 lets the gateway count only while the web port is published on a loopback address and no
+      # proxy stands in front; published anywhere else, setup answers nobody until the address is loopback again.
       Setup__LocalNetworks__0: ${SONSTELLATION_GATEWAY_IP:-172.30.0.1}/32
+      Setup__BindAddress: ${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}
+      Setup__TrustedProxyHops: ${SONSTELLATION_TRUSTED_PROXY_HOPS:-0}
       # Rule setup-host-v1: the web container calls the API by this name.
       Setup__AllowedHosts__0: api
       # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
@@ -167,9 +174,11 @@ services:
       <<: *otel-env
       OTEL_SERVICE_NAME: sonstellation-web
       SONSTELLATION_API_URL: http://api:8080
-      # The browser talks to Next.js directly (NFR-05; set to the real hop count behind an edge proxy). With no proxy the web server's own
-      # peer stamp (scripts/peer-server.cjs) is the client address it forwards to the API.
-      SONSTELLATION_TRUSTED_PROXY_HOPS: "0"
+      # The browser talks to Next.js directly (NFR-05; set SONSTELLATION_TRUSTED_PROXY_HOPS in .env to the real hop count behind an edge
+      # proxy — after setup: behind a proxy the setup screen does not open). With no proxy the web server's own peer stamp
+      # (scripts/peer-server.cjs) is the client address it forwards to the API.
+      SONSTELLATION_TRUSTED_PROXY_HOPS: ${SONSTELLATION_TRUSTED_PROXY_HOPS:-0}
+      SONSTELLATION_BIND_ADDRESS: ${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}
       AUTH_URL: ${Site__PublicUrl:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       AUTH_KEYCLOAK_ID: sonstellation-web
@@ -177,11 +186,12 @@ services:
       AUTH_KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/sonstellation
       # The issuer's localhost is the browser's; inside the container Keycloak is reached by its service name (same realm, same tokens).
       AUTH_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      # D-52 (rule setup-access-v1, checked in the web tier too): the host gateway counts as this computer, as for the API.
+      # D-52 (rule setup-access-v2, checked in the web tier too): the host gateway counts as this computer, as for the API.
       SONSTELLATION_SETUP_LOCAL_NETWORKS: ${SONSTELLATION_GATEWAY_IP:-172.30.0.1}/32
-    # D-52: published on 127.0.0.1 only, so the setup screen is reachable from this computer only (docs/install.md).
+    # D-52: published on SONSTELLATION_BIND_ADDRESS (.env; default 127.0.0.1, this computer only). The same value goes into the web and
+    # API containers above, so the address the port is really published on is the one setup judges by (docs/install.md).
     ports:
-      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+      - "${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     networks:
       default:
         ipv4_address: ${SONSTELLATION_WEB_IP:-172.30.0.10}
@@ -207,10 +217,11 @@ services:
       Worker__DatabaseDiskPath: /pgdata
       # Wikimedia policy (ADR 0008): a contact in the User-Agent. Entered on the setup or admin screen (slice 4.2); this is the fallback.
       Wikimedia__UserAgent: ${Wikimedia__UserAgent:-}
-      # D-51: only the worker may create the first administrator in Keycloak (with the bootstrap admin), and only during setup.
+      # D-51 (refined, ADR 0018 "Slice 4.2"): the worker creates the first administrator with the setup client of the application's realm,
+      # which may manage that realm's users and nothing else, and gives that right up once the account exists. The worker never gets the
+      # Keycloak bootstrap administrator (KEYCLOAK_ADMIN*): that stays with the Keycloak container alone.
       Keycloak__AdminUrl: http://keycloak:8080
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:?set KEYCLOAK_ADMIN in .env}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      Keycloak__SetupClientSecret: ${SONSTELLATION_SETUP_CLIENT_SECRET:-}
       # End-to-end tests only: refused unless SONSTELLATION_ENVIRONMENT=Testing (WorkerOptions).
       Worker__FixtureOrigin: ${Worker__FixtureOrigin:-}
     volumes:

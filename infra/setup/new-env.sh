@@ -26,7 +26,7 @@ random_secret() {
 }
 
 # Generated when empty; the other keys take .env.example's value. Names only, never values.
-generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD AUTH_SECRET AUTH_KEYCLOAK_SECRET Narration__ClientBucketKey DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
+generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD SONSTELLATION_SETUP_CLIENT_SECRET AUTH_SECRET AUTH_KEYCLOAK_SECRET Narration__ClientBucketKey DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
 # Self-hosted defaults for keys .env.example leaves empty for developers.
 default_for() {
   case "$1" in

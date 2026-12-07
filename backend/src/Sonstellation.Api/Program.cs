@@ -132,7 +132,7 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 // D-50 / ADR 0018: the worker's job queue; the API enqueues and reads, only the worker moves a job.
 builder.Services.AddSonstellationOps();
 builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
-// D-49 / D-52: first-run setup, only while not completed and only to a local client (rule setup-access-v1).
+// D-49 / D-52: first-run setup, only while not completed and only to a local client (rule setup-access-v2).
 builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
 builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
 builder.Services.AddSingleton(SetupNetworks.FromConfiguration(builder.Configuration));

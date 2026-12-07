@@ -9,7 +9,7 @@ import { LandingSky } from "@/components/landing/LandingSky";
 import { SetupWizard } from "@/components/setup/SetupWizard";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { installationPhase, isLocalSetupRequest, loadSetupProgress, type SetupProgress } from "@/lib/setup-server";
+import { installationPhase, isLocalSetupRequest, isSetupExposed, loadSetupProgress, type SetupProgress } from "@/lib/setup-server";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +53,19 @@ export default async function SetupPage({ params }: { params: Params }) {
         ) : unreachable ? (
           <section className="glass-strong mt-8 rounded-panel p-6" data-testid="setup-unreachable">
             <p className="text-body text-text-secondary">{t("unreachable")}</p>
+          </section>
+        ) : isSetupExposed() ? (
+          <section className="glass-strong mt-8 rounded-panel p-6" data-testid="setup-exposed" aria-labelledby="setup-exposed-title">
+            <h2 id="setup-exposed-title" className="font-display text-[28px] leading-tight text-text-primary">
+              {t("exposed.title")}
+            </h2>
+            <p className="mt-3 text-body text-text-secondary">{t("exposed.text")}</p>
+            <p className="mt-3 text-body text-text-secondary">{t("exposed.fix")}</p>
+            <p className="mt-4">
+              <Link href="/help/administration#setup" className="underline">
+                {t("remote.help")}
+              </Link>
+            </p>
           </section>
         ) : (
           <section className="glass-strong mt-8 rounded-panel p-6" data-testid="setup-remote" aria-labelledby="setup-remote-title">

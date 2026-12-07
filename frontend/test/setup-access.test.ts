@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { clientIp, PEER_HEADER, stampedPeer } from "@/lib/client-ip";
 import {
+  bindingOf,
   hostName,
   isAllowedSetupHost,
   isLocalAddress,
@@ -155,7 +156,42 @@ describe("setup-access-v1 in the web tier", () => {
     ["not-an-ip", false],
     [null, false], // nothing vouched for (no peer stamp): never local
   ])("address %s → %s", (address, local) => {
-    expect(isLocalAddress(address, gateway)).toBe(local);
+    expect(isLocalAddress(address, gateway, "loopback", 0)).toBe(local);
+  });
+
+  // setup-access-v2: the gateway proves "this computer" only behind a port published on loopback, with no proxy in front; published
+  // anywhere else, setup answers nobody. Each condition flips the outcome on its own.
+  it.each([
+    ["172.30.0.1", "loopback", 0, true],
+    ["172.30.0.1", "direct", 0, false],
+    ["172.30.0.1", "exposed", 0, false],
+    ["172.30.0.1", "loopback", 1, false],
+    ["127.0.0.1", "direct", 0, true],
+    ["127.0.0.1", "loopback", 1, true],
+    ["127.0.0.1", "exposed", 0, false],
+    ["::1", "exposed", 2, false],
+  ] as const)("address %s, binding %s, %i proxy hops → %s", (address, binding, hops, local) => {
+    expect(isLocalAddress(address, gateway, binding, hops)).toBe(local);
+  });
+
+  it.each([
+    [undefined, "direct"],
+    ["", "direct"],
+    ["  ", "direct"],
+    ["127.0.0.1", "loopback"],
+    [" 127.0.0.1 ", "loopback"],
+    ["127.44.0.9", "loopback"],
+    ["::1", "loopback"],
+    ["[::1]", "loopback"],
+    ["0.0.0.0", "exposed"],
+    ["::", "exposed"],
+    ["192.168.1.10", "exposed"],
+    ["localhost", "exposed"],
+    ["127.0.0.1,0.0.0.0", "exposed"],
+    ["127.0.0.1:3000", "exposed"],
+    ["::ffff:127.0.0.1", "loopback"],
+  ] as const)("published address %s → %s", (value, binding) => {
+    expect(bindingOf(value)).toBe(binding);
   });
 
   it("parses addresses and networks strictly", () => {

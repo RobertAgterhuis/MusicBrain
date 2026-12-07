@@ -10,12 +10,16 @@ namespace Sonstellation.Api.Endpoints;
 
 /// <summary>
 /// D-52: who setup answers. <see cref="Local"/>: networks whose clients count as local besides loopback (<c>Setup__LocalNetworks</c>, CIDR list;
-/// in Docker Compose the host gateway as the web container sees it — on Docker Desktop every browser on the host appears to come from there,
-/// and with the web port published on 127.0.0.1 only nothing else can reach it). <see cref="Hosts"/>: host names accepted besides loopback names
-/// (rule setup-host-v1: <c>Setup__AllowedHosts</c>, e.g. <c>api</c> for the web container's calls, plus the host of <c>Site__PublicUrl</c>).
+/// in Docker Compose the host gateway as the web container sees it — every client of a published port appears to come from there, so it proves
+/// "this computer" only while the port is published on loopback). <see cref="Binding"/>: the address the ports are published on
+/// (<c>Setup__BindAddress</c>, in Compose from <c>SONSTELLATION_BIND_ADDRESS</c>); <see cref="TrustedProxyHops"/>: proxies in front of the web tier
+/// (<c>Setup__TrustedProxyHops</c>) — rule setup-access-v2 lets the gateway count only behind a loopback binding without proxies, and closes
+/// setup altogether when published elsewhere. <see cref="Hosts"/>: host names accepted besides loopback names (rule setup-host-v1:
+/// <c>Setup__AllowedHosts</c>, e.g. <c>api</c> for the web container's calls, plus the host of <c>Site__PublicUrl</c>).
 /// <see cref="WebHosts"/>: browser origins accepted besides loopback (rule setup-origin-v1: the host of <c>Site__PublicUrl</c>).
 /// </summary>
-public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local, IReadOnlyCollection<string> Hosts, IReadOnlyCollection<string> WebHosts)
+public sealed record SetupNetworks(
+    IReadOnlyCollection<IPNetwork> Local, IReadOnlyCollection<string> Hosts, IReadOnlyCollection<string> WebHosts, SetupBinding Binding, int TrustedProxyHops)
 {
     public static SetupNetworks FromConfiguration(IConfiguration configuration)
     {
@@ -32,15 +36,23 @@ public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local, IReadOn
             networks.Add(network);
         }
 
+        var hopsText = configuration["Setup:TrustedProxyHops"];
+        var hops = 0;
+        if (!string.IsNullOrWhiteSpace(hopsText)
+            && (!int.TryParse(hopsText.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out hops) || hops > 16))
+        {
+            throw new InvalidOperationException("Setup__TrustedProxyHops must be a whole number from 0 to 16 (the proxies in front of the web tier).");
+        }
+
         var webHosts = Uri.TryCreate(configuration["Site:PublicUrl"], UriKind.Absolute, out var site) ? new[] { site.Host } : [];
         var hosts = (configuration.GetSection("Setup:AllowedHosts").Get<string[]>() ?? [])
             .Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Concat(webHosts).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return new SetupNetworks(networks, hosts, webHosts);
+        return new SetupNetworks(networks, hosts, webHosts, SetupAccess.BindingOf(configuration["Setup:BindAddress"]), hops);
     }
 }
 
 /// <summary>
-/// D-49 / D-51 / D-52 / ADR 0018 "Slice 4.2": the first-run setup. Rule setup-access-v1 decides whether anything answers: only while setup is not
+/// D-49 / D-51 / D-52 / ADR 0018 "Slice 4.2": the first-run setup. Rule setup-access-v2 decides whether anything answers: only while setup is not
 /// completed, and only to a local client (loopback or <see cref="SetupNetworks"/>, on the vouched client address after the forwarded-headers
 /// middleware); the status alone is public until completion. Everything else is a 404 — there is nothing to discover. Never cached, except the
 /// status for a few seconds.
@@ -60,9 +72,9 @@ internal static class SetupEndpoints
             {
                 var http = ctx.HttpContext;
                 var phase = await http.RequestServices.GetRequiredService<InstallationPhaseCache>().GetAsync(http.RequestAborted);
-                var local = SetupAccess.IsLocal(http.Connection.RemoteIpAddress, http.RequestServices.GetRequiredService<SetupNetworks>().Local);
-                var isStatus = http.GetEndpoint()?.Metadata.GetMetadata<PublicStatus>() is not null;
                 var networks = http.RequestServices.GetRequiredService<SetupNetworks>();
+                var local = SetupAccess.IsLocal(http.Connection.RemoteIpAddress, networks.Local, networks.Binding, networks.TrustedProxyHops);
+                var isStatus = http.GetEndpoint()?.Metadata.GetMetadata<PublicStatus>() is not null;
                 // Rules setup-host-v1 and setup-origin-v1: a loopback client is not enough. A page whose name was rebound to 127.0.0.1, or any
                 // site the operator's browser visits, could otherwise drive setup from that browser (DNS rebinding, cross-site requests).
                 var trusted = SetupAccess.IsAllowedHost(http.Request.Host.Host, networks.Hosts)
@@ -81,7 +93,7 @@ internal static class SetupEndpoints
                 }
             });
         setup.MapGet("/status", GetStatus).WithName("getSetupStatus").WithMetadata(new PublicStatus())
-            .WithSummary("The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v1).");
+            .WithSummary("The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v2).");
         setup.MapGet("/progress", GetProgress).WithName("getSetupProgress")
             .WithSummary("Setup progress for the local setup screen: probe, disk estimates, the data chain with its log, the first administrator (D-49).");
         setup.MapPost("/probe", Probe).WithName("probeSetupSources")

@@ -4,7 +4,7 @@ using Sonstellation.Domain.Ops;
 namespace Sonstellation.Domain.Tests;
 
 /// <summary>
-/// Slice 4.2 rules (ADR 0018 "Slice 4.2"): setup-access-v1 (D-52), installation-v2 (adoption), first-admin-v1 (D-51), wikimedia-contact-v1,
+/// Slice 4.2 rules (ADR 0018 "Slice 4.2"): setup-access-v2 (D-52), installation-v2 (adoption), first-admin-v1 (D-51), wikimedia-contact-v1,
 /// setup-finish-v1, job-lane-v1 and setup-disk-estimate-v1. MC/DC: every condition is shown to flip the outcome on its own.
 /// </summary>
 public sealed class SetupRulesTests
@@ -24,22 +24,65 @@ public sealed class SetupRulesTests
     [InlineData("::ffff:192.168.1.20", false)]
     [InlineData("fe80::1", false)]
     [InlineData("0.0.0.0", false)]
-    public void Setup_access_v1_counts_loopback_and_the_configured_networks_as_local(string address, bool local) =>
-        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway));
+    public void Setup_access_v2_counts_loopback_and_behind_a_loopback_binding_the_configured_networks_as_local(string address, bool local) =>
+        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, SetupBinding.Loopback, 0));
+
+    [Theory]
+    // client, binding, trusted proxy hops → local. MC/DC: each condition flips the outcome on its own.
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 0, true)] // the host gateway behind a port published on loopback
+    [InlineData("172.31.0.2", SetupBinding.Loopback, 0, false)] // not in the networks
+    [InlineData("172.31.0.1", SetupBinding.Direct, 0, false)] // no declared binding: the gateway proves nothing
+    [InlineData("172.31.0.1", SetupBinding.Exposed, 0, false)] // published beyond loopback: anyone arrives as the gateway
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 1, false)] // behind a proxy the address is the proxy's claim, never the gateway shortcut
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 2, false)]
+    [InlineData("127.0.0.1", SetupBinding.Direct, 0, true)] // a true loopback client, no Docker in between
+    [InlineData("127.0.0.1", SetupBinding.Loopback, 0, true)]
+    [InlineData("127.0.0.1", SetupBinding.Loopback, 1, true)] // the proxy vouches for a loopback client
+    [InlineData("127.0.0.1", SetupBinding.Exposed, 0, false)] // exposed: nothing answers, whoever asks
+    [InlineData("::1", SetupBinding.Exposed, 1, false)]
+    public void The_gateway_counts_only_behind_a_loopback_binding_without_proxies_and_an_exposed_binding_closes_setup(
+        string address, SetupBinding binding, int hops, bool local) =>
+        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, binding, hops));
+
+    [Theory]
+    [InlineData(null, SetupBinding.Direct)] // not published through Docker (dotnet run, tests): the client address is the real one
+    [InlineData("", SetupBinding.Direct)]
+    [InlineData("  ", SetupBinding.Direct)]
+    [InlineData("127.0.0.1", SetupBinding.Loopback)]
+    [InlineData(" 127.0.0.1 ", SetupBinding.Loopback)]
+    [InlineData("127.44.0.9", SetupBinding.Loopback)]
+    [InlineData("::1", SetupBinding.Loopback)]
+    [InlineData("[::1]", SetupBinding.Loopback)]
+    [InlineData("0.0.0.0", SetupBinding.Exposed)]
+    [InlineData("::", SetupBinding.Exposed)]
+    [InlineData("192.168.1.10", SetupBinding.Exposed)]
+    [InlineData("localhost", SetupBinding.Exposed)] // Docker binds addresses, not names: anything that is not a loopback address is not trusted
+    [InlineData("127.0.0.1,0.0.0.0", SetupBinding.Exposed)]
+    [InlineData("127.0.0.1:3000", SetupBinding.Exposed)]
+    public void The_published_address_is_direct_when_unset_loopback_only_for_a_loopback_address_and_exposed_otherwise(string? value, SetupBinding binding) =>
+        Assert.Equal(binding, SetupAccess.BindingOf(value));
 
     [Fact]
-    public void An_unknown_client_is_never_local() => Assert.False(SetupAccess.IsLocal(null, Gateway));
+    public void An_unknown_client_is_never_local()
+    {
+        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Loopback, 0));
+        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Direct, 0));
+    }
 
     [Fact]
     public void Without_configured_networks_only_loopback_is_local()
     {
-        Assert.True(SetupAccess.IsLocal(IPAddress.Loopback, []));
-        Assert.False(SetupAccess.IsLocal(IPAddress.Parse("172.31.0.1"), []));
+        Assert.True(SetupAccess.IsLocal(IPAddress.Loopback, [], SetupBinding.Loopback, 0));
+        Assert.False(SetupAccess.IsLocal(IPAddress.Parse("172.31.0.1"), [], SetupBinding.Loopback, 0));
     }
 
     [Fact]
-    public void Setup_access_needs_its_networks() =>
-        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsLocal(IPAddress.Loopback, null!));
+    public void Setup_access_needs_its_networks_and_a_sane_hop_count()
+    {
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsLocal(IPAddress.Loopback, null!, SetupBinding.Loopback, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SetupAccess.IsLocal(IPAddress.Loopback, Gateway, SetupBinding.Loopback, -1));
+        Assert.Equal("setup-access-v2", SetupAccess.Version);
+    }
 
     [Theory]
     // phase, local, public status → open

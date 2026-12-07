@@ -12,11 +12,86 @@ public sealed class FirstAdminJobRunnerTests
 {
     private static readonly SetupServiceTests.Protector Protector = new();
     private readonly Identity _identity = new();
+    private readonly Installation _installation = new();
 
-    private static Lease LeaseWith(string email = "robert@example.org", string password = "correct horse battery") =>
-        new(Protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload(email, password).ToJson()));
+    private static Lease LeaseWith(string email = "robert@example.org", string password = "correct horse battery", string[]? completedSteps = null) =>
+        new(completedSteps ?? [], Protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload(email, password).ToJson()));
 
-    private FirstAdminJobRunner Runner() => new(_identity, Protector);
+    private FirstAdminJobRunner Runner() => new(_identity, Protector, _installation);
+
+    [Fact]
+    public async Task Once_the_account_is_ready_the_worker_gives_up_its_own_access_to_the_identity_provider()
+    {
+        var lease = LeaseWith();
+
+        await Runner().RunAsync(lease, default);
+
+        Assert.Equal(1, _identity.Revocations);
+        Assert.Equal(["find-user", "create-user", "grant-role", "revoke-access", "done"], lease.Steps);
+        Assert.Equal(["account"], lease.StepsDone);
+        // The account is recorded as done before access is given up, so a run that dies in between never needs the access again.
+        Assert.True(_identity.RevokedAfterAdmins);
+    }
+
+    [Fact]
+    public async Task A_run_resumed_after_the_account_step_only_gives_up_the_access()
+    {
+        var lease = LeaseWith(completedSteps: ["account"]);
+
+        await Runner().RunAsync(lease, default);
+
+        Assert.Equal((0, 0, 1), (_identity.Lookups, _identity.Creates, _identity.Revocations));
+        Assert.Empty(_identity.Admins);
+        Assert.Equal(["revoke-access", "done"], lease.Steps);
+    }
+
+    [Fact]
+    public async Task Access_that_cannot_be_given_up_fails_the_job_but_keeps_the_account_step()
+    {
+        _identity.RefuseRevocation = JobErrorCodes.SetupAccessNotRevoked;
+        var lease = LeaseWith();
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(lease, default));
+
+        Assert.Equal(JobErrorCodes.SetupAccessNotRevoked, failed.ErrorCode);
+        Assert.Equal(["account"], lease.StepsDone);
+        Assert.DoesNotContain("done", lease.Steps);
+    }
+
+    [Fact]
+    public async Task A_failed_account_keeps_the_access_for_the_next_attempt()
+    {
+        _identity.Users["robert@example.org"] = new("kc-1", "their password", null);
+
+        await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
+
+        Assert.Equal(0, _identity.Revocations);
+    }
+
+    [Fact]
+    public async Task After_setup_completed_no_administrator_is_created_any_more()
+    {
+        _installation.Phase = InstallationPhase.Completed;
+        var lease = LeaseWith();
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(lease, default));
+
+        Assert.Equal(JobErrorCodes.SetupClosed, failed.ErrorCode);
+        Assert.Equal((0, 0, 0), (_identity.Lookups, _identity.Creates, _identity.Revocations));
+        Assert.Empty(lease.Steps);
+    }
+
+    [Theory]
+    [InlineData(InstallationPhase.NotStarted)]
+    [InlineData(InstallationPhase.InProgress)]
+    public async Task Before_completion_the_account_is_created_in_either_phase(InstallationPhase phase)
+    {
+        _installation.Phase = phase;
+
+        await Runner().RunAsync(LeaseWith(), default);
+
+        Assert.Single(_identity.Users);
+    }
 
     [Fact]
     public async Task A_new_account_is_created_with_the_marker_and_the_admin_role()
@@ -98,7 +173,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_job_without_payload_fails_with_configuration_missing()
     {
-        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(new Lease(null), default));
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(new Lease([], null), default));
 
         Assert.Equal(JobErrorCodes.ConfigurationMissing, failed.ErrorCode);
     }
@@ -106,7 +181,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_payload_of_another_purpose_does_not_decrypt()
     {
-        var lease = new Lease(Protector.Protect("other.purpose", new FirstAdminPayload("robert@example.org", "correct horse battery").ToJson()));
+        var lease = new Lease([], Protector.Protect("other.purpose", new FirstAdminPayload("robert@example.org", "correct horse battery").ToJson()));
 
         await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(() => Runner().RunAsync(lease, default));
         Assert.Empty(_identity.Users);
@@ -119,13 +194,28 @@ public sealed class FirstAdminJobRunnerTests
         public Dictionary<string, StoredUser> Users { get; } = [];
         public List<string> Admins { get; } = [];
         public int Creates { get; private set; }
+        public int Lookups { get; private set; }
+        public int Revocations { get; private set; }
+        public bool RevokedAfterAdmins { get; private set; }
         public string? Refuse { get; set; }
+        public string? RefuseRevocation { get; set; }
 
         /// <summary>A user that appears right after the lookup (null: the provider claims a conflict but lists nobody).</summary>
         public (string Name, StoredUser? User)? Sneak { get; set; }
 
-        public Task<IdentityUser?> FindByUserNameAsync(string userName, CancellationToken cancellationToken) =>
-            Task.FromResult(Users.TryGetValue(userName, out var u) ? new IdentityUser(u.Id, u.SetupJob) : null);
+        public Task<IdentityUser?> FindByUserNameAsync(string userName, CancellationToken cancellationToken)
+        {
+            Lookups++;
+            return Task.FromResult(Users.TryGetValue(userName, out var u) ? new IdentityUser(u.Id, u.SetupJob) : null);
+        }
+
+        public Task RevokeSetupAccessAsync(CancellationToken cancellationToken)
+        {
+            if (RefuseRevocation is { } code) throw new IdentityAdminException(code, "still allowed");
+            Revocations++;
+            RevokedAfterAdmins = Admins.Count > 0;
+            return Task.CompletedTask;
+        }
 
         public Task<string> CreateUserAsync(string userName, string password, Guid setupJob, CancellationToken cancellationToken)
         {
@@ -156,13 +246,29 @@ public sealed class FirstAdminJobRunnerTests
         }
     }
 
-    private sealed class Lease(byte[]? secret) : IJobLease
+    private sealed class Installation : IInstallationStore
     {
-        public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.FirstAdmin, null, JobState.Running, null, [], 0, null, 0, 1, null,
+        public InstallationPhase Phase { get; set; } = InstallationPhase.InProgress;
+
+        public Task<InstallationState> GetAsync(CancellationToken cancellationToken) => Task.FromResult(new InstallationState(Phase, null, false));
+
+        public Task MarkInProgressAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task CompleteAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> AdoptIfImportedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> CatalogueImportedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class Lease(string[] completedSteps, byte[]? secret) : IJobLease
+    {
+        public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.FirstAdmin, null, JobState.Running, null, completedSteps, 0, null, 0, 1, null,
             "setup", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, null, "{}", null);
 
         public List<string> Steps { get; } = [];
         public List<string> Log { get; } = [];
+        public List<string> StepsDone { get; } = [];
         public string? Result { get; private set; }
 
         public Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken) => Task.FromResult(secret);
@@ -175,7 +281,11 @@ public sealed class FirstAdminJobRunnerTests
             return Task.CompletedTask;
         }
 
-        public Task StepDoneAsync(string stepName, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StepDoneAsync(string stepName, CancellationToken cancellationToken)
+        {
+            StepsDone.Add(stepName);
+            return Task.CompletedTask;
+        }
 
         public Task SetResultAsync(string result, CancellationToken cancellationToken)
         {

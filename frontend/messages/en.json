@@ -1041,6 +1041,11 @@
       "text": "Sonstellation is being set up. Finish the setup on the computer that runs Sonstellation, at http://localhost:3000.",
       "help": "How setup works"
     },
+    "exposed": {
+      "title": "Setup opens only on this computer",
+      "text": "This installation's web address is published beyond this computer (SONSTELLATION_BIND_ADDRESS in .env is not 127.0.0.1). While that is so, other machines on the network could reach this page and would look the same as you, so setup stays closed for everyone.",
+      "fix": "Set SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start the stack again with docker compose up -d, and open http://localhost:3000 on the computer that runs Sonstellation. Change the address again only after setup is finished."
+    },
     "welcome": {
       "title": "Welcome",
       "intro": "This sets up your own Sonstellation in a few steps. It downloads the open music databases, imports them, and creates your administrator account.",
@@ -1185,10 +1190,12 @@
       "jobFailed": {
         "user_exists": "An account with this e-mail address exists already. Choose another e-mail address.",
         "password_policy": "The sign-in service refused the password. Choose a longer one.",
-        "identity_refused": "The sign-in service refused the setup's credentials. Check KEYCLOAK_ADMIN and KEYCLOAK_ADMIN_PASSWORD in .env.",
+        "identity_refused": "The sign-in service refused the setup's credentials. Check that SONSTELLATION_SETUP_CLIENT_SECRET in .env is the value the stack was first started with.",
         "identity_unavailable": "The sign-in service could not be reached. Check that Keycloak is running, then try again.",
         "configuration_missing": "The worker has no access to the sign-in service. Check the worker's settings (docs/install.md).",
-        "other": "The account could not be created ({code}). Try again."
+        "other": "The account could not be created ({code}). Try again.",
+        "setup_access_not_revoked": "The account is ready, but setup could not give up its own access to the sign-in service. Try again; if it stays, remove the realm-management roles of the client sonstellation-setup in the Keycloak console.",
+        "setup_closed": "Setup is finished: administrators are managed in Keycloak now."
       }
     },
     "done": {

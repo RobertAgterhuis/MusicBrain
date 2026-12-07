@@ -3,7 +3,8 @@
 // (setup-access.ts) so a refused visitor never reaches the API and sees the right page.
 import { createSonstellationClient, type components } from "@sonstellation/api-client";
 import { clientIp, clientIpHeader } from "@/lib/client-ip";
-import { isAllowedSetupHost, isLocalAddress, isTrustedSetupOrigin, localNetworks } from "@/lib/setup-access";
+import { trustedProxyHops } from "@/lib/proxy-config";
+import { bindingOf, isAllowedSetupHost, isLocalAddress, isTrustedSetupOrigin, localNetworks } from "@/lib/setup-access";
 
 export type SetupProgress = components["schemas"]["SetupProgressDto"];
 export type SetupJob = components["schemas"]["JobDto"];
@@ -22,9 +23,17 @@ export function publicUrl(raw: string | undefined = process.env.AUTH_URL): URL |
   }
 }
 
-/** Rules setup-host-v1 and setup-access-v1 for this request: a loopback or public host name, from this computer. */
+/** Rules setup-host-v1 and setup-access-v2 for this request: a loopback or public host name, from this computer. */
 export function isLocalSetupRequest(headers: HeaderSource): boolean {
-  return isAllowedSetupHost(headers.get("host"), publicUrl()) && isLocalAddress(clientIp(headers), localNetworks());
+  return (
+    isAllowedSetupHost(headers.get("host"), publicUrl()) &&
+    isLocalAddress(clientIp(headers), localNetworks(), bindingOf(), trustedProxyHops())
+  );
+}
+
+/** Whether the web port is published beyond this computer (SONSTELLATION_BIND_ADDRESS is not a loopback address): setup then answers nobody. */
+export function isSetupExposed(): boolean {
+  return bindingOf() === "exposed";
 }
 
 /** Rule setup-origin-v1 for a change: not cross-site, and an Origin (when sent) on a loopback name or the public host. */

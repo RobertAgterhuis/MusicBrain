@@ -1,5 +1,5 @@
 // D-52 in the web tier (ADR 0018 "Slice 4.2"): the first-run setup is served only to this computer. The API enforces the same rules on every
-// setup endpoint (setup-access-v1, setup-host-v1, setup-origin-v1); the web tier checks them again so a refused visitor never reaches the API
+// setup endpoint (setup-access-v2, setup-host-v1, setup-origin-v1); the web tier checks them again so a refused visitor never reaches the API
 // and sees the right page. No Node-only imports: the proxy loads this module too.
 
 /** Host names (without port) every setup request may carry: a page whose name was rebound to 127.0.0.1 still sends its own name. */
@@ -126,11 +126,31 @@ function contains(network: Network, address: { version: 4 | 6; bits: bigint }): 
   return network.bits >> shift === address.bits >> shift;
 }
 
-/** Rule setup-access-v1: loopback, or inside one of the local networks. Null (no vouched address) is never local. */
-export function isLocalAddress(address: string | null, networks: readonly Network[]): boolean {
-  if (!address) return false;
+function isLoopback(parsed: { version: 4 | 6; bits: bigint }): boolean {
+  return parsed.version === 4 ? parsed.bits >> 24n === 127n : parsed.bits === 1n;
+}
+
+/**
+ * How the web port is published (SONSTELLATION_BIND_ADDRESS): "direct" — not declared (next dev, next start: the client address is the real
+ * one); "loopback" — on a loopback address of the host, so only this computer reaches it; "exposed" — on anything else.
+ */
+export type SetupBinding = "direct" | "loopback" | "exposed";
+
+export function bindingOf(raw: string | undefined = process.env.SONSTELLATION_BIND_ADDRESS): SetupBinding {
+  const text = raw?.trim();
+  if (!text) return "direct";
+  const parsed = parseAddress(text.startsWith("[") && text.endsWith("]") ? text.slice(1, -1) : text);
+  return parsed && isLoopback(parsed) ? "loopback" : "exposed";
+}
+
+/**
+ * Rule setup-access-v2: the vouched address is loopback; or — only when the port is published on a loopback address and no proxy stands in
+ * front — it lies in one of the local networks (the Docker gateway, where every client of a published port appears to come from).
+ * Published anywhere else, nobody is local. Null (no vouched address) is never local.
+ */
+export function isLocalAddress(address: string | null, networks: readonly Network[], binding: SetupBinding, proxyHops: number): boolean {
+  if (!address || binding === "exposed") return false;
   const parsed = parseAddress(address);
   if (!parsed) return false;
-  const loopback = parsed.version === 4 ? parsed.bits >> 24n === 127n : parsed.bits === 1n;
-  return loopback || networks.some((n) => contains(n, parsed));
+  return isLoopback(parsed) || (binding === "loopback" && proxyHops === 0 && networks.some((n) => contains(n, parsed)));
 }

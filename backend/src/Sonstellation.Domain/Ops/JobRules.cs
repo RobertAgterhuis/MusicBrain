@@ -163,6 +163,12 @@ public static class JobErrorCodes
     /// <summary>First admin: the identity provider could not be reached or answered with an error.</summary>
     public const string IdentityUnavailable = "identity_unavailable";
 
-    /// <summary>First admin: the identity provider refused the worker's bootstrap credentials.</summary>
+    /// <summary>First admin: the identity provider refused the worker's setup credentials (a wrong secret, or access already given up).</summary>
     public const string IdentityRefused = "identity_refused";
+
+    /// <summary>First admin: the account is ready, but the worker's own access to the identity provider could not be taken away.</summary>
+    public const string SetupAccessNotRevoked = "setup_access_not_revoked";
+
+    /// <summary>First admin: setup is completed; no administrator is created through it any more.</summary>
+    public const string SetupClosed = "setup_closed";
 }

@@ -19,7 +19,7 @@ namespace Sonstellation.Integration.Tests;
 
 /// <summary>
 /// The API on an empty, freshly migrated database (a new installation: nothing imported, so nothing adopted). The socket peer is simulated by a
-/// test-only middleware in front of the real pipeline (header <c>X-Test-Peer</c>), so the forwarded-headers rules and rule setup-access-v1 are
+/// test-only middleware in front of the real pipeline (header <c>X-Test-Peer</c>), so the forwarded-headers rules and rule setup-access-v2 are
 /// exercised as in Docker: the web container at 172.30.0.10 is the trusted proxy, the host gateway 172.31.0.1 is a local network.
 /// </summary>
 public sealed class SetupApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
@@ -43,6 +43,7 @@ public sealed class SetupApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("ConnectionStrings:Sonstellation", Database.ConnectionString);
         builder.UseSetting("ForwardedHeaders:KnownNetworks:0", WebContainer + "/32");
         builder.UseSetting("Setup:LocalNetworks:0", HostGateway + "/32");
+        builder.UseSetting("Setup:BindAddress", "127.0.0.1");
         builder.UseSetting("Setup:AllowedHosts:0", "api");
         builder.UseSetting("Site:PublicUrl", "https://music.example.org");
         builder.UseSetting("RateLimiting:PermitPerMinutePerIp", "100000");
@@ -71,7 +72,7 @@ public sealed class SetupApiFactory : WebApplicationFactory<Program>, IAsyncLife
     }
 }
 
-/// <summary>D-52 / rule setup-access-v1 through the real pipeline: who gets an answer, and that it is always a 404 otherwise.</summary>
+/// <summary>D-52 / rule setup-access-v2 through the real pipeline: who gets an answer, and that it is always a 404 otherwise.</summary>
 [Trait("Category", "Docker")]
 public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture<SetupApiFactory>
 {
@@ -192,6 +193,59 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(["phase"], body.EnumerateObject().Select(p => p.Name));
         Assert.Equal("not_started", body.GetProperty("phase").GetString());
+    }
+
+    public static TheoryData<string?, string?, string?, string?, bool> Exposures => new()
+    {
+        // bind address, trusted proxy hops, peer, X-Forwarded-For → answered
+        { "0.0.0.0", null, SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // published on every interface: a LAN client arrives as the gateway
+        { "0.0.0.0", null, SetupApiFactory.WebContainer, "127.0.0.1", false },
+        { "0.0.0.0", null, "127.0.0.1", null, false },
+        { "192.168.1.10", null, SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false },
+        { "", null, SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // no declared binding: the gateway proves nothing
+        { "", null, "127.0.0.1", null, true }, // but a true loopback client is this computer
+        { "127.0.0.1", "1", SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // behind a proxy the gateway shortcut is off
+        { "127.0.0.1", "1", SetupApiFactory.WebContainer, "127.0.0.1", true },
+        { "127.0.0.1", "0", SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, true },
+    };
+
+    [Theory]
+    [MemberData(nameof(Exposures))]
+    public async Task The_published_address_and_proxies_decide_whether_the_gateway_counts(string? bind, string? hops, string? peer, string? forwardedFor, bool answered)
+    {
+        using var exposed = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Setup:BindAddress", bind);
+            if (hops is not null) b.UseSetting("Setup:TrustedProxyHops", hops);
+        });
+        using var client = exposed.CreateClient();
+        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/progress"), ("POST", "/api/v1/setup/probe"), ("POST", "/api/v1/setup/finish") })
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(path, UriKind.Relative));
+            if (peer is not null) request.Headers.Add("X-Test-Peer", peer);
+            if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
+            if (method != "GET") request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+            var response = await client.SendAsync(request);
+            // Answered: anything but the 404 of a closed door (finish answers 409 while steps are missing; the probe 202).
+            Assert.Equal(answered, response.StatusCode != HttpStatusCode.NotFound);
+        }
+
+        // The phase stays public either way, so the web tier can say why setup does not open.
+        using var status = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/v1/setup/status", UriKind.Relative));
+        status.Headers.Add("X-Test-Peer", SetupApiFactory.WebContainer);
+        status.Headers.Add("X-Forwarded-For", "192.168.1.20");
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(status)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Setup:TrustedProxyHops", "-1")]
+    [InlineData("Setup:TrustedProxyHops", "many")]
+    [InlineData("Setup:LocalNetworks:0", "172.31.0.1")]
+    public void A_malformed_setup_setting_stops_the_api_at_start(string key, string value)
+    {
+        using var broken = factory.WithWebHostBuilder(b => b.UseSetting(key, value));
+
+        Assert.ThrowsAny<Exception>(() => broken.CreateClient());
     }
 
     private async Task<HttpResponseMessage> SendAsync(

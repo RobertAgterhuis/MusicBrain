@@ -1,4 +1,4 @@
-// NFR-05 and D-52: which client address the API should see (per-IP rate limit; the setup check, rule setup-access-v1). The API trusts
+// NFR-05 and D-52: which client address the API should see (per-IP rate limit; the setup check, rule setup-access-v2). The API trusts
 // X-Forwarded-For only from the web container and takes exactly one entry (ForwardLimit = 1), so the web tier must send a single address it
 // can vouch for — never the caller's own header, which the caller can fill with anything to pick a fresh rate-limit partition per request or
 // to pretend to be local.

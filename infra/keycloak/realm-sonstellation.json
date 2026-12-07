@@ -104,8 +104,54 @@
       "bearerOnly": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "sonstellation-setup",
+      "name": "Sonstellation setup (worker)",
+      "description": "First-run setup only (D-51, ADR 0018): the worker creates the first administrator with this service account, which may manage this realm's users and nothing else, and removes that right itself once the account exists.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SONSTELLATION_SETUP_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api",
+        "service_account"
+      ],
+      "optionalClientScopes": []
     }
   ],
+  "users": [
+    {
+      "username": "service-account-sonstellation-setup",
+      "enabled": true,
+      "serviceAccountClientId": "sonstellation-setup",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "sonstellation-setup",
+        "roles": [
+          "manage-users"
+        ]
+      }
+    ]
+  },
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {

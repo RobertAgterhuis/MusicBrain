@@ -5,21 +5,48 @@ using System.Text.RegularExpressions;
 namespace Sonstellation.Domain.Ops;
 
 /// <summary>
-/// Rule <c>setup-access-v1</c> (D-52, ADR 0018 "Slice 4.2"): the first-run setup is served only while it is not completed, and only to a local
-/// client — the vouched client address is loopback, or lies in a configured network (in Docker Compose: the host gateway as the web container
-/// sees it, which on Docker Desktop is where every host-local browser appears to come from). The setup status (the phase only) is public
-/// until completion, so a non-local visitor can be told setup is under way; after completion nothing answers.
+/// How the installation is reachable (rule setup-access-v2): <see cref="Direct"/> — no published-port address is declared, so the client address
+/// is the real one (<c>dotnet run</c>, tests); <see cref="Loopback"/> — the ports are published on a loopback address of the host
+/// (<c>SONSTELLATION_BIND_ADDRESS</c>, default 127.0.0.1), so only this computer reaches them; <see cref="Exposed"/> — published on any other address.
+/// </summary>
+public enum SetupBinding
+{
+    Direct,
+    Loopback,
+    Exposed,
+}
+
+/// <summary>
+/// Rule <c>setup-access-v2</c> (D-52, ADR 0018 "Slice 4.2"): the first-run setup is served only while it is not completed, and only to a local
+/// client. Local is: the vouched client address is loopback; or — only when the ports are published on a loopback address and no proxy stands
+/// in front — it lies in a configured network (in Docker Compose the host gateway as the web container sees it, where every client of a published
+/// port appears to come from, so it proves "this computer" only while the port is published on loopback). Published on any other address, setup
+/// answers nobody: behind Docker's NAT a LAN client is indistinguishable from the operator. Behind a proxy (trusted hops above zero) the gateway
+/// shortcut is off, so setup is in effect unavailable: finish setup first. The setup status (the phase only) is public until completion, so a
+/// visitor can be told why; after completion nothing answers. v1 trusted the gateway whatever the binding.
 /// </summary>
 public static class SetupAccess
 {
-    public const string Version = "setup-access-v1";
+    public const string Version = "setup-access-v2";
 
-    public static bool IsLocal(IPAddress? client, IReadOnlyCollection<IPNetwork> localNetworks)
+    /// <summary>Reads <c>SONSTELLATION_BIND_ADDRESS</c> / <c>Setup__BindAddress</c>: unset → direct; a loopback IP address → loopback; anything else → exposed.</summary>
+    public static SetupBinding BindingOf(string? bindAddress)
+    {
+        if (string.IsNullOrWhiteSpace(bindAddress)) return SetupBinding.Direct;
+        var text = bindAddress.Trim();
+        // An address only (IPAddress.TryParse also reads the bracketed IPv6 form): a name, a list or an address with a port is not trusted.
+        return IPAddress.TryParse(text, out var address) && IPAddress.IsLoopback(address) ? SetupBinding.Loopback : SetupBinding.Exposed;
+    }
+
+    public static bool IsLocal(IPAddress? client, IReadOnlyCollection<IPNetwork> localNetworks, SetupBinding binding, int trustedProxyHops)
     {
         ArgumentNullException.ThrowIfNull(localNetworks);
+        ArgumentOutOfRangeException.ThrowIfNegative(trustedProxyHops);
+        if (client is null || binding == SetupBinding.Exposed) return false;
         // IPv4-mapped IPv6 addresses (::ffff:172.31.0.1, how Node and Kestrel report IPv4 peers on a dual-stack socket) count as their IPv4
         // address: IPAddress.IsLoopback and IPNetwork.Contains both handle them (tested).
-        return client is not null && (IPAddress.IsLoopback(client) || localNetworks.Any(n => n.Contains(client)));
+        return IPAddress.IsLoopback(client)
+            || (binding == SetupBinding.Loopback && trustedProxyHops == 0 && localNetworks.Any(n => n.Contains(client)));
     }
 
     /// <summary>Whether a setup endpoint answers at all; otherwise it is a 404 (there is nothing to discover).</summary>

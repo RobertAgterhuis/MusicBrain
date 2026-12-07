@@ -1041,6 +1041,11 @@
       "text": "Sonstellation wordt ingesteld. Rond de installatie af op de computer waarop Sonstellation draait, via http://localhost:3000.",
       "help": "Hoe de installatie werkt"
     },
+    "exposed": {
+      "title": "Installeren kan alleen op deze computer",
+      "text": "Het webadres van deze installatie is buiten deze computer gepubliceerd (SONSTELLATION_BIND_ADDRESS in .env is niet 127.0.0.1). Zolang dat zo is, kunnen andere machines in het netwerk deze pagina bereiken en zien ze er hetzelfde uit als jij; daarom blijft de installatie voor iedereen gesloten.",
+      "fix": "Zet SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start de stack opnieuw met docker compose up -d en open http://localhost:3000 op de computer waarop Sonstellation draait. Wijzig het adres pas weer als de installatie is afgerond."
+    },
     "welcome": {
       "title": "Welkom",
       "intro": "Hiermee stel je in een paar stappen je eigen Sonstellation in. De open muziekdatabases worden gedownload en geïmporteerd, en je beheerdersaccount wordt aangemaakt.",
@@ -1185,10 +1190,12 @@
       "jobFailed": {
         "user_exists": "Er bestaat al een account met dit e-mailadres. Kies een ander e-mailadres.",
         "password_policy": "De inlogdienst weigerde het wachtwoord. Kies een langer wachtwoord.",
-        "identity_refused": "De inlogdienst weigerde de gegevens van de installatie. Controleer KEYCLOAK_ADMIN en KEYCLOAK_ADMIN_PASSWORD in .env.",
+        "identity_refused": "De inlogdienst weigerde de gegevens van de installatie. Controleer of SONSTELLATION_SETUP_CLIENT_SECRET in .env de waarde is waarmee de stack voor het eerst is gestart.",
         "identity_unavailable": "De inlogdienst was niet bereikbaar. Controleer of Keycloak draait en probeer het opnieuw.",
         "configuration_missing": "De worker kan niet bij de inlogdienst. Controleer de instellingen van de worker (docs/install.md).",
-        "other": "Het account kon niet worden aangemaakt ({code}). Probeer het opnieuw."
+        "other": "Het account kon niet worden aangemaakt ({code}). Probeer het opnieuw.",
+        "setup_access_not_revoked": "Het account is klaar, maar de installatie kon haar eigen toegang tot de inlogdienst niet opgeven. Probeer het opnieuw; blijft het zo, verwijder dan in de Keycloak-console de realm-management-rollen van de client sonstellation-setup.",
+        "setup_closed": "De installatie is afgerond: beheerders beheer je nu in Keycloak."
       }
     },
     "done": {

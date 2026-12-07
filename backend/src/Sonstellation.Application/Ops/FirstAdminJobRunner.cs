@@ -16,26 +16,45 @@ public sealed record FirstAdminResult(string UserId)
 /// D-51 / ADR 0018 §5: creates the first administrator in the identity provider from the job's encrypted payload. Idempotent: the user is created
 /// with a marker naming the setup job, so a resumed or repeated run adopts a user setup made (and sets the latest password on it); an existing
 /// account without the marker is never taken over (<c>user_exists</c>: the setup screen asks for another address). The payload is wiped when the
-/// job ends, whatever the outcome (the lease's CompleteAsync).
+/// job ends, whatever the outcome (the lease's CompleteAsync). Once the account has its role the step <see cref="AccountStep"/> is recorded and
+/// the worker gives up its own access to the identity provider (the setup client's rights are removed and a fresh token is checked to be
+/// refused); a run resumed after that step only repeats the giving up. A failed attempt keeps the access, so another address can be tried.
+/// After setup is completed the job creates nothing (<c>setup_closed</c>).
 /// </summary>
-public sealed class FirstAdminJobRunner(IIdentityAdmin identity, IJobPayloadProtector protector) : IJobRunner
+public sealed class FirstAdminJobRunner(IIdentityAdmin identity, IJobPayloadProtector protector, IInstallationStore installation) : IJobRunner
 {
+    public const string AccountStep = "account";
+
     public JobKind Kind => JobKind.FirstAdmin;
 
     public async Task RunAsync(IJobLease lease, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        if ((await installation.GetAsync(cancellationToken).ConfigureAwait(false)).Phase == InstallationPhase.Completed)
+        {
+            throw new JobFailedException(JobErrorCodes.SetupClosed, "Setup is completed: administrators are managed in Keycloak now.");
+        }
+
         var ciphertext = await lease.ReadEncryptedPayloadAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing, "The first-admin job has no payload (it is wiped once a job ends).");
         var payload = FirstAdminPayload.FromJson(protector.Unprotect(SetupService.FirstAdminPurpose, ciphertext));
         try
         {
-            await lease.ReportAsync(new JobProgress("find-user"), cancellationToken).ConfigureAwait(false);
-            var userId = await EnsureUserAsync(lease, payload, cancellationToken).ConfigureAwait(false);
-            await lease.ReportAsync(new JobProgress("grant-role"), cancellationToken).ConfigureAwait(false);
-            await identity.GrantAdminRoleAsync(userId, cancellationToken).ConfigureAwait(false);
-            await lease.SetResultAsync(new FirstAdminResult(userId).ToJson(), cancellationToken).ConfigureAwait(false);
-            await lease.LogAsync(JobLogLevel.Info, "The administrator account is ready: sign in with its e-mail address and password.", cancellationToken)
+            if (!lease.Job.CompletedSteps.Contains(AccountStep, StringComparer.Ordinal))
+            {
+                await lease.ReportAsync(new JobProgress("find-user"), cancellationToken).ConfigureAwait(false);
+                var userId = await EnsureUserAsync(lease, payload, cancellationToken).ConfigureAwait(false);
+                await lease.ReportAsync(new JobProgress("grant-role"), cancellationToken).ConfigureAwait(false);
+                await identity.GrantAdminRoleAsync(userId, cancellationToken).ConfigureAwait(false);
+                await lease.SetResultAsync(new FirstAdminResult(userId).ToJson(), cancellationToken).ConfigureAwait(false);
+                await lease.LogAsync(JobLogLevel.Info, "The administrator account is ready: sign in with its e-mail address and password.", cancellationToken)
+                    .ConfigureAwait(false);
+                await lease.StepDoneAsync(AccountStep, cancellationToken).ConfigureAwait(false);
+            }
+
+            await lease.ReportAsync(new JobProgress("revoke-access"), cancellationToken).ConfigureAwait(false);
+            await identity.RevokeSetupAccessAsync(cancellationToken).ConfigureAwait(false);
+            await lease.LogAsync(JobLogLevel.Info, "Setup gave up its access to Keycloak: it can no longer create or change accounts.", cancellationToken)
                 .ConfigureAwait(false);
             await lease.ReportAsync(new JobProgress("done"), cancellationToken).ConfigureAwait(false);
         }

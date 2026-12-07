@@ -10,19 +10,23 @@ using Sonstellation.Infrastructure.Ops;
 namespace Sonstellation.Integration.Tests;
 
 /// <summary>
-/// D-51 against a real Keycloak 26.8 with the repository's realm file: the user is created with the marker attribute (declared in the realm's
-/// user profile, or Keycloak would drop it), the password policy refuses a short password without leaving a user behind, the role is granted,
-/// an existing account is reported as existing, and a wrong bootstrap password is <c>identity_refused</c>.
+/// D-51 (refined) against a real Keycloak 26.8 with the repository's realm file, through the scoped setup client: the user is created with the
+/// marker attribute (declared in the realm's user profile, or Keycloak would drop it), the password policy refuses a short password without
+/// leaving a user behind, the role is granted, an existing account is reported as existing, a wrong client secret is <c>identity_refused</c>;
+/// the setup client can do nothing beyond users, and once it has given its access up a fresh token is refused (403) for everything.
+/// Every test gets its own Keycloak (xUnit makes an instance per test), because giving access up cannot be undone.
 /// </summary>
 [Trait("Category", "Docker")]
 public sealed class KeycloakAdminClientTests : IAsyncLifetime
 {
     private const string AdminPassword = "integration-test-only";
+    private const string SetupSecret = "integration-test-only-setup-secret";
 
     private readonly IContainer _keycloak = new ContainerBuilder("quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3")
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", AdminPassword)
         .WithEnvironment("AUTH_KEYCLOAK_SECRET", "integration-test-only-secret")
+        .WithEnvironment("SONSTELLATION_SETUP_CLIENT_SECRET", SetupSecret)
         .WithEnvironment("SONSTELLATION_PUBLIC_URL", "http://localhost:3000")
         .WithResourceMapping(File.ReadAllBytes(Path.Combine(RepoRoot(), "infra", "keycloak", "realm-sonstellation.json")), FilePath.Of("/opt/keycloak/data/import/realm-sonstellation.json"))
         .WithCommand("start-dev", "--import-realm")
@@ -36,9 +40,9 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
 
     private Uri Origin => new($"http://{_keycloak.Hostname}:{_keycloak.GetMappedPublicPort(8080)}/");
 
-    private KeycloakAdminClient Client(string password = AdminPassword) =>
-        new(new HttpClient(KeycloakAdminClient.CreateHandler()), new KeycloakAdminOptions(Origin, "sonstellation", "sonstellation-admin", "admin", password),
-            TimeProvider.System);
+    private KeycloakAdminClient Client(string secret = SetupSecret) =>
+        new(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(Origin, "sonstellation", "sonstellation-admin", KeycloakAdminOptions.DefaultClientId, secret), TimeProvider.System);
 
     [Fact]
     public async Task The_first_admin_is_created_marked_with_its_job_and_granted_the_admin_role()
@@ -76,25 +80,146 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_whole_job_runs_against_keycloak_and_a_rerun_adopts_the_same_account()
+    public async Task The_whole_job_adopts_an_account_of_an_earlier_attempt_then_gives_its_access_up_and_a_later_job_creates_nothing()
     {
         var protector = new Protector();
-        var runner = new FirstAdminJobRunner(Client(), protector);
-        var first = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("again@example.org", "correct horse battery").ToJson()));
+        var runner = new FirstAdminJobRunner(Client(), protector, new Installation());
+        // An earlier attempt created the account and died before it recorded the step.
+        var earlier = await Client().CreateUserAsync("again@example.org", "correct horse battery", Guid.NewGuid(), default);
+
+        var first = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("again@example.org", "a different password").ToJson()));
         await runner.RunAsync(first, default);
 
-        var second = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("again@example.org", "a different password").ToJson()));
-        await runner.RunAsync(second, default);
+        Assert.Equal($$"""{"userId":"{{earlier}}"}""", first.Result);
+        using var http = new HttpClient();
+        var admin = await AdminTokenAsync(http);
+        Assert.Contains(await GetAsync<List<Role>>(http, admin, $"admin/realms/sonstellation/users/{earlier}/role-mappings/realm"), r => r.Name == "sonstellation-admin");
 
-        Assert.Equal(first.Result, second.Result);
+        var second = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("other@example.org", "correct horse battery").ToJson()));
+        var refused = await Assert.ThrowsAsync<JobFailedException>(() => runner.RunAsync(second, default));
+        Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
+        Assert.Empty(await GetAsync<List<Role>>(http, admin, "admin/realms/sonstellation/users?exact=true&username=other%40example.org"));
     }
 
     [Fact]
-    public async Task A_wrong_bootstrap_password_is_identity_refused()
+    public async Task After_giving_its_access_up_the_setup_client_is_refused_everything_it_could_do_before()
     {
-        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong password").FindByUserNameAsync("robert@example.org", default));
+        var client = Client();
+        var id = await client.CreateUserAsync("before@example.org", "correct horse battery", Guid.NewGuid(), default);
+
+        await client.RevokeSetupAccessAsync(default);
+
+        foreach (var attempt in new Func<Task>[]
+                 {
+                     () => client.CreateUserAsync("after@example.org", "correct horse battery", Guid.NewGuid(), default),
+                     () => client.FindByUserNameAsync("before@example.org", default),
+                     () => client.SetPasswordAsync(id, "another long password", default),
+                     () => client.GrantAdminRoleAsync(id, default),
+                 })
+        {
+            Assert.Equal(JobErrorCodes.IdentityRefused, (await Assert.ThrowsAsync<IdentityAdminException>(attempt)).ErrorCode);
+        }
+
+        using var http = new HttpClient();
+        var setup = await SetupTokenAsync(http);
+        using var create = new HttpRequestMessage(HttpMethod.Post, new Uri(Origin, "admin/realms/sonstellation/users"))
+        {
+            Content = JsonContent.Create(new { username = "raw@example.org", enabled = true }),
+        };
+        create.Headers.Authorization = new("Bearer", setup);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.SendAsync(create)).StatusCode);
+
+        var admin = await AdminTokenAsync(http);
+        Assert.Empty(await GetAsync<List<Role>>(http, admin, "admin/realms/sonstellation/users?exact=true&username=after%40example.org"));
+        Assert.Empty(await GetAsync<List<Role>>(http, admin, "admin/realms/sonstellation/users?exact=true&username=raw%40example.org"));
+        var account = Assert.Single(await GetAsync<List<Account>>(http, admin,
+            "admin/realms/sonstellation/users?exact=true&username=service-account-sonstellation-setup"));
+        var left = await GetAsync<System.Text.Json.JsonElement>(http, admin, $"admin/realms/sonstellation/users/{account.Id}/role-mappings");
+        Assert.False(left.TryGetProperty("clientMappings", out var clients) && clients.TryGetProperty("realm-management", out _));
+
+        await client.RevokeSetupAccessAsync(default); // giving up twice is harmless
+    }
+
+    [Theory]
+    [InlineData("admin/realms/sonstellation/clients")]
+    [InlineData("admin/realms/sonstellation")]
+    [InlineData("admin/realms/sonstellation/roles")]
+    [InlineData("admin/realms/sonstellation/roles/sonstellation-admin")]
+    [InlineData("admin/realms/sonstellation/events")]
+    [InlineData("admin/realms/master/users")]
+    [InlineData("admin/realms")]
+    public async Task The_setup_client_reaches_nothing_but_the_realms_users(string path)
+    {
+        using var http = new HttpClient();
+        var setup = await SetupTokenAsync(http);
+        using var users = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, "admin/realms/sonstellation/users?max=1"));
+        users.Headers.Authorization = new("Bearer", setup);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await http.SendAsync(users)).StatusCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, path));
+        request.Headers.Authorization = new("Bearer", setup);
+        var response = await http.SendAsync(request);
+
+        // 403, or 401 (a token of this realm is nothing in another realm). The realm itself answers any of its administrators with a name
+        // card (measured on 26.8: realm, displayName, registrationEmailAsUsername, bruteForceProtected, locales, organizationsEnabled) —
+        // Keycloak's stripped representation, never its settings, clients or users.
+        if (response.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Unauthorized) return;
+        Assert.True(path is "admin/realms/sonstellation" or "admin/realms", path);
+        var body = System.Text.Json.JsonElement.Parse(await response.Content.ReadAsStringAsync());
+        var card = body.ValueKind == System.Text.Json.JsonValueKind.Array ? Assert.Single(body.EnumerateArray()) : body;
+        Assert.Equal("sonstellation", card.GetProperty("realm").GetString());
+        Assert.Subset(RealmCard, card.EnumerateObject().Select(p => p.Name).ToHashSet());
+    }
+
+    private static readonly HashSet<string> RealmCard =
+        ["realm", "displayName", "registrationEmailAsUsername", "bruteForceProtected", "supportedLocales", "defaultLocale", "organizationsEnabled"];
+
+    [Fact]
+    public async Task The_setup_client_has_no_browser_or_password_flows()
+    {
+        using var http = new HttpClient();
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "password",
+            ["client_id"] = KeycloakAdminOptions.DefaultClientId,
+            ["client_secret"] = SetupSecret,
+            ["username"] = "admin",
+            ["password"] = AdminPassword,
+        });
+
+        var response = await http.PostAsync(new Uri(Origin, "realms/sonstellation/protocol/openid-connect/token"), form);
+
+        Assert.False(response.IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task A_wrong_client_secret_is_identity_refused()
+    {
+        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong secret").FindByUserNameAsync("robert@example.org", default));
 
         Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
+        Assert.DoesNotContain("wrong secret", refused.Message, StringComparison.Ordinal);
+    }
+
+    private async Task<string> SetupTokenAsync(HttpClient http)
+    {
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = KeycloakAdminOptions.DefaultClientId,
+            ["client_secret"] = SetupSecret,
+        });
+        var response = await http.PostAsync(new Uri(Origin, "realms/sonstellation/protocol/openid-connect/token"), form);
+        return (await response.Content.ReadFromJsonAsync<Dictionary<string, object>>())!["access_token"].ToString()!;
+    }
+
+    private async Task<T> GetAsync<T>(HttpClient http, string token, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, path));
+        request.Headers.Authorization = new("Bearer", token);
+        var response = await http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
     private async Task<string> AdminTokenAsync(HttpClient http)
@@ -118,6 +243,22 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     }
 
     private sealed record Role(string Name);
+
+    private sealed record Account(string Id);
+
+    private sealed class Installation : IInstallationStore
+    {
+        public Task<InstallationState> GetAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new InstallationState(InstallationPhase.InProgress, null, false));
+
+        public Task MarkInProgressAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task CompleteAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> AdoptIfImportedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> CatalogueImportedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
 
     internal sealed class Protector : IJobPayloadProtector
     {
