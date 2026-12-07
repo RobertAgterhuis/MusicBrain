@@ -1,8 +1,31 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Infrastructure.Ingest.Wikimedia;
+
+/// <summary>
+/// The hosts the Wikimedia fetch may reach (ADR 0018 §4, review 4.1 L3): https on the default port, no user info, and exactly the Wikidata
+/// hosts or a language Wikipedia (<c>{lang}.wikipedia.org</c>, lang <c>[a-z-]{2,12}</c>).
+/// </summary>
+public static partial class WikimediaHosts
+{
+    private static readonly string[] Wikidata = ["query.wikidata.org", "www.wikidata.org", "wikidata.org"];
+
+    public static bool IsAllowed(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!uri.IsAbsoluteUri || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length > 0) return false;
+        var host = uri.IdnHost.ToLowerInvariant();
+        return Wikidata.Contains(host, StringComparer.Ordinal) || LanguageWikipedia().IsMatch(host);
+    }
+
+    [GeneratedRegex(@"\A[a-z-]{2,12}\.wikipedia\.org\z", RegexOptions.CultureInvariant)]
+    private static partial Regex LanguageWikipedia();
+}
 
 /// <summary>Fetch settings. The User-Agent must name the project and a contact URL (Wikimedia policy, ADR 0008); it is never defaulted.</summary>
 public sealed record WikimediaFetchOptions(string UserAgent, IReadOnlyList<string> Languages, TimeSpan WikidataInterval, TimeSpan WikipediaInterval)
@@ -33,6 +56,11 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
           BIND(EXISTS { ?st prov:wasDerivedFrom [] } AS ?ref)
         }
         """;
+
+    /// <summary>The largest response read (the influence query answered about 10 MB on 2026-12-06; a summary a few KB).</summary>
+    public const long MaxResponseBytes = 64L << 20;
+
+    private const int MaxRedirects = 5;
 
     private const int EntityBatch = 50;
     private static readonly Uri Sparql = new("https://query.wikidata.org/sparql");
@@ -115,10 +143,7 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
     {
         for (var attempt = 1; ; attempt++)
         {
-            using var request = create();
-            request.Headers.UserAgent.ParseAdd(options.UserAgent);
-            request.Headers.Accept.ParseAdd(accept);
-            using var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            using var response = await SendFollowingAsync(create, accept, cancellationToken).ConfigureAwait(false);
             await Task.Delay(pause, time, cancellationToken).ConfigureAwait(false);
             // Read-only, idempotent requests: one retry is safe for 429 and for transient gateway errors (WDQS answers 502 at times).
             if (attempt == 1 && response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.BadGateway
@@ -130,13 +155,69 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
 
             if (response.StatusCode == HttpStatusCode.NotFound) return null;
             response.EnsureSuccessStatusCode();
-            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using (stream.ConfigureAwait(false))
-            {
-                return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            }
+            return JsonDocument.Parse(await ReadCappedAsync(response, cancellationToken).ConfigureAwait(false));
         }
     }
+
+    /// <summary>
+    /// ADR 0018 §4 (review 4.1, L3): every hop, the first included, must go to a Wikimedia host (<see cref="WikimediaHosts"/>); redirects are
+    /// followed by hand (the client must not follow them itself), at most <see cref="MaxRedirects"/>, and only for GET requests.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendFollowingAsync(Func<HttpRequestMessage> create, string accept, CancellationToken cancellationToken)
+    {
+        var request = create();
+        try
+        {
+            for (var hop = 0; ; hop++)
+            {
+                var uri = request.RequestUri!;
+                if (!WikimediaHosts.IsAllowed(uri))
+                {
+                    throw new JobFailedException(JobErrorCodes.HostNotAllowed, $"Refused to contact {uri.IdnHost}: not a Wikimedia host.");
+                }
+
+                request.Headers.UserAgent.ParseAdd(options.UserAgent);
+                request.Headers.Accept.ParseAdd(accept);
+                var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location is not { } location) return response;
+                response.Dispose();
+                if (hop >= MaxRedirects || request.Method != HttpMethod.Get)
+                {
+                    throw new JobFailedException(JobErrorCodes.SourceUnavailable, $"{uri.IdnHost}: too many redirects, or a redirected query.");
+                }
+
+                request.Dispose();
+                request = new HttpRequestMessage(HttpMethod.Get, new Uri(uri, location));
+            }
+        }
+        finally
+        {
+            request.Dispose();
+        }
+    }
+
+    /// <summary>The body, refused above <see cref="MaxResponseBytes"/> whether or not the server announced its length.</summary>
+    private static async Task<byte[]> ReadCappedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentLength > MaxResponseBytes) throw TooLarge(response);
+        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > MaxResponseBytes) throw TooLarge(response);
+                buffer.Write(chunk, 0, read);
+            }
+
+            return buffer.ToArray();
+        }
+    }
+
+    private static JobFailedException TooLarge(HttpResponseMessage response) => new(JobErrorCodes.FileTooLarge,
+        $"{response.RequestMessage?.RequestUri?.IdnHost ?? "Wikimedia"} answered more than {MaxResponseBytes >> 20} MiB.");
 
     private static string? Qid(string? entityUri)
     {

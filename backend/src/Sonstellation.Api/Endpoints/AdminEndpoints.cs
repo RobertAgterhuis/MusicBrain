@@ -46,6 +46,7 @@ internal static class AdminEndpoints
             .WithSummary("Deleted users whose sign-in account is still to be removed in the identity provider, oldest first (NFR-06, D-42).");
         admin.MapDelete("/account-deletions/{deletionId:guid}", ResolveAccountDeletion).WithName("resolveAccountDeletion")
             .WithSummary("Confirm the sign-in account is removed; the entry goes and the audit names no user (D-42).");
+        admin.MapJobs();
         return api;
     }
 
@@ -123,6 +124,7 @@ internal static class AdminEndpoints
         AuditAction.CredentialSet => "credential_set",
         AuditAction.CredentialCleared => "credential_cleared",
         AuditAction.AccountDeletionHandled => "account_deletion_handled",
+        AuditAction.JobCancelRequested => "job_cancel_requested",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

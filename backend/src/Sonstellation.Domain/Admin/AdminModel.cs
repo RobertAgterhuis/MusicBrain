@@ -257,6 +257,9 @@ public enum AuditAction
 
     /// <summary>NFR-06 / D-42: an administrator removed a deleted user's sign-in account in the identity provider; the user is not named.</summary>
     AccountDeletionHandled,
+
+    /// <summary>ADR 0018: an administrator asked the worker to cancel a job (target: the job id).</summary>
+    JobCancelRequested,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -273,4 +276,8 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
 
     public static AuditEntry AccountDeletionHandled(Guid id, DateTimeOffset at, Actor actor) =>
         new(id, at, actor, AuditAction.AccountDeletionHandled, "identity-provider-account", null, null);
+
+    /// <summary>ADR 0018: an administrator asked the worker to cancel a job; the target is the job id, never its payload.</summary>
+    public static AuditEntry JobCancelRequested(Guid id, DateTimeOffset at, Actor actor, Guid jobId) =>
+        new(id, at, actor, AuditAction.JobCancelRequested, "job:" + jobId.ToString("D"), null, null);
 }

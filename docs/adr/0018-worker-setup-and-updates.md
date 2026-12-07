@@ -62,7 +62,122 @@
 - The data volume needs room for the dumps: about 10 GB compressed for MusicBrainz plus 11 GB for Discogs, more while extracting. The
   setup screen states the estimate before anything starts.
 
-## Open points (to settle in slice 4.1)
+## Open points (settled in slice 4.1)
 
-- Exact checksum files per source, and whether MusicBrainz `LATEST` and the Discogs listing give stable sizes for the estimate.
-- The bloat estimate query (pgstattuple is not in the default image; an estimate from `pg_stats` may be enough).
+- **Checksums and sizes per source** (checked 2026-12-06):
+  - MusicBrainz: `https://data.metabrainz.org/pub/musicbrainz/data/fullexport/LATEST` holds the folder name (`20261205-002220
+`). Each
+    folder has `SHA256SUMS` (`hash *name`, binary mode), `MD5SUMS` and a GPG `.asc` per file. The HTML listing rounds sizes ("7G"); a
+    `HEAD` gives the exact `Content-Length` (`mbdump.tar.bz2` 7,813,886,183 bytes, `Accept-Ranges: bytes`, an `ETag`). The worker uses
+    SHA-256 only (MD5 is refused by `checksum-file-v1`); the GPG signature is not checked (BACKLOG: needs the MetaBrainz key pinned).
+  - Discogs: `https://data.discogs.com/?prefix=data%2F2026%2F` lists the files (no sizes); a file is fetched with
+    `?download=data%2F2026%2F<name>`. Each month has `discogs_YYYYMMDD_CHECKSUM.txt` (`hash name`, SHA-256). Served by Cloudflare without a
+    redirect; ranges work (206); `HEAD` gives the exact size (releases 11,416,941,228 bytes). The S3 bucket answers 403 directly.
+  - So the estimate for rule `disk-check-v1` is the sum of the `HEAD` sizes, exact. Real samples of both checksum files are test fixtures.
+- **Bloat estimate:** left to slice 4.4 (maintenance), which owns the query; 4.1 ships the `maintenance` job kind with a stub
+  (`IDatabaseMaintenance`, logs "arrives in slice 4.4").
+
+## Implementation in slice 4.1 (Claude's choices, to review at the gate)
+
+- **Own EF context** `OpsDbContext` (schema `ops`, history `ops.__ef_migrations_history`), applied by `Ingest migrate` and at worker
+  start. Extra columns beyond §2: `lease_owner`, `completed_steps text[]` (resume), `result jsonb` (resolved release, so a resume never
+  re-resolves a newer `LATEST`), `cancel_requested_at`, `chain_id` + `chain_order`, `attempt`, `payload jsonb` (never secrets) and
+  `encrypted_payload bytea` (wiped when the job ends, in the same transaction).
+- **Rules (Domain, Critical tier, Stryker):** `job-state-v1` (queued→running|cancelled; running→running (takeover), queued (release),
+  succeeded, failed, cancelled; final states final), `job-chain-v1` (download + import per source in the order MusicBrainz → Wikimedia →
+  Discogs, then maintenance; a job starts only when every earlier one succeeded; a failed or cancelled one cancels the rest),
+  `disk-check-v1` (required = ⌈estimate × 2.5⌉, overflow refused), `checksum-file-v1` (strict parser, a bad or duplicate line rejects
+  the whole file), `installation-v1` (forward only).
+- **Claim and lease:** `FOR UPDATE SKIP LOCKED`, lease 60 s from the database clock (`now()`), heartbeat every 20 s. A second fence: the
+  claimer takes a session advisory lock on the job and holds it for the whole run, so a worker that is frozen but alive keeps the job
+  even if its lease ran out; another worker cannot take it over until the connection dies (safety over liveness: a side effect never
+  runs twice at once). Every write is fenced by `lease_owner` + `attempt` + `running`; a lost lease ends the run without writing.
+- **Cancel** is a request (`cancel_requested_at`); only the worker moves a job (queued jobs at its next poll, a running one at its next
+  heartbeat). The API role has `UPDATE(cancel_requested_at)` only.
+- **One chain at a time:** enqueue takes a transaction advisory lock and returns nothing while a chain is queued or running (409 for 4.2).
+- **Download:** allow-list `data.metabrainz.org`, `data.discogs.com` (https only; exact host; no user info); redirects followed by hand
+  (≤ 5), each checked against the list; size cap per file (32 GiB) before the first byte; resume from `<file>.part` with `Range` +
+  `If-Range` (ETag kept next to it), a 206 must start where asked, a 200 restarts; 3 attempts on network errors; a 2 min idle timeout
+  per read and 1 min for listings. A file already there is verified instead of fetched (an update re-run downloads nothing).
+- **MusicBrainz extraction:** the worker streams `mbdump.tar.bz2` and `mbdump-derived.tar.bz2` and writes only the markers and the
+  tables the pipeline loads (taken from `mb_raw.sql`): regular files only, no links, no `..`, no absolute names, per-file and total caps;
+  into a staging folder that is renamed when complete. New dependency **SharpZipLib 1.4.2 (MIT)** for bzip2 (.NET has none); it is
+  single-threaded, so extraction of the full dump takes a while (to measure in 4.2).
+- **Wikimedia** "download" is the existing API fetch (`WikimediaFetcher`) for the top 10 k artists, after the MusicBrainz import; without
+  `Wikimedia__UserAgent` the job fails with `configuration_missing`.
+- **Import** wraps the existing pipelines unchanged and reports the stage from `catalog.import_run` every 5 s. Before it, `disk-check-v1`
+  on the database disk when `Worker__DatabaseDiskPath` is set (compose mounts the Postgres volume read-only for that), otherwise a warning.
+- **Errors:** jobs end with a stable code (`JobErrorCodes`); an unknown exception logs only its type, never its message (paths, hosts).
+- **Roles:** `sonstellation_ops_api` (SELECT on job/log/installation, INSERT job, UPDATE(cancel_requested_at)) and
+  `sonstellation_ops_worker` (job and log read/write, installation SELECT/UPDATE), NOLOGIN, ready for the least-privilege logins of the
+  hosting slice. The connection strings are unchanged in 4.1: both still connect as the owner.
+- **Installation:** the row is seeded `not_started`; a trigger refuses any move backwards, a delete or a truncate. An existing,
+  populated installation also starts as `not_started`: slice 4.2 must mark it completed when the catalogue is already there.
+- **Not used:** Quartz (no time-based job yet; the daily update check in 4.3 decides).
+
+## Review fixes (4.1 review, 2026-12-07)
+
+The independent review of the lane found four Medium and eight Low points. Each fix below is the option chosen as right for a self-hosted
+product (Claude's choices, to review at the gate). Where a fix replaces a choice above, this section wins.
+
+- **M1 — heartbeat survives a transient error.** A failed heartbeat (database restart, network blip) no longer ends the run. The heartbeat
+  logs it and keeps trying. The run stops only on *lost*, on *cancel requested*, or when heartbeats have failed for longer than the lease
+  (60 s). After that, another worker may already hold the job, so the run counts as lost and is cancelled without writing an outcome. The
+  heartbeat loop never rethrows from its clean-up.
+- **M2 — no mass delete from short input.** Several layers of defence:
+  - A tar member shorter than its header fails the extraction (`archive_invalid`).
+  - An empty core table (`artist`, `artist_credit`, `artist_credit_name`, `l_artist_artist`, `l_artist_url`, `link`, `link_type`,
+    `release_group`, `url`) fails the extraction. `MusicBrainzPipeline` also refuses it at staging, for the command line.
+  - Rule **`delete-guard-v1`** (Domain, Critical): inside the apply transaction, the rows of `catalog.artist` and `catalog.relation` are
+    counted first. If the apply would delete more than 5 % of either, it rolls back whole (`delete_guard`) and nothing changes. The guard
+    can be lifted for one run only, when the source really shrank: `allowLargeDelete` in the import job's payload, set only by an
+    administrator's enqueue (`JobService`, `AdminOnly`), or `--allow-large-delete` on the command line. The worker logs a warning when it
+    is set.
+  - A resumed download verifies its finished file again (SHA-256) before it is used. A file changed while no worker held the job is
+    deleted and fails `checksum_mismatch`.
+  - Concurrent enqueues create exactly one chain (tested with twelve at once).
+- **M3 — rule `disk-check-v2`** replaces v1:
+  - The demand is split into files (the download, × 2 when it is extracted) and database growth (2.5 × the input).
+  - When the data folder and the database are on one file system, both are counted against that disk. The same holds when the database
+    disk is unknown (`Worker__DatabaseDiskPath` not set) or the file-system identity cannot be read: the check stays conservative.
+  - On Linux the identity is the device of the mount holding the path (`/proc/self/mountinfo`). Two Docker volumes on one disk therefore
+    count as one disk.
+  - **Known limitation:** under Docker Desktop (Windows, macOS) every volume lives on the VM's virtual disk. That disk reports its own
+    free space, not the host's, and it only grows. The check cannot see the host drive filling up: that caused the note-27 incident. The
+    how-to tells the operator to cap the Docker disk below the host's free space (Docker Desktop → Settings → Resources → Disk image size)
+    and to keep the disk image on a drive with room.
+- **M4 — the data folder is cleaned up.** Every delete goes through `DataPaths.Resolve` (never outside the data folder) and is written to the
+  job's log before it happens. A lost lease stops the clean-up before anything else is deleted.
+  - After an import of the chain's own download succeeds: older releases of that source go, the current `extracted/` folder goes, and the
+    Wikimedia snapshot of that chain goes. The current archive stays, so the import can run again without a download.
+  - After a download fails or an administrator cancels it: its `.part` files, ETags and half-done extraction go.
+  - When the worker stops (shutdown) or loses its lease, nothing is deleted, because the next holder resumes those files.
+  - At worker start, `.part` files that no unfinished chain will resume are removed.
+  - A folder that is not named like a release (`YYYYMMDD` or `YYYYMMDD-HHMMSS`) is never touched.
+- **L1:** a claim that fails after it took the job lock releases it explicitly (`pg_advisory_unlock_all`) before the connection returns
+  to the pool.
+- **L2:** the ingest/worker data source sets TCP keepalive to 30 s, so a dead lock connection is noticed. **Stuck-job recovery:** if a
+  worker hangs while its connection stays alive, the job lock holds and no other worker takes the job over (safety over liveness, see
+  above). The operator restarts the worker container (`docker compose restart worker`). The connection closes, the lock is released, and
+  the next worker resumes the job at its last finished step.
+- **L3:** the Wikimedia fetch uses the same discipline as the dump downloads:
+  - https on the default port, no user info, and exact hosts only: `query.wikidata.org`, `www.wikidata.org`, `wikidata.org`, and
+    `{lang}.wikipedia.org` with lang `[a-z-]{2,12}`;
+  - redirects followed by hand (at most 5, GET only), each hop checked against those hosts;
+  - a 64 MiB cap per response (`file_too_large`).
+- **L4:** the dump allow-list also requires the default port: another port on a listed host is another service.
+- **L6:** migration `ApiInsertsOnlyQueuedJobs`. The API role gets column-level INSERT on the columns of a new job only. A trigger refuses,
+  for every role, an insert that is not a fresh queued job (state `queued`, attempt 0, no progress, lease, timing, cancel or result).
+- **L7:** the worker id is `MachineName:ProcessId:<8 hex>`. Two worker processes in one container, or a restart that reuses a PID, never
+  share an id.
+- **L8:** a cancel request is audited (`JobCancelRequested`: who, when, `job:<id>`; never the payload). The audit row is written in the same
+  statement as the request. The future least-privilege API login therefore needs INSERT on `admin.audit` as well as its ops grants. The
+  worker prunes finished chains older than 90 days once a day, whole chains only, with their logs. `ops.job.requested_by` is in the
+  processing register.
+- **L9:** compose runs the API and the worker in one environment (`SONSTELLATION_ENVIRONMENT`, default `Development` for local work), with
+  the same Data Protection settings (`DataProtection__CertificatePath` / `__CertificatePassword`) and the same key ring
+  (`admin.data_protection_key`, application name `Sonstellation`).
+  - Outside Development the worker refuses to start without a protected key ring.
+  - The payload protector also refuses to encrypt or decrypt with an unprotected ring that is not allowed.
+  - **Before slice 4.2** stores the first admin's password, both services must move to a protected key ring: a certificate in the
+    environment, never in git.

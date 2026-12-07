@@ -19,8 +19,12 @@ public sealed partial class WikimediaPipeline(NpgsqlDataSource dataSource, Impor
 
     private const long LockKey = 0x5345_4E47_574D; // "SENGWM"
 
-    public async Task<ImportResult> RunAsync(string snapshotDirectory, CancellationToken cancellationToken)
+    public Task<ImportResult> RunAsync(string snapshotDirectory, CancellationToken cancellationToken) =>
+        RunAsync(snapshotDirectory, ImportOptions.Default, cancellationToken);
+
+    public async Task<ImportResult> RunAsync(string snapshotDirectory, ImportOptions options, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(options);
         var snapshot = await WikimediaSnapshot.ReadAsync(snapshotDirectory, cancellationToken).ConfigureAwait(false);
         var sourceVersion = $"{snapshot.Version}.{PipelineVersionHash()}";
 
@@ -43,8 +47,8 @@ public sealed partial class WikimediaPipeline(NpgsqlDataSource dataSource, Impor
             await IngestSql.ExecuteAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/project.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
-            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/apply.sql"), "wm_stage.apply_count", cancellationToken)
-                .ConfigureAwait(false);
+            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/apply.sql"), "wm_stage.apply_count", options,
+                cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var catalogVersion = await CatalogVersions.SetAsync(connection, SourceName, sourceVersion, cancellationToken).ConfigureAwait(false);

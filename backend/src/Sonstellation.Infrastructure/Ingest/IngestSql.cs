@@ -37,11 +37,28 @@ internal static class IngestSql
         await command.ExecuteScalarAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>Runs a generated apply script in one transaction and returns (then clears) its counts table.</summary>
+    /// <summary>The tables rule delete-guard-v1 protects: what a short or broken input would empty.</summary>
+    internal static readonly IReadOnlyList<string> GuardedTables = ["catalog.artist", "catalog.relation"];
+
+    /// <summary>
+    /// Runs a generated apply script in one transaction and returns (then clears) its counts table. Rule delete-guard-v1: the guarded tables
+    /// are counted inside the transaction before the script runs; when the script deleted more than allowed, everything is rolled back and
+    /// <see cref="LargeDeleteRefusedException"/> is thrown.
+    /// </summary>
     public static async Task<IReadOnlyList<MusicBrainz.ApplyCount>> ApplyAsync(NpgsqlConnection connection, string applySql, string countTable,
-        CancellationToken cancellationToken)
+        ImportOptions options, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(options);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        var before = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var table in GuardedTables)
+        {
+#pragma warning disable CA2100 // table names come from the constant list above.
+            await using var count = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection, transaction) { CommandTimeout = 0 };
+#pragma warning restore CA2100
+            before[table] = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
         await ExecuteAsync(connection, applySql, cancellationToken, transaction).ConfigureAwait(false);
         var counts = new List<MusicBrainz.ApplyCount>();
 #pragma warning disable CA2100 // countTable is a constant of the calling pipeline.
@@ -53,6 +70,16 @@ internal static class IngestSql
             {
                 counts.Add(new MusicBrainz.ApplyCount(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1),
                     reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)));
+            }
+        }
+
+        foreach (var (table, rows) in before)
+        {
+            var deleted = counts.Where(c => c.Target == table).Sum(c => c.Deleted);
+            if (!Domain.Ops.DeleteGuard.Allows(rows, deleted, options.AllowLargeDelete))
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                throw new LargeDeleteRefusedException(table, rows, deleted);
             }
         }
 

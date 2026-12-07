@@ -13,6 +13,7 @@ using Sonstellation.Infrastructure.Admin;
 using Sonstellation.Infrastructure.Catalog;
 using Sonstellation.Infrastructure.Narration;
 using Sonstellation.Infrastructure.Observability;
+using Sonstellation.Infrastructure.Ops;
 using Sonstellation.Infrastructure.Platform;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -128,6 +129,9 @@ var authorityConfigured = builder.Services.AddSonstellationAuthentication(builde
 var keyRingProtected = builder.Services.AddSonstellationAdmin(builder.Configuration, requireProtectedKeyRing: !builder.Environment.IsDevelopment() && !isOpenApiGeneration,
     persistKeyRing: !isOpenApiGeneration);
 builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
+// D-50 / ADR 0018: the worker's job queue; the API enqueues and reads, only the worker moves a job.
+builder.Services.AddSonstellationOps();
+builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
 
 // FR-090 / NFR-05: the personal layer, owner-scoped in the application layer and by forced row-level security (PersonalSession).
 Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions.AddSonstellationPersonal(builder.Services);

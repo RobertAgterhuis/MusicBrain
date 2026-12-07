@@ -31,6 +31,23 @@ dotnet build backend/Sonstellation.slnx                             # also write
 npm ci && npm run generate:api && npm run dev -w @sonstellation/frontend
 ```
 
+## Data worker (downloads and imports, ADR 0018)
+
+```bash
+docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -d worker
+```
+
+The worker checks free disk space before every download and import (rule `disk-check-v2`). Under **Docker Desktop** (Windows, macOS)
+every volume lives on Docker's own virtual disk. That disk reports its own free space, not the host drive's, and it only grows. So:
+
+- set Docker Desktop → Settings → Resources → **Disk image size** below the free space of the host drive that holds it;
+- keep the disk image on a drive with room (the full MusicBrainz and Discogs data need about 100 GB, D-11);
+- never run two large imports back to back without checking the host drive (CLAUDE.md working note 27: a full Docker disk took
+  PostgreSQL and Docker down).
+
+If a job seems stuck (no progress, no new log lines), restart the worker: `docker compose -f infra/docker-compose.yml restart worker`.
+The job continues from its last finished step.
+
 ## Checks (same as CI)
 
 ```bash

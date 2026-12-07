@@ -1,12 +1,22 @@
 # Local environment (D-02, ADR 0013 §4). Every image is pinned by digest; the tag is documentation only.
 # Usage:   cp .env.example .env  (fill in)  →  docker compose -f infra/docker-compose.yml --env-file .env up -d
-# Profiles: default = PostgreSQL, Keycloak, OTel collector, Grafana LGTM; "app" adds the API and web containers.
+# Profiles: default = PostgreSQL, Keycloak, OTel collector, Grafana LGTM; "app" adds the API and web containers; "worker" adds the job
+# worker (D-50, ADR 0018): docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -d worker
 name: sonstellation
 
 x-otel-env: &otel-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
   OTEL_EXPORTER_OTLP_PROTOCOL: grpc
   OTEL_RESOURCE_ATTRIBUTES: deployment.environment=local
+
+# The API and the worker share one environment and one Data Protection key ring (admin.data_protection_key): the API encrypts job payloads
+# the worker decrypts (ADR 0018 §5). Outside Development both refuse to start without the key-ring certificate (mount the PFX into both
+# containers and set its path). Before slice 4.2 stores the first admin's password, SONSTELLATION_ENVIRONMENT must leave Development.
+x-dotnet-env: &dotnet-env
+  ASPNETCORE_ENVIRONMENT: ${SONSTELLATION_ENVIRONMENT:-Development}
+  DOTNET_ENVIRONMENT: ${SONSTELLATION_ENVIRONMENT:-Development}
+  DataProtection__CertificatePath: ${DataProtection__CertificatePath:-}
+  DataProtection__CertificatePassword: ${DataProtection__CertificatePassword:-}
 
 services:
   postgres:
@@ -99,8 +109,7 @@ services:
       context: ..
       dockerfile: backend/src/Sonstellation.Api/Dockerfile
     environment:
-      <<: *otel-env
-      ASPNETCORE_ENVIRONMENT: Development
+      <<: [*otel-env, *dotnet-env]
       OTEL_SERVICE_NAME: sonstellation-api
       ConnectionStrings__Sonstellation: Host=postgres;Database=${POSTGRES_DB:-sonstellation};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
       Authentication__Authority: http://keycloak:8080/realms/sonstellation
@@ -138,6 +147,31 @@ services:
     depends_on:
       - api
 
+  worker:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: backend/src/Sonstellation.Ingest/Dockerfile
+    environment:
+      <<: [*otel-env, *dotnet-env]
+      OTEL_SERVICE_NAME: sonstellation-worker
+      ConnectionStrings__Sonstellation: Host=postgres;Database=${POSTGRES_DB:-sonstellation};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Worker__DataRoot: /data
+      # Rule disk-check-v2 (CLAUDE.md note 27): the database volume, read-only, only to measure it. On Docker Desktop both volumes live on the
+      # VM's disk, so the check counts download and database growth together against that disk; cap the Docker disk below the host's free space.
+      Worker__DatabaseDiskPath: /pgdata
+      # Wikimedia policy (ADR 0008): a User-Agent with a contact URL; without it the Wikimedia download fails with configuration_missing.
+      Wikimedia__UserAgent: ${Wikimedia__UserAgent:-}
+    volumes:
+      - data:/data
+      - pgdata:/pgdata:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # A stopping worker releases its job (running → queued) within the host's 30 s shutdown timeout.
+    stop_grace_period: 40s
+    restart: unless-stopped
+
 networks:
   default:
     ipam:
@@ -147,3 +181,5 @@ networks:
 volumes:
   pgdata:
   lgtm:
+  # Downloads and extracted dumps (ADR 0018): about 10 GB compressed for MusicBrainz plus 11 GB for Discogs, more while extracting.
+  data:
