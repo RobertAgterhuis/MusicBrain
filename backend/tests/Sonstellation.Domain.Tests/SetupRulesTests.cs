@@ -104,7 +104,7 @@ public sealed class SetupRulesTests
     [InlineData("not a url", null, false)]
     [InlineData("http://localhost:3000", "cross-site", false)]
     public void Setup_origin_v1_refuses_a_cross_site_or_foreign_origin_request(string? origin, string? fetchSite, bool allowed) =>
-        Assert.Equal(allowed, SetupAccess.IsTrustedOrigin(origin, fetchSite, ["music.example.org"]));
+        Assert.Equal(allowed, SetupAccess.IsTrustedOrigin(origin, fetchSite, ["other.example.org", "music.example.org"]));
 
     [Fact]
     public void Origin_checks_need_the_list() =>

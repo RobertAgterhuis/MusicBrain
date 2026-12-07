@@ -36,8 +36,8 @@ public static class SetupAccess
         ArgumentNullException.ThrowIfNull(configuredHosts);
         if (string.IsNullOrEmpty(host)) return false;
         if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)) return true;
-        var bare = host.StartsWith('[') && host.EndsWith(']') ? host[1..^1] : host;
-        if (IPAddress.TryParse(bare, out var address)) return IPAddress.IsLoopback(address);
+        // IPAddress.TryParse also reads the bracketed IPv6 form ("[::1]") a Host header carries.
+        if (IPAddress.TryParse(host, out var address)) return IPAddress.IsLoopback(address);
         return configuredHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
     }
 
