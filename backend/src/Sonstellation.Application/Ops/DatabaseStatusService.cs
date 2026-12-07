@@ -27,7 +27,8 @@ public sealed class DatabaseStatusService(IJobQueue queue, IJobHistory history, 
         var disk = await status.GetDiskProbeAsync(cancellationToken).ConfigureAwait(false);
         var last = (await history.LatestFinishedAsync(succeededOnly: false, cancellationToken).ConfigureAwait(false))
             .FirstOrDefault(j => j.Kind == JobKind.Maintenance);
-        var recent = await queue.ListRecentAsync(1, cancellationToken).ConfigureAwait(false);
+        // The data lane only: a probe or first-admin job (control lane) is neither a running chain nor may it hide one.
+        var recent = await queue.ListRecentInLaneAsync(1, JobLane.Data, cancellationToken).ConfigureAwait(false);
         return new DatabaseStatus(size, disk, disk is not null && time.GetUtcNow() - disk.ProbedAt <= DataUpdateService.ProbeFreshFor, last,
             MaintenanceReport.FromJson(last?.Result), recent.Any(j => j.State is JobState.Queued or JobState.Running));
     }

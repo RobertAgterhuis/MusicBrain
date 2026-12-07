@@ -17,17 +17,34 @@ public enum SetupBinding
 }
 
 /// <summary>
-/// Rule <c>setup-access-v2</c> (D-52, ADR 0018 "Slice 4.2"): the first-run setup is served only while it is not completed, and only to a local
-/// client. Local is: the vouched client address is loopback; or — only when the ports are published on a loopback address and no proxy stands
-/// in front — it lies in a configured network (in Docker Compose the host gateway as the web container sees it, where every client of a published
-/// port appears to come from, so it proves "this computer" only while the port is published on loopback). Published on any other address, setup
-/// answers nobody: behind Docker's NAT a LAN client is indistinguishable from the operator. Behind a proxy (trusted hops above zero) the gateway
-/// shortcut is off, so setup is in effect unavailable: finish setup first. The setup status (the phase only) is public until completion, so a
-/// visitor can be told why; after completion nothing answers. v1 trusted the gateway whatever the binding.
+/// Rule <c>setup-access-v3</c> (D-52, ADR 0018 "Slice 4.2" and "Review of 4.2"): the first-run setup is served only while it is not completed,
+/// and only to a local client. Local is: the client address is loopback; or — only when the ports are published on a loopback address — it lies
+/// in a configured network (in Docker Compose the host gateway as the web container sees it, where every client of a published port appears to
+/// come from, so it proves "this computer" only while the port is published on loopback). Never local: a port published on any other address
+/// (behind Docker's NAT a LAN client is indistinguishable from the operator); a declared reverse proxy (trusted hops above zero — the client
+/// address is then the proxy's word, and v2 believed it); a request that carries a header only a proxy adds (a proxy or tunnel on this
+/// computer connects from loopback and would make every remote visitor local). Finish setup before putting anything in front. The setup
+/// status (the phase only) answers anyone, also after completion, so the web tier can tell "completed" from a refusal.
+/// v1 trusted the gateway whatever the binding; v2 trusted a proxy's claim of a loopback client.
 /// </summary>
 public static class SetupAccess
 {
-    public const string Version = "setup-access-v2";
+    public const string Version = "setup-access-v3";
+    public const string HostVersion = "setup-host-v2";
+    public const string OriginVersion = "setup-origin-v2";
+
+    /// <summary>Headers a browser never sends by itself: their presence means something stands between the browser and this server.</summary>
+    public static readonly IReadOnlyCollection<string> ForwardingHeaders =
+    [
+        "X-Forwarded-For", "Forwarded", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Via", "CF-Connecting-IP", "True-Client-IP",
+    ];
+
+    /// <summary>Whether the request's header names include one of <see cref="ForwardingHeaders"/> (names compare without case).</summary>
+    public static bool IsForwarded(IEnumerable<string> headerNames)
+    {
+        ArgumentNullException.ThrowIfNull(headerNames);
+        return headerNames.Any(name => ForwardingHeaders.Contains(name, StringComparer.OrdinalIgnoreCase));
+    }
 
     /// <summary>Reads <c>SONSTELLATION_BIND_ADDRESS</c> / <c>Setup__BindAddress</c>: unset → direct; a loopback IP address → loopback; anything else → exposed.</summary>
     public static SetupBinding BindingOf(string? bindAddress)
@@ -38,51 +55,99 @@ public static class SetupAccess
         return IPAddress.TryParse(text, out var address) && IPAddress.IsLoopback(address) ? SetupBinding.Loopback : SetupBinding.Exposed;
     }
 
-    public static bool IsLocal(IPAddress? client, IReadOnlyCollection<IPNetwork> localNetworks, SetupBinding binding, int trustedProxyHops)
+    /// <param name="client">The address the request came from, as far as this server can vouch for it; null when it cannot.</param>
+    /// <param name="localNetworks">Networks that count as this computer behind a loopback binding (the Docker gateway).</param>
+    /// <param name="binding">How the ports are published.</param>
+    /// <param name="trustedProxyHops">Declared reverse proxies in front of the web tier; any closes setup.</param>
+    /// <param name="forwarded">Whether the request carries a forwarding header nobody was declared to add (<see cref="IsForwarded"/>).</param>
+    public static bool IsLocal(IPAddress? client, IReadOnlyCollection<IPNetwork> localNetworks, SetupBinding binding, int trustedProxyHops, bool forwarded)
     {
         ArgumentNullException.ThrowIfNull(localNetworks);
         ArgumentOutOfRangeException.ThrowIfNegative(trustedProxyHops);
-        if (client is null || binding == SetupBinding.Exposed) return false;
+        if (client is null || binding == SetupBinding.Exposed || trustedProxyHops > 0 || forwarded) return false;
         // IPv4-mapped IPv6 addresses (::ffff:172.31.0.1, how Node and Kestrel report IPv4 peers on a dual-stack socket) count as their IPv4
         // address: IPAddress.IsLoopback and IPNetwork.Contains both handle them (tested).
-        return IPAddress.IsLoopback(client)
-            || (binding == SetupBinding.Loopback && trustedProxyHops == 0 && localNetworks.Any(n => n.Contains(client)));
+        return IPAddress.IsLoopback(client) || (binding == SetupBinding.Loopback && localNetworks.Any(n => n.Contains(client)));
     }
 
-    /// <summary>Whether a setup endpoint answers at all; otherwise it is a 404 (there is nothing to discover).</summary>
+    /// <summary>Whether a setup endpoint answers at all; otherwise it is a 404 (there is nothing to discover). The status always answers.</summary>
     public static bool Answers(InstallationPhase phase, bool local, bool publicStatus) =>
-        phase != InstallationPhase.Completed && (local || publicStatus);
+        publicStatus || (phase != InstallationPhase.Completed && local);
 
     /// <summary>
-    /// Rule <c>setup-host-v1</c> (DNS-rebinding defence): the request's host name (without port) must be a loopback name — <c>localhost</c> or a
-    /// loopback address — or one of <paramref name="configuredHosts"/> (the compose-internal API name, the public web host). A page whose own
-    /// name was rebound to 127.0.0.1 still sends that name, so its requests are refused although the client address is loopback.
+    /// Rule <c>setup-host-v2</c> (DNS-rebinding defence): the request's host name (without port) must be a loopback name — <c>localhost</c> or a
+    /// loopback address — or one of <paramref name="internalHosts"/> (the compose-internal API name the web container calls; never a public
+    /// name: v1 also took the public web host, which a reverse proxy or tunnel on this computer would send). A page whose own name was rebound
+    /// to 127.0.0.1 still sends that name, so its requests are refused although the client address is loopback.
     /// </summary>
-    public static bool IsAllowedHost(string? host, IReadOnlyCollection<string> configuredHosts)
+    public static bool IsAllowedHost(string? host, IReadOnlyCollection<string> internalHosts)
     {
-        ArgumentNullException.ThrowIfNull(configuredHosts);
+        ArgumentNullException.ThrowIfNull(internalHosts);
         if (string.IsNullOrEmpty(host)) return false;
         if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)) return true;
         // IPAddress.TryParse also reads the bracketed IPv6 form ("[::1]") a Host header carries.
         if (IPAddress.TryParse(host, out var address)) return IPAddress.IsLoopback(address);
-        return configuredHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
+        return internalHosts.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
-    /// Rule <c>setup-origin-v1</c> (cross-site request defence) for a request that changes something: refused when the browser says it is not
-    /// same-origin (<c>Sec-Fetch-Site</c> other than <c>same-origin</c> or <c>none</c>), or when it names an <c>Origin</c> that is not an
-    /// http(s) origin on a loopback name or a <paramref name="webHosts"/> host. Server-side calls (the web tier's BFF) send neither header.
+    /// Rule <c>setup-origin-v2</c> (cross-site request defence) for a request that changes something: refused when the browser says it is not
+    /// same-origin (<c>Sec-Fetch-Site</c> other than <c>same-origin</c> or <c>none</c>), or when it names an <c>Origin</c> other than the very
+    /// origin the request was sent to: http(s), a loopback name, and host and port equal to <paramref name="requestHost"/> (the Host header).
+    /// v1 took any loopback origin whatever its port — another program's page on this computer — and the public web host. Server-side calls
+    /// (the web tier's BFF) send neither header.
     /// </summary>
-    public static bool IsTrustedOrigin(string? origin, string? secFetchSite, IReadOnlyCollection<string> webHosts)
+    public static bool IsTrustedOrigin(string? origin, string? secFetchSite, string? requestHost)
     {
-        ArgumentNullException.ThrowIfNull(webHosts);
         if (secFetchSite is not null && secFetchSite is not ("same-origin" or "none")) return false;
         if (origin is null) return true;
-        return Uri.TryCreate(origin, UriKind.Absolute, out var url) && url.Scheme is "http" or "https"
-            && (string.Equals(url.Host, "localhost", StringComparison.OrdinalIgnoreCase)
-                || (IPAddress.TryParse(url.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address))
-                || webHosts.Any(h => string.Equals(h, url.Host, StringComparison.OrdinalIgnoreCase)));
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https")) return false;
+        if (url.UserInfo.Length > 0 || url.PathAndQuery != "/" || origin.EndsWith('/')) return false;
+        if (!string.Equals(url.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            && !(IPAddress.TryParse(url.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address)))
+        {
+            return false;
+        }
+
+        // The same scheme in front of the Host header gives its port the same default, so "localhost" and "localhost:80" are one http origin.
+        return !string.IsNullOrEmpty(requestHost)
+            && Uri.TryCreate($"{url.Scheme}://{requestHost}", UriKind.Absolute, out var target)
+            && target.PathAndQuery == "/" && target.UserInfo.Length == 0
+            && string.Equals(target.Host, url.Host, StringComparison.OrdinalIgnoreCase) && target.Port == url.Port;
     }
+}
+
+/// <summary>What a first-admin job does (rule <c>first-admin-run-v1</c>).</summary>
+public enum FirstAdminWork
+{
+    /// <summary>Setup is completed: administrators are managed in the identity provider now.</summary>
+    Refuse,
+
+    /// <summary>Create the account, record it on the installation, then give up the worker's access.</summary>
+    CreateThenRevoke,
+
+    /// <summary>The account is on record: only give up the access (again); the identity provider's users are not touched.</summary>
+    RevokeOnly,
+}
+
+/// <summary>
+/// Rule <c>first-admin-run-v1</c> (D-51, ADR 0018 "Review of 4.2"): the first administrator is created once. As soon as the account has its role
+/// the fact is recorded on the installation — before the worker gives up its access — so a job that fails or is cut off after that point, and
+/// every later job, never needs the access again: it only repeats the giving up, which is harmless when it is gone already. Without the
+/// record a retry after a successful revocation would be refused by the identity provider for ever, and setup could not be finished.
+/// A first-admin job's encrypted payload (e-mail address and password) that waits longer than <see cref="PayloadLifetime"/> for a worker is
+/// wiped and the job failed, so a password never lies in the database for days while the worker is down.
+/// </summary>
+public static class FirstAdminRun
+{
+    public const string Version = "first-admin-run-v1";
+
+    public static readonly TimeSpan PayloadLifetime = TimeSpan.FromHours(1);
+
+    public static FirstAdminWork Decide(bool setupCompleted, bool accountRecorded) =>
+        setupCompleted ? FirstAdminWork.Refuse : accountRecorded ? FirstAdminWork.RevokeOnly : FirstAdminWork.CreateThenRevoke;
+
+    public static bool PayloadExpired(DateTimeOffset queuedAt, DateTimeOffset now) => now - queuedAt > PayloadLifetime;
 }
 
 /// <summary>

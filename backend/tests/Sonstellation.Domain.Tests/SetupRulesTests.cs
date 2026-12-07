@@ -24,25 +24,52 @@ public sealed class SetupRulesTests
     [InlineData("::ffff:192.168.1.20", false)]
     [InlineData("fe80::1", false)]
     [InlineData("0.0.0.0", false)]
-    public void Setup_access_v2_counts_loopback_and_behind_a_loopback_binding_the_configured_networks_as_local(string address, bool local) =>
-        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, SetupBinding.Loopback, 0));
+    public void Setup_access_v3_counts_loopback_and_behind_a_loopback_binding_the_configured_networks_as_local(string address, bool local) =>
+        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, SetupBinding.Loopback, 0, forwarded: false));
 
     [Theory]
-    // client, binding, trusted proxy hops → local. MC/DC: each condition flips the outcome on its own.
-    [InlineData("172.31.0.1", SetupBinding.Loopback, 0, true)] // the host gateway behind a port published on loopback
-    [InlineData("172.31.0.2", SetupBinding.Loopback, 0, false)] // not in the networks
-    [InlineData("172.31.0.1", SetupBinding.Direct, 0, false)] // no declared binding: the gateway proves nothing
-    [InlineData("172.31.0.1", SetupBinding.Exposed, 0, false)] // published beyond loopback: anyone arrives as the gateway
-    [InlineData("172.31.0.1", SetupBinding.Loopback, 1, false)] // behind a proxy the address is the proxy's claim, never the gateway shortcut
-    [InlineData("172.31.0.1", SetupBinding.Loopback, 2, false)]
-    [InlineData("127.0.0.1", SetupBinding.Direct, 0, true)] // a true loopback client, no Docker in between
-    [InlineData("127.0.0.1", SetupBinding.Loopback, 0, true)]
-    [InlineData("127.0.0.1", SetupBinding.Loopback, 1, true)] // the proxy vouches for a loopback client
-    [InlineData("127.0.0.1", SetupBinding.Exposed, 0, false)] // exposed: nothing answers, whoever asks
-    [InlineData("::1", SetupBinding.Exposed, 1, false)]
-    public void The_gateway_counts_only_behind_a_loopback_binding_without_proxies_and_an_exposed_binding_closes_setup(
-        string address, SetupBinding binding, int hops, bool local) =>
-        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, binding, hops));
+    // client, binding, trusted proxy hops, forwarding headers → local. MC/DC: each condition flips the outcome on its own.
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 0, false, true)] // the host gateway behind a port published on loopback
+    [InlineData("172.31.0.2", SetupBinding.Loopback, 0, false, false)] // not in the networks
+    [InlineData("172.31.0.1", SetupBinding.Direct, 0, false, false)] // no declared binding: the gateway proves nothing
+    [InlineData("172.31.0.1", SetupBinding.Exposed, 0, false, false)] // published beyond loopback: anyone arrives as the gateway
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 1, false, false)] // a proxy is declared: setup is closed
+    [InlineData("172.31.0.1", SetupBinding.Loopback, 0, true, false)] // a proxy or tunnel on this computer passed the request on
+    [InlineData("127.0.0.1", SetupBinding.Direct, 0, false, true)] // a true loopback client, no Docker in between
+    [InlineData("127.0.0.1", SetupBinding.Loopback, 0, false, true)]
+    [InlineData("127.0.0.1", SetupBinding.Loopback, 1, false, false)] // v2 believed a proxy's word for "loopback"; v3 believes no proxy
+    [InlineData("127.0.0.1", SetupBinding.Direct, 16, false, false)]
+    [InlineData("127.0.0.1", SetupBinding.Direct, 0, true, false)] // loopback is where a same-host proxy connects from
+    [InlineData("127.0.0.1", SetupBinding.Exposed, 0, false, false)] // exposed: nothing answers, whoever asks
+    [InlineData("::1", SetupBinding.Exposed, 1, true, false)]
+    public void Setup_is_local_only_without_proxies_or_forwarding_headers_and_never_behind_an_exposed_binding(
+        string address, SetupBinding binding, int hops, bool forwarded, bool local) =>
+        Assert.Equal(local, SetupAccess.IsLocal(IPAddress.Parse(address), Gateway, binding, hops, forwarded));
+
+    [Theory]
+    [InlineData("X-Forwarded-For")]
+    [InlineData("x-forwarded-for")]
+    [InlineData("Forwarded")]
+    [InlineData("X-Forwarded-Host")]
+    [InlineData("X-Forwarded-Proto")]
+    [InlineData("X-Real-IP")]
+    [InlineData("Via")]
+    [InlineData("CF-Connecting-IP")]
+    [InlineData("True-Client-IP")]
+    public void A_header_only_a_proxy_adds_marks_the_request_as_forwarded(string name)
+    {
+        Assert.True(SetupAccess.IsForwarded([name]));
+        Assert.True(SetupAccess.IsForwarded(["Accept", name, "Host"]));
+    }
+
+    [Fact]
+    public void A_plain_browser_request_is_not_forwarded()
+    {
+        Assert.False(SetupAccess.IsForwarded(["Host", "Accept", "Origin", "Sec-Fetch-Site", "Cookie", "X-Forwarded", "Forwarded-For"]));
+        Assert.False(SetupAccess.IsForwarded([]));
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsForwarded(null!));
+        Assert.Equal(8, SetupAccess.ForwardingHeaders.Count);
+    }
 
     [Theory]
     [InlineData(null, SetupBinding.Direct)] // not published through Docker (dotnet run, tests): the client address is the real one
@@ -65,23 +92,25 @@ public sealed class SetupRulesTests
     [Fact]
     public void An_unknown_client_is_never_local()
     {
-        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Loopback, 0));
-        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Direct, 0));
+        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Loopback, 0, forwarded: false));
+        Assert.False(SetupAccess.IsLocal(null, Gateway, SetupBinding.Direct, 0, forwarded: false));
     }
 
     [Fact]
     public void Without_configured_networks_only_loopback_is_local()
     {
-        Assert.True(SetupAccess.IsLocal(IPAddress.Loopback, [], SetupBinding.Loopback, 0));
-        Assert.False(SetupAccess.IsLocal(IPAddress.Parse("172.31.0.1"), [], SetupBinding.Loopback, 0));
+        Assert.True(SetupAccess.IsLocal(IPAddress.Loopback, [], SetupBinding.Loopback, 0, forwarded: false));
+        Assert.False(SetupAccess.IsLocal(IPAddress.Parse("172.31.0.1"), [], SetupBinding.Loopback, 0, forwarded: false));
     }
 
     [Fact]
     public void Setup_access_needs_its_networks_and_a_sane_hop_count()
     {
-        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsLocal(IPAddress.Loopback, null!, SetupBinding.Loopback, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => SetupAccess.IsLocal(IPAddress.Loopback, Gateway, SetupBinding.Loopback, -1));
-        Assert.Equal("setup-access-v2", SetupAccess.Version);
+        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsLocal(IPAddress.Loopback, null!, SetupBinding.Loopback, 0, forwarded: false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SetupAccess.IsLocal(IPAddress.Loopback, Gateway, SetupBinding.Loopback, -1, forwarded: false));
+        Assert.Equal("setup-access-v3", SetupAccess.Version);
+        Assert.Equal("setup-host-v2", SetupAccess.HostVersion);
+        Assert.Equal("setup-origin-v2", SetupAccess.OriginVersion);
     }
 
     [Theory]
@@ -93,13 +122,13 @@ public sealed class SetupRulesTests
     [InlineData(InstallationPhase.InProgress, false, true, true)]
     [InlineData(InstallationPhase.InProgress, false, false, false)]
     [InlineData(InstallationPhase.Completed, true, false, false)] // completed flips it, even for a local caller
-    [InlineData(InstallationPhase.Completed, true, true, false)] // and for the public status
-    [InlineData(InstallationPhase.Completed, false, true, false)]
+    [InlineData(InstallationPhase.Completed, true, true, true)] // the status says "completed" to anyone: the web tier must tell it from a refusal
+    [InlineData(InstallationPhase.Completed, false, true, true)]
     public void Setup_endpoints_answer_only_before_completion_and_only_locally_except_the_status(
         InstallationPhase phase, bool local, bool publicStatus, bool open) =>
         Assert.Equal(open, SetupAccess.Answers(phase, local, publicStatus));
 
-    private static readonly string[] ExtraHosts = ["api", "music.example.org"];
+    private static readonly string[] ExtraHosts = ["api"];
 
     [Theory]
     [InlineData("localhost", true)]
@@ -109,7 +138,7 @@ public sealed class SetupRulesTests
     [InlineData("[::1]", true)]
     [InlineData("::1", true)]
     [InlineData("api", true)] // the web container's server-side call (compose-internal name, configured)
-    [InlineData("music.example.org", true)] // the configured public web host
+    [InlineData("music.example.org", false)] // v2: the public web host is not accepted while setup is open (a proxy or tunnel would use it)
     [InlineData("evil.example", false)] // DNS rebinding: a hostile name that now resolves to 127.0.0.1
     [InlineData("localhost.evil.example", false)]
     [InlineData("127.0.0.1.nip.io", false)]
@@ -117,7 +146,7 @@ public sealed class SetupRulesTests
     [InlineData("0.0.0.0", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void Setup_host_v1_accepts_loopback_names_and_configured_hosts_only(string? host, bool allowed) =>
+    public void Setup_host_v2_accepts_loopback_names_and_internal_service_names_only(string? host, bool allowed) =>
         Assert.Equal(allowed, SetupAccess.IsAllowedHost(host, ExtraHosts));
 
     [Fact]
@@ -129,31 +158,41 @@ public sealed class SetupRulesTests
     }
 
     [Theory]
-    [InlineData(null, null, true)] // a server-side call (the BFF) or a client without either header
-    [InlineData(null, "same-origin", true)]
-    [InlineData(null, "none", true)] // typed in the address bar
-    [InlineData(null, "same-site", false)] // another port or subdomain of the same site is another origin
-    [InlineData(null, "cross-site", false)]
-    [InlineData(null, "CROSS-SITE", false)]
-    [InlineData("http://localhost:3000", "same-origin", true)]
-    [InlineData("http://127.0.0.1:3000", null, true)]
-    [InlineData("http://[::1]:3000", null, true)]
-    [InlineData("https://music.example.org", null, true)]
-    [InlineData("http://evil.example:3000", null, false)] // a rebound page still sends its own origin
-    [InlineData("http://evil.example:3000", "same-origin", false)]
-    [InlineData("http://api:8080", null, false)] // never a browser origin
-    [InlineData("http://192.168.1.10:3000", null, false)] // an address, but not this computer
-    [InlineData("http://[2001:db8::7]:3000", null, false)]
-    [InlineData("null", null, false)] // sandboxed frames and file:// pages
-    [InlineData("ftp://localhost", null, false)]
-    [InlineData("not a url", null, false)]
-    [InlineData("http://localhost:3000", "cross-site", false)]
-    public void Setup_origin_v1_refuses_a_cross_site_or_foreign_origin_request(string? origin, string? fetchSite, bool allowed) =>
-        Assert.Equal(allowed, SetupAccess.IsTrustedOrigin(origin, fetchSite, ["other.example.org", "music.example.org"]));
-
-    [Fact]
-    public void Origin_checks_need_the_list() =>
-        Assert.Throws<ArgumentNullException>(() => SetupAccess.IsTrustedOrigin(null, null, null!));
+    // origin, Sec-Fetch-Site, the request's own Host header → trusted
+    [InlineData(null, null, "localhost:3000", true)] // a server-side call (the BFF) or a client without either header
+    [InlineData(null, "same-origin", "localhost:3000", true)]
+    [InlineData(null, "none", "localhost:3000", true)] // typed in the address bar
+    [InlineData(null, "same-site", "localhost:3000", false)] // another port or subdomain of the same site is another origin
+    [InlineData(null, "cross-site", "localhost:3000", false)]
+    [InlineData(null, "CROSS-SITE", "localhost:3000", false)]
+    [InlineData("http://localhost:3000", "same-origin", "localhost:3000", true)]
+    [InlineData("http://LOCALHOST:3000", null, "localhost:3000", true)]
+    [InlineData("http://127.0.0.1:3000", null, "127.0.0.1:3000", true)]
+    [InlineData("http://[::1]:3000", null, "[::1]:3000", true)]
+    [InlineData("http://localhost", null, "localhost", true)] // the default port, written or not
+    [InlineData("http://localhost:80", null, "localhost", true)]
+    [InlineData("http://localhost", null, "localhost:80", true)]
+    [InlineData("https://localhost", null, "localhost:443", true)]
+    [InlineData("http://localhost:5173", null, "localhost:3000", false)] // v2: another program's page on this computer is another origin
+    [InlineData("http://localhost", null, "localhost:3000", false)]
+    [InlineData("http://127.0.0.1:3000", null, "localhost:3000", false)] // another name for the same socket is another origin
+    [InlineData("https://music.example.org", null, "music.example.org", false)] // v2: the public host is not accepted while setup is open
+    [InlineData("http://evil.example:3000", null, "evil.example:3000", false)] // a rebound page still sends its own origin
+    [InlineData("http://evil.example:3000", "same-origin", "localhost:3000", false)]
+    [InlineData("http://api:8080", null, "api:8080", false)] // never a browser origin
+    [InlineData("http://192.168.1.10:3000", null, "192.168.1.10:3000", false)] // an address, but not this computer
+    [InlineData("http://[2001:db8::7]:3000", null, "[2001:db8::7]:3000", false)]
+    [InlineData("null", null, "localhost:3000", false)] // sandboxed frames and file:// pages
+    [InlineData("ftp://localhost:3000", null, "localhost:3000", false)]
+    [InlineData("not a url", null, "localhost:3000", false)]
+    [InlineData("http://localhost:3000/path", null, "localhost:3000", false)] // an origin has no path
+    [InlineData("http://user@localhost:3000", null, "localhost:3000", false)]
+    [InlineData("http://localhost:3000", "cross-site", "localhost:3000", false)]
+    [InlineData("http://localhost:3000", null, null, false)] // no Host to compare with
+    [InlineData("http://localhost:3000", null, "", false)]
+    [InlineData("http://localhost:3000", null, "local host", false)]
+    public void Setup_origin_v2_accepts_only_the_page_s_own_loopback_origin(string? origin, string? fetchSite, string? host, bool allowed) =>
+        Assert.Equal(allowed, SetupAccess.IsTrustedOrigin(origin, fetchSite, host));
 
     [Theory]
     [InlineData(InstallationPhase.NotStarted, true, true)]
@@ -165,6 +204,50 @@ public sealed class SetupRulesTests
 
     [Fact]
     public void Installation_rules_are_version_two() => Assert.Equal("installation-v2", InstallationRules.Version);
+
+    [Theory]
+    // setup completed, account recorded → work. MC/DC: each condition flips the outcome on its own.
+    [InlineData(false, false, FirstAdminWork.CreateThenRevoke)]
+    [InlineData(false, true, FirstAdminWork.RevokeOnly)] // the account is on record: Keycloak's users are never touched again
+    [InlineData(true, false, FirstAdminWork.Refuse)]
+    [InlineData(true, true, FirstAdminWork.Refuse)] // after completion the worker's start gives the access up, not a job
+    public void First_admin_run_v1_creates_once_and_afterwards_only_gives_up_access(bool completed, bool recorded, FirstAdminWork work)
+    {
+        Assert.Equal(work, FirstAdminRun.Decide(completed, recorded));
+        Assert.Equal("first-admin-run-v1", FirstAdminRun.Version);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(59, false)]
+    [InlineData(60, false)] // exactly an hour is still in time
+    [InlineData(61, true)]
+    [InlineData(-5, false)] // a clock that stepped back never expires a payload early
+    public void A_waiting_first_admin_payload_expires_after_an_hour(int minutes, bool expired)
+    {
+        var queued = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        Assert.Equal(expired, FirstAdminRun.PayloadExpired(queued, queued.AddMinutes(minutes)));
+        Assert.Equal(TimeSpan.FromHours(1), FirstAdminRun.PayloadLifetime);
+    }
+
+    [Fact]
+    public void Setup_audit_rows_name_what_happened_and_never_who_the_administrator_is()
+    {
+        var id = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var at = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        var actor = new Sonstellation.Domain.Admin.Actor("setup", "setup");
+
+        var requested = Sonstellation.Domain.Admin.AuditEntry.FirstAdminRequested(id, at, actor);
+        Assert.Equal((id, at, actor, Sonstellation.Domain.Admin.AuditAction.FirstAdminRequested, "first-admin", null, null),
+            (requested.Id, requested.At, requested.Actor, requested.Action, requested.Target, requested.OldValue, requested.NewValue));
+
+        var finished = Sonstellation.Domain.Admin.AuditEntry.SetupFinished(id, at, actor);
+        Assert.Equal((id, at, actor, Sonstellation.Domain.Admin.AuditAction.SetupFinished, "installation", null, null),
+            (finished.Id, finished.At, finished.Actor, finished.Action, finished.Target, finished.OldValue, finished.NewValue));
+
+        Assert.Equal("InstallationAdopted", Sonstellation.Domain.Admin.AuditAction.InstallationAdopted.ToString()); // the name the adoption function writes
+        Assert.Equal("payload_expired", JobErrorCodes.PayloadExpired);
+    }
 
     [Fact]
     public void A_valid_first_admin_has_no_errors() =>

@@ -84,6 +84,10 @@ partial class _20261207070654_SetupKindsAndAdoption
                     .HasColumnType("integer")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("AdminCreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("admin_created_at");
+
                 b.Property<bool>("Adopted")
                     .HasColumnType("boolean")
                     .HasColumnName("adopted");

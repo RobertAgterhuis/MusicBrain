@@ -1,6 +1,6 @@
 namespace Sonstellation.Api.Contracts;
 
-/// <summary>D-49: the installation's phase (rule installation-v2): not_started | in_progress. Answered to anyone until setup completes, then never again (404).</summary>
+/// <summary>D-49: the installation's phase (rule installation-v2): not_started | in_progress | completed. Answered to anyone, also after setup completed.</summary>
 public sealed record SetupStatusDto(string Phase);
 
 /// <summary>One source as the probe found it: the newest release and its exact compressed size in bytes, or a stable errorCode (source_unavailable, host_not_allowed, …). Wikimedia has no file: its size is the fixed estimate.</summary>
@@ -12,7 +12,7 @@ public sealed record SetupProbeDto(IReadOnlyList<SetupProbeSourceDto> Sources, l
 /// <summary>Rule setup-disk-estimate-v1 for one selection of sources: bytes written to the data disk and the database's growth; allowed when the free space holds it (rule disk-check-v2), with the bytes required and free on the deciding disk (data | database | shared).</summary>
 public sealed record SetupEstimateDto(IReadOnlyList<string> Sources, long DataBytes, long DatabaseBytes, bool Allowed, long RequiredBytes, long FreeBytes, string Disk);
 
-/// <summary>Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the first-admin job (never its e-mail address), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin).</summary>
+/// <summary>Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin).</summary>
 public sealed record SetupProgressDto(
     string Phase,
     JobDto? ProbeJob,
@@ -21,6 +21,7 @@ public sealed record SetupProgressDto(
     IReadOnlyList<JobDto> Chain,
     IReadOnlyList<JobLogLineDto> Log,
     JobDto? AdminJob,
+    bool AdminCreated,
     bool WikimediaContactSet,
     bool AnthropicKeySet,
     IReadOnlyList<string> Missing);

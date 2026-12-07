@@ -183,4 +183,7 @@ public static class JobErrorCodes
 
     /// <summary>First admin: setup is completed; no administrator is created through it any more.</summary>
     public const string SetupClosed = "setup_closed";
+
+    /// <summary>First admin: the job waited longer for a worker than rule first-admin-run-v1 keeps its password; enter the account again.</summary>
+    public const string PayloadExpired = "payload_expired";
 }

@@ -163,7 +163,98 @@ public sealed class SetupServiceTests
         Assert.IsType<SetupAdminRequest.Queued>(await s.CreateAdminAsync("other@example.org", "correct horse battery", "correct horse battery", default));
 
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
+        _installation.AdminRecorded = true;
         Assert.IsType<SetupAdminRequest.AlreadyCreated>(await s.CreateAdminAsync("third@example.org", "correct horse battery", "correct horse battery", default));
+    }
+
+    [Fact]
+    public async Task An_account_on_record_counts_although_its_job_failed_afterwards()
+    {
+        // C-M1: the account was created and recorded, then giving up the access failed (or the job was cut off): no second account, and
+        // setup can be finished.
+        var s = Service();
+        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        _queue.Finish(_queue.Jobs[^1].Id, JobState.Failed, JobErrorCodes.SetupAccessNotRevoked);
+        _installation.AdminRecorded = true;
+        _installation.Imported = true;
+
+        Assert.IsType<SetupAdminRequest.AlreadyCreated>(await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
+        Assert.True((await s.GetProgressAsync(default)).AdminCreated);
+        Assert.Empty((await s.GetProgressAsync(default)).Missing);
+        Assert.Empty(await s.FinishAsync(default));
+        Assert.Equal(InstallationPhase.Completed, _installation.Phase);
+    }
+
+    [Fact]
+    public async Task A_succeeded_job_without_the_record_does_not_count_as_an_account()
+    {
+        var s = Service();
+        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
+        _installation.Imported = true;
+
+        Assert.False((await s.GetProgressAsync(default)).AdminCreated);
+        Assert.Equal(["admin"], await s.FinishAsync(default));
+    }
+
+    [Fact]
+    public async Task The_first_admin_request_and_the_finish_are_audited_as_setup_without_the_address()
+    {
+        var s = Service();
+        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.RequestProbeAsync(default);
+
+        var requested = Assert.Single(_queue.Audit);
+        Assert.Equal(("setup", AuditAction.FirstAdminRequested, "first-admin", null, null),
+            (requested.Actor.Subject, requested.Action, requested.Target, requested.OldValue, requested.NewValue));
+
+        _installation.Imported = true;
+        _installation.AdminRecorded = true;
+        _queue.Finish(_queue.Jobs[0].Id, JobState.Succeeded);
+        await s.FinishAsync(default);
+        var finished = Assert.Single(_installation.Audit);
+        Assert.Equal(("setup", AuditAction.SetupFinished, "installation", _time.GetUtcNow()), (finished.Actor.Subject, finished.Action, finished.Target, finished.At));
+    }
+
+    [Fact]
+    public async Task A_finish_that_is_not_ready_leaves_no_audit_row()
+    {
+        Assert.NotEmpty(await Service().FinishAsync(default));
+
+        Assert.Empty(_installation.Audit);
+    }
+
+    [Fact]
+    public async Task Every_change_is_made_while_completion_is_held_out_and_none_once_setup_closed_in_between()
+    {
+        // S-L3: the phase is checked again under the lock a finish needs, so no write lands after completion.
+        var s = Service();
+        await s.RequestProbeAsync(default);
+        await s.SetWikimediaContactAsync("robert@example.org", default);
+        await s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default);
+        await s.StartAsync([DataSource.MusicBrainz], default);
+        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        Assert.Equal(5, _installation.Guarded);
+
+        var jobs = _queue.Jobs.Count;
+        _installation.ClosesAtGuard = true; // another tab finishes setup between this request's first check and its write
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.RequestProbeAsync(default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetWikimediaContactAsync("other@example.org", default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-another-0123456789abcdef", default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.StartAsync([DataSource.MusicBrainz, DataSource.Discogs], default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("other@example.org", "correct horse battery", "correct horse battery", default));
+
+        Assert.Equal(jobs, _queue.Jobs.Count);
+        Assert.Equal("robert@example.org", _settings.Current!.Settings.WikimediaContact);
+        Assert.Single(_credentials.Audit);
+    }
+
+    [Fact]
+    public async Task Reading_the_progress_wipes_first_admin_payloads_that_waited_longer_than_an_hour()
+    {
+        await Service().GetProgressAsync(default);
+
+        Assert.Equal(_time.GetUtcNow() - FirstAdminRun.PayloadLifetime, _queue.WipedBefore);
     }
 
     [Fact]
@@ -289,6 +380,7 @@ public sealed class SetupServiceTests
         _installation.Imported = true;
         await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
+        _installation.AdminRecorded = true;
         await s.StartAsync([DataSource.Discogs, DataSource.MusicBrainz], default);
         Assert.Equal(["data_jobs_running"], await s.FinishAsync(default));
 
@@ -325,13 +417,27 @@ public sealed class SetupServiceTests
     {
         public InstallationPhase Phase { get; set; }
         public bool Imported { get; set; }
+        public bool AdminRecorded { get; set; }
         public int Reads { get; private set; }
+        public int Guarded { get; private set; }
+        public bool ClosesAtGuard { get; set; }
+        public List<AuditEntry> Audit { get; } = [];
 
         public Task<InstallationState> GetAsync(CancellationToken cancellationToken)
         {
             Reads++;
-            return Task.FromResult(new InstallationState(Phase, null, false));
+            return Task.FromResult(new InstallationState(Phase, null, false, AdminRecorded ? DateTimeOffset.UnixEpoch : null));
         }
+
+        public async Task<bool> WhileOpenAsync(Func<CancellationToken, Task> change, CancellationToken cancellationToken)
+        {
+            if (ClosesAtGuard || Phase == InstallationPhase.Completed) return false;
+            Guarded++;
+            await change(cancellationToken);
+            return true;
+        }
+
+        public Task RecordAdminCreatedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task MarkInProgressAsync(CancellationToken cancellationToken)
         {
@@ -339,10 +445,13 @@ public sealed class SetupServiceTests
             return Task.CompletedTask;
         }
 
-        public Task CompleteAsync(CancellationToken cancellationToken)
+        public async Task<bool> CompleteAsync(Func<CancellationToken, Task<bool>> ready, AuditEntry audit, CancellationToken cancellationToken)
         {
+            if (Phase == InstallationPhase.Completed) return true;
+            if (!await ready(cancellationToken)) return false;
             Phase = InstallationPhase.Completed;
-            return Task.CompletedTask;
+            Audit.Add(audit);
+            return true;
         }
 
         public Task<bool> AdoptIfImportedAsync(CancellationToken cancellationToken) => Task.FromResult(false);
@@ -389,13 +498,28 @@ public sealed class SetupServiceTests
             return Task.FromResult<Guid?>(chain);
         }
 
-        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, CancellationToken cancellationToken)
+        public List<AuditEntry> Audit { get; } = [];
+        public DateTimeOffset? WipedBefore { get; private set; }
+
+        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken)
         {
             if (RefuseControl || Jobs.Any(j => j.Kind == job.Plan.Kind && j.State is JobState.Queued or JobState.Running)) return Task.FromResult<Guid?>(null);
             var chain = Guid.NewGuid();
             Add(chain, job, requestedBy);
+            if (audit is not null) Audit.Add(audit);
             return Task.FromResult<Guid?>(chain);
         }
+
+        public Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken)
+        {
+            WipedBefore = queuedBefore;
+            return Task.FromResult(0);
+        }
+
+        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) =>
             Task.FromResult(Jobs.Where(j => j.Kind == kind).OrderBy(j => j.CreatedAt).LastOrDefault());

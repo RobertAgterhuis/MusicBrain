@@ -30,6 +30,8 @@ public static class WorkerServiceCollectionExtensions
         services.AddSingleton<IJobRunner, FirstAdminJobRunner>();
         services.AddSingleton<IIdentityAdmin>(sp => new KeycloakAdminClient(
             new HttpClient(KeycloakAdminClient.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) }, keycloak, sp.GetRequiredService<TimeProvider>()));
+        // ADR 0018 "Review of 4.2": the setup client's rights end with setup, whether or not a first-admin job ever succeeded.
+        services.AddSingleton<SetupAccessRevoker>();
         services.AddSingleton<WikimediaUserAgentSource>();
         services.AddSingleton<IJobRunner, UpdateCheckJobRunner>();
         // Slices 4.3, 4.4: the worker's disk probe and its daily update check (rule update-check-schedule-v1), run from the worker loop.

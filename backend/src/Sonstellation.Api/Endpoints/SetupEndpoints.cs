@@ -13,13 +13,12 @@ namespace Sonstellation.Api.Endpoints;
 /// in Docker Compose the host gateway as the web container sees it — every client of a published port appears to come from there, so it proves
 /// "this computer" only while the port is published on loopback). <see cref="Binding"/>: the address the ports are published on
 /// (<c>Setup__BindAddress</c>, in Compose from <c>SONSTELLATION_BIND_ADDRESS</c>); <see cref="TrustedProxyHops"/>: proxies in front of the web tier
-/// (<c>Setup__TrustedProxyHops</c>) — rule setup-access-v2 lets the gateway count only behind a loopback binding without proxies, and closes
-/// setup altogether when published elsewhere. <see cref="Hosts"/>: host names accepted besides loopback names (rule setup-host-v1:
-/// <c>Setup__AllowedHosts</c>, e.g. <c>api</c> for the web container's calls, plus the host of <c>Site__PublicUrl</c>).
-/// <see cref="WebHosts"/>: browser origins accepted besides loopback (rule setup-origin-v1: the host of <c>Site__PublicUrl</c>).
+/// (<c>Setup__TrustedProxyHops</c>) — rule setup-access-v3 closes setup altogether when there is one, and when published beyond loopback.
+/// <see cref="Hosts"/>: the internal host names accepted besides loopback names (rule setup-host-v2: <c>Setup__AllowedHosts</c>, in Compose
+/// <c>api</c> for the web container's calls). The public web host (<c>Site__PublicUrl</c>) is deliberately not among them: while setup is open
+/// only this computer's own names reach it.
 /// </summary>
-public sealed record SetupNetworks(
-    IReadOnlyCollection<IPNetwork> Local, IReadOnlyCollection<string> Hosts, IReadOnlyCollection<string> WebHosts, SetupBinding Binding, int TrustedProxyHops)
+public sealed record SetupNetworks(IReadOnlyCollection<IPNetwork> Local, IReadOnlyCollection<string> Hosts, SetupBinding Binding, int TrustedProxyHops)
 {
     public static SetupNetworks FromConfiguration(IConfiguration configuration)
     {
@@ -44,25 +43,52 @@ public sealed record SetupNetworks(
             throw new InvalidOperationException("Setup__TrustedProxyHops must be a whole number from 0 to 16 (the proxies in front of the web tier).");
         }
 
-        var webHosts = Uri.TryCreate(configuration["Site:PublicUrl"], UriKind.Absolute, out var site) ? new[] { site.Host } : [];
         var hosts = (configuration.GetSection("Setup:AllowedHosts").Get<string[]>() ?? [])
-            .Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Concat(webHosts).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return new SetupNetworks(networks, hosts, webHosts, SetupAccess.BindingOf(configuration["Setup:BindAddress"]), hops);
+            .Where(h => !string.IsNullOrWhiteSpace(h)).Select(h => h.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return new SetupNetworks(networks, hosts, SetupAccess.BindingOf(configuration["Setup:BindAddress"]), hops);
     }
 }
 
 /// <summary>
-/// D-49 / D-51 / D-52 / ADR 0018 "Slice 4.2": the first-run setup. Rule setup-access-v2 decides whether anything answers: only while setup is not
-/// completed, and only to a local client (loopback or <see cref="SetupNetworks"/>, on the vouched client address after the forwarded-headers
-/// middleware); the status alone is public until completion. Everything else is a 404 — there is nothing to discover. Never cached, except the
-/// status for a few seconds.
+/// Says once per host name (the first few only: the name comes from the request) that setup refused it by rule setup-host-v2, so an operator
+/// who reaches the API under a name that is not configured finds the reason in the log instead of a silent 404.
+/// </summary>
+public sealed partial class SetupHostRefusals(ILogger<SetupHostRefusals> logger)
+{
+    private const int MaxNames = 16;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _seen = new(StringComparer.OrdinalIgnoreCase);
+
+    public void Refused(string host)
+    {
+        if (_seen.Count >= MaxNames || host.Length > 255 || !_seen.TryAdd(host, 0)) return;
+        LogRefused(logger, host);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Setup refused a request for host name {Host} (rule setup-host-v2): while setup is open it answers only to localhost, a loopback address or a name in Setup__AllowedHosts. If this is the web tier's own call, add the API's host name to Setup__AllowedHosts; otherwise open setup on this computer at http://localhost.")]
+    private static partial void LogRefused(ILogger logger, string host);
+}
+
+/// <summary>
+/// D-49 / D-51 / D-52 / ADR 0018 "Slice 4.2" and "Review of 4.2": the first-run setup. Rule setup-access-v3 decides whether anything answers:
+/// only while setup is not completed, and only to a local client (loopback or <see cref="SetupNetworks"/>, on the client address after the
+/// forwarded-headers middleware, with no forwarding header left that the web tier did not send). Everything else is a 404 — there is nothing
+/// to discover; a refusal by the host rule alone carries the code <c>setup_host</c>, so the web tier can show a configuration error instead
+/// of "not from this computer". The status (the phase only) answers anyone, also after completion, and is exempt from the host rule: the web
+/// tier must be able to tell "completed" from a refusal. Never cached, except the status for a few seconds.
 /// </summary>
 internal static class SetupEndpoints
 {
-    /// <summary>The status answers non-local clients too, and may be cached briefly (the web tier asks it on every page until setup completes).</summary>
+    /// <summary>The status answers everyone, and may be cached briefly (the web tier asks it on every page until setup completes).</summary>
     private sealed record PublicStatus;
 
     public const int StatusMaxAgeSeconds = 5;
+
+    /// <summary>Where the forwarded-headers middleware keeps the scheme it replaced with a consumed X-Forwarded-Proto.</summary>
+    private const string ConsumedProtoHeader = "X-Original-Proto";
+
+    /// <summary>Problem extension <c>code</c> of a 404 caused by rule setup-host-v2 alone.</summary>
+    public const string HostRefusedCode = "setup_host";
 
     public static RouteGroupBuilder MapSetup(this RouteGroupBuilder api)
     {
@@ -71,29 +97,48 @@ internal static class SetupEndpoints
             .AddEndpointFilter(async (ctx, next) =>
             {
                 var http = ctx.HttpContext;
+                if (http.GetEndpoint()?.Metadata.GetMetadata<PublicStatus>() is not null)
+                {
+                    http.Response.Headers.CacheControl = $"private, max-age={StatusMaxAgeSeconds}";
+                    return await next(ctx);
+                }
+
                 var phase = await http.RequestServices.GetRequiredService<InstallationPhaseCache>().GetAsync(http.RequestAborted);
                 var networks = http.RequestServices.GetRequiredService<SetupNetworks>();
-                var local = SetupAccess.IsLocal(http.Connection.RemoteIpAddress, networks.Local, networks.Binding, networks.TrustedProxyHops);
-                var isStatus = http.GetEndpoint()?.Metadata.GetMetadata<PublicStatus>() is not null;
-                // Rules setup-host-v1 and setup-origin-v1: a loopback client is not enough. A page whose name was rebound to 127.0.0.1, or any
+                // After UseForwardedHeaders: the one X-Forwarded-For entry of a trusted forwarder (the web tier) is consumed and gone. Whatever
+                // forwarding header is still there was added by something nobody declared — a proxy or tunnel on this computer. The web tier
+                // never sends X-Forwarded-Proto, so one the middleware consumed (it leaves X-Original-Proto behind) counts as well.
+                var local = SetupAccess.IsLocal(http.Connection.RemoteIpAddress, networks.Local, networks.Binding, networks.TrustedProxyHops,
+                    SetupAccess.IsForwarded(http.Request.Headers.Keys) || http.Request.Headers.ContainsKey(ConsumedProtoHeader));
+                if (!SetupAccess.Answers(phase, local, publicStatus: false)) return NotFound();
+                // Rules setup-host-v2 and setup-origin-v2: a loopback client is not enough. A page whose name was rebound to 127.0.0.1, or any
                 // site the operator's browser visits, could otherwise drive setup from that browser (DNS rebinding, cross-site requests).
-                var trusted = SetupAccess.IsAllowedHost(http.Request.Host.Host, networks.Hosts)
-                    && (HttpMethods.IsGet(http.Request.Method) || SetupAccess.IsTrustedOrigin(
+                if (!SetupAccess.IsAllowedHost(http.Request.Host.Host, networks.Hosts))
+                {
+                    http.RequestServices.GetRequiredService<SetupHostRefusals>().Refused(http.Request.Host.Host);
+                    return NotFound(HostRefusedCode);
+                }
+
+                if (!HttpMethods.IsGet(http.Request.Method) && !SetupAccess.IsTrustedOrigin(
                         http.Request.Headers.Origin.Count > 0 ? http.Request.Headers.Origin.ToString() : null,
-                        http.Request.Headers.TryGetValue("Sec-Fetch-Site", out var site) ? site.ToString() : null, networks.WebHosts));
-                if (!trusted || !SetupAccess.Answers(phase, local, isStatus)) return TypedResults.NotFound();
-                http.Response.Headers.CacheControl = isStatus ? $"private, max-age={StatusMaxAgeSeconds}" : "no-store";
+                        http.Request.Headers.TryGetValue("Sec-Fetch-Site", out var site) ? site.ToString() : null,
+                        http.Request.Headers.Host.Count > 0 ? http.Request.Headers.Host.ToString() : null))
+                {
+                    return NotFound();
+                }
+
+                http.Response.Headers.CacheControl = "no-store";
                 try
                 {
                     return await next(ctx);
                 }
                 catch (SetupClosedException)
                 {
-                    return TypedResults.NotFound();
+                    return NotFound();
                 }
             });
         setup.MapGet("/status", GetStatus).WithName("getSetupStatus").WithMetadata(new PublicStatus())
-            .WithSummary("The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v2).");
+            .WithSummary("The installation's phase: not_started, in_progress or completed. Answers anyone (D-49, rule setup-access-v3).");
         setup.MapGet("/progress", GetProgress).WithName("getSetupProgress")
             .WithSummary("Setup progress for the local setup screen: probe, disk estimates, the data chain with its log, the first administrator (D-49).");
         setup.MapPost("/probe", Probe).WithName("probeSetupSources")
@@ -110,6 +155,9 @@ internal static class SetupEndpoints
             .WithSummary("Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404.");
         return api;
     }
+
+    private static ProblemHttpResult NotFound(string? code = null) => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound,
+        extensions: code is null ? null : new Dictionary<string, object?> { ["code"] = code });
 
     private static async Task<Ok<SetupStatusDto>> GetStatus(InstallationPhaseCache phase, CancellationToken ct) =>
         TypedResults.Ok(new SetupStatusDto(PhaseName(await phase.GetAsync(ct))));
@@ -128,6 +176,7 @@ internal static class SetupEndpoints
             [.. p.Chain.Select(JobEndpoints.ToDto)],
             [.. p.Log.Select(l => new JobLogLineDto(l.Sequence, l.At, l.Level.ToString().ToLowerInvariant(), l.Message))],
             p.Admin is null ? null : JobEndpoints.ToDto(p.Admin),
+            p.AdminCreated,
             p.WikimediaContactSet,
             p.AnthropicKeySet,
             p.Missing));

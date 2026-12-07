@@ -129,6 +129,9 @@ internal static class AdminEndpoints
         AuditAction.DataUpdateRequested => "data_update_requested",
         AuditAction.UpdateCheckRequested => "update_check_requested",
         AuditAction.MaintenanceRequested => "maintenance_requested",
+        AuditAction.FirstAdminRequested => "first_admin_requested",
+        AuditAction.SetupFinished => "setup_finished",
+        AuditAction.InstallationAdopted => "installation_adopted",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

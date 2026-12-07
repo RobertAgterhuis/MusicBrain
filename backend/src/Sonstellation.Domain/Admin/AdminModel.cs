@@ -280,6 +280,15 @@ public enum AuditAction
 
     /// <summary>Slice 4.4 (D-54): an administrator started database maintenance (target: <c>maintenance</c>).</summary>
     MaintenanceRequested,
+
+    /// <summary>Slice 4.2 (D-51): setup asked the worker to create the first administrator (target: <c>first-admin</c>; never the address).</summary>
+    FirstAdminRequested,
+
+    /// <summary>Slice 4.2 (D-49): setup was finished; from then on it answers nobody (target: <c>installation</c>).</summary>
+    SetupFinished,
+
+    /// <summary>Slice 4.2 (rule installation-v2): an installation with an imported catalogue was adopted as set up, without the setup screen.</summary>
+    InstallationAdopted,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -316,4 +325,12 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
 
     public static AuditEntry MaintenanceRequested(Guid id, DateTimeOffset at, Actor actor) =>
         new(id, at, actor, AuditAction.MaintenanceRequested, "maintenance", null, null);
+
+    /// <summary>Slice 4.2: setup queued the first-admin job; the e-mail address and password are never part of the audit.</summary>
+    public static AuditEntry FirstAdminRequested(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.FirstAdminRequested, "first-admin", null, null);
+
+    /// <summary>Slice 4.2: setup was finished.</summary>
+    public static AuditEntry SetupFinished(Guid id, DateTimeOffset at, Actor actor) =>
+        new(id, at, actor, AuditAction.SetupFinished, "installation", null, null);
 }

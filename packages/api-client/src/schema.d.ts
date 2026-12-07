@@ -768,7 +768,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The installation's phase while setup is not completed; afterwards 404 (D-49, rule setup-access-v2). */
+        /** The installation's phase: not_started, in_progress or completed. Answers anyone (D-49, rule setup-access-v3). */
         get: operations["getSetupStatus"];
         put?: never;
         post?: never;
@@ -1605,7 +1605,7 @@ export interface components {
             bytes: null | number | string;
             errorCode: null | string;
         };
-        /** @description Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the first-admin job (never its e-mail address), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin). */
+        /** @description Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin). */
         SetupProgressDto: {
             phase: string;
             probeJob: null | components["schemas"]["JobDto"];
@@ -1614,6 +1614,7 @@ export interface components {
             chain: components["schemas"]["JobDto"][];
             log: components["schemas"]["JobLogLineDto"][];
             adminJob: null | components["schemas"]["JobDto"];
+            adminCreated: boolean;
             wikimediaContactSet: boolean;
             anthropicKeySet: boolean;
             missing: string[];
@@ -1622,7 +1623,7 @@ export interface components {
         SetupStartRequest: {
             sources: null | string[];
         };
-        /** @description D-49: the installation's phase (rule installation-v2): not_started | in_progress. Answered to anyone until setup completes, then never again (404). */
+        /** @description D-49: the installation's phase (rule installation-v2): not_started | in_progress | completed. Answered to anyone, also after setup completed. */
         SetupStatusDto: {
             phase: string;
         };

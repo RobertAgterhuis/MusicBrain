@@ -354,7 +354,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         ServeMusicBrainz();
         var releases = ServeDiscogs();
         _freeBytes = 123L * WorkerOptions.Gigabyte;
-        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", CancellationToken.None);
+        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
 
         Assert.False(await Processor().RunNextAsync("w", JobLane.Data, CancellationToken.None));
         Assert.True(await Processor().RunNextAsync("w", JobLane.Control, CancellationToken.None));
@@ -375,7 +375,7 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
     public async Task A_probe_reports_an_unreachable_source_with_its_code_and_still_succeeds()
     {
         ServeMusicBrainz();
-        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", CancellationToken.None);
+        await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
 
         await Processor().RunNextAsync("w", JobLane.Control, CancellationToken.None);
 
@@ -554,6 +554,15 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         var release = new DownloadResult(DiscogsDate, [new DumpFile("a.xml.gz", new Uri(_stub.BaseUri, "a"), new string('a', 64), 10)]);
         await db.ScalarAsync<int>(
             $"WITH u AS (UPDATE ops.job SET result = '{release.ToJson()}'::jsonb WHERE chain_order = 0 RETURNING 1) SELECT count(*)::int FROM u");
+        // C-L1: the setup screen's probes (control lane) since the download began must not push its chain out of sight — the partial file
+        // of a download that will resume was deleted as an orphan once more than twenty probes had run.
+        for (var i = 0; i < 25; i++)
+        {
+            await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), "setup", null, CancellationToken.None);
+            await using var probe = await Queue.ClaimInLaneAsync("w", TimeSpan.FromMinutes(1), JobLane.Control, CancellationToken.None);
+            await probe!.CompleteAsync(JobOutcome.Succeeded, CancellationToken.None);
+        }
+
         string[] owned = [$"discogs/{DiscogsDate}/a.xml.gz.part"];
         string[] orphans = ["discogs/20261101/b.xml.gz.part", "discogs/20261101/b.xml.gz.part.etag", "musicbrainz/20261101-000000/extracted.part/x"];
         string[] kept = ["musicbrainz/20261101-000000/mbdump.tar.bz2", "musicbrainz/fixture/y.part"];

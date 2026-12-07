@@ -80,25 +80,55 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_whole_job_adopts_an_account_of_an_earlier_attempt_then_gives_its_access_up_and_a_later_job_creates_nothing()
+    public async Task The_whole_job_adopts_an_account_of_an_earlier_attempt_then_gives_its_access_up_and_a_later_job_succeeds_without_creating_anything()
     {
         var protector = new Protector();
-        var runner = new FirstAdminJobRunner(Client(), protector, new Installation());
-        // An earlier attempt created the account and died before it recorded the step.
+        var installation = new Installation();
+        var runner = new FirstAdminJobRunner(Client(), protector, installation, TimeProvider.System);
+        // An earlier attempt created the account and died before it recorded it.
         var earlier = await Client().CreateUserAsync("again@example.org", "correct horse battery", Guid.NewGuid(), default);
 
         var first = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("again@example.org", "a different password").ToJson()));
         await runner.RunAsync(first, default);
 
         Assert.Equal($$"""{"userId":"{{earlier}}"}""", first.Result);
+        Assert.True(installation.AdminRecorded);
         using var http = new HttpClient();
         var admin = await AdminTokenAsync(http);
         Assert.Contains(await GetAsync<List<Role>>(http, admin, $"admin/realms/sonstellation/users/{earlier}/role-mappings/realm"), r => r.Name == "sonstellation-admin");
 
+        // C-M1: the access is gone for good. A job after that (the first one was cut off before it could report, say) used to be refused
+        // for ever, and setup could not be finished; with the account on record it succeeds and touches no user.
         var second = new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("other@example.org", "correct horse battery").ToJson()));
-        var refused = await Assert.ThrowsAsync<JobFailedException>(() => runner.RunAsync(second, default));
-        Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
+        await runner.RunAsync(second, default);
+        Assert.Null(second.Result);
         Assert.Empty(await GetAsync<List<Role>>(http, admin, "admin/realms/sonstellation/users?exact=true&username=other%40example.org"));
+
+        // Without the record the same job is refused, as before: nothing but the record opens this path.
+        var unrecorded = new FirstAdminJobRunner(Client(), protector, new Installation(), TimeProvider.System);
+        var refused = await Assert.ThrowsAsync<JobFailedException>(() => unrecorded.RunAsync(
+            new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("other@example.org", "correct horse battery").ToJson())), default));
+        Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
+    }
+
+    [Fact]
+    public async Task The_worker_gives_the_access_up_once_setup_is_completed_also_when_no_first_admin_job_ever_ran()
+    {
+        // S-M2 / C-L9: an adopted installation, or one whose first-admin job failed at the revocation.
+        var installation = new Installation { Phase = InstallationPhase.Completed };
+        var revoker = new SetupAccessRevoker(installation, Client(), TimeProvider.System);
+
+        Assert.Equal(SetupAccessCheck.Revoked, (await revoker.RunIfDueAsync(default)).Check);
+
+        using var http = new HttpClient();
+        using var users = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, "admin/realms/sonstellation/users?max=1"));
+        users.Headers.Authorization = new("Bearer", await SetupTokenAsync(http));
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await http.SendAsync(users)).StatusCode);
+        // A later worker start finds it gone already: success again, not a failure.
+        Assert.Equal(SetupAccessCheck.Revoked, (await new SetupAccessRevoker(installation, Client(), TimeProvider.System).RunIfDueAsync(default)).Check);
+        // A secret the realm does not know cannot be checked: reported, never taken for "revoked".
+        Assert.Equal(new SetupAccessOutcome(SetupAccessCheck.Failed, JobErrorCodes.IdentityRefused),
+            await new SetupAccessRevoker(installation, Client("wrong secret"), TimeProvider.System).RunIfDueAsync(default));
     }
 
     [Fact]
@@ -248,12 +278,24 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
 
     private sealed class Installation : IInstallationStore
     {
+        public InstallationPhase Phase { get; init; } = InstallationPhase.InProgress;
+        public bool AdminRecorded { get; private set; }
+
         public Task<InstallationState> GetAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new InstallationState(InstallationPhase.InProgress, null, false));
+            Task.FromResult(new InstallationState(Phase, null, false, AdminRecorded ? DateTimeOffset.UtcNow : null));
+
+        public Task RecordAdminCreatedAsync(CancellationToken cancellationToken)
+        {
+            AdminRecorded = true;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> WhileOpenAsync(Func<CancellationToken, Task> change, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task MarkInProgressAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public Task CompleteAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> CompleteAsync(Func<CancellationToken, Task<bool>> ready, Sonstellation.Domain.Admin.AuditEntry audit, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
 
         public Task<bool> AdoptIfImportedAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -270,7 +312,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     internal sealed class Lease(byte[]? secret) : IJobLease
     {
         public JobRecord Job { get; } = new(Guid.NewGuid(), Guid.NewGuid(), 0, JobKind.FirstAdmin, null, JobState.Running, null, [], 0, null, 0, 1, null,
-            "setup", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, null, "{}", null);
+            "setup", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, null, null, "{}", null);
 
         public string? Result { get; private set; }
 
@@ -348,6 +390,46 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
         finally
         {
             KeycloakAdminClient.Backoff = saved;
+        }
+    }
+
+    [Fact]
+    public async Task A_keycloak_that_does_not_answer_in_time_is_retried_and_then_identity_unavailable_but_a_cancelled_job_stays_cancelled()
+    {
+        // C-L8: HttpClient reports its own timeout as a cancellation; that ended the job as "unexpected", without a retry.
+        var saved = KeycloakAdminClient.Backoff;
+        KeycloakAdminClient.Backoff = [TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10)];
+        try
+        {
+            using var silent = new SilentHandler();
+            using var http = new HttpClient(silent) { Timeout = TimeSpan.FromMilliseconds(100) };
+            var client = new KeycloakAdminClient(http,
+                new KeycloakAdminOptions(new Uri("http://keycloak.invalid/"), "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
+
+            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+
+            Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
+            Assert.Equal(3, silent.Calls); // the first try and one per back-off step
+
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindByUserNameAsync("robert@example.org", cancelled.Token));
+        }
+        finally
+        {
+            KeycloakAdminClient.Backoff = saved;
+        }
+    }
+
+    private sealed class SilentHandler : HttpMessageHandler
+    {
+        public int Calls { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Calls++;
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException("unreachable");
         }
     }
 

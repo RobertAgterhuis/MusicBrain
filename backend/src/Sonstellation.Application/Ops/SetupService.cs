@@ -40,6 +40,7 @@ public sealed record SetupProgress(
     IReadOnlyList<JobRecord> Chain,
     IReadOnlyList<JobLogLine> Log,
     JobRecord? Admin,
+    bool AdminCreated,
     bool WikimediaContactSet,
     bool AnthropicKeySet,
     IReadOnlyList<string> Missing);
@@ -63,7 +64,7 @@ public abstract record SetupAdminRequest
 
     public sealed record Invalid(IReadOnlyList<(string Field, string Code)> Errors) : SetupAdminRequest;
 
-    /// <summary>The first administrator exists already (a first-admin job succeeded).</summary>
+    /// <summary>The first administrator exists already (the account is on record, rule first-admin-run-v1).</summary>
     public sealed record AlreadyCreated : SetupAdminRequest;
 
     /// <summary>A first-admin job is queued or running.</summary>
@@ -74,7 +75,8 @@ public abstract record SetupAdminRequest
 
 /// <summary>
 /// D-49 / D-51 / D-52: the first-run setup's use cases. The API answers them only to a local client while setup is not completed (rule
-/// setup-access-v2, checked at the endpoint); every use case checks the phase again here. Changes are audited as actor <c>setup</c> (FR-110).
+/// setup-access-v3, checked at the endpoint); every use case checks the phase again here, and every change runs while completion is held out
+/// (<see cref="IInstallationStore.WhileOpenAsync"/>), so nothing is written after setup closed. Changes are audited as actor <c>setup</c> (FR-110).
 /// </summary>
 public sealed class SetupService(
     IInstallationStore installation,
@@ -104,7 +106,13 @@ public sealed class SetupService(
 
     public async Task<SetupProgress> GetProgressAsync(CancellationToken cancellationToken)
     {
-        var phase = await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
+        var state = await installation.GetAsync(cancellationToken).ConfigureAwait(false);
+        if (state.Phase == InstallationPhase.Completed) throw new SetupClosedException();
+        var phase = state.Phase;
+        // Rule first-admin-run-v1: the screen polls this while it is open, so a password never waits in the queue for long after its hour,
+        // also while the worker is down. (The worker fails such a job with payload_expired when it comes back.)
+        await queue.WipeWaitingSecretsAsync(time.GetUtcNow() - FirstAdminRun.PayloadLifetime, cancellationToken).ConfigureAwait(false);
+        var adminCreated = state.AdminCreatedAt is not null;
         var probe = await queue.GetLatestAsync(JobKind.Probe, cancellationToken).ConfigureAwait(false);
         var probeResult = probe is { State: JobState.Succeeded } ? ProbeResult.FromJson(probe.Result) : null;
         var download = await queue.GetLatestAsync(JobKind.Download, cancellationToken).ConfigureAwait(false);
@@ -114,8 +122,9 @@ public sealed class SetupService(
         var admin = await queue.GetLatestAsync(JobKind.FirstAdmin, cancellationToken).ConfigureAwait(false);
         var stored = await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
         var anthropic = await credentials.GetAsync(CredentialKind.Anthropic, cancellationToken).ConfigureAwait(false);
-        return new SetupProgress(phase, probe, probeResult, probeResult is null ? [] : Estimates(probeResult), chain, log, admin,
-            !string.IsNullOrEmpty(stored?.Settings.WikimediaContact), anthropic is not null, await MissingAsync(admin, cancellationToken).ConfigureAwait(false));
+        return new SetupProgress(phase, probe, probeResult, probeResult is null ? [] : Estimates(probeResult), chain, log, admin, adminCreated,
+            !string.IsNullOrEmpty(stored?.Settings.WikimediaContact), anthropic is not null,
+            await MissingAsync(adminCreated, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -148,18 +157,23 @@ public sealed class SetupService(
     /// <summary>Starts a probe of the sources and disks, or returns the one that is running or fresh.</summary>
     public async Task<Guid> RequestProbeAsync(CancellationToken cancellationToken)
     {
-        await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
-        var latest = await queue.GetLatestAsync(JobKind.Probe, cancellationToken).ConfigureAwait(false);
-        if (latest is { State: JobState.Queued or JobState.Running }
-            || (latest is { State: JobState.Succeeded, FinishedAt: { } finished } && time.GetUtcNow() - finished < ProbeFreshFor))
+        var id = Guid.Empty;
+        await WhileOpenAsync(async ct =>
         {
-            return latest.Id;
-        }
+            var latest = await queue.GetLatestAsync(JobKind.Probe, ct).ConfigureAwait(false);
+            if (latest is { State: JobState.Queued or JobState.Running }
+                || (latest is { State: JobState.Succeeded, FinishedAt: { } finished } && time.GetUtcNow() - finished < ProbeFreshFor))
+            {
+                id = latest.Id;
+                return;
+            }
 
-        // A concurrent request may have enqueued one first (then this enqueue is refused): the latest probe serves both.
-        await queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), Actor.Display, cancellationToken).ConfigureAwait(false);
-        return (await queue.GetLatestAsync(JobKind.Probe, cancellationToken).ConfigureAwait(false))?.Id
-            ?? throw new InvalidOperationException("The probe job vanished.");
+            // A concurrent request may have enqueued one first (then this enqueue is refused): the latest probe serves both.
+            await queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.Probe, null), "{}"), Actor.Display, null, ct).ConfigureAwait(false);
+            id = (await queue.GetLatestAsync(JobKind.Probe, ct).ConfigureAwait(false))?.Id
+                ?? throw new InvalidOperationException("The probe job vanished.");
+        }, cancellationToken).ConfigureAwait(false);
+        return id;
     }
 
     /// <summary>Starts the data chain (rule job-chain-v1) for the chosen sources; MusicBrainz is required, Wikimedia needs its contact first.</summary>
@@ -168,18 +182,24 @@ public sealed class SetupService(
         ArgumentNullException.ThrowIfNull(sources);
         await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
         if (!sources.Contains(DataSource.MusicBrainz)) return new SetupStart.Invalid("musicbrainz_required");
-        if (sources.Contains(DataSource.Wikimedia)
-            && string.IsNullOrEmpty((await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false))?.Settings.WikimediaContact))
+        SetupStart result = new SetupStart.Busy();
+        await WhileOpenAsync(async ct =>
         {
-            return new SetupStart.Invalid("wikimedia_contact_missing");
-        }
+            if (sources.Contains(DataSource.Wikimedia)
+                && string.IsNullOrEmpty((await settings.GetSettingsAsync(ct).ConfigureAwait(false))?.Settings.WikimediaContact))
+            {
+                result = new SetupStart.Invalid("wikimedia_contact_missing");
+                return;
+            }
 
-        // in_progress first: from then on rule installation-v2 never adopts this installation, even when the worker restarts mid-import.
-        await installation.MarkInProgressAsync(cancellationToken).ConfigureAwait(false);
-        var payload = new JobPayload().ToJson();
-        var chain = await queue.EnqueueChainAsync([.. JobChain.Plan(sources).Select(p => new NewJob(p, payload))], Actor.Display, cancellationToken)
-            .ConfigureAwait(false);
-        return chain is { } id ? new SetupStart.Started(id) : new SetupStart.Busy();
+            // in_progress first: from then on rule installation-v2 never adopts this installation, even when the worker restarts mid-import.
+            await installation.MarkInProgressAsync(ct).ConfigureAwait(false);
+            var payload = new JobPayload().ToJson();
+            var chain = await queue.EnqueueChainAsync([.. JobChain.Plan(sources).Select(p => new NewJob(p, payload))], Actor.Display, ct)
+                .ConfigureAwait(false);
+            if (chain is { } id) result = new SetupStart.Started(id);
+        }, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
     /// <summary>Stores the Wikimedia contact as an admin setting (audited as actor setup). False when it breaks rule wikimedia-contact-v1.</summary>
@@ -187,19 +207,23 @@ public sealed class SetupService(
     {
         await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
         if (!WikimediaContact.IsValid(contact)) return false;
-        for (var attempt = 0; ; attempt++)
+        await WhileOpenAsync(async ct =>
         {
-            var current = await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false) ?? new StoredSettings(AdminSettings.Defaults, 0, null, null);
-            var proposed = current.Settings with { WikimediaContact = contact!.Trim() };
-            var changes = AdminSettings.Diff(current.Settings, proposed);
-            if (changes.Count == 0) return true;
-            var at = time.GetUtcNow();
-            var saved = await settings.SaveSettingsAsync(proposed, current.Version, Actor, at,
-                [.. changes.Select(c => AuditEntry.Setting(ids.NewId(), at, Actor, c))], cancellationToken).ConfigureAwait(false);
-            if (saved is not null) return true;
-            // Someone saved in between (only another setup tab can): read again and apply on top, a few times.
-            if (attempt == 2) throw new InvalidOperationException("The settings kept changing while setup saved the Wikimedia contact.");
-        }
+            for (var attempt = 0; ; attempt++)
+            {
+                var current = await settings.GetSettingsAsync(ct).ConfigureAwait(false) ?? new StoredSettings(AdminSettings.Defaults, 0, null, null);
+                var proposed = current.Settings with { WikimediaContact = contact!.Trim() };
+                var changes = AdminSettings.Diff(current.Settings, proposed);
+                if (changes.Count == 0) return;
+                var at = time.GetUtcNow();
+                var saved = await settings.SaveSettingsAsync(proposed, current.Version, Actor, at,
+                    [.. changes.Select(c => AuditEntry.Setting(ids.NewId(), at, Actor, c))], ct).ConfigureAwait(false);
+                if (saved is not null) return;
+                // Someone saved in between (only another setup tab can): read again and apply on top, a few times.
+                if (attempt == 2) throw new InvalidOperationException("The settings kept changing while setup saved the Wikimedia contact.");
+            }
+        }, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -213,10 +237,15 @@ public sealed class SetupService(
         if (kind != CredentialKind.Anthropic) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Setup asks only for the Anthropic key.");
         if (string.IsNullOrWhiteSpace(value)) return false;
         var secret = Secret.Create(value);
-        if (secret.Equals(await credentials.GetAsync(kind, cancellationToken).ConfigureAwait(false))) return false;
-        await credentials.SetAsync(kind, secret, AuditEntry.Credential(ids.NewId(), time.GetUtcNow(), Actor, kind, cleared: false), cancellationToken)
-            .ConfigureAwait(false);
-        return true;
+        var changed = false;
+        await WhileOpenAsync(async ct =>
+        {
+            if (secret.Equals(await credentials.GetAsync(kind, ct).ConfigureAwait(false))) return;
+            await credentials.SetAsync(kind, secret, AuditEntry.Credential(ids.NewId(), time.GetUtcNow(), Actor, kind, cleared: false), ct)
+                .ConfigureAwait(false);
+            changed = true;
+        }, cancellationToken).ConfigureAwait(false);
+        return changed;
     }
 
     /// <summary>
@@ -228,36 +257,59 @@ public sealed class SetupService(
         var errors = FirstAdminRules.Validate(email, password, confirmation);
         if (errors.Count > 0) return new SetupAdminRequest.Invalid(errors);
         await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
-        var latest = await queue.GetLatestAsync(JobKind.FirstAdmin, cancellationToken).ConfigureAwait(false);
-        if (latest is { State: JobState.Succeeded }) return new SetupAdminRequest.AlreadyCreated();
-        if (latest is { State: JobState.Queued or JobState.Running }) return new SetupAdminRequest.Busy();
-        var secret = protector.Protect(FirstAdminPurpose, new FirstAdminPayload(FirstAdminRules.Normalise(email!), password!).ToJson());
-        var chain = await queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.FirstAdmin, null), "{}", secret), Actor.Display, cancellationToken)
-            .ConfigureAwait(false);
-        if (chain is null) return new SetupAdminRequest.Busy();
-        var job = await queue.GetLatestAsync(JobKind.FirstAdmin, cancellationToken).ConfigureAwait(false);
-        return new SetupAdminRequest.Queued(job?.Id ?? throw new InvalidOperationException("The first-admin job vanished."));
+        SetupAdminRequest result = new SetupAdminRequest.Busy();
+        await WhileOpenAsync(async ct =>
+        {
+            // The record decides, not the last job's state (rule first-admin-run-v1): an account that exists is never made twice, also when
+            // its job failed afterwards. Giving up the worker's access is then the worker's own business (SetupAccessRevoker).
+            if ((await installation.GetAsync(ct).ConfigureAwait(false)).AdminCreatedAt is not null)
+            {
+                result = new SetupAdminRequest.AlreadyCreated();
+                return;
+            }
+
+            if (await queue.GetLatestAsync(JobKind.FirstAdmin, ct).ConfigureAwait(false) is { State: JobState.Queued or JobState.Running }) return;
+            var secret = protector.Protect(FirstAdminPurpose, new FirstAdminPayload(FirstAdminRules.Normalise(email!), password!).ToJson());
+            var chain = await queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.FirstAdmin, null), "{}", secret), Actor.Display,
+                AuditEntry.FirstAdminRequested(ids.NewId(), time.GetUtcNow(), Actor), ct).ConfigureAwait(false);
+            if (chain is null) return;
+            var job = await queue.GetLatestAsync(JobKind.FirstAdmin, ct).ConfigureAwait(false);
+            result = new SetupAdminRequest.Queued(job?.Id ?? throw new InvalidOperationException("The first-admin job vanished."));
+        }, cancellationToken).ConfigureAwait(false);
+        return result;
     }
 
-    /// <summary>Rule setup-finish-v1: completes setup for good, or names what is missing.</summary>
+    /// <summary>
+    /// Rule setup-finish-v1: completes setup for good, or names what is missing. What is missing is judged while no change runs and none can
+    /// start (the store's exclusive side of <see cref="IInstallationStore.WhileOpenAsync"/>), and the completion is audited with it.
+    /// </summary>
     public async Task<IReadOnlyList<string>> FinishAsync(CancellationToken cancellationToken)
     {
         await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
-        var missing = await MissingAsync(await queue.GetLatestAsync(JobKind.FirstAdmin, cancellationToken).ConfigureAwait(false), cancellationToken)
-            .ConfigureAwait(false);
-        if (missing.Count == 0) await installation.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> missing = [];
+        await installation.CompleteAsync(async ct =>
+        {
+            var state = await installation.GetAsync(ct).ConfigureAwait(false);
+            missing = await MissingAsync(state.AdminCreatedAt is not null, ct).ConfigureAwait(false);
+            return missing.Count == 0;
+        }, AuditEntry.SetupFinished(ids.NewId(), time.GetUtcNow(), Actor), cancellationToken).ConfigureAwait(false);
         return missing;
     }
 
-    private async Task<IReadOnlyList<string>> MissingAsync(JobRecord? admin, CancellationToken cancellationToken) => SetupFinish.Missing(
+    private async Task<IReadOnlyList<string>> MissingAsync(bool adminCreated, CancellationToken cancellationToken) => SetupFinish.Missing(
         await installation.CatalogueImportedAsync(cancellationToken).ConfigureAwait(false),
         await queue.DataJobsActiveAsync(cancellationToken).ConfigureAwait(false),
-        admin is { State: JobState.Succeeded });
+        adminCreated);
 
     private async Task<InstallationPhase> RequireOpenAsync(CancellationToken cancellationToken)
     {
         var phase = await GetPhaseAsync(cancellationToken).ConfigureAwait(false);
         return phase == InstallationPhase.Completed ? throw new SetupClosedException() : phase;
+    }
+
+    private async Task WhileOpenAsync(Func<CancellationToken, Task> change, CancellationToken cancellationToken)
+    {
+        if (!await installation.WhileOpenAsync(change, cancellationToken).ConfigureAwait(false)) throw new SetupClosedException();
     }
 }
 

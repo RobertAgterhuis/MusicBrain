@@ -529,8 +529,16 @@ public sealed class JobProcessorTests
             return Task.FromResult(lease);
         }
 
-        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, CancellationToken cancellationToken) =>
+        public Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken) =>
             Task.FromResult<Guid?>(Guid.NewGuid());
+
+        public Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken) => Task.FromResult(0);
+
+        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<JobRecord>>([]);
+
+        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<JobRecord>>([]);
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => Task.FromResult<JobRecord?>(null);
 

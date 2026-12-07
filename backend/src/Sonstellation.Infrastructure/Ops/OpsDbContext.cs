@@ -192,6 +192,9 @@ public sealed class InstallationRow
 
     /// <summary>Rule installation-v2: completed without setup because the catalogue was already imported (an installation from before 4.2).</summary>
     public bool Adopted { get; set; }
+
+    /// <summary>Rule first-admin-run-v1: when the first administrator's account was ready; set once by the worker, never changed (trigger).</summary>
+    public DateTimeOffset? AdminCreatedAt { get; set; }
 }
 
 internal sealed class OpsDbContextDesignFactory : IDesignTimeDbContextFactory<OpsDbContext>

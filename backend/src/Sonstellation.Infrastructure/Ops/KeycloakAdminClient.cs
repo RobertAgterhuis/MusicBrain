@@ -219,18 +219,25 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
                 if ((int)response.StatusCode < 500 || attempt >= Backoff.Length) return response;
                 response.Dispose();
             }
-            catch (HttpRequestException) when (attempt < Backoff.Length && !cancellationToken.IsCancellationRequested)
+            catch (Exception unreachable) when (IsUnreachable(unreachable, cancellationToken) && attempt < Backoff.Length)
             {
-                // Keycloak not up yet, or restarting: try again after the back-off.
+                // Keycloak not up yet, restarting, or too slow to answer: try again after the back-off.
             }
-            catch (HttpRequestException)
+            catch (Exception unreachable) when (IsUnreachable(unreachable, cancellationToken))
             {
-                throw new IdentityAdminException(JobErrorCodes.IdentityUnavailable, "Keycloak could not be reached.");
+                throw new IdentityAdminException(JobErrorCodes.IdentityUnavailable, "Keycloak could not be reached or did not answer in time.");
             }
 
             await Task.Delay(Backoff[attempt], time, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// A connection failure, or HttpClient's own timeout — which arrives as a cancellation although nobody cancelled the job. A cancellation
+    /// the caller asked for is never taken for it.
+    /// </summary>
+    private static bool IsUnreachable(Exception exception, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested && exception is HttpRequestException or TaskCanceledException;
 
     private async Task<string> TokenAsync(CancellationToken cancellationToken)
     {

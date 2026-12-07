@@ -122,13 +122,28 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
     [InlineData("evil.example:8080")]
     [InlineData("localhost.evil.example")]
     [InlineData("api.evil.example")]
-    public async Task A_rebound_host_name_gets_a_404_although_the_client_is_loopback(string host)
+    [InlineData("music.example.org")] // setup-host-v2: the public web host (Site__PublicUrl) is what a proxy or tunnel on this computer sends
+    public async Task A_rebound_or_public_host_name_gets_a_404_that_names_the_host_rule_although_the_client_is_loopback(string host)
     {
-        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/progress"), ("GET", "/api/v1/setup/status"), ("POST", "/api/v1/setup/finish") })
+        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/progress"), ("POST", "/api/v1/setup/finish") })
         {
             var response = await SendAsync(method, path, "127.0.0.1", null, method == "GET" ? null : "{}", host: host);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            // S-L5: the web tier can tell a misconfigured host name from "not from this computer" and say so.
+            Assert.Equal("setup_host", JsonElement.Parse(await response.Content.ReadAsStringAsync()).GetProperty("code").GetString());
         }
+
+        // The status (the phase only) is exempt: the web tier must always be able to tell "completed" from a refusal (C-M3).
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync("GET", "/api/v1/setup/status", "127.0.0.1", null, host: host)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_refusal_for_any_other_reason_names_nothing()
+    {
+        var response = await SendAsync("GET", "/api/v1/setup/progress", SetupApiFactory.WebContainer, "192.168.1.20");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.False(JsonElement.Parse(await response.Content.ReadAsStringAsync()).TryGetProperty("code", out _));
     }
 
     [Theory]
@@ -136,18 +151,49 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
     [InlineData("127.0.0.1:8080")]
     [InlineData("[::1]:8080")]
     [InlineData("api:8080")] // the web container's server-side call (Setup__AllowedHosts)
-    [InlineData("music.example.org")] // the public web host (Site__PublicUrl)
-    public async Task Loopback_and_configured_host_names_are_answered(string host) =>
+    public async Task Loopback_and_internal_host_names_are_answered(string host) =>
         Assert.Equal(HttpStatusCode.OK, (await SendAsync("GET", "/api/v1/setup/progress", "127.0.0.1", null, host: host)).StatusCode);
 
+    public static TheoryData<string, string?, string, string> ForwardedRequests => new()
+    {
+        // peer, X-Forwarded-For, another header a proxy adds, its value
+        { "127.0.0.1", null, "X-Real-IP", "203.0.113.7" }, // a proxy or tunnel on this computer connects from loopback
+        { "127.0.0.1", null, "Forwarded", "for=203.0.113.7" },
+        { "127.0.0.1", null, "X-Forwarded-Host", "music.example.org" },
+        { "127.0.0.1", null, "X-Forwarded-Proto", "https" },
+        { "127.0.0.1", null, "Via", "1.1 proxy" },
+        { "127.0.0.1", null, "CF-Connecting-IP", "203.0.113.7" },
+        { "127.0.0.1", null, "True-Client-IP", "203.0.113.7" },
+        { "127.0.0.1", "127.0.0.1, 203.0.113.7", "Accept", "*/*" }, // a local proxy appended its client to a forged entry: one is consumed, one is left
+        { "192.168.1.20", "127.0.0.1", "Accept", "*/*" }, // not a trusted forwarder: nothing is consumed
+        { SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, "Via", "1.1 proxy" }, // the web tier's own stamp is consumed; the rest is not its
+        { SetupApiFactory.WebContainer, "203.0.113.7, " + SetupApiFactory.HostGateway, "Accept", "*/*" }, // more than the one address the web tier sends
+    };
+
     [Theory]
-    [InlineData("http://evil.example:3000", null)]
-    [InlineData("http://evil.example:3000", "same-origin")]
-    [InlineData("null", null)]
-    [InlineData(null, "cross-site")]
-    [InlineData(null, "same-site")]
-    [InlineData("http://localhost:3000", "cross-site")]
-    public async Task A_cross_site_change_is_refused_and_changes_nothing(string? origin, string? fetchSite)
+    [MemberData(nameof(ForwardedRequests))]
+    public async Task A_request_that_was_passed_on_by_something_else_is_never_local(string peer, string? forwardedFor, string header, string value)
+    {
+        // S-M1 (setup-access-v3): only the web tier's single X-Forwarded-For, consumed by the forwarded-headers middleware, is not "forwarded".
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/v1/setup/progress", UriKind.Relative));
+        request.Headers.Add("X-Test-Peer", peer);
+        if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
+        request.Headers.TryAddWithoutValidation(header, value);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().SendAsync(request)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("http://evil.example:3000", null, null)]
+    [InlineData("http://evil.example:3000", "same-origin", null)]
+    [InlineData("null", null, null)]
+    [InlineData(null, "cross-site", null)]
+    [InlineData(null, "same-site", null)]
+    [InlineData("http://localhost:3000", "cross-site", "localhost:3000")]
+    [InlineData("http://localhost:5173", null, "localhost:3000")] // setup-origin-v2: another program's page on this computer
+    [InlineData("http://localhost:3000", null, "localhost:8080")] // a page calling the API directly is another origin than the API
+    [InlineData("https://music.example.org", null, "localhost:3000")] // the public host is not a setup origin
+    public async Task A_cross_site_change_is_refused_and_changes_nothing(string? origin, string? fetchSite, string? host)
     {
         foreach (var (method, path, body) in new[]
                  {
@@ -159,7 +205,7 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
                      ("POST", "/api/v1/setup/probe", "{}"),
                  })
         {
-            var response = await SendAsync(method, path, "127.0.0.1", null, body, origin: origin, fetchSite: fetchSite);
+            var response = await SendAsync(method, path, "127.0.0.1", null, body, host: host, origin: origin, fetchSite: fetchSite);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
 
@@ -169,14 +215,14 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
     }
 
     [Theory]
-    [InlineData(null, null)] // the BFF calls server-side and sends neither header
-    [InlineData("http://localhost:3000", "same-origin")]
-    [InlineData("https://music.example.org", null)]
-    [InlineData(null, "none")]
-    public async Task A_same_origin_change_is_accepted(string? origin, string? fetchSite)
+    [InlineData(null, null, null)] // the BFF calls server-side and sends neither header
+    [InlineData("http://localhost:8080", "same-origin", "localhost:8080")] // the very origin the request was sent to
+    [InlineData("http://127.0.0.1:8080", null, "127.0.0.1:8080")]
+    [InlineData(null, "none", null)]
+    public async Task A_same_origin_change_is_accepted(string? origin, string? fetchSite, string? host)
     {
         var response = await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", "127.0.0.1", null, """{"contact":"https://example.org/contact"}""",
-            origin: origin, fetchSite: fetchSite);
+            host: host, origin: origin, fetchSite: fetchSite);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
@@ -204,8 +250,9 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         { "192.168.1.10", null, SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false },
         { "", null, SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // no declared binding: the gateway proves nothing
         { "", null, "127.0.0.1", null, true }, // but a true loopback client is this computer
-        { "127.0.0.1", "1", SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // behind a proxy the gateway shortcut is off
-        { "127.0.0.1", "1", SetupApiFactory.WebContainer, "127.0.0.1", true },
+        { "127.0.0.1", "1", SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, false }, // a declared proxy closes setup (setup-access-v3)
+        { "127.0.0.1", "1", SetupApiFactory.WebContainer, "127.0.0.1", false }, // v2 believed the proxy's "loopback": a forged X-Forwarded-For opened setup
+        { "127.0.0.1", "1", "127.0.0.1", null, false },
         { "127.0.0.1", "0", SetupApiFactory.WebContainer, SetupApiFactory.HostGateway, true },
     };
 
@@ -344,6 +391,10 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
 
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job WHERE encrypted_payload IS NOT NULL"));
         await factory.Database.ScalarAsync<int>("WITH u AS (UPDATE ops.job SET state = 'succeeded', finished_at = now() WHERE state = 'queued' RETURNING 1) SELECT count(*)::int FROM u");
+        // A succeeded job alone is not an account (rule first-admin-run-v1): the worker's record is.
+        Assert.False(JsonElement.Parse(await (await SendAsync("GET", "/api/v1/setup/progress")).Content.ReadAsStringAsync()).GetProperty("adminCreated").GetBoolean());
+        await factory.Database.Services.GetRequiredService<IInstallationStore>().RecordAdminCreatedAsync(CancellationToken.None);
+        Assert.True(JsonElement.Parse(await (await SendAsync("GET", "/api/v1/setup/progress")).Content.ReadAsStringAsync()).GetProperty("adminCreated").GetBoolean());
         await factory.Database.ScalarAsync<int>("""
             WITH i AS (INSERT INTO ingest.import_run (id, source, source_version, pipeline_version, state, requested_at)
                        VALUES (gen_random_uuid(), 'MusicBrainz', 'v', 'p', 'Completed', now()) RETURNING 1)
@@ -356,13 +407,26 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.Equal("completed", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
         Assert.Equal(1L, await factory.Database.ScalarAsync<long>(
             "SELECT count(*) FROM admin.audit WHERE actor_subject = 'setup' AND target = 'wikimediaContact'"));
+        // S-L4: the request for the first administrator and the finish are on the audit trail as actor setup; the address is nowhere.
+        Assert.Equal("FirstAdminRequested:first-admin,SetupFinished:installation", await factory.Database.ScalarAsync<string>("""
+            SELECT string_agg(action || ':' || target, ',' ORDER BY action) FROM admin.audit
+            WHERE actor_subject = 'setup' AND action IN ('FirstAdminRequested', 'SetupFinished', 'InstallationAdopted')
+            """));
+        Assert.Equal(0L, await factory.Database.ScalarAsync<long>("""
+            SELECT count(*) FROM admin.audit
+            WHERE action IN ('FirstAdminRequested', 'SetupFinished') AND (old_value IS NOT NULL OR new_value IS NOT NULL OR target ILIKE '%@%')
+            """));
 
-        // Completed: nothing answers any more, not even the status, not even to loopback.
-        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/status"), ("GET", "/api/v1/setup/progress"), ("POST", "/api/v1/setup/finish"),
+        // Completed: nothing answers any more, not even to loopback — except the status, which now says "completed" (C-M3).
+        foreach (var (method, path) in new[] { ("GET", "/api/v1/setup/progress"), ("POST", "/api/v1/setup/finish"),
                      ("POST", "/api/v1/setup/admin"), ("POST", "/api/v1/setup/probe") })
         {
             Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(method, path, method == "GET" ? null : "{}")).StatusCode);
         }
+
+        var status = await SendAsync("GET", "/api/v1/setup/status");
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        Assert.Equal("""{"phase":"completed"}""", await status.Content.ReadAsStringAsync());
     }
 
     private async Task<HttpResponseMessage> SendAsync(string method, string path, string? json = null)
@@ -379,11 +443,14 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
 public sealed class SetupAdoptedApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task An_adopted_installation_has_no_setup_even_for_loopback()
+    public async Task An_adopted_installation_has_no_setup_even_for_loopback_and_its_status_says_completed()
     {
-        var response = await factory.CreateClient().GetAsync(new Uri("/api/v1/setup/status", UriKind.Relative));
+        var status = await factory.CreateClient().GetAsync(new Uri("/api/v1/setup/status", UriKind.Relative));
+        var progress = await factory.CreateClient().GetAsync(new Uri("/api/v1/setup/progress", UriKind.Relative));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        Assert.Equal("""{"phase":"completed"}""", await status.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, progress.StatusCode);
         Assert.True(await factory.Database.ScalarAsync<bool>("SELECT adopted FROM ops.installation"));
     }
 }

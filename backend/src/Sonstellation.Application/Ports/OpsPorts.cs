@@ -89,9 +89,22 @@ public interface IJobQueue
 
     /// <summary>
     /// Stores one control-lane job (rule job-lane-v1) as a chain of its own. Refused (null) while a job of the same kind is queued or running;
-    /// the data chain does not block it.
+    /// the data chain does not block it. With <paramref name="audit"/> the audit row lands in the same transaction as the job, or not at all.
     /// </summary>
-    Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, CancellationToken cancellationToken);
+    Task<Guid?> EnqueueControlAsync(NewJob job, string requestedBy, AuditEntry? audit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rule first-admin-run-v1: wipes the encrypted payload of jobs that have been queued since before <paramref name="queuedBefore"/> (a
+    /// password must not lie in the database while no worker comes for it). The job stays queued — only the worker changes a job's state — and
+    /// fails with <c>payload_expired</c> when a worker claims it. Returns how many were wiped.
+    /// </summary>
+    Task<int> WipeWaitingSecretsAsync(DateTimeOffset queuedBefore, CancellationToken cancellationToken);
+
+    /// <summary>Every job of the chains that still hold a queued or running job of <paramref name="lane"/>, oldest chain first, jobs in chain order.</summary>
+    Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken);
+
+    /// <summary>As <see cref="ListRecentAsync"/>, only chains of one lane: the other lane's jobs never push a chain out of the window.</summary>
+    Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken);
 
     /// <summary>The most recently created job of a kind, or null.</summary>
     Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken);
@@ -212,19 +225,35 @@ public interface IDatabaseMaintenance
     Task RunAsync(IJobLease lease, CancellationToken cancellationToken);
 }
 
-/// <summary>The installation row (ADR 0018 §2): its phase, when setup completed, and whether it was adopted (rule installation-v2).</summary>
-public sealed record InstallationState(InstallationPhase Phase, DateTimeOffset? CompletedAt, bool Adopted);
+/// <summary>
+/// The installation row (ADR 0018 §2): its phase, when setup completed, whether it was adopted (rule installation-v2), and when the first
+/// administrator's account was ready (rule first-admin-run-v1; null until then).
+/// </summary>
+public sealed record InstallationState(InstallationPhase Phase, DateTimeOffset? CompletedAt, bool Adopted, DateTimeOffset? AdminCreatedAt);
 
 /// <summary>D-49 / ADR 0018 §2, §6: the installation's setup phase. Forward only (rule installation-v2; the database enforces it as well).</summary>
 public interface IInstallationStore
 {
     Task<InstallationState> GetAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Runs <paramref name="change"/> while setup is not completed and keeps it from completing until the change is done (several changes may
+    /// run side by side; a completion waits for them). False, and nothing run, when setup is completed.
+    /// </summary>
+    Task<bool> WhileOpenAsync(Func<CancellationToken, Task> change, CancellationToken cancellationToken);
+
     /// <summary>not_started → in_progress (a setup chain starts). Staying in a later phase is harmless.</summary>
     Task MarkInProgressAsync(CancellationToken cancellationToken);
 
-    /// <summary>→ completed (setup-finish-v1 holds). Idempotent.</summary>
-    Task CompleteAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// → completed with <paramref name="audit"/> in the same transaction, when <paramref name="ready"/> says so (rule setup-finish-v1), asked
+    /// while no change runs and none can start. True when setup is completed afterwards; an installation already completed is not asked and
+    /// not audited again.
+    /// </summary>
+    Task<bool> CompleteAsync(Func<CancellationToken, Task<bool>> ready, AuditEntry audit, CancellationToken cancellationToken);
+
+    /// <summary>Rule first-admin-run-v1: records that the first administrator's account is ready. Once; the first moment stays.</summary>
+    Task RecordAdminCreatedAsync(CancellationToken cancellationToken);
 
     /// <summary>Rule installation-v2: completes a not-started installation whose catalogue already holds a MusicBrainz import; true when it did now.</summary>
     Task<bool> AdoptIfImportedAsync(CancellationToken cancellationToken);
