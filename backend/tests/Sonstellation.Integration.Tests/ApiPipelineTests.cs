@@ -16,6 +16,22 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
     private readonly HttpClient _client = factory.CreateClient();
 
+    [Fact]
+    public void In_production_the_api_does_not_log_every_sql_command()
+    {
+        // Found by the clean-install rehearsal (slice 4.6): the API container wrote each SQL statement at Information — also for its own
+        // health check every five seconds — into a container log that Docker Engine's default driver never rotates. As the worker (4.2).
+        var folder = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
+        var settings = Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(
+            Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder(), Path.Combine(folder, "appsettings.json"), optional: false),
+            Path.Combine(folder, "appsettings.Production.json"), optional: false).Build();
+
+        Assert.Equal("Warning", settings["Logging:LogLevel:Npgsql"]);
+        Assert.Equal("Warning", settings["Logging:LogLevel:Microsoft.EntityFrameworkCore"]);
+        Assert.Equal("Information", settings["Logging:LogLevel:Default"]);
+    }
+
     [Theory]
     [InlineData("/health/live")]
     [InlineData("/health/ready")]
