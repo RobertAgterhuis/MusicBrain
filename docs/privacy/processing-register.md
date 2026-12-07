@@ -2,7 +2,7 @@
 
 Sonstellation, local and invite-only while not public (D-36, D-20). Controller: the operator of the instance. This register covers what the
 code stores; it is reviewed at the hosting decision (D-20) and before any public launch. Requirement IDs: NFR-06, FR-090..FR-097, FR-110,
-FR-111. Last reviewed: 2026-12-06 (slice 3.8).
+FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 
 ## 1. Accounts and personal content (`personal` schema)
 
@@ -42,7 +42,16 @@ FR-111. Last reviewed: 2026-12-06 (slice 3.8).
 |---|---|
 | Purpose | Accountability for admin changes (FR-110): who changed which setting or key, when, old → new (never secret values) |
 | Categories | The **administrator's** subject and display name (here and in `admin.credential.updated_by_*`); the display name may be the e-mail address |
-| Retention | Kept; an administrator's own account deletion does not remove their audit rows (legitimate interest, art. 6(1)(f), and art. 17(3)(b)/(e)). The entry for a handled account deletion names no user |
+| Retention | Kept; an administrator's own account deletion does not remove their audit rows (legitimate interest, art. 6(1)(f), and art. 17(3)(b)/(e)). The entry for a handled account deletion names no user. A requested job cancel is audited as `JobCancelRequested` (who, when, `job:<id>`; never the job's payload) |
+
+## 4a. Data jobs (`ops.job`, `ops.job_log`; ADR 0018)
+
+| Item | Value |
+|---|---|
+| Purpose | Run and show downloads, imports and maintenance (D-49..D-54) |
+| Categories | `ops.job.requested_by`: the **administrator's** display name or subject who started a chain (or `setup` / a command-line marker); job logs hold no personal data. The first admin's e-mail and password pass through `ops.job.encrypted_payload` (Data Protection) only while that job runs and are wiped in the transaction that ends it (slice 4.2) |
+| Legal basis | Legitimate interest in operating the instance (art. 6(1)(f)) |
+| Retention | **90 days** after a chain finished: the worker deletes whole finished chains and their logs once a day (`JobHousekeeping`, review 4.1 L8) |
 
 ## 5. Processors and transfers
 

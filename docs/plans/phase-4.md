@@ -28,7 +28,7 @@ Branch `phase-4` (draft PR from the first commit, D-46). Decisions: D-45 (scope:
 | 4.2 | **First-run setup** (D-49, D-51, D-52): until setup is done every page goes to `/setup` (loopback only): welcome → disk check → download + import of MusicBrainz, Wikimedia, Discogs with progress → external-service keys with what is missing without each (skippable) → your admin account (worker creates it in Keycloak) → done (locked) | e2e of the setup on fixtures; loopback guard tests |
 | 4.3 | **Data updates** (D-53): daily check, "new data available" on the admin screen, "Update now" | job tests; admin e2e |
 | 4.4 | **Maintenance** (D-54): ANALYZE + REINDEX above a bloat threshold after every import; admin card | integration tests |
-| 4.5 | **Help system** (D-55): `/help` per kit rule 09 adapted; `release.md` en/nl | axe on every help page; screenshots generated |
+| 4.5 | **Help system** (D-55): `/help` per kit rule 09 adapted; `release.md` en/nl. The Administration guide carries the Docker Desktop disk-cap note and the stuck-job restart from `README.md` / ADR 0018 (review 4.1, M3, L2) | axe on every help page; screenshots generated |
 | 4.6 | **Verification** ⛔ — clean install from an empty Docker volume following the how-to | user runs the setup once |
 
 ## Assumptions

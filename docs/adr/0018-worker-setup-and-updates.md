@@ -114,3 +114,70 @@
 - **Installation:** the row is seeded `not_started`; a trigger refuses any move backwards, a delete or a truncate. An existing,
   populated installation also starts as `not_started`: slice 4.2 must mark it completed when the catalogue is already there.
 - **Not used:** Quartz (no time-based job yet; the daily update check in 4.3 decides).
+
+## Review fixes (4.1 review, 2026-12-07)
+
+The independent review of the lane found four Medium and eight Low points. Each fix below is the option chosen as right for a self-hosted
+product (Claude's choices, to review at the gate). Where a fix replaces a choice above, this section wins.
+
+- **M1 — heartbeat survives a transient error.** A failed heartbeat (database restart, network blip) no longer ends the run. The heartbeat
+  logs it and keeps trying. The run stops only on *lost*, on *cancel requested*, or when heartbeats have failed for longer than the lease
+  (60 s). After that, another worker may already hold the job, so the run counts as lost and is cancelled without writing an outcome. The
+  heartbeat loop never rethrows from its clean-up.
+- **M2 — no mass delete from short input.** Several layers of defence:
+  - A tar member shorter than its header fails the extraction (`archive_invalid`).
+  - An empty core table (`artist`, `artist_credit`, `artist_credit_name`, `l_artist_artist`, `l_artist_url`, `link`, `link_type`,
+    `release_group`, `url`) fails the extraction. `MusicBrainzPipeline` also refuses it at staging, for the command line.
+  - Rule **`delete-guard-v1`** (Domain, Critical): inside the apply transaction, the rows of `catalog.artist` and `catalog.relation` are
+    counted first. If the apply would delete more than 5 % of either, it rolls back whole (`delete_guard`) and nothing changes. The guard
+    can be lifted for one run only, when the source really shrank: `allowLargeDelete` in the import job's payload, set only by an
+    administrator's enqueue (`JobService`, `AdminOnly`), or `--allow-large-delete` on the command line. The worker logs a warning when it
+    is set.
+  - A resumed download verifies its finished file again (SHA-256) before it is used. A file changed while no worker held the job is
+    deleted and fails `checksum_mismatch`.
+  - Concurrent enqueues create exactly one chain (tested with twelve at once).
+- **M3 — rule `disk-check-v2`** replaces v1:
+  - The demand is split into files (the download, × 2 when it is extracted) and database growth (2.5 × the input).
+  - When the data folder and the database are on one file system, both are counted against that disk. The same holds when the database
+    disk is unknown (`Worker__DatabaseDiskPath` not set) or the file-system identity cannot be read: the check stays conservative.
+  - On Linux the identity is the device of the mount holding the path (`/proc/self/mountinfo`). Two Docker volumes on one disk therefore
+    count as one disk.
+  - **Known limitation:** under Docker Desktop (Windows, macOS) every volume lives on the VM's virtual disk. That disk reports its own
+    free space, not the host's, and it only grows. The check cannot see the host drive filling up: that caused the note-27 incident. The
+    how-to tells the operator to cap the Docker disk below the host's free space (Docker Desktop → Settings → Resources → Disk image size)
+    and to keep the disk image on a drive with room.
+- **M4 — the data folder is cleaned up.** Every delete goes through `DataPaths.Resolve` (never outside the data folder) and is written to the
+  job's log before it happens. A lost lease stops the clean-up before anything else is deleted.
+  - After an import of the chain's own download succeeds: older releases of that source go, the current `extracted/` folder goes, and the
+    Wikimedia snapshot of that chain goes. The current archive stays, so the import can run again without a download.
+  - After a download fails or an administrator cancels it: its `.part` files, ETags and half-done extraction go.
+  - When the worker stops (shutdown) or loses its lease, nothing is deleted, because the next holder resumes those files.
+  - At worker start, `.part` files that no unfinished chain will resume are removed.
+  - A folder that is not named like a release (`YYYYMMDD` or `YYYYMMDD-HHMMSS`) is never touched.
+- **L1:** a claim that fails after it took the job lock releases it explicitly (`pg_advisory_unlock_all`) before the connection returns
+  to the pool.
+- **L2:** the ingest/worker data source sets TCP keepalive to 30 s, so a dead lock connection is noticed. **Stuck-job recovery:** if a
+  worker hangs while its connection stays alive, the job lock holds and no other worker takes the job over (safety over liveness, see
+  above). The operator restarts the worker container (`docker compose restart worker`). The connection closes, the lock is released, and
+  the next worker resumes the job at its last finished step.
+- **L3:** the Wikimedia fetch uses the same discipline as the dump downloads:
+  - https on the default port, no user info, and exact hosts only: `query.wikidata.org`, `www.wikidata.org`, `wikidata.org`, and
+    `{lang}.wikipedia.org` with lang `[a-z-]{2,12}`;
+  - redirects followed by hand (at most 5, GET only), each hop checked against those hosts;
+  - a 64 MiB cap per response (`file_too_large`).
+- **L4:** the dump allow-list also requires the default port: another port on a listed host is another service.
+- **L6:** migration `ApiInsertsOnlyQueuedJobs`. The API role gets column-level INSERT on the columns of a new job only. A trigger refuses,
+  for every role, an insert that is not a fresh queued job (state `queued`, attempt 0, no progress, lease, timing, cancel or result).
+- **L7:** the worker id is `MachineName:ProcessId:<8 hex>`. Two worker processes in one container, or a restart that reuses a PID, never
+  share an id.
+- **L8:** a cancel request is audited (`JobCancelRequested`: who, when, `job:<id>`; never the payload). The audit row is written in the same
+  statement as the request. The future least-privilege API login therefore needs INSERT on `admin.audit` as well as its ops grants. The
+  worker prunes finished chains older than 90 days once a day, whole chains only, with their logs. `ops.job.requested_by` is in the
+  processing register.
+- **L9:** compose runs the API and the worker in one environment (`SONSTELLATION_ENVIRONMENT`, default `Development` for local work), with
+  the same Data Protection settings (`DataProtection__CertificatePath` / `__CertificatePassword`) and the same key ring
+  (`admin.data_protection_key`, application name `Sonstellation`).
+  - Outside Development the worker refuses to start without a protected key ring.
+  - The payload protector also refuses to encrypt or decrypt with an unprotected ring that is not allowed.
+  - **Before slice 4.2** stores the first admin's password, both services must move to a protected key ring: a certificate in the
+    environment, never in git.
