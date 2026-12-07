@@ -161,6 +161,8 @@ Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voo
 
 ## Data-updates {#data-updates}
 
+![De kaart Brondata: per bron wat er geïnstalleerd en wat er gepubliceerd is, de dagelijkse controle en Nu bijwerken](shot:admin-source-data)
+
 Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
 worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd** is en wat er **Gepubliceerd** is, met de downloadgrootte.
 
@@ -196,6 +198,8 @@ kaart is die van die schijf, niet van het station waar hij op staat: controleer 
 gemeld, zegt de kaart dat: start de worker (`docker compose up -d worker`).
 
 ## Onderhoud {#maintenance}
+
+![De kaart Database: de grootte, de vrije schijfruimte en het laatste onderhoud](shot:admin-database)
 
 Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
 

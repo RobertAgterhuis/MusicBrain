@@ -156,6 +156,8 @@ The setup screen cannot be used for this: once setup is finished it is gone for 
 
 ## Data updates {#data-updates}
 
+![The Source data card: per source what is installed and what is published, the daily check and Update now](shot:admin-source-data)
+
 Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly) and texts fetched from Wikimedia. The
 **Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
 
@@ -187,6 +189,8 @@ that disk's, not the drive it lives on: check that drive too. When the worker ha
 the worker (`docker compose up -d worker`).
 
 ## Maintenance {#maintenance}
+
+![The Database card: the size, the free disk space and the last maintenance run](shot:admin-database)
 
 After every import the worker maintains the database, and the **Database** card shows the result:
 

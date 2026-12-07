@@ -29,6 +29,10 @@ foreach ($key in @('KEYCLOAK_ADMIN', 'KEYCLOAK_ADMIN_PASSWORD', 'E2E_ADMIN_PASSW
 $env:BREAK_GLASS_USERNAME = $Username
 # The inner script goes in on standard input with Unix line endings (bash in the container).
 $inner = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'break-glass-inner.sh')).Replace("`r`n", "`n")
+# PowerShell ends what it pipes to a program with its own line ending (CRLF on Windows). Bash would run that carriage return as a command
+# after the work is done and answer 127; ending on a comment makes it part of the comment.
+if (-not $inner.EndsWith("`n")) { $inner += "`n" }
+$inner += '# end'
 $inner | docker compose -f (Join-Path $root 'infra\docker-compose.yml') --env-file $envFile exec -T `
     -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e E2E_ADMIN_PASSWORD -e BREAK_GLASS_USERNAME keycloak bash -s
 if ($LASTEXITCODE -ne 0) { throw "Keycloak refused (exit $LASTEXITCODE). Is the stack running? docker compose ... ps" }

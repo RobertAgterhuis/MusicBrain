@@ -136,6 +136,13 @@ for (const locale of ["en", "nl"] as const) {
 
     const source = page.getByTestId("source-data");
     await expect(source).toBeVisible({ timeout: 15_000 });
+    // "Last run, started by …" names the administrator who pressed the button: the picture shows a neutral address instead.
+    await page.evaluate((name) => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeValue?.includes(name)) node.nodeValue = node.nodeValue.replaceAll(name, "admin@example.org");
+      }
+    }, ADMIN.username);
     await source.evaluate((element) => element.scrollIntoView({ block: "start" }));
     await page.evaluate(() => window.scrollBy(0, -88));
     await page.waitForTimeout(300);
