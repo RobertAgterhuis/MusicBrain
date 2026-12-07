@@ -10,6 +10,10 @@ const channel = process.env.PW_CHANNEL ?? "msedge";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // One `next start` serves every worker. At 12 workers (half of 24 threads) each GPU-drawing a sky, server renders took 8–9 s and a
+  // filter's navigation sometimes never committed within 15 s (traced at 4.1 integration: the RSC answered in 0.2 s, the transition waited
+  // on a starved server). Six workers keep the server at a load a person can reach; override with PW_WORKERS.
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : process.env.CI ? undefined : 6,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
