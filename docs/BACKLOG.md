@@ -122,3 +122,4 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 | In-memory index of the notable search terms (kit rule 19 D) with a parity test against search-ranking-v2 | Slice 4.0l research | Search p95 80 ms against 150 ms; only worth it if search becomes the bottleneck |
 | `PathFinder`: an import that swaps the data between the search and the fetch can answer 500 (dictionary lookup); re-check the data version or answer `budget_exceeded` | Review of 4.0k | Pre-existing; more ids are fetched since alternatives |
 | Artist page: the connections model is in the HTML twice (server table + list-view props) | Review of 4.0h | Page weight only, bounded by the neighbourhood cap |
+| Help search: snippet offsets come from the normalised text and can start a few words off on punctuation-heavy text | Review of 4.5 | Cosmetic |

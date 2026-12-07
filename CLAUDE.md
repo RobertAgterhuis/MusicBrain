@@ -648,3 +648,22 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check ("alles ok ga verder met 4.1"). Next: 4.1 worker and job
     queue (ADR 0018) in lane `lane-worker`, with 4.5 help system in parallel in lane `lane-help` (frontend only; the setup, update and
     maintenance guides follow once 4.2–4.4 exist).
+54. 2026-12-07 — **Slices 4.1 worker + job queue and 4.5 help (part 1), two lanes merged into `phase-4`** (user asleep, handed over to 4.6:
+    "neem nooit de keuze die voor jou makkelijk is").
+    - 4.1 (ADR 0018): schema `ops` (job, job_log, installation; own EF context), rules `job-state-v1`, `job-chain-v1`, `disk-check-v2`,
+      `checksum-file-v1`, `installation-v1`, `delete-guard-v1` (Critical, Stryker 100 %); lease on the database clock plus a session advisory
+      lock per running job; download with allow-list, manual redirects, range resume, SHA-256; MusicBrainz extraction (SharpZipLib 1.4.2,
+      MIT); compose `worker` service under `profiles: [worker]`. Independent review: 4 Medium (heartbeat died on one DB error, mass delete
+      from a short dump, disk check blind under Docker Desktop, no clean-up) + 8 Low — all fixed test-first.
+    - After the merge: the automated security review found `delete-guard-v1` compared one source's deletes with the whole relation table
+      (with 12 M Discogs credits MusicBrainz could lose all its relations unguarded) → counted per source. Migrating the local DB found
+      every `Ingest` command but `worker` failing DI validation (payload protector without key ring) → it now lives with the key ring;
+      composition tests build both graphs. Local DB migrated (`ops` schema; installation still `not_started` until 4.2 adopts it).
+    - 4.5 part 1: `/help` (How-to with screenshots, 11 guides, account, administration, architecture SVGs, glossary from
+      `docs/Terminology.md` + new `Terminology.nl.md`, release notes from `release.md`/`release.nl.md`, search, print), own small Markdown
+      parser (no new dependency). Review: help screenshots missing from the Docker image (`public/` not copied) + Lows (link schemes,
+      search caps, reserved ids, focus after search) fixed. Dutch wording settled: trail = "spoor", personal link = "eigen link".
+    - e2e: at 12 workers the shared `next start` starved (server renders 8–9 s; a filter navigation never committed in 15 s although its
+      RSC answered in 0.2 s — trace network timings). Local workers capped at 6 (`PW_WORKERS`); suite 1.8 → 1.4 min.
+    - Verified: .NET Domain 735, Application 361, Architecture 10, Integration 483; Vitest 367; Playwright + axe 101 passed twice in a
+      row; CI green. Next: 4.2 setup (lane `lane-setup`) and 4.3 + 4.4 (lane `lane-ops`) in parallel.
