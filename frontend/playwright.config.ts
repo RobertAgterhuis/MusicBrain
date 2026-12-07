@@ -29,7 +29,8 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `npx next start -p ${port}`,
+        // Through the launcher: it stamps every request with its TCP peer, as the production image does (scripts/next-with-peer.cjs).
+        command: `node scripts/next-with-peer.cjs start -p ${port}`,
         url: `${baseURL}/api/health`,
         reuseExistingServer: true,
         timeout: 120_000,

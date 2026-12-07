@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { installationPhase, resetInstallationPhaseCache, type SetupJob, type SetupProgress } from "@/lib/setup-server";
+import type { SetupJob, SetupProgress } from "@/lib/setup-server";
 import {
   addSample,
+  adminJobError,
+  pollWhileVisible,
   chainDone,
   chainFailed,
   currentJob,
@@ -24,6 +26,7 @@ const progress = (over: Partial<SetupProgress>): SetupProgress =>
     chain: [],
     log: [],
     adminJob: null,
+    adminCreated: false,
     missing: [],
     ...over,
   }) as SetupProgress;
@@ -38,7 +41,21 @@ describe("setup view (D-49)", () => {
     expect(initialStep(progress({ chain: [job({})] }))).toBe("import");
     expect(initialStep(progress({ chain: [job({})], adminJob: job({ kind: "first-admin", state: "running" }) }))).toBe("admin");
     expect(initialStep(progress({ chain: [job({})], adminJob: job({ kind: "first-admin", state: "failed" }) }))).toBe("import");
-    expect(initialStep(progress({ adminJob: job({ kind: "first-admin", state: "succeeded" }) }))).toBe("done");
+    // C-M1: the account on record decides, not the latest job — a retry may have failed after the account was made, and a succeeded
+    // job that left no record made no account.
+    expect(initialStep(progress({ chain: [job({})], adminCreated: true, adminJob: job({ kind: "first-admin", state: "failed" }) }))).toBe(
+      "done",
+    );
+    expect(initialStep(progress({ chain: [job({})], adminJob: job({ kind: "first-admin", state: "succeeded" }) }))).toBe("import");
+  });
+
+  it("shows a failed first-admin job's error only while there is no account", () => {
+    const failed = job({ kind: "first-admin", state: "failed", errorCode: "payload_expired" });
+    expect(adminJobError(progress({ adminJob: failed }))).toBe("payload_expired");
+    expect(adminJobError(progress({ adminJob: { ...failed, errorCode: null } }))).toBe("?");
+    expect(adminJobError(progress({ adminJob: failed, adminCreated: true }))).toBeNull();
+    expect(adminJobError(progress({ adminJob: job({ kind: "first-admin", state: "running" }) }))).toBeNull();
+    expect(adminJobError(progress({}))).toBeNull();
   });
 
   it("finds the estimate for exactly the selection, in any order", () => {
@@ -86,47 +103,76 @@ describe("setup view (D-49)", () => {
   });
 });
 
-describe("installationPhase (proxy redirect, D-49)", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-    resetInstallationPhaseCache();
+describe("pollWhileVisible (C-L6: one request at a time, none while hidden, none after leaving)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function tab() {
+    const target = new EventTarget();
+    const doc = Object.assign(target, { hidden: false });
+    return {
+      doc,
+      show(visible: boolean) {
+        doc.hidden = !visible;
+        target.dispatchEvent(new Event("visibilitychange"));
+      },
+    };
+  }
+
+  it("never starts a request while the previous one is still under way", async () => {
+    vi.useFakeTimers();
+    const { doc } = tab();
+    const finish: Array<() => void> = [];
+    const load = vi.fn(() => new Promise<void>((resolve) => finish.push(resolve)));
+    const stop = pollWhileVisible(doc, load, 2000);
+
+    await vi.advanceTimersByTimeAsync(10_000); // a slow answer: five intervals pass
+    expect(load).toHaveBeenCalledTimes(1);
+    finish[0]!();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
   });
 
-  it("asks the API's public status, keeps the answer two seconds, and never asks again once completed", async () => {
-    vi.stubEnv("SONSTELLATION_API_URL", "http://api:8080");
-    const answers = [Response.json({ phase: "in_progress" }), new Response(null, { status: 404 })];
-    const fetchMock = vi.fn(async () => answers.shift()!);
-    vi.stubGlobal("fetch", fetchMock);
-
-    expect(await installationPhase(1000)).toBe("in_progress");
-    expect(await installationPhase(2500)).toBe("in_progress");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(await installationPhase(3100)).toBe("completed");
-    expect(await installationPhase(99_000)).toBe("completed");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[0]![0 as never])).toBe("http://api:8080/api/v1/setup/status");
+  it("carries on after a request that failed", async () => {
+    vi.useFakeTimers();
+    const { doc } = tab();
+    const load = vi.fn(async () => {
+      throw new Error("network");
+    });
+    const stop = pollWhileVisible(doc, load, 2000);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(load).toHaveBeenCalledTimes(3);
+    stop();
   });
 
-  it("answers null — the page loads as usual — when the API is unset, down or says something else", async () => {
-    expect(await installationPhase(0)).toBeNull();
-    vi.stubEnv("SONSTELLATION_API_URL", "http://api:8080");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("down");
-      }),
-    );
-    expect(await installationPhase(0)).toBeNull();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("oops", { status: 500 })),
-    );
-    expect(await installationPhase(0)).toBeNull();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ phase: "completed" })),
-    );
-    expect(await installationPhase(0)).toBeNull();
+  it("asks nothing while the tab is hidden and catches up when it is shown again", async () => {
+    vi.useFakeTimers();
+    const { doc, show } = tab();
+    const load = vi.fn(async () => {});
+    const stop = pollWhileVisible(doc, load, 2000);
+    show(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(load).toHaveBeenCalledTimes(0);
+    show(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("aborts the request under way when the screen goes away, and starts no more", async () => {
+    vi.useFakeTimers();
+    const { doc } = tab();
+    const signals: AbortSignal[] = [];
+    const load = vi.fn((signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<void>(() => {});
+    });
+    const stop = pollWhileVisible(doc, load, 2000);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(signals[0]!.aborted).toBe(false);
+    stop();
+    expect(signals[0]!.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

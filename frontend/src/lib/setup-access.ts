@@ -1,6 +1,6 @@
-// D-52 in the web tier (ADR 0018 "Slice 4.2"): the first-run setup is served only to this computer. The API enforces the same rules on every
-// setup endpoint (setup-access-v2, setup-host-v1, setup-origin-v1); the web tier checks them again so a refused visitor never reaches the API
-// and sees the right page. No Node-only imports: the proxy loads this module too.
+// D-52 in the web tier (ADR 0018 "Slice 4.2" and "Review of 4.2"): the first-run setup is served only to this computer. The API enforces the
+// same rules on every setup endpoint (setup-access-v3, setup-host-v2, setup-origin-v2); the web tier checks them again so a refused visitor
+// never reaches the API and sees the right page. No Node-only imports: the proxy loads this module too.
 
 /** Host names (without port) every setup request may carry: a page whose name was rebound to 127.0.0.1 still sends its own name. */
 const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -21,29 +21,55 @@ function isLoopbackName(name: string): boolean {
   return LOOPBACK_NAMES.has(name) || /^127(?:\.\d{1,3}){3}$/.test(name);
 }
 
-/** Rule setup-host-v1: a loopback name or the host of the public URL (AUTH_URL / Site__PublicUrl). */
-export function isAllowedSetupHost(host: string | null, publicUrl: URL | null): boolean {
+/**
+ * Rule setup-host-v2: a loopback name only. v1 also took the public URL's host — exactly the name a reverse proxy or tunnel on this
+ * computer sends, whose remote visitors all connect from loopback.
+ */
+export function isAllowedSetupHost(host: string | null): boolean {
   const name = hostName(host);
-  if (!name) return false;
-  return isLoopbackName(name) || (publicUrl !== null && name === publicUrl.hostname.toLowerCase());
+  return name !== null && isLoopbackName(name);
 }
 
 /**
- * Rule setup-origin-v1 for a request that changes something: the browser must not call it cross-site (Sec-Fetch-Site same-origin or none
- * when present), and an Origin, when present, must be an http(s) origin on a loopback name or the public URL's host.
+ * Headers a proxy, tunnel or CDN adds (rule setup-access-v3; the same list as SetupAccess.ForwardingHeaders in the API and
+ * scripts/peer-server.cjs). A setup request that carries one did not come straight from a browser on this computer.
  */
-export function isTrustedSetupOrigin(origin: string | null, secFetchSite: string | null, publicUrl: URL | null): boolean {
+export const FORWARDING_HEADERS: readonly string[] = [
+  "x-forwarded-for",
+  "forwarded",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-real-ip",
+  "via",
+  "cf-connecting-ip",
+  "true-client-ip",
+];
+
+function parseOrigin(text: string): URL | null {
+  try {
+    const url = new URL(text);
+    return url.pathname === "/" && url.search === "" && url.hash === "" && url.username === "" && url.password === "" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rule setup-origin-v2 for a request that changes something: the browser must not call it cross-site (Sec-Fetch-Site same-origin or none
+ * when present), and an Origin, when present, must be the very origin the request was sent to: http(s), a loopback name, and host and port
+ * equal to the Host header. v1 took any loopback origin whatever its port — another program's page on this computer — and the public host.
+ */
+export function isTrustedSetupOrigin(origin: string | null, secFetchSite: string | null, requestHost: string | null): boolean {
   if (secFetchSite !== null && secFetchSite !== "same-origin" && secFetchSite !== "none") return false;
   if (origin === null) return true;
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-  const name = url.hostname.toLowerCase();
-  return isLoopbackName(name) || (publicUrl !== null && name === publicUrl.hostname.toLowerCase());
+  if (origin.endsWith("/") || origin.includes("@")) return false;
+  const url = parseOrigin(origin);
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) return false;
+  if (!isLoopbackName(url.hostname.toLowerCase())) return false;
+  if (!requestHost) return false;
+  // The same scheme in front of the Host header gives its port the same default, so "localhost" and "localhost:80" are one http origin.
+  const target = parseOrigin(`${url.protocol}//${requestHost}`);
+  return target !== null && target.host === url.host;
 }
 
 /** An IPv4 or IPv6 network in CIDR form, parsed once. */
@@ -144,13 +170,20 @@ export function bindingOf(raw: string | undefined = process.env.SONSTELLATION_BI
 }
 
 /**
- * Rule setup-access-v2: the vouched address is loopback; or — only when the port is published on a loopback address and no proxy stands in
- * front — it lies in one of the local networks (the Docker gateway, where every client of a published port appears to come from).
- * Published anywhere else, nobody is local. Null (no vouched address) is never local.
+ * Rule setup-access-v3: the vouched address is loopback; or — only when the port is published on a loopback address — it lies in one of the
+ * local networks (the Docker gateway, where every client of a published port appears to come from). Published anywhere else, behind a
+ * declared reverse proxy (its clients all look alike, and v2 could be opened with a forged X-Forwarded-For), or passed on by anything
+ * (a forwarding header on the request), nobody is local. Null (no vouched address) is never local.
  */
-export function isLocalAddress(address: string | null, networks: readonly Network[], binding: SetupBinding, proxyHops: number): boolean {
-  if (!address || binding === "exposed") return false;
+export function isLocalAddress(
+  address: string | null,
+  networks: readonly Network[],
+  binding: SetupBinding,
+  proxyHops: number,
+  forwarded: boolean,
+): boolean {
+  if (!address || binding === "exposed" || proxyHops > 0 || forwarded) return false;
   const parsed = parseAddress(address);
   if (!parsed) return false;
-  return isLoopback(parsed) || (binding === "loopback" && proxyHops === 0 && networks.some((n) => contains(n, parsed)));
+  return isLoopback(parsed) || (binding === "loopback" && networks.some((n) => contains(n, parsed)));
 }

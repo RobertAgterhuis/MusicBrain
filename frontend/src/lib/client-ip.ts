@@ -7,8 +7,12 @@
 // n → the n-th entry from the right is the address the outermost trusted proxy saw; everything left of it is caller-supplied and ignored.
 // 0 → no proxy: the caller is the TCP peer. Route handlers cannot see the socket, so the production server (scripts/peer-server.cjs) stamps
 //     every request with `x-sonstellation-peer: <per-process token> <peer address>` after removing any copy the caller sent; only a stamp
-//     carrying this process's token counts. Without the wrapper (next dev, next start) there is no token and nothing is forwarded: the API
-//     then sees the web tier's own address, which is loopback on a developer's machine.
+//     carrying this process's token counts. `npm run dev` and `npm start` get the same stamp from scripts/next-with-peer.cjs. A server
+//     started without either (a bare `next dev`) has no token: nothing is vouched for, the API's rate limit sees only the web tier's own
+//     address (one shared partition), and the first-run setup answers nobody — the web tier cannot know who connected, and `next dev`
+//     listens on every interface.
+//     The same stamp marks a request that arrived with a forwarding header (`x-sonstellation-forwarded: <token>`, rule setup-access-v3):
+//     Next.js adds x-forwarded-* headers of its own before a route handler runs, so the handler cannot tell them from the caller's.
 // Production refuses to start unless the hop count is set explicitly (assertProxyConfig), so "0" is always a conscious choice.
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
@@ -37,6 +41,26 @@ export function stampedPeer(stamp: string | null, token: string | undefined = pr
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   const address = stamp.slice(space + 1);
   return isIP(address) ? address : null;
+}
+
+export const FORWARDED_MARK_HEADER = "x-sonstellation-forwarded";
+
+/** Whether this process's stamp can be read at all (the server was started through peer-server.cjs or next-with-peer.cjs). */
+export function hasPeerStamp(token: string | undefined = process.env.SONSTELLATION_PEER_TOKEN): boolean {
+  return token !== undefined && token.length >= 32;
+}
+
+/**
+ * Whether the request arrived with a header a proxy, tunnel or CDN adds (rule setup-access-v3), by this process's own mark. Without a
+ * token nothing can be told, which counts as forwarded.
+ */
+export function isForwardedRequest(headers: HeaderSource, token: string | undefined = process.env.SONSTELLATION_PEER_TOKEN): boolean {
+  if (!hasPeerStamp(token)) return true;
+  const mark = headers.get(FORWARDED_MARK_HEADER);
+  if (!mark) return false;
+  const given = Buffer.from(mark);
+  const expected = Buffer.from(token as string);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 /** The client address the web tier vouches for: from the trusted proxy chain when there is one, else from its own peer stamp. */

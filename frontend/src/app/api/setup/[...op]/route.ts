@@ -1,6 +1,7 @@
-// BFF for the first-run setup screen (D-49, D-52; ADR 0018 "Slice 4.2"): the browser's only way to the API's setup endpoints. Only from this
-// computer (setup-access-v2, setup-host-v1), changes only same-origin (setup-origin-v1), bodies at most 4 KB, never cached. A refusal is a
-// 404, as in the API: there is nothing to discover. The API checks everything again.
+// BFF for the first-run setup screen (D-49, D-52; ADR 0018 "Slice 4.2" and "Review of 4.2"): the browser's only way to the API's setup
+// endpoints. Only straight from this computer under a loopback name (setup-access-v3, setup-host-v2), changes only from the page's own
+// origin (setup-origin-v2), bodies at most 4 KB, never cached. A refusal is a 404, as in the API: there is nothing to discover. The API
+// checks everything again.
 import type { NextRequest } from "next/server";
 import { problem, readBodyCapped } from "@/lib/bff";
 import { clientIpHeader } from "@/lib/client-ip";

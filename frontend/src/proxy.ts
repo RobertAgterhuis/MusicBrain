@@ -1,7 +1,11 @@
 import createMiddleware from "next-intl/middleware";
+import { hasLocale } from "next-intl";
 import { NextResponse, type NextRequest } from "next/server";
+import en from "../messages/en.json";
+import nl from "../messages/nl.json";
 import { routing } from "./i18n/routing";
 import { authEnv, needsRefresh, readSession, refreshOrKeep, writeSession } from "./lib/auth/session";
+import { setupGate, STARTING_RETRY_SECONDS, startingPage } from "./lib/setup-gate";
 import { installationPhase } from "./lib/setup-server";
 
 // Locale negotiation and prefixing (ADR 0012).
@@ -10,22 +14,44 @@ const intl = createMiddleware(routing);
 /** Pages that call the API with the visitor's access token (ADR 0004): the admin screen (FR-110), my maps and a map (FR-091). */
 const SIGNED_IN_PAGES = /^\/(?:en|nl)\/(?:admin|me|map)(?:\/|$)/;
 
-/** Pages that stay reachable before setup is completed (D-49): the setup screen itself and the administration guide it links to. */
-const SETUP_EXEMPT = /^\/(?:(?:en|nl)\/)?(?:setup|help\/administration)(?:\/|$)/;
+const STARTING = { en: en.setup.starting, nl: nl.setup.starting };
+
+/** The locale of the path, else the first supported one the browser asks for, else the default. */
+function requestLocale(request: NextRequest): keyof typeof STARTING {
+  const fromPath = request.nextUrl.pathname.split("/")[1] ?? "";
+  if (hasLocale(routing.locales, fromPath)) return fromPath;
+  for (const part of (request.headers.get("accept-language") ?? "").split(",")) {
+    const tag = part.split(";")[0]?.trim().slice(0, 2).toLowerCase() ?? "";
+    if (hasLocale(routing.locales, tag)) return tag;
+  }
+  return routing.defaultLocale;
+}
 
 /**
- * D-49 / ADR 0018 "Slice 4.2": until the first-run setup is completed every page leads to it (the locale is negotiated on /setup). The API's
- * public status decides; once it says completed this process never asks again. When the API cannot be asked the page loads as usual.
+ * D-49 / ADR 0018 "Slice 4.2" and "Review of 4.2": until the first-run setup is completed every page leads to it (the locale is negotiated
+ * on /setup; the visitor stays on the name they used, not the public URL — setup answers only under localhost). The API's public
+ * status decides; once it says completed this process never asks again. While the API cannot say, a page waits (503, reloads itself):
+ * the app is never served on a guess (C-L3, C-M3).
  */
-async function setupRedirect(request: NextRequest): Promise<NextResponse | null> {
-  if ((request.method !== "GET" && request.method !== "HEAD") || SETUP_EXEMPT.test(request.nextUrl.pathname)) return null;
-  const phase = await installationPhase();
-  if (phase !== "not_started" && phase !== "in_progress") return null;
-  const env = authEnv();
-  const target = env ? new URL("/setup", env.publicUrl) : new URL("/setup", request.nextUrl);
-  const response = NextResponse.redirect(target, 307);
-  response.headers.set("Cache-Control", "no-store");
-  return response;
+async function setupResponse(request: NextRequest): Promise<Response | null> {
+  const outcome = setupGate(await installationPhase(), request.method, request.nextUrl.pathname);
+  if (outcome === "pass") return null;
+  if (outcome === "redirect") {
+    // Against the request's own URL: Next.js answers a same-host redirect with a relative Location.
+    const response = NextResponse.redirect(new URL("/setup", request.nextUrl), 307);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
+  const locale = requestLocale(request);
+  return new Response(request.method === "HEAD" ? null : startingPage(locale, STARTING[locale]), {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(STARTING_RETRY_SECONDS),
+      "X-Robots-Tag": "noindex",
+    },
+  });
 }
 
 /**
@@ -35,7 +61,7 @@ async function setupRedirect(request: NextRequest): Promise<NextResponse | null>
  * Server actions (POST) refresh themselves.
  */
 export default async function proxy(request: NextRequest) {
-  const setup = await setupRedirect(request);
+  const setup = await setupResponse(request);
   if (setup) return setup;
 
   const env = authEnv();

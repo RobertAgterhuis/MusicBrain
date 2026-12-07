@@ -8,6 +8,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { SetupJob, SetupProgress } from "@/lib/setup-server";
 import {
   addSample,
+  adminJobError,
   chainDone,
   chainFailed,
   currentJob,
@@ -17,6 +18,7 @@ import {
   initialStep,
   isActive,
   num,
+  pollWhileVisible,
   SOURCES,
   speedOf,
   STEPS,
@@ -43,12 +45,13 @@ type Call = { status: number; body: unknown };
 type Dynamic = { (key: string, values?: Record<string, string | number>): string; has(key: string): boolean };
 const dynamic = (t: unknown) => t as Dynamic;
 
-async function call(method: "GET" | "POST" | "PUT", op: string, body?: unknown): Promise<Call> {
+async function call(method: "GET" | "POST" | "PUT", op: string, body?: unknown, signal?: AbortSignal): Promise<Call> {
   const response = await fetch(`/api/setup/${op}`, {
     method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    signal,
   });
   const text = await response.text();
   let parsed: unknown = null;
@@ -101,27 +104,33 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
     [jobLabel, t],
   );
 
-  const refresh = useCallback(async () => {
-    try {
-      const result = await call("GET", "progress");
-      if (result.status === 404) {
-        setClosed(true);
-        return;
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const result = await call("GET", "progress", undefined, signal);
+        if (signal?.aborted) return;
+        if (result.status === 404) {
+          setClosed(true);
+          return;
+        }
+        if (result.status === 200 && result.body) {
+          const next = result.body as SetupProgress;
+          setProgress(next);
+          observe(next);
+        }
+      } catch {
+        // A missed poll is retried two seconds later; an aborted one (the screen went away) is not.
       }
-      if (result.status === 200 && result.body) {
-        const next = result.body as SetupProgress;
-        setProgress(next);
-        observe(next);
-      }
-    } catch {
-      // A missed poll is retried two seconds later.
-    }
-  }, [observe]);
+    },
+    [observe],
+  );
+  /** For the steps: ask again now, after a change of their own. */
+  const refreshNow = useCallback(() => refresh(), [refresh]);
 
+  // C-L6: one request at a time, none while the tab is hidden, the one under way aborted when the screen goes away.
   useEffect(() => {
     if (closed) return;
-    const timer = window.setInterval(refresh, POLL_MS);
-    return () => window.clearInterval(timer);
+    return pollWhileVisible(document, refresh, POLL_MS);
   }, [refresh, closed]);
 
   // Focus follows the step for keyboard and screen-reader users (not on the first render: the page title comes first).
@@ -170,7 +179,7 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
           progress={progress}
           locale={locale}
           headingRef={heading}
-          refresh={refresh}
+          refresh={refreshNow}
           onBack={() => go("welcome")}
           onNext={() => go("sources")}
         />
@@ -179,7 +188,7 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
           progress={progress}
           locale={locale}
           headingRef={heading}
-          refresh={refresh}
+          refresh={refreshNow}
           onBack={() => go("disk")}
           onStarted={() => go("import")}
         />
@@ -193,15 +202,15 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
           onNext={() => go("keys")}
         />
       ) : step === "keys" ? (
-        <Keys progress={progress} headingRef={heading} refresh={refresh} onBack={() => go("import")} onNext={() => go("admin")} />
+        <Keys progress={progress} headingRef={heading} refresh={refreshNow} onBack={() => go("import")} onNext={() => go("admin")} />
       ) : step === "admin" ? (
-        <Admin progress={progress} headingRef={heading} refresh={refresh} onBack={() => go("keys")} onNext={() => go("done")} />
+        <Admin progress={progress} headingRef={heading} refresh={refreshNow} onBack={() => go("keys")} onNext={() => go("done")} />
       ) : (
         <Done
           progress={progress}
           locale={locale}
           headingRef={heading}
-          refresh={refresh}
+          refresh={refreshNow}
           onBack={() => go("admin")}
           onFinished={() => setClosed(true)}
         />
@@ -764,15 +773,16 @@ function Admin({
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const job = progress.adminJob;
-  const creating = isActive(job);
-  const created = job?.state === "succeeded";
+  // C-M1: the account on record decides, not the latest job (a retry can fail after the account was made).
+  const created = progress.adminCreated;
+  const creating = !created && isActive(progress.adminJob);
+  const errorCode = adminJobError(progress);
   const jobError =
-    job?.state === "failed"
-      ? dynamic(t).has(`admin.jobFailed.${job.errorCode}`)
-        ? dynamic(t)(`admin.jobFailed.${job.errorCode}`)
-        : t("admin.jobFailed.other", { code: job.errorCode ?? "?" })
-      : null;
+    errorCode === null
+      ? null
+      : dynamic(t).has(`admin.jobFailed.${errorCode}`)
+        ? dynamic(t)(`admin.jobFailed.${errorCode}`)
+        : t("admin.jobFailed.other", { code: errorCode });
 
   const submit = async (form: HTMLFormElement) => {
     const data = new FormData(form);

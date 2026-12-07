@@ -1,5 +1,6 @@
 // Pure view logic of the setup screen (D-49): which step to show, the estimate for a selection, sizes, speeds and times in the visitor's
 // language (D-06), and the progress announcements for assistive technology (WCAG 2.2: status messages, polite).
+import { refreshWhileVisible } from "@/lib/admin-ops";
 import { localeTag } from "@/lib/format";
 import type { SetupEstimate, SetupJob, SetupProgress } from "@/lib/setup-server";
 
@@ -14,13 +15,49 @@ export function isActive(job: { state: string } | null | undefined): boolean {
   return job !== null && job !== undefined && ACTIVE.has(job.state);
 }
 
-/** After a reload: where the operator left off, read from what the server knows. */
+/** After a reload: where the operator left off, read from what the server knows. The account on record decides, not the latest job. */
 export function initialStep(progress: SetupProgress): Step {
-  if (progress.adminJob?.state === "succeeded") return "done";
+  if (progress.adminCreated) return "done";
   if (progress.adminJob && isActive(progress.adminJob)) return "admin";
   if (progress.chain.length > 0) return "import";
   if (progress.probe || isActive(progress.probeJob)) return "disk";
   return "welcome";
+}
+
+/** The error code of the latest first-admin job, while it failed and no account is on record ("?" without a code); else null. */
+export function adminJobError(progress: SetupProgress): string | null {
+  if (progress.adminCreated || progress.adminJob?.state !== "failed") return null;
+  return progress.adminJob.errorCode ?? "?";
+}
+
+/**
+ * Polls while the tab is visible: `load` every `ms`, never while the previous call is still under way (a slow server is not asked twice),
+ * nothing while hidden, at once when shown again. The returned function stops it and aborts the call under way (the screen went away).
+ */
+export function pollWhileVisible(
+  doc: EventTarget & { readonly hidden: boolean },
+  load: (signal: AbortSignal) => Promise<void>,
+  ms: number,
+): () => void {
+  let underWay: AbortController | null = null;
+  const stop = refreshWhileVisible(
+    doc,
+    () => {
+      if (underWay) return;
+      const own = new AbortController();
+      underWay = own;
+      const done = () => {
+        if (underWay === own) underWay = null;
+      };
+      load(own.signal).then(done, done);
+    },
+    ms,
+  );
+  return () => {
+    stop();
+    underWay?.abort();
+    underWay = null;
+  };
 }
 
 /** Rule setup-disk-estimate-v1's answer for exactly this selection, or null before the probe. */

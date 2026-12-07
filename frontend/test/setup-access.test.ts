@@ -1,9 +1,11 @@
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { clientIp, PEER_HEADER, stampedPeer } from "@/lib/client-ip";
+import { clientIp, FORWARDED_MARK_HEADER, isForwardedRequest, PEER_HEADER, stampedPeer } from "@/lib/client-ip";
 import {
   bindingOf,
+  FORWARDING_HEADERS,
   hostName,
   isAllowedSetupHost,
   isLocalAddress,
@@ -14,16 +16,23 @@ import {
 } from "@/lib/setup-access";
 
 const require = createRequire(import.meta.url);
-const { stampPeer, installPeerStamp } = require("../scripts/peer-server.cjs") as {
+const {
+  stampPeer,
+  installPeerStamp,
+  FORWARDING_HEADERS: PEER_FORWARDING_HEADERS,
+} = require("../scripts/peer-server.cjs") as {
   stampPeer: (
     request: { headers: Record<string, string>; rawHeaders: string[]; socket: { remoteAddress?: string } },
     token: string,
   ) => void;
   installPeerStamp: (token: string, httpModule: { createServer: (...args: unknown[]) => EventEmitter }) => void;
+  FORWARDING_HEADERS: string[];
+};
+const { prepareNext } = require("../scripts/next-with-peer.cjs") as {
+  prepareNext: (env: Record<string, string | undefined>, argv: string[], scriptsDir: string, nextBin: string) => { token: string };
 };
 
 const TOKEN = "t".repeat(43);
-const PUBLIC = new URL("https://music.example.org");
 const headers = (entries: Record<string, string>) => new Headers(entries);
 
 describe("peer stamp (scripts/peer-server.cjs, D-52)", () => {
@@ -83,7 +92,88 @@ describe("stampedPeer and clientIp (NFR-05, D-52)", () => {
   });
 });
 
-describe("setup-host-v1 in the web tier", () => {
+describe("forwarding mark (S-M1, setup-access-v3)", () => {
+  const raw = (entries: Record<string, string>) => ({
+    headers: Object.fromEntries(Object.entries(entries).map(([k, v]) => [k.toLowerCase(), v])),
+    rawHeaders: Object.entries(entries).flat(),
+    socket: { remoteAddress: "127.0.0.1" },
+  });
+
+  it.each(FORWARDING_HEADERS.map((name) => [name]))(
+    "marks a request that carries %s, before Next adds its own x-forwarded headers",
+    (name) => {
+      const request = raw({ Host: "localhost:3000", [name]: "203.0.113.7" });
+      stampPeer(request, TOKEN);
+      expect(request.headers[FORWARDED_MARK_HEADER]).toBe(TOKEN);
+      expect(isForwardedRequest(headers(request.headers), TOKEN)).toBe(true);
+    },
+  );
+
+  it("leaves a plain request unmarked and removes a mark the caller sent", () => {
+    const request = raw({ Host: "localhost:3000", "X-Sonstellation-Forwarded": "anything" });
+    stampPeer(request, TOKEN);
+    expect(request.headers[FORWARDED_MARK_HEADER]).toBeUndefined();
+    expect(request.rawHeaders).not.toContain("X-Sonstellation-Forwarded");
+    expect(isForwardedRequest(headers(request.headers), TOKEN)).toBe(false);
+  });
+
+  it("names the same headers as the API's rule", () => {
+    expect([...FORWARDING_HEADERS].sort()).toEqual(
+      [
+        "cf-connecting-ip",
+        "forwarded",
+        "true-client-ip",
+        "via",
+        "x-forwarded-for",
+        "x-forwarded-host",
+        "x-forwarded-proto",
+        "x-real-ip",
+      ].sort(),
+    );
+    expect(PEER_FORWARDING_HEADERS).toEqual([...FORWARDING_HEADERS]);
+  });
+
+  it("without this process's token nothing can be told, so the request counts as forwarded", () => {
+    expect(isForwardedRequest(headers({}), undefined)).toBe(true);
+    expect(isForwardedRequest(headers({ [FORWARDED_MARK_HEADER]: "other-token" }), TOKEN)).toBe(false);
+  });
+
+  it("installs once per http module, also when the preload and the launcher both ask", () => {
+    const fakeHttp = { createServer: () => new EventEmitter() };
+    installPeerStamp("real-token", fakeHttp as never);
+    const patched = fakeHttp.createServer;
+    installPeerStamp("real-token", fakeHttp as never);
+    expect(fakeHttp.createServer).toBe(patched);
+    expect(fakeHttp.createServer().listenerCount("request")).toBe(1);
+  });
+});
+
+describe("the next dev / next start launcher (C-M2)", () => {
+  it("gives the server a token, preloads the stamp into every child process and hands over to next", () => {
+    const env: Record<string, string | undefined> = { NODE_OPTIONS: "--max-old-space-size=4096" };
+    const argv = ["node", "/repo/frontend/scripts/next-with-peer.cjs", "dev", "-p", "3100"];
+    const next = prepareNext(env, argv, "C:\\repo\\frontend\\scripts", "/repo/node_modules/next/dist/bin/next");
+    expect(env.SONSTELLATION_PEER_TOKEN).toMatch(/^[\w-]{43}$/);
+    expect(next.token).toBe(env.SONSTELLATION_PEER_TOKEN);
+    expect(env.NODE_OPTIONS).toBe('--max-old-space-size=4096 --require "C:/repo/frontend/scripts/peer-preload.cjs"');
+    expect(argv).toEqual(["node", "/repo/node_modules/next/dist/bin/next", "dev", "-p", "3100"]);
+  });
+
+  it("keeps a token it was given (a child must stamp with its parent's token)", () => {
+    const env: Record<string, string | undefined> = { SONSTELLATION_PEER_TOKEN: TOKEN };
+    expect(prepareNext(env, ["node", "x", "start"], "/s", "/n").token).toBe(TOKEN);
+    expect(env.NODE_OPTIONS).toBe('--require "/s/peer-preload.cjs"');
+  });
+
+  it("is what npm run dev and npm start run, and what Playwright starts", () => {
+    const pkg = require("../package.json") as { scripts: Record<string, string> };
+    expect(pkg.scripts.dev).toBe("node scripts/next-with-peer.cjs dev");
+    expect(pkg.scripts.start).toBe("node scripts/next-with-peer.cjs start");
+    expect(readFileSync(new URL("../playwright.config.ts", import.meta.url), "utf8")).toContain("node scripts/next-with-peer.cjs start -p");
+  });
+});
+
+describe("setup-host-v2 in the web tier", () => {
   it("reads the name without port, IPv6 brackets kept", () => {
     expect(hostName("LocalHost:3000")).toBe("localhost");
     expect(hostName("[::1]:3000")).toBe("[::1]");
@@ -97,47 +187,47 @@ describe("setup-host-v1 in the web tier", () => {
     ["127.0.0.1:3000", true],
     ["127.0.0.2", true],
     ["[::1]:3000", true],
-    ["music.example.org", true],
+    ["music.example.org", false], // v2: the public host is what a proxy or tunnel on this computer sends
     ["evil.example:3000", false], // DNS rebinding: the page's own name now resolves to 127.0.0.1
     ["localhost.evil.example", false],
     ["127.0.0.1.nip.io", false],
     ["0.0.0.0:3000", false],
     ["", false],
+    [null, false],
   ])("host %s → %s", (host, allowed) => {
-    expect(isAllowedSetupHost(host, PUBLIC)).toBe(allowed);
-  });
-
-  it("knows only loopback names without a public URL", () => {
-    expect(isAllowedSetupHost("music.example.org", null)).toBe(false);
-    expect(isAllowedSetupHost(null, PUBLIC)).toBe(false);
+    expect(isAllowedSetupHost(host)).toBe(allowed);
   });
 });
 
-describe("setup-origin-v1 in the web tier", () => {
+describe("setup-origin-v2 in the web tier", () => {
   it.each([
-    [null, null, true],
-    [null, "same-origin", true],
-    [null, "none", true],
-    [null, "same-site", false],
-    [null, "cross-site", false],
-    ["http://localhost:3000", "same-origin", true],
-    ["http://127.0.0.1:3000", null, true],
-    ["http://[::1]:3000", null, true],
-    ["https://music.example.org", null, true],
-    ["http://evil.example:3000", "same-origin", false],
-    ["null", null, false],
-    ["ftp://localhost", null, false],
-    ["not a url", null, false],
-  ])("origin %s, fetch site %s → %s", (origin, site, allowed) => {
-    expect(isTrustedSetupOrigin(origin, site, PUBLIC)).toBe(allowed);
-  });
-
-  it("knows only loopback origins without a public URL", () => {
-    expect(isTrustedSetupOrigin("https://music.example.org", null, null)).toBe(false);
+    [null, null, "localhost:3000", true],
+    [null, "same-origin", "localhost:3000", true],
+    [null, "none", "localhost:3000", true],
+    [null, "same-site", "localhost:3000", false],
+    [null, "cross-site", "localhost:3000", false],
+    ["http://localhost:3000", "same-origin", "localhost:3000", true],
+    ["http://LOCALHOST:3000", null, "localhost:3000", true],
+    ["http://127.0.0.1:3000", null, "127.0.0.1:3000", true],
+    ["http://[::1]:3000", null, "[::1]:3000", true],
+    ["http://localhost", null, "localhost:80", true], // one http origin
+    ["http://localhost:5173", null, "localhost:3000", false], // another program's page on this computer
+    ["http://127.0.0.1:3000", null, "localhost:3000", false],
+    ["https://localhost:3000", null, "localhost:3000", true], // the scheme is the origin's: the Host header carries none
+    ["https://music.example.org", null, "music.example.org", false],
+    ["http://evil.example:3000", "same-origin", "evil.example:3000", false],
+    ["http://localhost:3000", null, null, false],
+    ["http://localhost:3000/", null, "localhost:3000", false],
+    ["http://user@localhost:3000", null, "localhost:3000", false],
+    ["null", null, "localhost:3000", false],
+    ["ftp://localhost", null, "localhost", false],
+    ["not a url", null, "localhost:3000", false],
+  ])("origin %s, fetch site %s, host %s → %s", (origin, site, host, allowed) => {
+    expect(isTrustedSetupOrigin(origin, site, host)).toBe(allowed);
   });
 });
 
-describe("setup-access-v1 in the web tier", () => {
+describe("setup-access-v3 in the web tier", () => {
   const gateway = localNetworks("172.30.0.1/32, 2001:db8::/64");
 
   it.each([
@@ -156,22 +246,24 @@ describe("setup-access-v1 in the web tier", () => {
     ["not-an-ip", false],
     [null, false], // nothing vouched for (no peer stamp): never local
   ])("address %s → %s", (address, local) => {
-    expect(isLocalAddress(address, gateway, "loopback", 0)).toBe(local);
+    expect(isLocalAddress(address, gateway, "loopback", 0, false)).toBe(local);
   });
 
-  // setup-access-v2: the gateway proves "this computer" only behind a port published on loopback, with no proxy in front; published
-  // anywhere else, setup answers nobody. Each condition flips the outcome on its own.
+  // setup-access-v3: the gateway proves "this computer" only behind a port published on loopback; published anywhere else, behind a
+  // declared proxy, or passed on by anything, setup answers nobody. Each condition flips the outcome on its own.
   it.each([
-    ["172.30.0.1", "loopback", 0, true],
-    ["172.30.0.1", "direct", 0, false],
-    ["172.30.0.1", "exposed", 0, false],
-    ["172.30.0.1", "loopback", 1, false],
-    ["127.0.0.1", "direct", 0, true],
-    ["127.0.0.1", "loopback", 1, true],
-    ["127.0.0.1", "exposed", 0, false],
-    ["::1", "exposed", 2, false],
-  ] as const)("address %s, binding %s, %i proxy hops → %s", (address, binding, hops, local) => {
-    expect(isLocalAddress(address, gateway, binding, hops)).toBe(local);
+    ["172.30.0.1", "loopback", 0, false, true],
+    ["172.30.0.1", "direct", 0, false, false],
+    ["172.30.0.1", "exposed", 0, false, false],
+    ["172.30.0.1", "loopback", 1, false, false],
+    ["172.30.0.1", "loopback", 0, true, false],
+    ["127.0.0.1", "direct", 0, false, true],
+    ["127.0.0.1", "direct", 0, true, false], // a proxy or tunnel on this computer connects from loopback
+    ["127.0.0.1", "loopback", 1, false, false], // v2 believed a declared proxy's "loopback": a forged X-Forwarded-For opened setup
+    ["127.0.0.1", "exposed", 0, false, false],
+    ["::1", "exposed", 2, false, false],
+  ] as const)("address %s, binding %s, %i proxy hops, forwarded %s → %s", (address, binding, hops, forwarded, local) => {
+    expect(isLocalAddress(address, gateway, binding, hops, forwarded)).toBe(local);
   });
 
   it.each([
