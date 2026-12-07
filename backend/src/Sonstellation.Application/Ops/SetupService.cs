@@ -91,8 +91,11 @@ public sealed class SetupService(
     /// <summary>Who setup's changes are audited as: there is no signed-in person yet.</summary>
     public static readonly Actor Actor = new("setup", "setup");
 
-    /// <summary>A probe younger than this is reused rather than run again (the sizes change once a month, free space slowly).</summary>
-    public static readonly TimeSpan ProbeFreshFor = TimeSpan.FromMinutes(10);
+    /// <summary>
+    /// A probe younger than this is reused rather than run again: repeated clicks and several tabs cost the sources one round of HEAD requests,
+    /// while "Measure again" after freeing space really measures again. The setup screen measures by itself when its probe is ten minutes old.
+    /// </summary>
+    public static readonly TimeSpan ProbeFreshFor = TimeSpan.FromSeconds(30);
 
     public const int LogLines = 8;
 

@@ -8,6 +8,9 @@
 .env
 .env.*
 !.env.example
+# The key-ring certificate (slice 4.2) never goes into an image: it is mounted read-only at run time.
+infra/secrets
+*.pfx
 .superdesign
 .remember
 docs

@@ -23,6 +23,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", AdminPassword)
         .WithEnvironment("AUTH_KEYCLOAK_SECRET", "integration-test-only-secret")
+        .WithEnvironment("SONSTELLATION_PUBLIC_URL", "http://localhost:3000")
         .WithResourceMapping(File.ReadAllBytes(Path.Combine(RepoRoot(), "infra", "keycloak", "realm-sonstellation.json")), FilePath.Of("/opt/keycloak/data/import/realm-sonstellation.json"))
         .WithCommand("start-dev", "--import-realm")
         .WithPortBinding(8080, true)

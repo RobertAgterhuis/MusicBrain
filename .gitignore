@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# Key-ring certificate and other files infra/setup/new-env writes (slice 4.2); mounted read-only into the API and worker.
+infra/secrets/
+*.pfx
 appsettings.*.local.json
 *.pfx
 *.key

@@ -1,0 +1,50 @@
+# The setup journey's stack (e2e/setup.spec.ts, ADR 0018 "Slice 4.2"), on top of infra/docker-compose.yml:
+#   docker compose -p sonst-setup-e2e -f infra/docker-compose.yml -f frontend/e2e/setup-stack/docker-compose.e2e.yml \
+#     --env-file .env --env-file frontend/e2e/setup-stack/e2e.env up -d --build --wait
+# Fixtures instead of the real sources (Worker__FixtureOrigin, accepted only with SONSTELLATION_ENVIRONMENT=Testing), nothing published but
+# the web tier and Keycloak on their own ports, its own subnet. Relative paths resolve from infra/ (the first compose file's folder).
+services:
+  postgres:
+    ports: !reset []
+  otel-collector:
+    ports: !reset []
+  lgtm:
+    ports: !reset []
+
+  fixtures-pack:
+    image: busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    command: ["sh", "/stack/pack.sh"]
+    volumes:
+      - ../ingest/fixtures:/fixtures:ro
+      - ../frontend/e2e/setup-stack:/stack:ro
+      - fixtures:/out
+
+  fixtures:
+    image: node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
+    command: ["node", "/stack/server.mjs", "/out"]
+    user: node
+    volumes:
+      - ../frontend/e2e/setup-stack:/stack:ro
+      - fixtures:/out:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/musicbrainz/LATEST').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      fixtures-pack:
+        condition: service_completed_successfully
+
+  worker:
+    depends_on:
+      fixtures:
+        condition: service_healthy
+
+volumes:
+  fixtures: {}

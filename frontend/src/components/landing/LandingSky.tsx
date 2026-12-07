@@ -14,7 +14,8 @@ import { artistHref } from "@/state/url-state";
 const DUST = 260;
 const DRIFT_PX = 14;
 
-export function LandingSky() {
+/** `names={false}`: the same sky without the artists' names and links — for the first-run setup, where there is no catalogue to travel yet. */
+export function LandingSky({ names = true }: { names?: boolean } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ready, setReady] = useState(false);
@@ -146,7 +147,7 @@ export function LandingSky() {
         className={`h-full w-full transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}
       />
       <div aria-hidden="true" className="max-md:hidden">
-        {LANDING_STARS.map((s) => (
+        {(names ? LANDING_STARS : []).map((s) => (
           <Link
             key={s.mbid}
             href={artistHref(s.mbid)}

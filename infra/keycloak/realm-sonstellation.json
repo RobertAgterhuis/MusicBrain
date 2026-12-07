@@ -36,7 +36,7 @@
     {
       "clientId": "sonstellation-web",
       "name": "Sonstellation web (Next.js BFF)",
-      "description": "Confidential client used server-side by the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). Port 3100 is the local Playwright server.",
+      "description": "Confidential client of the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). URLs: SONSTELLATION_PUBLIC_URL (from Site__PublicUrl) and port 3100, the local Playwright server.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -48,16 +48,16 @@
       "serviceAccountsEnabled": false,
       "frontchannelLogout": true,
       "redirectUris": [
-        "http://localhost:3000/api/auth/callback/keycloak",
+        "${SONSTELLATION_PUBLIC_URL}/api/auth/callback/keycloak",
         "http://localhost:3100/api/auth/callback/keycloak"
       ],
       "webOrigins": [
-        "http://localhost:3000",
+        "${SONSTELLATION_PUBLIC_URL}",
         "http://localhost:3100"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:3000/*##http://localhost:3100/*"
+        "post.logout.redirect.uris": "${SONSTELLATION_PUBLIC_URL}/*##http://localhost:3100/*"
       },
       "protocolMappers": [
         {

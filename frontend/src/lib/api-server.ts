@@ -26,7 +26,7 @@ export function apiClient(extraHeaders: Record<string, string> = {}) {
 
 /** SSR calls are charged to the visitor's rate-limit partition, like BFF calls (NFR-05): a page view cannot fan out on someone else's budget. */
 async function ssrClient() {
-  return apiClient(clientIpHeader((await headers()).get("x-forwarded-for")));
+  return apiClient(clientIpHeader(await headers()));
 }
 
 export class UpstreamError extends Error {

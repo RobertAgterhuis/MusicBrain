@@ -175,18 +175,19 @@ public sealed class SetupServiceTests
     }
 
     [Fact]
-    public async Task A_probe_is_reused_while_it_runs_or_is_fresh_and_run_again_when_stale_or_failed()
+    public async Task A_probe_is_reused_while_it_runs_or_just_finished_and_run_again_after_half_a_minute_or_when_failed()
     {
         var s = Service();
         var first = await s.RequestProbeAsync(default);
         Assert.Equal(first, await s.RequestProbeAsync(default)); // queued
 
         _queue.Finish(first, JobState.Succeeded);
-        _time.Advance(TimeSpan.FromMinutes(9));
-        Assert.Equal(first, await s.RequestProbeAsync(default)); // fresh
+        _time.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal(first, await s.RequestProbeAsync(default)); // a double click, or two tabs: the same answer
 
-        _time.Advance(TimeSpan.FromMinutes(2));
-        var second = await s.RequestProbeAsync(default); // stale
+        // "Measure again" after the operator freed space or enlarged the Docker disk must measure again (found on the isolated stack).
+        _time.Advance(TimeSpan.FromSeconds(2));
+        var second = await s.RequestProbeAsync(default);
         Assert.NotEqual(first, second);
 
         _queue.Finish(second, JobState.Failed, JobErrorCodes.SourceUnavailable);
