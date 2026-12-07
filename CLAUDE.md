@@ -706,3 +706,32 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified after the merge: .NET Domain 1049, Application 466, Architecture 10, Integration 651; Vitest 540; Playwright + axe 104
       passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker Critical 100 %, oasdiff no breaking change,
       the setup journey twice on a fresh isolated stack.
+57. 2026-12-07 — **Slice 4.5 part 2 (help) and the 4.6 rehearsal: a real clean install on an isolated stack** (compose project
+    `sonst-clean`, own ports and volumes; the user's own run of 4.6 is still open — ⛔).
+    - 4.5: `e2e/help-screenshots-signed-in.spec.ts` (`HELP_SCREENSHOTS=1`; `E2E_BASE_URL` points it at another installation) photographs
+      My maps, a map, Your data, AI and your notes, the settings, and the Source data and Database cards (taken on the rehearsal stack:
+      a card without a worker is no example); names and addresses masked. Found: the Source data card said "next check around 1 Jan
+      1970" before the first check → "as soon as the worker runs" (`nextCheck`, server-passed `now`). Release notes en/nl name the
+      self-hosted install, source data and database.
+    - Rehearsal, `docs/install.md` followed literally, real downloads: MusicBrainz 20261205 (8.3 GB) + Discogs (11.4 GB) downloaded,
+      imported and maintained in **55 min**; Docker disk peak 119 GB; 3,061,239 artists, 13,501,910 connections; Bo Diddley → QOTSA 2
+      steps. Worker killed mid-download (resumed at the same byte) and mid-import (re-run). Setup closed to a non-loopback client, a
+      foreign Host and a spoofed `X-Forwarded-For`; after Finish the scoped Keycloak client holds no role. **Not rehearsed:** Wikimedia
+      (needs the user's contact address), the keys step with a real key, a cold image build.
+    - **A second checkout started with the guide's literal commands is the same Compose project (`sonstellation`) and the same volumes
+      as the development stack** — it would take that stack over. `docs/install.md` "A second installation on the same computer":
+      `COMPOSE_PROJECT_NAME`, ports, `Site__PublicUrl` and the subnet in that `.env` before the first `up`. A shell that exports
+      `POSTGRES_*`, `KEYCLOAK_*`, `AUTH_*` beats `.env` in Compose: start from a clean shell.
+    - Fixed (test first where behaviour changed): extraction progress inside an archive member (the bar stood still for 4 min);
+      `break-glass.ps1` reported a refusal after success (PowerShell's trailing CRLF reached bash); the API logged every SQL command in
+      Production (`appsettings.Production.json`); OTel host ports settable (`OTEL_GRPC_PORT`, `OTEL_HTTP_PORT`).
+    - Follow-up (Claude's choices, ADR 0018 "Slice 4.6 follow-up", ADR 0004 amendment): imports report bytes read (`ImportMeter`,
+      Discogs sat 9 min without a percentage) and steps are shown in words en/nl (`lib/job-steps.ts`; no percentage → a moving band);
+      the download row names its phase (downloading / checking / unpacking; no new job kind, so `job-chain-v1` and the contract stay);
+      **decimal units everywhere** (`formatBytes`, `ByteSize.Format`; a binary threshold is shown as what it is); the Playwright
+      redirect `localhost:3100` left the realm file — `provision-dev-users.sh` adds it for developers and no longer overwrites other
+      addresses (an existing realm keeps its entries until re-imported); site icon; the Docker Desktop disk setting named as Docker
+      names it. Unverified: the import meter on the full dumps (fixtures only), the WSL 2 wording of the disk setting.
+    - The Docker disk file on D: grew 35 GB and does not shrink by itself (compacting needs Docker and WSL stopped — left to the user).
+    - Verified after the merges: .NET Domain 1049, Application 487, Architecture 10, Integration 660; Vitest 566; Playwright + axe 105
+      passed twice in a row; format, lint, typecheck, help sources clean; CI green on the rehearsal merge.

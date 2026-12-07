@@ -29,7 +29,7 @@ Branch `phase-4` (draft PR from the first commit, D-46). Decisions: D-45 (scope:
 | 4.3 | ✅ **Data updates** (D-53, ADR 0018 "Slices 4.3 and 4.4"): daily check, "new data available" on the admin screen, "Update now" | job tests; admin e2e |
 | 4.4 | ✅ **Maintenance** (D-54, ADR 0018 "Slices 4.3 and 4.4"): VACUUM (ANALYZE) + REINDEX CONCURRENTLY above a bloat threshold after every import; admin card | integration tests |
 | 4.5 | ✅ **Help system** (D-55): `/help` per kit rule 09 adapted; `release.md` en/nl. Screens that need a real session (My maps, a map, Your data, AI and your notes, the settings) are photographed by `e2e/help-screenshots-signed-in.spec.ts`; the Source data and Database cards on an installation whose worker runs (Claude: a card without a worker is no example). The Administration guide carries the Docker Desktop disk-cap note and the stuck-job restart from `README.md` / ADR 0018 (review 4.1, M3, L2) | axe on every help page; screenshots generated |
-| 4.6 | **Verification** ⛔ — clean install from an empty Docker volume following the how-to | user runs the setup once |
+| 4.6 | **Verification** ⛔ — clean install from an empty Docker volume following the how-to. Rehearsed by Claude on 2026-12-07 on an isolated stack with the real MusicBrainz and Discogs downloads (55 min; findings and fixes in CLAUDE.md note 57 and ADR 0018 "Slice 4.6 follow-up"); Wikimedia and the keys step were not rehearsed. **Open: the user's own run** | user runs the setup once |
 
 ## Assumptions
 - The design prototypes are references, not code (docs/design/README.md); data in them is illustrative.
