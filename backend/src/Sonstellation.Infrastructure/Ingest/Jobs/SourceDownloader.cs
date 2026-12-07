@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
+using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Ops;
 
@@ -257,7 +258,7 @@ public sealed class SourceDownloader(HttpClient http, WorkerOptions options)
     }
 
     private JobFailedException TooLarge(Uri uri) => new(JobErrorCodes.FileTooLarge,
-        $"{Describe(uri)} is larger than allowed ({options.MaxFileBytes / WorkerOptions.Gigabyte} GiB, Worker__MaxFileBytes).");
+        $"{Describe(uri)} is larger than allowed ({ByteSize.Format(options.MaxFileBytes)}, Worker__MaxFileBytes).");
 
     /// <summary>Host and file name for the job log; never a query string.</summary>
     internal static string Describe(Uri? uri) => uri is null ? "The source" : $"{uri.IdnHost}/{Path.GetFileName(uri.AbsolutePath)}";

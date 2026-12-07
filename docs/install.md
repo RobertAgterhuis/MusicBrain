@@ -154,18 +154,20 @@ about 15 MB/s; releases MusicBrainz 2026-12-05 and Discogs 2026-12-01; MusicBrai
 | Images built (first `up`) | about 1 min with a warm build cache; several minutes the very first time |
 | Start until the setup screen answers | about 1 min |
 | MusicBrainz download | 8.3 GB (`mbdump.tar.bz2` 7.8 GB + `mbdump-derived.tar.bz2` 0.5 GB): 10 min |
-| MusicBrainz extraction (one processor core) | 11 min, 5.3 GiB of tables |
+| MusicBrainz extraction (one processor core) | 11 min, 5.7 GB of tables |
 | MusicBrainz import | 4–7 min, 3.06 M artists |
 | Discogs download | 11.4 GB: 12 min |
-| Discogs import | 15 min, 12.4 M credit relations — about 9 of them reading the file, without a progress bar |
+| Discogs import | 15 min, 12.4 M credit relations — about 9 of them reading the file |
 | Database maintenance | under a minute |
 | **Whole import** | **55 min** |
-| Disk afterwards | database 19 GB, downloads kept 18 GB; about 60 GB in use at the peak. The setup screen estimated 78 GB |
+| Disk afterwards | database 20 GB, downloads kept 20 GB; about 64 GB in use at the peak. The setup screen estimated 78 GB |
 | Whole setup on the small test fixtures | about 20 s |
 
-Your download time depends on your connection; the rest on processor and disk. Expect one to two hours in total. During the two
-imports the setup screen shows the stage (`import:stage`, `import:project`, `import:apply`) and the log lines, but no percentage: the
-stage name changing is the progress. Not measured here: Wikimedia (it fetches texts for the best-known artists through Wikimedia's
+Your download time depends on your connection; the rest on processor and disk. Expect one to two hours in total. Every job says
+in words what it is doing. A download job shows *Downloading*, *Checking* and (MusicBrainz) *Unpacking*, with a bar that starts again
+for each. An import shows a bar while it reads the downloaded files — the longest part — and then goes through *Matching artists and
+connections*, *Writing the changes* and *Finishing*: single database operations that cannot show a percentage, so the screen shows a
+moving band and says so. Sizes are decimal everywhere (1 GB = 1,000,000,000 bytes), on the screens and in the log lines. Not measured here: Wikimedia (it fetches texts for the best-known artists through Wikimedia's
 interfaces, which is slow by design).
 
 ## Stop, start, update

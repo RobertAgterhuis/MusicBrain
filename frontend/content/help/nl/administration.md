@@ -207,9 +207,9 @@ gemeld, zegt de kaart dat: start de worker (`docker compose up -d worker`).
 Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
 
 - **Opschonen en analyseren** van elke catalogustabel, zodat de database de nieuwe data kent en de ruimte van verwijderde rijen hergebruikt.
-- **Opnieuw opbouwen** van een index die minstens 30 % groter is geworden dan nodig en minstens 64 MB, zonder bezoekers te blokkeren. Voor
+- **Opnieuw opbouwen** van een index die minstens 30 % groter is geworden dan nodig en minstens 67 MB (64 MiB), zonder bezoekers te blokkeren. Voor
   elke herbouw kijkt de worker naar de vrije ruimte op de schijf van de database: tweemaal de index, de maximale grootte van het
-  write-ahead log en een reserve (5 % van de schijf, minstens 2 GB) moeten vrij zijn; zonder ruimte slaat hij de index over en meldt dat.
+  write-ahead log en een reserve (5 % van de schijf, minstens 2,1 GB, dat is 2 GiB) moeten vrij zijn; zonder ruimte slaat hij de index over en meldt dat.
   Een volle databaseschijf legt de database stil, dus de worker gokt nooit: kent hij de schijf van de database niet
   (`Worker__DatabaseDiskPath` is niet ingesteld), dan bouwt hij niets opnieuw op en zegt de kaart *Geen index opnieuw opgebouwd*.
 - **Opruimen** van wat een onderbroken herbouw heeft achtergelaten, aan het begin van elke run en direct na een mislukte herbouw.
@@ -225,6 +225,12 @@ Sonstellation blijft bruikbaar. De kaart toont de grootte van de database, de vr
 
 ## Als een taak vastzit {#jobs}
 
-Een taak die lange tijd geen voortgang maakt — de stap en de voortgangsbalk op de kaart veranderen niet — betekent meestal dat de worker
-hangt. Herstart hem: `docker compose restart worker`. Zijn taken komen vrij en de worker gaat met elke taak verder vanaf de laatste
+Elke taak zegt in woorden wat hij doet. Een downloadtaak toont *downloaden*, *controleren* of *uitpakken*, met een balk die voor elk
+opnieuw begint; een import toont een balk zolang hij de gedownloade bestanden leest. De latere importstappen (*Artiesten en
+verbindingen koppelen*, *De wijzigingen wegschrijven*, *Afronden*) en sommige onderhoudsstappen zijn één databasebewerking: ze kunnen
+geen percentage tonen, dus je ziet een bewegende band en *geen percentage voor deze stap*. Dat is normaal; op de volledige data duurt
+zo'n stap minuten.
+
+Een taak die lange tijd geen voortgang maakt — de balk of de gelezen hoeveelheid beweegt niet, of een stap zonder percentage blijft
+veel langer staan dan de tijden in de installatiehandleiding — betekent meestal dat de worker hangt. Herstart hem: `docker compose restart worker`. Zijn taken komen vrij en de worker gaat met elke taak verder vanaf de laatste
 afgeronde stap; er gaat niets verloren en niets gebeurt twee keer.

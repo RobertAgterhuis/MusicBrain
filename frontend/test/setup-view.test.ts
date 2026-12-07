@@ -8,7 +8,6 @@ import {
   chainFailed,
   currentJob,
   estimateFor,
-  formatBytes,
   formatDuration,
   initialStep,
   speedOf,
@@ -77,12 +76,7 @@ describe("setup view (D-49)", () => {
     expect(chainDone([])).toBe(false);
   });
 
-  it("formats sizes and remaining time in the visitor's language (D-06)", () => {
-    expect(formatBytes("en", 999)).toBe("999 byte");
-    expect(formatBytes("en", 1_575_928)).toBe("1.6 MB");
-    expect(formatBytes("nl", 6_500_000_000)).toBe("6,5 GB");
-    expect(formatBytes("en", 975_954_907_136)).toBe("976 GB");
-    expect(formatBytes("en", -5)).toBe("0 byte");
+  it("formats remaining time in the visitor's language (D-06; sizes: format-bytes.test.ts)", () => {
     expect(formatDuration("en", 20)).toBe("20 seconds");
     expect(formatDuration("en", 600)).toBe("10 minutes");
     expect(formatDuration("en", 3600)).toBe("1 hour");

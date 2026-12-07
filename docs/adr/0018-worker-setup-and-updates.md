@@ -593,3 +593,28 @@ shows its page and 404s; an `Origin` on another loopback port is refused; after 
 
 **Known limitations after the review:** the two residuals of S-M1; the payload residual of S-L6; the PFX mode on Linux and macOS;
 `setup-access-v3` measured on Docker Desktop for Windows only (another runtime's gateway address fails closed).
+
+## Slice 4.6 follow-up: progress in words, one size unit (Claude's choices, 2026-12-07)
+
+Found by the clean-install rehearsal: the Discogs import read its dump for nine minutes under the step `import:stage` without a
+percentage, the download job's bar started again for the extraction under "Download MusicBrainz", and sizes read "8.3 GB" on the setup
+screen, "7.3 GiB" in the log and binary values labelled GB on the admin cards.
+
+- **Import progress.** A pipeline counts the bytes it reads from its source files on an `ImportMeter` (`ImportOptions.Meter`): the
+  Discogs pipeline the compressed bytes of the releases dump of the file's length, the MusicBrainz pipeline the bytes of all table files it
+  copies. The import job is the one reporter (every 2 s, on its own clock): it reads the pipeline's stage from `ingest.import_run` and the
+  meter, and writes `import:<stage>` with bytes done and total. The set-based stages (prepare, project, derive, apply, finalise) have no
+  total. Alternative not taken: a timer inside each pipeline that calls the job (as the archive extraction does) — two reporters for one
+  job row, and the pipelines would know about jobs.
+- **Steps in words.** The web tier maps the step ids of download, import, maintenance and update-check jobs to messages (`lib/job-steps`,
+  namespace `jobs` in the catalogues, en/nl); an id it does not know shows as it came. A step without a total shows a moving band and
+  "no percentage for this step" (a still, striped bar with reduced motion), never a bar frozen at a value. The step ids, job kinds and
+  the contract did not change.
+- **Phase of a download job.** One job downloads, checks and — MusicBrainz — unpacks. The row shows the phase from the step id
+  (*Downloading*, *Checking*, *Unpacking*), and the MusicBrainz job is named "Download and unpack". Alternative not taken: a separate
+  job kind `extract` — it would change `job-chain-v1`, the resume steps and the contract for a wording problem.
+- **One size unit: decimal** (1 GB = 10^9 bytes; given with the follow-up task, not Claude's choice). `formatBytes` in `lib/format` for every screen and `ByteSize.Format`
+  (Application) for the worker's log and error lines, the same rounding in both (one decimal from MB up; the rounded value chooses the
+  unit). Limits that rules define in binary keep their values and read as what they are: the 64 MiB reindex threshold shows as 67.1 MB,
+  the 2 GiB reserve as 2.1 GB. Progress borrows the unit of the total ("0.0 GB of 8.3 GB"). Maintenance counts tables and indexes in the
+  job's two progress numbers; the screens show those as counts, never as bytes.

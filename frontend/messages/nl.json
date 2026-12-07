@@ -509,6 +509,7 @@
         },
         "kind": {
           "download": "Download",
+          "downloadUnpack": "Downloaden en uitpakken",
           "import": "Import",
           "maintenance": "Onderhoud",
           "updateCheck": "Controle op nieuwe data",
@@ -521,7 +522,9 @@
           "failed": "mislukt",
           "cancelled": "geannuleerd"
         },
-        "progress": "Voortgang"
+        "progress": "Voortgang",
+        "bytes": "{done} van {total}",
+        "noPercentage": "bezig, geen percentage voor deze stap"
       }
     },
     "maintenance": {
@@ -1158,6 +1161,35 @@
       }
     }
   },
+  "jobs": {
+    "steps": {
+      "resolve": "De nieuwste release opzoeken",
+      "diskCheck": "De vrije schijfruimte controleren",
+      "fetchFile": "{name} downloaden",
+      "verifyFile": "{name} controleren met de gepubliceerde checksum",
+      "extractFile": "{name} uitpakken",
+      "wikimediaArtists": "De artiesten kiezen om op te halen",
+      "wikimediaFetch": "Ophalen bij Wikidata en Wikipedia",
+      "importStart": "Starten",
+      "importStage": "De gedownloade bestanden lezen",
+      "importPrepare": "Het gelezene voorbereiden",
+      "importProject": "Artiesten en verbindingen koppelen",
+      "importDerive": "Verbindingen afleiden",
+      "importApply": "De wijzigingen wegschrijven",
+      "importFinalise": "Afronden",
+      "leftovers": "Onafgemaakte indexopbouw opruimen",
+      "vacuumTable": "{name} opruimen",
+      "estimate": "De indexen meten",
+      "reindexIndex": "{name} opnieuw opbouwen",
+      "checkSource": "{name} controleren",
+      "done": "Klaar"
+    },
+    "phases": {
+      "downloading": "Downloaden",
+      "checking": "Controleren",
+      "unpacking": "Uitpakken"
+    }
+  },
   "setup": {
     "metaTitle": "Sonstellation instellen",
     "eyebrow": "Eerste start",
@@ -1290,6 +1322,7 @@
       "none": "Er is nog geen import gestart.",
       "jobs": {
         "download": "{source} downloaden",
+        "downloadUnpack": "{source} downloaden en uitpakken",
         "import": "{source} importeren",
         "maintenance": "Databaseonderhoud"
       },
@@ -1306,6 +1339,8 @@
         "cancelled": "Geannuleerd"
       },
       "progress": "{done} van {total}",
+      "phase": "{job} · {phase}",
+      "noPercentage": "Bezig. Deze stap kan geen percentage tonen.",
       "rows": "{rows, plural, one {# rij} other {# rijen}}",
       "speed": "{speed}/s",
       "eta": "nog ongeveer {eta}",

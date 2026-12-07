@@ -132,7 +132,7 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
         var due = estimates.Where(e => !MaintenanceRules.IsSuspectName(e.Name, valid: true)
                                        && MaintenanceRules.NeedsReindex(e.Bytes, e.BloatBytes, _threshold)).ToList();
         await lease.LogAsync(JobLogLevel.Info,
-            $"Bloat estimated for {estimates.Count} indexes; {due.Count} at or above {_threshold.Percent} % and {DataPaths.Gib(_threshold.MinBytes)} GiB.",
+            $"Bloat estimated for {estimates.Count} indexes; {due.Count} at or above {_threshold.Percent} % and {ByteSize.Format(_threshold.MinBytes)}.",
             cancellationToken).ConfigureAwait(false);
         var rebuilt = new List<RebuiltIndex>(report.Rebuilt);
         var skipped = new List<SkippedIndex>();
@@ -159,8 +159,8 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
             {
                 skipped.Add(new SkippedIndex(index.Qualified, index.Bytes, index.BloatBytes, JobErrorCodes.DiskSpace));
                 await lease.LogAsync(JobLogLevel.Warning,
-                    $"{index.Qualified} not rebuilt: {DataPaths.Gib(required)} GiB needed on the database disk ({ReindexSpace.Version}: twice the index, "
-                    + $"max_wal_size and a reserve), {DataPaths.Gib(free)} GiB free.", cancellationToken).ConfigureAwait(false);
+                    $"{index.Qualified} not rebuilt: {ByteSize.Format(required)} needed on the database disk ({ReindexSpace.Version}: twice the index, "
+                    + $"max_wal_size and a reserve), {ByteSize.Format(free)} free.", cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -186,7 +186,7 @@ public sealed class PostgresDatabaseMaintenance(NpgsqlDataSource dataSource, Wor
             var after = await IndexBytesAsync(index.Name, cancellationToken).ConfigureAwait(false);
             rebuilt.Add(new RebuiltIndex(index.Qualified, index.Bytes, after, index.BloatBytes));
             await lease.LogAsync(JobLogLevel.Info,
-                $"{index.Qualified} rebuilt: {DataPaths.Gib(index.Bytes)} → {DataPaths.Gib(after)} GiB (estimated bloat {DataPaths.Gib(index.BloatBytes)} GiB).",
+                $"{index.Qualified} rebuilt: {ByteSize.Format(index.Bytes)} → {ByteSize.Format(after)} (estimated bloat {ByteSize.Format(index.BloatBytes)}).",
                 cancellationToken).ConfigureAwait(false);
             report = report with { Rebuilt = [.. rebuilt] };
             await SaveAsync().ConfigureAwait(false);

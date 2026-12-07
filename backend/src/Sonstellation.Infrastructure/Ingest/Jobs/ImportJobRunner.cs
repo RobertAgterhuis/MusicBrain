@@ -13,7 +13,8 @@ namespace Sonstellation.Infrastructure.Ingest.Jobs;
 /// <summary>
 /// The <c>import</c> job (ADR 0018 §3): runs the existing pipeline of its source (ADR 0014; unchanged) on the files of the chain's download, or
 /// on the payload's path. The pipelines are idempotent, so a resumed import simply runs again. While it runs, the pipeline's own stage
-/// (<c>ingest.import_run.stage</c>) is shown as the job's step; when it is done, the rows changed.
+/// (<c>ingest.import_run.stage</c>) is shown as the job's step, with the bytes read of the bytes to read while the pipeline reads its files
+/// (<see cref="ImportMeter"/>) and without a total in the set-based stages; when it is done, the rows changed.
 /// </summary>
 public sealed partial class ImportJobRunner(
     IJobQueue queue,
@@ -25,7 +26,8 @@ public sealed partial class ImportJobRunner(
     DiscogsPipeline discogs,
     ILogger<ImportJobRunner> logger) : IJobRunner
 {
-    internal static TimeSpan StagePollInterval { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>How often the job row gets the pipeline's stage and bytes read: often enough for a moving bar, one small query and update each time.</summary>
+    internal static TimeSpan StagePollInterval { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>The running pipeline's stage. The table lives in schema <c>ingest</c> (4.1 asked <c>catalog</c>, and the error was swallowed).</summary>
     internal const string StageQuery =
@@ -56,7 +58,11 @@ public sealed partial class ImportJobRunner(
         DataPaths.RequireSpace(disk, options.DataRoot, options.DatabaseDiskPath, DiskCheck.ForImport(DataPaths.SizeOf(input)), 0,
             $"the {source.Name()} import");
         // Rule large-delete-override-v2: the lift counts only for the release the administrator saw refused.
-        var importOptions = new ImportOptions(AllowLargeDelete: LargeDeleteOverride.Honours(payload.AllowLargeDelete, payload.ForVersion, version));
+        var meter = new ImportMeter();
+        var importOptions = new ImportOptions(AllowLargeDelete: LargeDeleteOverride.Honours(payload.AllowLargeDelete, payload.ForVersion, version))
+        {
+            Meter = meter,
+        };
         if (importOptions.AllowLargeDelete)
         {
             await lease.LogAsync(JobLogLevel.Warning,
@@ -73,7 +79,7 @@ public sealed partial class ImportJobRunner(
         await lease.ReportAsync(new JobProgress("import"), cancellationToken).ConfigureAwait(false);
         await lease.LogAsync(JobLogLevel.Info, $"Importing {source.Name()}.", cancellationToken).ConfigureAwait(false);
         using var polling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var stages = PollStagesAsync(lease, PipelineSource(source), polling.Token);
+        var stages = PollStagesAsync(lease, PipelineSource(source), meter, polling.Token);
         MusicBrainz.ImportResult result;
         try
         {
@@ -138,9 +144,13 @@ public sealed partial class ImportJobRunner(
         _ => DiscogsPipeline.SourceName,
     };
 
-    private async Task PollStagesAsync(IJobLease lease, string source, CancellationToken cancellationToken)
+    /// <summary>
+    /// The one reporter of a running import, on its own clock: the pipeline's stage from the database and, while the pipeline reads its
+    /// files, the bytes read from the <paramref name="meter"/>. One report at a time, in order; the pipeline never waits for it.
+    /// </summary>
+    private async Task PollStagesAsync(IJobLease lease, string source, ImportMeter meter, CancellationToken cancellationToken)
     {
-        string? last = null;
+        JobProgress? last = null;
         try
         {
             while (!cancellationToken.IsCancellationRequested)
@@ -148,18 +158,33 @@ public sealed partial class ImportJobRunner(
                 await Task.Delay(StagePollInterval, cancellationToken).ConfigureAwait(false);
                 await using var command = dataSource.CreateCommand(StageQuery);
                 command.Parameters.AddWithValue("s", source);
-                if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string stage && stage != last)
+                var stage = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+                if (NextReport(stage, meter.Reading, last) is not { } next) continue;
+                await lease.ReportAsync(next, cancellationToken).ConfigureAwait(false);
+                if (next.Step != last?.Step)
                 {
-                    last = stage;
-                    await lease.ReportAsync(new JobProgress("import:" + stage), cancellationToken).ConfigureAwait(false);
                     await lease.LogAsync(JobLogLevel.Info, $"Import stage: {stage}.", cancellationToken).ConfigureAwait(false);
                 }
+
+                last = next;
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or LeaseLostException or NpgsqlException)
         {
             // Progress only; the import itself decides how the job ends.
         }
+    }
+
+    /// <summary>
+    /// What to report now, or null when nothing changed since <paramref name="last"/>: the step <c>import:&lt;stage&gt;</c> with the bytes read
+    /// of the bytes to read while the pipeline reads its files, and without a total (no percentage) in every other stage. Null too before the
+    /// pipeline has a stage.
+    /// </summary>
+    internal static JobProgress? NextReport(string? stage, ImportReading reading, JobProgress? last)
+    {
+        if (stage is null) return null;
+        var next = new JobProgress("import:" + stage, reading.BytesDone, reading.BytesTotal);
+        return next == last ? null : next;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Job {JobId}: the {Source} import failed")]

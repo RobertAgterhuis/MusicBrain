@@ -33,7 +33,7 @@ public sealed class ProbeJobRunner(DumpSources sources, WorkerOptions options, I
         var result = new ProbeResult([musicBrainz, discogs, wikimedia], dataFree, databaseFree, shared, time.GetUtcNow());
         await lease.SetResultAsync(result.ToJson(), cancellationToken).ConfigureAwait(false);
         await lease.LogAsync(JobLogLevel.Info,
-            $"Free space: {dataFree / WorkerOptions.Gigabyte} GiB on the data disk" + (databaseFree is { } db && !shared ? $", {db / WorkerOptions.Gigabyte} GiB on the database disk." : "."),
+            $"Free space: {ByteSize.Format(dataFree)} on the data disk" + (databaseFree is { } db && !shared ? $", {ByteSize.Format(db)} on the database disk." : "."),
             cancellationToken).ConfigureAwait(false);
         await lease.ReportAsync(new JobProgress("done"), cancellationToken).ConfigureAwait(false);
     }

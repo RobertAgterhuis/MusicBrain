@@ -340,6 +340,38 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         }
     }
 
+    [Fact]
+    public async Task Copying_the_table_files_is_metered_in_bytes_of_those_files_and_the_later_stages_have_no_total()
+    {
+        // Clean-install rehearsal: the import showed only a changing raw step id; the long first stage reads files, so it has a percentage.
+        var readings = new List<ImportReading>();
+
+        var result = await Pipeline.RunAsync(Fixture, new ImportOptions { Meter = new ImportMeter(readings.Add) }, CancellationToken.None);
+
+        Assert.Equal(ImportRunState.Completed, result.State);
+        var staged = (await TablesAsync("mb_raw")).Sum(t => new FileInfo(Path.Combine(Fixture, "mbdump", t)).Length);
+        Assert.True(staged > 0);
+        Assert.Equal(new ImportReading(0, staged), readings[0]);
+        var reading = readings[..^1];
+        Assert.All(reading, r => Assert.Equal(staged, r.BytesTotal));
+        Assert.Equal(reading.Select(r => r.BytesDone).Order(), reading.Select(r => r.BytesDone));
+        Assert.True(reading.Select(r => r.BytesDone).Distinct().Count() > 10, "one step per table file at least");
+        Assert.Equal(new ImportReading(staged, staged), reading[^1]); // every byte of every table file, so the bar ends at 100 %
+        Assert.Equal(new ImportReading(0, null), readings[^1]); // prepare, project, derive, apply, finalise: no percentage
+    }
+
+    private async Task<List<string>> TablesAsync(string schema)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT table_name FROM information_schema.tables WHERE table_schema = @s", connection);
+        command.Parameters.AddWithValue("s", schema);
+        await using var reader = await command.ExecuteReaderAsync();
+        var tables = new List<string>();
+        while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
+        return tables;
+    }
+
     private async Task ExecuteSqlAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(db.ConnectionString);

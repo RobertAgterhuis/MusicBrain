@@ -42,7 +42,7 @@ test("an admin sees every source, the worker's disks, the daily check and the da
   }
   await expect(page.getByTestId("source-data-disk")).toBeVisible();
   await expect(page.getByTestId("update-check-times")).not.toBeEmpty();
-  await expect(page.getByTestId("database-size")).toContainText(/Database size: [\d.,]+ (KB|MB|GB|TB)/);
+  await expect(page.getByTestId("database-size")).toContainText(/Database size: [\d.,]+ (B|kB|MB|GB|TB)/);
   await expect(page.getByTestId("last-maintenance")).toBeVisible();
   await expect(page.getByRole("link", { name: "Help: source data updates" })).toHaveAttribute("href", /administration#data-updates/);
   await expect(page.getByRole("link", { name: "Help: database maintenance" })).toHaveAttribute("href", /administration#maintenance/);
@@ -79,7 +79,7 @@ test("choosing sources recalculates the estimate on the server, and the confirma
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading")).toHaveText("Update Discogs?");
     await expect(dialog.getByTestId("confirm-download")).toHaveText(
-      /^(Downloads [\d.,]+ (KB|MB|GB|TB)\.|The download size is not known yet\.)$/,
+      /^(Downloads [\d.,]+ (B|kB|MB|GB|TB)\.|The download size is not known yet\.)$/,
     );
     await expect(dialog.getByTestId("confirm-duration")).not.toBeEmpty();
     await expect(dialog).toContainText("Sonstellation stays usable");

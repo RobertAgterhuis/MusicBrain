@@ -1,6 +1,6 @@
 // Slices 4.3 and 4.4: pure helpers for the admin screen's "Source data" and "Database" cards (no React, no fetch; unit-tested).
 import type { components } from "@sonstellation/api-client";
-import { localeTag, toNumber } from "@/lib/format";
+import { formatBytes, toNumber } from "@/lib/format";
 
 export type DataStatus = components["schemas"]["DataStatusResponse"];
 export type SourceStatus = components["schemas"]["SourceStatusDto"];
@@ -49,21 +49,6 @@ export function withChoice(status: DataStatus, chosen: readonly DataSourceName[]
       lastDurationSeconds: null,
     },
   };
-}
-
-/** Binary units (a disk's "GB" in Windows Explorer is GiB too), one decimal from MB up, in the page's language. */
-export function formatBytes(locale: string, value: number | string | null | undefined): string {
-  const bytes = toNumber(value, Number.NaN);
-  if (!Number.isFinite(bytes)) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let n = Math.max(0, bytes);
-  let unit = 0;
-  while (n >= 1024 && unit < units.length - 1) {
-    n /= 1024;
-    unit += 1;
-  }
-  const digits = unit < 2 ? 0 : 1;
-  return `${new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)} ${units[unit]}`;
 }
 
 /** Whole minutes, or hours and minutes; `under` when it took less than half a minute (an estimate, not a stopwatch). */

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ingest.Wikimedia;
@@ -54,7 +55,7 @@ public sealed partial class DownloadJobRunner(
             release = await resolve(cancellationToken).ConfigureAwait(false);
             await lease.SetResultAsync(release.ToJson(), cancellationToken).ConfigureAwait(false);
             await lease.StepDoneAsync("resolve", cancellationToken).ConfigureAwait(false);
-            await lease.LogAsync(JobLogLevel.Info, $"Release {release.Version}: {string.Join(", ", release.Files.Select(f => $"{f.Name} ({DataPaths.Gib(f.Size)} GiB)"))}.",
+            await lease.LogAsync(JobLogLevel.Info, $"Release {release.Version}: {string.Join(", ", release.Files.Select(f => $"{f.Name} ({ByteSize.Format(f.Size)})"))}.",
                 cancellationToken).ConfigureAwait(false);
         }
 
@@ -202,7 +203,7 @@ public sealed partial class DownloadJobRunner(
         }
 
         Directory.Move(staging, final);
-        await lease.LogAsync(JobLogLevel.Info, $"Extracted {MusicBrainzArchive.Tables.Count} tables ({DataPaths.Gib(written)} GiB).", cancellationToken)
+        await lease.LogAsync(JobLogLevel.Info, $"Extracted {MusicBrainzArchive.Tables.Count} tables ({ByteSize.Format(written)}).", cancellationToken)
             .ConfigureAwait(false);
     }
 
