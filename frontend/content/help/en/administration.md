@@ -114,8 +114,10 @@ The steps:
 
 When a step fails the screen says why and what to do. The usual ones:
 
-- *Not enough room*: free disk space, or on Docker Desktop raise **Settings → Resources → Disk image size** (and keep it below the free
-  space of the drive that holds it), then **Measure again**.
+- *Not enough room*: free disk space, then **Measure again**. On Docker Desktop the numbers are those of Docker's own virtual disk:
+  under **Settings → Resources → Advanced** (the tab is named *Resources* or *VM resources*) raise **Disk usage limit** and keep it
+  below the free space of the drive that holds the disk image (macOS, Linux, and Windows with Hyper-V). With the WSL 2 backend, the
+  default on Windows, there is no limit to raise: the virtual disk grows as it fills, so the drive that holds it needs the room.
 - *The import stopped: the source could not be reached*: check the internet connection, then **Choose sources and try again**; files that
   were already downloaded and checked are not fetched again.
 - *An account with this e-mail address exists already*: choose another e-mail address; setup never takes over an account it did not make.
@@ -195,9 +197,9 @@ the worker (`docker compose up -d worker`).
 After every import the worker maintains the database, and the **Database** card shows the result:
 
 - **Vacuum and analyse** every catalogue table, so the database knows the new data and reuses the space of removed rows.
-- **Rebuild** an index that has grown at least 30 % larger than it needs and by at least 64 MB, without blocking visitors. Before each
+- **Rebuild** an index that has grown at least 30 % larger than it needs and by at least 67 MB (64 MiB), without blocking visitors. Before each
   rebuild the worker checks the free space on the database's disk: twice the index, the write-ahead log's maximum size and a reserve
-  (5 % of the disk, at least 2 GB) must be free; without room it skips the index and says so. A full database disk stops the database,
+  (5 % of the disk, at least 2.1 GB, which is 2 GiB) must be free; without room it skips the index and says so. A full database disk stops the database,
   so the worker never guesses: when it does not know the database's disk (`Worker__DatabaseDiskPath` is not set) it rebuilds nothing
   and the card says *No index was rebuilt*.
 - **Clean up** what an interrupted rebuild left behind, at the start of every run and right after a rebuild that failed.
@@ -213,6 +215,11 @@ usable. The card shows the database size, the free disk and the last run with wh
 
 ## When a job is stuck {#jobs}
 
-A job that stops making progress for a long time — the step and the progress bar on the card do not change — usually means the worker
-hangs. Restart it: `docker compose restart worker`. Its jobs are released and the worker continues each one from its last finished step;
+Each job says in words what it is doing. A download job shows *downloading*, *checking* or *unpacking* with a bar that starts again
+for each; an import shows a bar while it reads the downloaded files. The later import steps (*Matching artists and connections*,
+*Writing the changes*, *Finishing*) and some maintenance steps are single database operations: they cannot show a percentage, so you
+see a moving band and *no percentage for this step*. That is normal; on the full data such a step takes minutes.
+
+A job that stops making progress for a long time — the bar or the amount read does not move, or a step without a percentage stays far
+longer than the durations in the installation guide — usually means the worker hangs. Restart it: `docker compose restart worker`. Its jobs are released and the worker continues each one from its last finished step;
 nothing is lost or done twice.

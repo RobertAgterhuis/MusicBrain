@@ -98,6 +98,40 @@
   }
 }
 
+/* A job step without a percentage (setup import, admin job rows): a moving band, never a bar frozen at a value. With reduced motion a
+   still, striped bar; the text beside it says that the step has no percentage. */
+.busy-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-sky-800);
+}
+.busy-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--color-accent-starlight);
+  animation: busy-bar 1.6s ease-in-out infinite;
+}
+@keyframes busy-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar::before {
+    width: 100%;
+    animation: none;
+    background: repeating-linear-gradient(135deg, var(--color-accent-starlight) 0 6px, transparent 6px 12px);
+    opacity: 0.6;
+  }
+}
+
 /* FR-101 focus mode: the next neighbour slides in briefly (motion-safe only, FR-102). */
 @keyframes focus-in {
   from {

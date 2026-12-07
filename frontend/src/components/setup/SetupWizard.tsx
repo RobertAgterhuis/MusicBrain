@@ -13,7 +13,6 @@ import {
   chainFailed,
   currentJob,
   estimateFor,
-  formatBytes,
   formatDuration,
   initialStep,
   isActive,
@@ -27,6 +26,9 @@ import {
   type Source,
   type Step,
 } from "@/lib/setup-view";
+import { formatBytes, formatInteger } from "@/lib/format";
+import { progressMeasure, unpacks } from "@/lib/job-steps";
+import { usePhaseText, useStepText } from "@/components/ops/useStepText";
 
 const POLL_MS = 2000;
 const PROBE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -95,10 +97,11 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
       const seen = lastAnnounced.current;
       if (seen.job !== job.id) {
         lastAnnounced.current = { job: job.id, tenth: reached };
-        setAnnouncement(t("import.announceJob", { job: jobLabel(job) }));
+        setAnnouncement(t("import.announceJob", { job: jobLabel(job, true) }));
       } else if (reached !== null && reached !== seen.tenth) {
         lastAnnounced.current = { job: job.id, tenth: reached };
-        setAnnouncement(t("import.announcePercent", { job: jobLabel(job), percent: reached * 10 }));
+        // With the phase: a download job's percentage starts again when it goes on to check and unpack.
+        setAnnouncement(t("import.announcePercent", { job: jobLabel(job, true), percent: reached * 10 }));
       }
     },
     [jobLabel, t],
@@ -229,14 +232,26 @@ function StepHeading({ headingRef, children }: { headingRef: HeadingRef; childre
   );
 }
 
-function useJobLabel() {
+/**
+ * A job's name, and with `withPhase` what a running download job is doing now ("Download and unpack MusicBrainz · Unpacking"): one job
+ * downloads, checks and unpacks, and its bar starts again for each.
+ */
+export function useJobLabel() {
   const t = useTranslations("setup.import");
+  const phaseText = usePhaseText();
   return useCallback(
-    (job: SetupJob) => {
+    (job: SetupJob, withPhase = false) => {
       const source = job.source ? dynamic(t)(`sourceNames.${job.source}`) : "";
-      return job.kind === "download" || job.kind === "import" ? t(`jobs.${job.kind}`, { source }) : t("jobs.maintenance");
+      const name =
+        job.kind === "download"
+          ? t(unpacks(job) ? "jobs.downloadUnpack" : "jobs.download", { source })
+          : job.kind === "import"
+            ? t("jobs.import", { source })
+            : t("jobs.maintenance");
+      const phase = withPhase ? phaseText(job) : null;
+      return phase ? t("phase", { job: name, phase }) : name;
     },
-    [t],
+    [t, phaseText],
   );
 }
 
@@ -576,7 +591,7 @@ function Import({
       {progress.chain.length === 0 ? <p className="mt-4 text-small text-text-secondary">{t("import.none")}</p> : null}
       <ol className="mt-5 space-y-3" data-testid="setup-chain">
         {progress.chain.map((job) => (
-          <JobRow key={job.id} job={job} label={label(job)} locale={locale} speed={speedOf(samples, job.id)} />
+          <JobRow key={job.id} job={job} label={label(job, true)} locale={locale} speed={speedOf(samples, job.id)} />
         ))}
       </ol>
       {progress.log.length > 0 ? (
@@ -617,13 +632,20 @@ function Import({
   );
 }
 
-function JobRow({ job, label, locale, speed }: { job: SetupJob; label: string; locale: string; speed: number | null }) {
+/** One job of the import chain: name (with the phase of a download job), state, bar or moving band, sizes and the step in words. */
+export function JobRow({ job, label, locale, speed }: { job: SetupJob; label: string; locale: string; speed: number | null }) {
   const t = useTranslations("setup.import");
+  const stepText = useStepText();
   const done = num(job.bytesDone) ?? 0;
   const total = num(job.bytesTotal);
   const rows = num(job.rows) ?? 0;
   const percent = total && total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null;
-  const eta = speed && total && job.state === "running" ? (total - done) / speed : null;
+  // Maintenance counts tables and indexes in the same pair of numbers: no bytes, no speed, no time left.
+  const bytes = progressMeasure(job) === "bytes";
+  const eta = bytes && speed && total && job.state === "running" ? (total - done) / speed : null;
+  const step = job.state === "running" ? stepText(job) : null;
+  const bar =
+    "mt-2 h-1.5 w-full appearance-none overflow-hidden rounded-pill bg-sky-800 [&::-moz-progress-bar]:bg-accent-starlight [&::-webkit-progress-bar]:bg-sky-800 [&::-webkit-progress-value]:bg-accent-starlight";
   const stateColour =
     job.state === "succeeded"
       ? "text-state-success"
@@ -636,27 +658,36 @@ function JobRow({ job, label, locale, speed }: { job: SetupJob; label: string; l
         <span className="text-small text-text-primary">{label}</span>
         <span className={`text-caption ${stateColour}`}>{dynamic(t)(`states.${job.state}`)}</span>
       </div>
-      {job.state === "running" || (job.state === "succeeded" && total) ? (
+      {job.state === "running" || (job.state === "succeeded" && (total || rows > 0)) ? (
         <>
           {percent !== null ? (
-            <progress
-              className="mt-2 h-1.5 w-full appearance-none overflow-hidden rounded-pill bg-sky-800 [&::-moz-progress-bar]:bg-accent-starlight [&::-webkit-progress-bar]:bg-sky-800 [&::-webkit-progress-value]:bg-accent-starlight"
-              max={100}
-              value={percent}
-              aria-label={label}
-            >
+            <progress className={bar} max={100} value={percent} aria-label={label} data-testid="setup-job-bar">
               {percent} %
             </progress>
+          ) : job.state === "running" ? (
+            // No total: a set-based import stage, or a step that is one query. A moving band (still and striped with reduced motion);
+            // a bar frozen at the last percentage would read as a hanging job.
+            <div role="progressbar" aria-label={label} className="busy-bar mt-2 h-1.5 w-full" data-testid="setup-job-busy" />
           ) : null}
           <p className="mt-1 text-caption tabular text-text-secondary">
-            {total ? t("progress", { done: formatBytes(locale, done), total: formatBytes(locale, total) }) : null}
-            {!total && rows > 0 ? t("rows", { rows }) : null}
-            {speed && job.state === "running" ? ` · ${t("speed", { speed: formatBytes(locale, speed) })}` : null}
+            {total
+              ? t("progress", {
+                  done: bytes ? formatBytes(locale, done, { unitOf: total }) : formatInteger(locale, done),
+                  total: bytes ? formatBytes(locale, total) : formatInteger(locale, total),
+                })
+              : null}
+            {!total && job.state === "running" ? t("noPercentage") : null}
+            {!total && job.state !== "running" && rows > 0 ? t("rows", { rows }) : null}
+            {bytes && speed && job.state === "running" ? ` · ${t("speed", { speed: formatBytes(locale, speed) })}` : null}
             {eta !== null ? ` · ${t("eta", { eta: formatDuration(locale, eta) })}` : null}
           </p>
         </>
       ) : null}
-      {job.step && job.state === "running" ? <p className="mt-1 text-caption text-text-muted">{t("step", { step: job.step })}</p> : null}
+      {step ? (
+        <p className="mt-1 text-caption text-text-muted" data-testid="setup-job-step" data-step={job.step}>
+          {t("step", { step })}
+        </p>
+      ) : null}
     </li>
   );
 }

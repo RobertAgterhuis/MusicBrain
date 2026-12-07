@@ -86,23 +86,6 @@ export function num(value: number | string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Decimal units as disk makers and Docker Desktop show them: 12.3 GB. */
-export function formatBytes(locale: string, bytes: number): string {
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
-  let value = Math.max(0, bytes);
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return new Intl.NumberFormat(localeTag(locale), {
-    style: "unit",
-    unit: units[unit],
-    unitDisplay: "short",
-    maximumFractionDigits: value < 10 && unit > 0 ? 1 : 0,
-  }).format(value);
-}
-
 /** A remaining time, rounded: under a minute, in minutes, or in hours and minutes. */
 export function formatDuration(locale: string, seconds: number): string {
   const tag = localeTag(locale);

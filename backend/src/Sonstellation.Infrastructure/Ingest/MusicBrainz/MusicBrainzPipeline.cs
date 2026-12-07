@@ -57,7 +57,7 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         try
         {
             await log.Run.MoveAsync(runId, ImportRunState.Processing, "stage", null, null, cancellationToken).ConfigureAwait(false);
-            await StageAsync(connection, dump, cancellationToken).ConfigureAwait(false);
+            await StageAsync(connection, dump, options.Meter, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "prepare", cancellationToken).ConfigureAwait(false);
             await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/prepare.sql"), cancellationToken).ConfigureAwait(false);
@@ -102,10 +102,27 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         return "mb-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..16];
     }
 
-    private static async Task StageAsync(NpgsqlConnection connection, MusicBrainzDump dump, CancellationToken cancellationToken)
+    /// <summary>Copies the dump's table files into <c>mb_raw</c>. The <paramref name="meter"/> counts the bytes read of all those files together: the only stage of this pipeline with a percentage.</summary>
+    private static async Task StageAsync(NpgsqlConnection connection, MusicBrainzDump dump, ImportMeter? meter, CancellationToken cancellationToken)
     {
         await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/mb_raw.sql"), cancellationToken).ConfigureAwait(false);
         var columns = await MbRawColumnsAsync(connection, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // A missing file is refused where it is read (TablePath); here it only counts for nothing.
+            meter?.Begin(columns.Sum(c => new FileInfo(Path.Combine(dump.Root, "mbdump", c.Table)) is { Exists: true } file ? file.Length : 0));
+            await CopyTablesAsync(connection, dump, columns, meter, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            meter?.End();
+        }
+    }
+
+    private static async Task CopyTablesAsync(
+        NpgsqlConnection connection, MusicBrainzDump dump, IReadOnlyList<(string Table, int Columns)> columns, ImportMeter? meter,
+        CancellationToken cancellationToken)
+    {
         foreach (var (table, columnCount) in columns)
         {
             var path = dump.TablePath(table);
@@ -125,10 +142,15 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
             using (var reader = new StreamReader(path, Encoding.UTF8))
             {
                 var buffer = new char[1 << 16];
+                long counted = 0;
                 int read;
                 while ((read = await reader.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    // The file's position is what the reader has taken from disk (it reads ahead a little): bytes, not characters.
+                    var position = reader.BaseStream.Position;
+                    meter?.Add(position - counted);
+                    counted = position;
                 }
             }
 

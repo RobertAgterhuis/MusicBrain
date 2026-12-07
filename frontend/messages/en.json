@@ -509,6 +509,7 @@
         },
         "kind": {
           "download": "Download",
+          "downloadUnpack": "Download and unpack",
           "import": "Import",
           "maintenance": "Maintenance",
           "updateCheck": "Update check",
@@ -521,7 +522,9 @@
           "failed": "failed",
           "cancelled": "cancelled"
         },
-        "progress": "Progress"
+        "progress": "Progress",
+        "bytes": "{done} of {total}",
+        "noPercentage": "working, no percentage for this step"
       }
     },
     "maintenance": {
@@ -1158,6 +1161,35 @@
       }
     }
   },
+  "jobs": {
+    "steps": {
+      "resolve": "Finding the newest release",
+      "diskCheck": "Checking the free disk space",
+      "fetchFile": "Downloading {name}",
+      "verifyFile": "Checking {name} against its published checksum",
+      "extractFile": "Unpacking {name}",
+      "wikimediaArtists": "Choosing the artists to fetch",
+      "wikimediaFetch": "Fetching from Wikidata and Wikipedia",
+      "importStart": "Starting",
+      "importStage": "Reading the downloaded files",
+      "importPrepare": "Preparing what was read",
+      "importProject": "Matching artists and connections",
+      "importDerive": "Deriving connections",
+      "importApply": "Writing the changes",
+      "importFinalise": "Finishing",
+      "leftovers": "Clearing up unfinished index rebuilds",
+      "vacuumTable": "Cleaning up {name}",
+      "estimate": "Measuring the indexes",
+      "reindexIndex": "Rebuilding {name}",
+      "checkSource": "Checking {name}",
+      "done": "Done"
+    },
+    "phases": {
+      "downloading": "Downloading",
+      "checking": "Checking",
+      "unpacking": "Unpacking"
+    }
+  },
   "setup": {
     "metaTitle": "Set up Sonstellation",
     "eyebrow": "First run",
@@ -1252,7 +1284,7 @@
       "freeDatabase": "Free on the database disk: {size}",
       "sharedDisk": "Downloads and the database share one disk.",
       "dockerTitle": "Using Docker Desktop?",
-      "docker": "On Docker Desktop (Windows, macOS) these numbers are the free space inside Docker's own virtual disk, which has a size limit of its own (Settings › Resources › Advanced › Disk image size). Make sure that limit is large enough, and that the drive holding the disk image really has that much room: Docker does not check."
+      "docker": "On Docker Desktop these numbers are the free space inside Docker's own virtual disk, not on the drive that holds it. On macOS, Linux and Windows with Hyper-V that disk has a limit of its own (Settings › Resources › Advanced › Disk usage limit; the tab is named Resources or VM resources): make sure it is large enough. With the WSL 2 backend, the default on Windows, the virtual disk grows as it fills. Either way, check that the drive holding the disk image really has that much room: Docker does not."
     },
     "sources": {
       "title": "Sources",
@@ -1290,6 +1322,7 @@
       "none": "No import has started yet.",
       "jobs": {
         "download": "Download {source}",
+        "downloadUnpack": "Download and unpack {source}",
         "import": "Import {source}",
         "maintenance": "Database maintenance"
       },
@@ -1306,6 +1339,8 @@
         "cancelled": "Cancelled"
       },
       "progress": "{done} of {total}",
+      "phase": "{job} · {phase}",
+      "noPercentage": "Working. This step cannot show a percentage.",
       "rows": "{rows, plural, one {# row} other {# rows}}",
       "speed": "{speed}/s",
       "eta": "about {eta} left",

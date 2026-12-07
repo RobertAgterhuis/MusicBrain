@@ -1,13 +1,20 @@
 "use client";
-// Slices 4.3 and 4.4: the newest job chain on the admin screen — each job's kind, source, state and step, with a bar for byte progress.
-// The page refreshes itself while a chain is unfinished (AutoRefresh, once per page).
-import { useTranslations } from "next-intl";
+// Slices 4.3 and 4.4: the newest job chain on the admin screen — each job's kind, source, state and what it is doing now in words, with a
+// bar for byte progress and a moving band for a step without a percentage. The page refreshes itself while a chain is unfinished
+// (AutoRefresh, once per page).
+import { useLocale, useTranslations } from "next-intl";
+import { usePhaseText, useStepText } from "@/components/ops/useStepText";
 import { currentJob, isUnfinished, jobFraction, type JobChain } from "@/lib/admin-ops";
+import { formatBytes } from "@/lib/format";
+import { progressMeasure, unpacks } from "@/lib/job-steps";
 
 const SOURCE_LABEL: Record<string, string> = { musicbrainz: "MusicBrainz", wikimedia: "Wikimedia", discogs: "Discogs" };
 
 export function ChainProgress({ chain, testId }: { chain: JobChain; testId: string }) {
   const t = useTranslations("admin.dataStatus.chain");
+  const locale = useLocale();
+  const stepText = useStepText();
+  const phaseText = usePhaseText();
   const now = currentJob(chain);
   return (
     <div className="mt-3" data-testid={testId} data-state={chain.state}>
@@ -19,6 +26,10 @@ export function ChainProgress({ chain, testId }: { chain: JobChain; testId: stri
       <ol className="mt-2 flex flex-col gap-1.5">
         {chain.jobs.map((job) => {
           const fraction = jobFraction(job);
+          const running = job === now && job.state === "running";
+          const step = job === now ? stepText(job) : null;
+          // One download job downloads, checks and (MusicBrainz) unpacks, and its bar starts again for each: the phase says which.
+          const phase = phaseText(job);
           return (
             <li
               key={job.id}
@@ -26,21 +37,41 @@ export function ChainProgress({ chain, testId }: { chain: JobChain; testId: stri
               data-job-state={job.state}
             >
               <span className="min-w-[11rem] text-text-primary">
-                {t(`kind.${kindKey(job.kind)}`)}
+                {t(`kind.${kindKey(job)}`)}
                 {job.source ? ` · ${SOURCE_LABEL[job.source] ?? job.source}` : ""}
               </span>
               <span className={job.state === "failed" ? "text-state-danger" : undefined}>
-                {t(`state.${stateKey(job.state)}`)}
+                {phase ? phase.toLocaleLowerCase(locale) : t(`state.${stateKey(job.state)}`)}
                 {job.errorCode ? ` (${job.errorCode})` : ""}
               </span>
-              {job === now && job.step ? <code className="text-text-muted">{job.step}</code> : null}
-              {job === now && job.state === "running" ? (
-                <progress
-                  className="h-1.5 w-40 accent-[var(--color-accent-starlight)]"
-                  aria-label={t("progress")}
-                  max={1}
-                  value={fraction ?? undefined}
-                />
+              {step ? (
+                <span className="text-text-muted" data-testid="job-step" data-step={job.step}>
+                  {step}
+                </span>
+              ) : null}
+              {running && fraction !== null ? (
+                <>
+                  <progress
+                    className="h-1.5 w-40 accent-[var(--color-accent-starlight)]"
+                    aria-label={t("progress")}
+                    max={1}
+                    value={fraction}
+                  />
+                  {progressMeasure(job) === "bytes" ? (
+                    <span className="tabular">
+                      {t("bytes", {
+                        done: formatBytes(locale, job.bytesDone, { unitOf: job.bytesTotal }),
+                        total: formatBytes(locale, job.bytesTotal),
+                      })}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+              {running && fraction === null ? (
+                <>
+                  <div role="progressbar" aria-label={t("progress")} className="busy-bar h-1.5 w-40" data-testid="job-busy" />
+                  <span>{t("noPercentage")}</span>
+                </>
               ) : null}
             </li>
           );
@@ -54,9 +85,13 @@ function endState(state: string): "succeeded" | "failed" | "cancelled" {
   return state === "failed" || state === "cancelled" ? state : "succeeded";
 }
 
-function kindKey(kind: string): "download" | "import" | "maintenance" | "updateCheck" | "other" {
-  if (kind === "update-check") return "updateCheck";
-  return kind === "download" || kind === "import" || kind === "maintenance" ? kind : "other";
+function kindKey(job: {
+  kind: string;
+  source?: string | null;
+}): "download" | "downloadUnpack" | "import" | "maintenance" | "updateCheck" | "other" {
+  if (job.kind === "update-check") return "updateCheck";
+  if (unpacks(job)) return "downloadUnpack";
+  return job.kind === "download" || job.kind === "import" || job.kind === "maintenance" ? job.kind : "other";
 }
 
 function stateKey(state: string): "queued" | "running" | "succeeded" | "failed" | "cancelled" {

@@ -177,3 +177,17 @@ The API runs the OIDC flow and issues its own cookie; Next.js forwards the cooki
   has its own rate-limit window (`RateLimiting:SharedPermitPerMinutePerIp`, default 60 per minute per address) because each read expands
   the map's relations.
 
+
+## Amendment (2026-12-07, slice 4.6): the Playwright redirect is a developer's, not the realm file's
+
+Found by the clean-install rehearsal: `realm-sonstellation.json` allowed `http://localhost:3100` (the Playwright server) as redirect URI,
+web origin and post-logout redirect of `sonstellation-web`, so every installation accepted a redirect to a port it never runs.
+
+- The realm file now names only `SONSTELLATION_PUBLIC_URL` (from `Site__PublicUrl`).
+- `infra/keycloak/provision-dev-users.sh` (development only) adds the three port-3100 entries with `kcadm`: it reads what the client
+  allows, adds an entry only when it is missing, and removes nothing. This replaces the earlier behaviour of overwriting the lists with
+  ports 3000 and 3100, which also discarded a public address other than `localhost:3000`.
+- Verified on a throwaway Keycloak 26.8.2 (own Compose project): a fresh import has no 3100 entry; after the script exactly one of each;
+  a second run changes nothing.
+- **Known limitation:** a realm that was imported earlier keeps its 3100 entries (the import skips an existing realm). On an installation
+  made before this change, remove them by hand in the Keycloak admin console (client `sonstellation-web`) or re-create the realm.

@@ -7,7 +7,6 @@ import {
   refreshWhileVisible,
   refusedAmong,
   durationParts,
-  formatBytes,
   jobFraction,
   nextCheck,
   parseSources,
@@ -73,21 +72,6 @@ describe("withChoice", () => {
     expect(withChoice(status, []).estimate.downloadBytes).toBeNull();
     expect(withChoice(status, null)).toBe(status);
     expect(withChoice(status, ["discogs"])).toBe(status);
-  });
-});
-
-describe("formatBytes", () => {
-  it("uses binary units with one decimal from MB up, in the page's language", () => {
-    expect(formatBytes("en", 0)).toBe("0 B");
-    expect(formatBytes("en", 1536)).toBe("2 KB");
-    expect(formatBytes("en", 10 * 1024 ** 3)).toBe("10.0 GB");
-    expect(formatBytes("nl", 1.5 * 1024 ** 3)).toBe("1,5 GB");
-    expect(formatBytes("en", "1099511627776")).toBe("1.0 TB");
-    expect(formatBytes("en", 2 * 1024 ** 5)).toBe("2,048.0 TB");
-  });
-  it("shows a dash for nothing", () => {
-    expect(formatBytes("en", null)).toBe("—");
-    expect(formatBytes("en", "x")).toBe("—");
   });
 });
 

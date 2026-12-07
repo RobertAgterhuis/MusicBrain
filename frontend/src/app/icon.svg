@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The header's logo mark (SiteHeader) on the night sky: accent-starlight on sky-950 (packages/design-tokens). -->
+  <rect width="32" height="32" rx="7" fill="#05070D" />
+  <path
+    fill="#F5C66B"
+    transform="translate(5 5) scale(0.9166667)"
+    d="M12 0c.6 6.4 5 11 12 12-7 1-11.4 5.6-12 12-.6-6.4-5-11-12-12 7-1 11.4-5.6 12-12Z"
+  />
+</svg>

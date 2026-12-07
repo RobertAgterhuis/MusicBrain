@@ -5,8 +5,8 @@ import { useActionState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { runMaintenance, type OpsState } from "@/app/[locale]/admin/actions";
 import { DiskLine } from "@/components/admin/DiskLine";
-import { durationParts, formatBytes, type DatabaseStatus } from "@/lib/admin-ops";
-import { localeTag, toNumber } from "@/lib/format";
+import { durationParts, type DatabaseStatus } from "@/lib/admin-ops";
+import { formatBytes, localeTag, toNumber } from "@/lib/format";
 
 export function DatabaseCard({ status }: { status: DatabaseStatus }) {
   const t = useTranslations("admin.maintenance");

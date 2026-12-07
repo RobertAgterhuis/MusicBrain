@@ -46,3 +46,17 @@ test("the footer shows the catalogue counts in the page's language", async ({ pa
   await expect(page.getByTestId("landing-count-connections")).toHaveText(/^\d+(,\d)?\u00a0(mln\.|mld\.|K) verbindingen$/);
   await expectNoSeriousA11yViolations(page);
 });
+
+// Clean-install rehearsal (slice 4.6): /favicon.ico answered 404 on every page. The icon is the header's logo mark (app/icon.svg and
+// app/favicon.ico), served without a redirect — also while setup is open, because the setup gate never sees a path with a dot.
+test("the site has an icon: the page links it and /favicon.ico answers with an image", async ({ page, request }) => {
+  await page.goto("/en");
+  await expect(page.locator('head link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", /^\/icon\.svg/);
+
+  const ico = await request.get("/favicon.ico", { maxRedirects: 0 });
+  expect(ico.status()).toBe(200);
+  expect(ico.headers()["content-type"]).toBe("image/x-icon");
+  const svg = await request.get("/icon.svg", { maxRedirects: 0 });
+  expect(svg.status()).toBe(200);
+  expect(svg.headers()["content-type"]).toContain("image/svg+xml");
+});

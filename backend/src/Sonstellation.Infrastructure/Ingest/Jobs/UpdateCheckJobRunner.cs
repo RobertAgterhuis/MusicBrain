@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ops;
@@ -58,7 +59,7 @@ public sealed partial class UpdateCheckJobRunner : IJobRunner
             var bytes = release.Files.Sum(f => f.Size);
             var now = _time.GetUtcNow();
             await _status.SaveSourceCheckAsync(new SourceCheck(source, release.Version, bytes, now, now, null), cancellationToken).ConfigureAwait(false);
-            await lease.LogAsync(JobLogLevel.Info, $"{source}: newest release {release.Version} ({DataPaths.Gib(bytes)} GiB).", cancellationToken)
+            await lease.LogAsync(JobLogLevel.Info, $"{source}: newest release {release.Version} ({ByteSize.Format(bytes)}).", cancellationToken)
                 .ConfigureAwait(false);
             return;
         }

@@ -1,3 +1,4 @@
+using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Ops;
 
@@ -75,7 +76,7 @@ public static class DataPaths
                     : "the disk the data folder and the database share",
             };
             throw new JobFailedException(JobErrorCodes.DiskSpace,
-                $"Not enough free disk for {what}: {Gib(decision.Required)} GiB needed on {where} ({DiskCheck.Version}), {Gib(decision.Free)} GiB available.");
+                $"Not enough free disk for {what}: {ByteSize.Format(decision.Required)} needed on {where} ({DiskCheck.Version}), {ByteSize.Format(decision.Free)} available.");
         }
     }
 
@@ -97,6 +98,4 @@ public static class DataPaths
         ArgumentNullException.ThrowIfNull(disk);
         return disk.FileSystemId(a) is not { } first || disk.FileSystemId(b) is not { } second || string.Equals(first, second, StringComparison.Ordinal);
     }
-
-    internal static string Gib(long bytes) => (bytes / (double)WorkerOptions.Gigabyte).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
 }

@@ -2,8 +2,8 @@
 // Slices 4.3 and 4.4: the worker's last look at its disks. The API cannot see them, so the worker writes them every minute; an old
 // measurement means the worker is not running. Under Docker Desktop / WSL 2 the free space is the virtual disk's, not the host drive's.
 import { useLocale, useTranslations } from "next-intl";
-import { formatBytes, type DiskProbe } from "@/lib/admin-ops";
-import { localeTag } from "@/lib/format";
+import type { DiskProbe } from "@/lib/admin-ops";
+import { formatBytes, localeTag } from "@/lib/format";
 
 export function DiskLine({ disk, testId }: { disk: DiskProbe | null | undefined; testId: string }) {
   const t = useTranslations("admin.dataStatus.disks");

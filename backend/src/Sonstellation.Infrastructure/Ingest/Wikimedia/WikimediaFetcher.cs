@@ -217,7 +217,7 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
     }
 
     private static JobFailedException TooLarge(HttpResponseMessage response) => new(JobErrorCodes.FileTooLarge,
-        $"{response.RequestMessage?.RequestUri?.IdnHost ?? "Wikimedia"} answered more than {MaxResponseBytes >> 20} MiB.");
+        $"{response.RequestMessage?.RequestUri?.IdnHost ?? "Wikimedia"} answered more than {Sonstellation.Application.Ops.ByteSize.Format(MaxResponseBytes)}.");
 
     private static string? Qid(string? entityUri)
     {

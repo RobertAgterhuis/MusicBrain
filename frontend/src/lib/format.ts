@@ -61,6 +61,40 @@ export function toNumber(value: number | string | null | undefined, fallback = 0
   return Number.isFinite(n) ? n : fallback;
 }
 
+const BYTE_UNITS = ["B", "kB", "MB", "GB", "TB"] as const;
+const byteDigits = (unit: number) => (unit < 2 ? 0 : 1);
+const roundTo = (n: number, digits: number) => Math.round(n * 10 ** digits) / 10 ** digits;
+
+/** The decimal unit a size reads in: the rounded value decides, so 999,960,000 bytes read "1.0 GB" and never "1,000.0 MB". */
+function byteUnit(bytes: number): number {
+  let unit = 0;
+  while (unit < BYTE_UNITS.length - 1 && roundTo(bytes / 1000 ** unit, byteDigits(unit)) >= 1000) unit += 1;
+  return unit;
+}
+
+/**
+ * Every size a person reads (setup, admin cards): decimal (SI) units, 1 GB = 10^9 bytes — what disk makers, Docker Desktop and the
+ * download pages show, and what the worker's log lines use (`ByteSize.Format`). One decimal from MB up, in the page's number notation
+ * (D-06); "—" for nothing. A limit a rule defines in binary (64 MiB) shows as its real size here (67.1 MB). `unitOf` borrows the unit of
+ * another size, so progress reads "0.0 GB of 8.3 GB".
+ */
+export function formatBytes(
+  locale: string,
+  value: number | string | null | undefined,
+  options: { unitOf?: number | string | null } = {},
+): string {
+  const raw = toNumber(value, Number.NaN);
+  if (!Number.isFinite(raw)) return "—";
+  const bytes = Math.max(0, raw);
+  const like = toNumber(options.unitOf, Number.NaN);
+  const unit = byteUnit(Number.isFinite(like) ? Math.max(0, like) : bytes);
+  const digits = byteDigits(unit);
+  const text = new Intl.NumberFormat(localeTag(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(
+    bytes / 1000 ** unit,
+  );
+  return `${text} ${BYTE_UNITS[unit]}`;
+}
+
 export type ConfidenceLevel = "high" | "medium" | "low";
 
 /** Confidence as a 5-dot meter and a word (design system §6). Display mapping only; the value comes from the API. */

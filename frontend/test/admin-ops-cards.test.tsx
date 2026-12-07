@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import nl from "../messages/nl.json";
-import type { DataStatus, DatabaseStatus } from "@/lib/admin-ops";
+import type { DataStatus, DatabaseStatus, Job } from "@/lib/admin-ops";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
@@ -21,7 +21,9 @@ vi.mock("@/app/[locale]/admin/actions", () => ({
 const { SourceDataCard, OverrideNotice } = await import("@/components/admin/SourceDataCard");
 const { DatabaseCard } = await import("@/components/admin/DatabaseCard");
 
-const GiB = 1024 ** 3;
+/** Sizes read in decimal units (1 GB = 10^9 bytes), the same on every screen and in the worker's log. */
+const GB = 1000 ** 3;
+const MB = 1000 ** 2;
 /** The server's render time: a day before the fixture's next check. */
 const NOW = "2026-12-09T12:00:00Z";
 
@@ -35,7 +37,7 @@ function status(over: Partial<DataStatus> = {}): DataStatus {
         importedAt: "2026-12-02T03:00:00Z",
         availableVersion: "20261209-001502",
         availableReleasedAt: "2026-12-09T00:15:02Z",
-        availableBytes: 6 * GiB,
+        availableBytes: 6 * GB,
         checkedAt: "2026-12-09T06:00:00Z",
         checkError: null,
         advice: "update_available",
@@ -61,7 +63,7 @@ function status(over: Partial<DataStatus> = {}): DataStatus {
         importedAt: "2026-11-05T00:00:00Z",
         availableVersion: "20261201",
         availableReleasedAt: "2026-12-01T00:00:00Z",
-        availableBytes: 11 * GiB,
+        availableBytes: 11 * GB,
         checkedAt: "2026-12-09T06:00:00Z",
         checkError: "source_unavailable",
         advice: "update_available",
@@ -71,8 +73,8 @@ function status(over: Partial<DataStatus> = {}): DataStatus {
     disk: {
       probedAt: "2026-12-09T06:00:00Z",
       fresh: true,
-      dataFreeBytes: 400 * GiB,
-      dataTotalBytes: 1000 * GiB,
+      dataFreeBytes: 400 * GB,
+      dataTotalBytes: 1000 * GB,
       databaseFreeBytes: null,
       databaseTotalBytes: null,
       shared: true,
@@ -80,12 +82,12 @@ function status(over: Partial<DataStatus> = {}): DataStatus {
     },
     estimate: {
       sources: ["musicbrainz"],
-      downloadBytes: 6 * GiB,
-      filesBytes: 30 * GiB,
-      databaseGrowthBytes: 20 * GiB,
+      downloadBytes: 6 * GB,
+      filesBytes: 30 * GB,
+      databaseGrowthBytes: 20 * GB,
       fits: true,
-      requiredBytes: 50 * GiB,
-      freeBytes: 400 * GiB,
+      requiredBytes: 50 * GB,
+      freeBytes: 400 * GB,
       disk: "shared",
       lastDurationSeconds: 2 * 3600 + 5 * 60,
     },
@@ -149,8 +151,8 @@ describe("SourceDataCard", () => {
                 source: "musicbrainz",
                 state: "running",
                 step: "fetch:mbdump.tar.bz2",
-                bytesDone: 1,
-                bytesTotal: 4,
+                bytesDone: 2 * GB,
+                bytesTotal: 8 * GB,
                 rows: 0,
                 attempt: 1,
                 errorCode: null,
@@ -166,12 +168,92 @@ describe("SourceDataCard", () => {
       />,
     );
     expect(running).toMatch(/<button[^>]*disabled=""[^>]*data-testid="update-now"/);
-    expect(running).toContain("fetch:mbdump.tar.bz2");
+    // Clean-install rehearsal: the step in words (the raw id stays as data), the phase, and the bytes in the unit of every other screen.
+    expect(running).toContain("Download and unpack · MusicBrainz");
+    expect(running).toContain("Downloading mbdump.tar.bz2");
+    expect(running).toContain('data-step="fetch:mbdump.tar.bz2"');
+    expect(running).toContain(">downloading<");
     expect(running).toContain('value="0.25"');
+    expect(running).toContain("2.0 GB of 8.0 GB");
+    expect(running).not.toContain('data-testid="job-busy"');
+  });
 
-    const tooBig = render(
-      <SourceDataCard now={NOW} status={status({ estimate: { ...status().estimate, fits: false, freeBytes: GiB } })} />,
-    );
+  it("names what a job is doing in every phase, and shows a moving band instead of a bar when a step has no percentage", () => {
+    const chainWith = (jobs: Partial<Job>[], locale: "en" | "nl" = "en") =>
+      render(
+        <SourceDataCard
+          now={NOW}
+          status={status({
+            chainRunning: true,
+            chain: {
+              chainId: "c",
+              state: "running",
+              requestedBy: "Admin",
+              createdAt: "2026-12-09T06:00:00Z",
+              jobs: jobs.map((over, i) => ({
+                id: `j${i}`,
+                chainId: "c",
+                chainOrder: i,
+                kind: "import",
+                source: "discogs",
+                state: "running",
+                step: null,
+                bytesDone: 0,
+                bytesTotal: null,
+                rows: 0,
+                attempt: 1,
+                errorCode: null,
+                requestedBy: "Admin",
+                createdAt: "2026-12-09T06:00:00Z",
+                startedAt: "2026-12-09T06:00:00Z",
+                finishedAt: null,
+                cancelRequested: false,
+                ...over,
+              })),
+            },
+          })}
+        />,
+        locale,
+      );
+
+    // The download job's bar starts again when it unpacks: the row says so.
+    const unpacking = chainWith([
+      { kind: "download", source: "musicbrainz", step: "extract:mbdump.tar.bz2", bytesDone: 0, bytesTotal: 8 * GB },
+    ]);
+    expect(unpacking).toContain(">unpacking<");
+    expect(unpacking).toContain("Unpacking mbdump.tar.bz2");
+    expect(unpacking).toContain("0.0 GB of 8.0 GB");
+    expect(chainWith([{ kind: "download", source: "discogs", step: "verify:d.xml.gz", bytesTotal: GB }])).toContain(">checking<");
+    expect(chainWith([{ kind: "download", source: "discogs", step: "verify:d.xml.gz", bytesTotal: GB }])).toContain("Download · Discogs");
+
+    // Reading the dump has a percentage (nine silent minutes in the rehearsal) …
+    const reading = chainWith([{ step: "import:stage", bytesDone: 5.7 * GB, bytesTotal: 11.4 * GB }]);
+    expect(reading).toContain("Reading the downloaded files");
+    expect(reading).toContain('value="0.5"');
+    expect(reading).toContain("5.7 GB of 11.4 GB");
+    // … and the set-based stages do not: a label and a band that moves, never a bar frozen at the last value.
+    const applying = chainWith([{ step: "import:apply" }]);
+    expect(applying).toContain("Writing the changes");
+    expect(applying).toContain('data-testid="job-busy"');
+    expect(applying).toContain("working, no percentage for this step");
+    expect(applying).not.toContain("<progress");
+    expect(applying).not.toContain(">import:apply<");
+
+    // Maintenance counts tables in the same two numbers: a bar, but never "3 B of 12 B".
+    const vacuum = chainWith([{ kind: "maintenance", source: null, step: "vacuum:catalog.relation", bytesDone: 3, bytesTotal: 12 }]);
+    expect(vacuum).toContain("Cleaning up catalog.relation");
+    expect(vacuum).toContain('value="0.25"');
+    expect(vacuum).not.toMatch(/\d B of/);
+
+    // A step this version does not know shows as it came.
+    expect(chainWith([{ step: "import:quantum" }])).toContain(">import:quantum<");
+
+    const dutch = chainWith([{ step: "import:project" }, { kind: "download", source: "musicbrainz", state: "queued" }], "nl");
+    expect(dutch).toContain("Artiesten en verbindingen koppelen");
+    expect(dutch).toContain("bezig, geen percentage voor deze stap");
+    expect(dutch).toContain("Downloaden en uitpakken · MusicBrainz");
+
+    const tooBig = render(<SourceDataCard now={NOW} status={status({ estimate: { ...status().estimate, fits: false, freeBytes: GB } })} />);
     expect(tooBig).toMatch(/<button[^>]*disabled=""[^>]*data-testid="update-now"/);
     expect(tooBig).toContain("Not enough room");
     expect(attr(tooBig, "update-estimate", "data-fits")?.slice(1).find(Boolean)).toBe("false");
@@ -228,7 +310,7 @@ describe("the guard override names the release it is for (review M1)", () => {
 
 describe("DatabaseCard", () => {
   const db = (over: Partial<DatabaseStatus> = {}): DatabaseStatus => ({
-    databaseBytes: 15 * GiB,
+    databaseBytes: 15 * GB,
     disk: status().disk,
     lastMaintenance: {
       jobId: "m",
@@ -243,15 +325,15 @@ describe("DatabaseCard", () => {
       rebuilt: [
         {
           index: "catalog.ix_relation_source",
-          bytesBefore: 900 * 1024 ** 2,
-          bytesAfter: 400 * 1024 ** 2,
-          estimatedBloatBytes: 500 * 1024 ** 2,
+          bytesBefore: 900 * MB,
+          bytesAfter: 400 * MB,
+          estimatedBloatBytes: 500 * MB,
         },
       ],
-      skipped: [{ index: "catalog.ix_big", bytes: 2 * GiB, estimatedBloatBytes: GiB, reason: "disk_space" }],
+      skipped: [{ index: "catalog.ix_big", bytes: 2 * GB, estimatedBloatBytes: GB, reason: "disk_space" }],
       droppedLeftovers: ["catalog.ix_ccnew"],
       thresholdPercent: 30,
-      thresholdBytes: 64 * 1024 ** 2,
+      thresholdBytes: 64 * 1024 ** 2, // the rule's own value, 64 MiB
       warnings: [],
     },
     chainRunning: false,
@@ -262,7 +344,7 @@ describe("DatabaseCard", () => {
     const html = render(<DatabaseCard status={db()} />);
     expect(html).toContain("Database size: 15.0 GB");
     expect(html).toContain("took 4 minutes");
-    expect(html).toContain("12 tables vacuumed and analysed; 40 indexes checked, 1 rebuilt (threshold: 30 % bloat and at least 64.0 MB).");
+    expect(html).toContain("12 tables vacuumed and analysed; 40 indexes checked, 1 rebuilt (threshold: 30 % bloat and at least 67.1 MB).");
     expect(html).toContain("rebuilt: 900.0 MB → 400.0 MB");
     expect(html).toContain("not enough free disk");
     expect(html).toContain("Removed 1 leftover of an interrupted rebuild.");
@@ -275,9 +357,9 @@ describe("DatabaseCard", () => {
       lastMaintenance: {
         ...run,
         skipped: [
-          { index: "catalog.ix_a", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "database_disk_unknown" },
-          { index: "catalog.ix_b", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "rebuild_failed" },
-          { index: "catalog.ix_c", bytes: GiB, estimatedBloatBytes: GiB / 2, reason: "something_new" },
+          { index: "catalog.ix_a", bytes: GB, estimatedBloatBytes: GB / 2, reason: "database_disk_unknown" },
+          { index: "catalog.ix_b", bytes: GB, estimatedBloatBytes: GB / 2, reason: "rebuild_failed" },
+          { index: "catalog.ix_c", bytes: GB, estimatedBloatBytes: GB / 2, reason: "something_new" },
         ],
         warnings: [
           { code: "suspect_index_name", subject: "catalog.ix_old_ccnew" },

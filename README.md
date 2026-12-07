@@ -41,6 +41,11 @@ Without `COMPOSE_PROFILES` in `.env` Compose starts only those four services; th
 `npm run dev` (and `npm start`) start Next.js through `frontend/scripts/next-with-peer.cjs`, which tells the web tier the address each
 request came from — a bare `next dev` cannot, and then the first-run setup screen stays closed and the rate limit is shared.
 
+For the signed-in end-to-end journeys run `bash infra/keycloak/provision-dev-users.sh` once (with `.env` loaded: `set -a; . ./.env; set +a`).
+It is for a developer's realm only: it lets the web client redirect to the Playwright server (`http://localhost:3100`) and creates the
+`e2e-*` users. The realm file itself, which every installation imports, allows only the installation's own address. The script adds
+what is missing and changes nothing on a second run.
+
 ## Data worker (downloads and imports, ADR 0018)
 
 ```bash
@@ -50,7 +55,8 @@ docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -
 The worker checks free disk space before every download and import (rule `disk-check-v2`). Under **Docker Desktop** (Windows, macOS)
 every volume lives on Docker's own virtual disk. That disk reports its own free space, not the host drive's, and it only grows. So:
 
-- set Docker Desktop → Settings → Resources → **Disk image size** below the free space of the host drive that holds it;
+- macOS, Linux, Windows with Hyper-V: set Docker Desktop → Settings → Resources → Advanced → **Disk usage limit** below the free space
+  of the host drive that holds the disk image; with the WSL 2 backend there is no such limit and the virtual disk grows as it fills;
 - keep the disk image on a drive with room (the full MusicBrainz and Discogs data need about 100 GB, D-11);
 - never run two large imports back to back without checking the host drive (CLAUDE.md working note 27: a full Docker disk took
   PostgreSQL and Docker down).

@@ -12,14 +12,13 @@ import { DiskLine } from "@/components/admin/DiskLine";
 import {
   DATA_SOURCES,
   durationParts,
-  formatBytes,
   nextCheck,
   refusedAmong,
   type DataSourceName,
   type DataStatus,
   type SourceStatus,
 } from "@/lib/admin-ops";
-import { localeTag } from "@/lib/format";
+import { formatBytes, localeTag } from "@/lib/format";
 
 const LABEL: Record<DataSourceName, string> = { musicbrainz: "MusicBrainz", wikimedia: "Wikimedia", discogs: "Discogs" };
 
