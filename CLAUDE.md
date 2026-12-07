@@ -683,3 +683,26 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       the worker runs and only once the installation is `completed` (4.2 adopts the existing one).
     - Verified after the merge: .NET Domain 840, Application 385, Architecture 10, Integration 525; Vitest 391; Playwright + axe 104 passed
       twice in a row; local DB migrated (`UpdatesAndMaintenance`). Coverage gate and Stryker 100 % ran in the lane on the same code.
+56. 2026-12-07 — **Slice 4.2 first-run setup, lane `lane-setup` merged into `phase-4`** (ADR 0018 "Slice 4.2" and "Review of 4.2").
+    - Setup wizard `/setup` before the app (data download and import with progress, keys explained and skippable, first admin), rules
+      `installation-v2`, `job-lane-v1` (data and control lanes), `setup-finish-v1`, `setup-disk-estimate-v1`; `docs/install.md`,
+      `infra/setup/new-env.ps1|.sh`, `infra/setup/break-glass`; compose defaults to Production with `COMPOSE_PROFILES=app,worker`.
+    - **D-51 refined by Claude (the user still has to confirm):** the worker never holds the master Keycloak admin. A scoped client
+      `sonstellation-setup` (`manage-users` only) creates the first admin and then revokes its own right; the worker revokes again at
+      every start once the phase is `completed`. Alternative not taken: the bootstrap admin from `.env` as D-51 says.
+    - **D-52 stands (localhost only, no setup code).** Rules `setup-access-v3` / `setup-host-v2` / `setup-origin-v2`: loopback bind, no
+      declared proxy (hops > 0 closes setup for everyone), no forwarding headers, loopback Host, same origin incl. port. Residual risk: a
+      header-less local proxy that rewrites Host, and any local process — a one-time setup code is on the BACKLOG for the user to reconsider.
+    - Two independent reviews (code + security). High: `new-env` would have turned an existing developer `.env` into a self-hosted stack
+      → it never sets `SONSTELLATION_ENVIRONMENT` / `COMPOSE_PROFILES` in an existing `.env`, keeps a timestamped backup and every line;
+      `-Developer` / `--dev` adds only `SONSTELLATION_SETUP_CLIENT_SECRET`. Mediums: permanent lock when revocation succeeded but the job
+      failed (`first-admin-run-v1`: account recorded on `ops.installation.admin_created_at` first), any 404 on status cached as completed
+      (status always answers 200 with the phase; otherwise a 503 "starting" page), setup unusable under `next dev`.
+    - **Start the web tier with `npm run dev` / `npm start`** (`frontend/scripts/next-with-peer.cjs` stamps the peer address); a bare
+      `next dev` shows "Setup cannot tell who is asking". The API container's health check is `/health/startup`.
+    - After the merge (Claude): `new-env.ps1 -Developer` run on the local `.env` (one key added, backup `.env.backup-20261207-153438`,
+      nothing else changed); `Ingest migrate` adopted the existing installation as `completed`. A `next dev` whose shell was stopped kept
+      answering on port 3000 with no listener in `netstat` — find it by command line (`Win32_Process`) and stop that process tree.
+    - Verified after the merge: .NET Domain 1049, Application 466, Architecture 10, Integration 651; Vitest 540; Playwright + axe 104
+      passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker Critical 100 %, oasdiff no breaking change,
+      the setup journey twice on a fresh isolated stack.
