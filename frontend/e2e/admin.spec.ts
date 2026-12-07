@@ -110,7 +110,8 @@ test("a stale form gets a conflict instead of overwriting someone else's change 
   await bump(other);
   await expect(other.getByTestId("settings-status")).toHaveText("Settings saved.", { timeout: 15_000 });
   await bump(page);
-  await expect(page.getByTestId("settings-status")).toContainText("Someone else saved the settings");
+  // The refused save is a server action like the saves above, which get 15 s under the full parallel suite (4.1 integration).
+  await expect(page.getByTestId("settings-status")).toContainText("Someone else saved the settings", { timeout: 15_000 });
 });
 
 test("a key is write-only: set, shown only as set with its last characters, then removed (ADR 0009)", async ({ page }) => {
