@@ -169,7 +169,8 @@ worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd**
 
 **De dagelijkse controle.** Eén keer per dag vraagt de worker elke bron naar zijn nieuwste uitgave (de eerste keer direct na de
 installatie). Er wordt niets gedownload. **Nu controleren** vraagt het meteen; de kaart toont de **Laatste controle** en ongeveer wanneer
-de **volgende controle** is.
+de **volgende controle** is. *Volgende controle zodra de worker draait* betekent dat er een controle openstaat en de worker er nog niet aan
+toe is gekomen: kijk of de worker draait.
 
 **Bijwerken.** Vink de bronnen aan die je wilt bijwerken; standaard die met nieuwe data. De kaart zegt hoeveel er gedownload wordt en
 hoeveel vrije schijfruimte het bijwerken nodig heeft, tegenover wat de worker heeft gemeten. **Nu bijwerken…** vraagt om bevestiging met de
