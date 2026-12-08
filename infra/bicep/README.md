@@ -21,7 +21,7 @@ One resource group, **`rg-sonstellation`**, created by the deployment itself (`m
 | `storage.bicep` | Storage account with file shares `data` (worker's working folder) and `secrets` (the Data Protection certificate) |
 | `containerapps.bicep` | Consumption-only environment (no virtual network); apps web, API (internal), Keycloak — all minimum 0, maximum 1; jobs worker-daily (03:15 UTC), worker-import, migrate, dbinit. **Only when the three image parameters are set** |
 | `staticwebapp.bicep` | Static Web Apps Free in West Europe (the service is not offered in Sweden Central) for [`hosting/wake`](../../hosting/wake/README.md) |
-| `budget.bicep` | A €45 monthly budget on the resource group: alerts at 50, 80, 100 % actual and 100 % forecast. It warns; it stops nothing |
+| `budget.bicep` | A €37 monthly budget on the resource group (€45 including 21 % VAT; Azure counts costs without VAT): alerts at 50, 80, 100 % actual and 100 % forecast. It warns; it stops nothing |
 
 No secret is in a file: `main.bicepparam` reads every secret from an environment variable and stops when one is missing.
 
@@ -91,7 +91,7 @@ az deployment sub what-if --name sonstellation-budget --location swedencentral \
 ```
 
 Read the whole list. **Confirmation point:** only creations, all inside `rg-sonstellation`, no container apps yet (no images set), a
-PostgreSQL server `Standard_B2s` with 64 GiB, a budget of 45.
+PostgreSQL server `Standard_B1ms` with 64 GiB, a budget of 37.
 
 ### 5. ⛔ Deploy the platform
 

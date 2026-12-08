@@ -5,7 +5,7 @@ using 'main.bicep'
 param resourceGroupName = 'rg-sonstellation'
 param location = 'swedencentral'
 param environmentName = 'prd'
-param monthlyBudget = 45
+param monthlyBudget = 37
 param budgetContactEmails = []
 
 param postgresAdminPassword = readEnvironmentVariable('SONSTELLATION_POSTGRES_ADMIN_PASSWORD')

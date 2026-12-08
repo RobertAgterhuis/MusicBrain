@@ -24,7 +24,9 @@ PostgreSQL 19 with ≈ 20 GB, Keycloak, and a telemetry stack.
 
 ## Assumptions
 
-- A1. **€45 is excluding VAT.** Not confirmed by the owner. Including 21 % VAT the recommended option is €50.68 at 60 awake hours.
+- A1. ~~€45 is excluding VAT.~~ **Answered by the owner on 2026-12-08: €45 includes VAT**, so €37.19 excluding. Including 21 % VAT
+  the B2s option is €50.68 at 60 awake hours and does not fit; **B1ms (€28.64 excluding, €34.65 including) is the starting size**,
+  as the owner had already chosen (D-59), and the Bicep defaults are B1ms and a budget of 37.
 - A2. Use is light: all three apps awake **60 hours a month** in total. The limit under €45 is 78 hours (B2s).
 - A3. 4 GiB for PostgreSQL gives usable, not SLO-grade, response times with 20 GB of data. Unmeasured.
 - A4. The product runs on PostgreSQL 18 (no 19-only SQL was found by reading; nothing was run on 18).
