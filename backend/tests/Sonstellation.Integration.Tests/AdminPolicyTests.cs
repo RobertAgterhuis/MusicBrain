@@ -99,6 +99,9 @@ public sealed class AdminPolicyTests
     [InlineData("keycloak", "true", Sonstellation.Domain.Access.IdentityProviderKind.Keycloak, true)]
     [InlineData(" entra-external-id ", null, Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, false)]
     [InlineData("entra-external-id", "true", Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, true)]
+    // The keys present in .env with nothing after them: not set.
+    [InlineData("", "", Sonstellation.Domain.Access.IdentityProviderKind.Keycloak, false)]
+    [InlineData("entra-external-id", " False ", Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, false)]
     public void The_provider_kind_is_configuration_and_never_trusts_the_address_claim_by_default(
         string? provider, string? verifies, Sonstellation.Domain.Access.IdentityProviderKind expected, bool expectedVerifies)
     {
@@ -115,6 +118,14 @@ public sealed class AdminPolicyTests
     public void An_unknown_provider_kind_stops_the_start_instead_of_picking_a_binding_rule()
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Access:Provider"] = "entra" }).Build();
+
+        Assert.Throws<InvalidOperationException>(() => AuthenticationSetup.AccessSettingsFrom(configuration));
+    }
+
+    [Fact]
+    public void A_statement_about_verified_addresses_that_is_not_true_or_false_stops_the_start()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Access:ProviderVerifiesAddress"] = "yes" }).Build();
 
         Assert.Throws<InvalidOperationException>(() => AuthenticationSetup.AccessSettingsFrom(configuration));
     }

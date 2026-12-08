@@ -126,6 +126,30 @@
         "service_account"
       ],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "sonstellation-invitations",
+      "name": "Sonstellation invitations (worker)",
+      "description": "Lasting (D-60, ADR 0021): the worker creates the sign-in account of somebody an administrator invited, with a temporary password. This service account may manage this realm's users and nothing else; the API holds no Keycloak rights at all.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SONSTELLATION_INVITATIONS_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api",
+        "service_account"
+      ],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -138,12 +162,28 @@
           "manage-users"
         ]
       }
+    },
+    {
+      "username": "service-account-sonstellation-invitations",
+      "enabled": true,
+      "serviceAccountClientId": "sonstellation-invitations",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users"
+        ]
+      }
     }
   ],
   "clientScopeMappings": {
     "realm-management": [
       {
         "client": "sonstellation-setup",
+        "roles": [
+          "manage-users"
+        ]
+      },
+      {
+        "client": "sonstellation-invitations",
         "roles": [
           "manage-users"
         ]

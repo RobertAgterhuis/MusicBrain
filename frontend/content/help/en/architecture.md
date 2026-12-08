@@ -37,7 +37,7 @@ manage the AI settings, keys and deleted accounts. Only this help and a map shar
 | api | ASP.NET Core on .NET 11 | Every endpoint, the rules, budgets and policies; OpenAPI contract generated from the code. |
 | ingest | .NET | Imports and derives the catalogue; becomes a worker with a job queue for setup and updates. |
 | PostgreSQL 19 | Database | The catalogue, stories, personal data and administration, each in its own schema. |
-| Keycloak | Sign-in (OpenID Connect) | Accounts, passwords and the administrator role. |
+| Keycloak | Sign-in (OpenID Connect) | Accounts and passwords. Who may do what is decided by Sonstellation's own user list, not here. |
 | OpenTelemetry, Grafana | Observability | Traces, metrics and logs of web and API. |
 
 ## Modules {#modules}
@@ -59,8 +59,10 @@ endpoints. Architecture tests stop a layer from reaching around another, and kee
 
 - **Your data stays yours**: the `personal` schema uses forced row-level security. The API reaches it only inside a unit of work that names
   the signed-in owner and switches to a role that cannot bypass those rules (`owner-access-v1`). A share link opens one map read-only.
-- **Sign-in**: the web server keeps the session in an encrypted cookie; the API accepts only tokens from the sign-in service and checks the
-  administrator role for the settings.
+- **Sign-in**: the web server keeps the session in an encrypted cookie; the API accepts only tokens from the sign-in service and, for
+  every request, looks the caller up on the installation's own user list: no active entry, no access, and each function needs a right
+  of the caller's role ([Users and rights](/help/administration#rights-matrix)). The API has no rights in the sign-in service; the
+  worker creates the accounts of invited people.
 - **Write-only secrets**: keys entered on the settings page are encrypted and never returned; infrastructure secrets live in the server's
   environment, never in the code or the database.
 - **Safe pages**: a strict content security policy, links to other websites in their own tab without access to this page, rate limits per

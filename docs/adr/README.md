@@ -27,6 +27,7 @@ One file per significant decision: `docs/adr/NNNN-kebab-title.md`. An ADR is nev
 | [0018](0018-worker-setup-and-updates.md) | Worker, job queue, first-run setup and data updates | Proposed | D-49…D-54 |
 | [0019](0019-azure-hosting-on-a-budget.md) | Azure hosting on a budget: Container Apps at zero, Burstable PostgreSQL, a static "waking up" front page | Proposed | D-59, D-20 |
 | [0020](0020-public-repository-licence-and-site.md) | Public repository, licence (AGPL-3.0-only) and the GitHub Pages site | Proposed | D-62, NFR-03, NFR-07 |
+| [0021](0021-user-list-rights-matrix-and-invitations.md) | User list, rights matrix and invitations: the application's own list is the gate, for Keycloak and Entra External ID | Proposed | D-60, D-64, FR-110, NFR-05 |
 
 ## Template
 

@@ -10,7 +10,8 @@
   Idempotent: a second run changes nothing; an existing certificate is never replaced. No secret is printed or passed on a command line.
   Works in Windows PowerShell 5.1 and PowerShell 7. Twin of infra/setup/new-env.sh (same behaviour, same tests: frontend/test/new-env.test.ts).
 .PARAMETER Developer
-  A development checkout: adds only what Compose cannot start without (the setup client's secret). No other key, no certificate.
+  A development checkout: adds only what Compose cannot start without (the secrets of the setup client and the invitations client).
+  No other key, no certificate.
 .EXAMPLE
   pwsh -File infra/setup/new-env.ps1
 .EXAMPLE
@@ -78,10 +79,10 @@ function Read-Lines([string]$path) {
 }
 
 # Generated when empty or missing. Names only, never values.
-$generated = @('POSTGRES_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'KEYCLOAK_DB_PASSWORD', 'SONSTELLATION_SETUP_CLIENT_SECRET', 'AUTH_SECRET', 'AUTH_KEYCLOAK_SECRET',
-    'DataProtection__CertificatePassword', 'E2E_ADMIN_PASSWORD')
-# All the developer switch adds: Compose refuses to start Keycloak without it.
-$developerKeys = @('SONSTELLATION_SETUP_CLIENT_SECRET')
+$generated = @('POSTGRES_PASSWORD', 'KEYCLOAK_ADMIN_PASSWORD', 'KEYCLOAK_DB_PASSWORD', 'SONSTELLATION_SETUP_CLIENT_SECRET',
+    'SONSTELLATION_INVITATIONS_CLIENT_SECRET', 'AUTH_SECRET', 'AUTH_KEYCLOAK_SECRET', 'DataProtection__CertificatePassword', 'E2E_ADMIN_PASSWORD')
+# All the developer switch adds: Compose refuses to start Keycloak without them.
+$developerKeys = @('SONSTELLATION_SETUP_CLIENT_SECRET', 'SONSTELLATION_INVITATIONS_CLIENT_SECRET')
 # What makes a stack self-hosted: only ever written to a new .env.
 $selfHosted = @('SONSTELLATION_ENVIRONMENT', 'COMPOSE_PROFILES')
 # Self-hosted defaults for keys .env.example leaves empty for developers.

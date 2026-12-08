@@ -1,13 +1,17 @@
 // NFR-01 load profile for the Phase 1 gate: search, neighbourhood and artist detail p95 against the local full-dump catalog.
 // The API must run with RateLimiting__PermitPerMinutePerIp raised (e.g. 100000000): all k6 traffic comes from one IP and the public
 // limit (300/min/IP) would turn the run into a 429 benchmark.
-// Run (from repo root): docker run --rm -v "$PWD/perf/k6:/k6" -w /k6 -e API=http://host.docker.internal:8080 grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run explore.js  (k6 v2.4.0)
+// Run (from repo root): docker run --rm -v "$PWD/perf/k6:/k6" -w /k6 -e API=http://host.docker.internal:8080 -e API_TOKEN grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run explore.js  (k6 v2.4.0)
 // Warm = the same requests repeat (OS/DB caches hot); cold = first touch of artists not requested before in this run.
 import http from "k6/http";
 import { check } from "k6";
 import { SharedArray } from "k6/data";
 
 const API = __ENV.API || "http://localhost:8080";
+// Slice 4.9: the catalogue is for people on the user list, so every request carries an access token of a listed account (API_TOKEN,
+// from perf/k6/token.sh; forwarded with a bare `-e API_TOKEN`, never typed on the command line). It lives five minutes: get it right before the run.
+if (!__ENV.API_TOKEN) throw new Error("Set API_TOKEN: export API_TOKEN=$(bash perf/k6/token.sh), then add -e API_TOKEN to docker run.");
+const AUTH = { Authorization: `Bearer ${__ENV.API_TOKEN}` };
 const seeds = new SharedArray("seeds", () => JSON.parse(open("./seeds.json")));
 
 export const options = {
@@ -43,13 +47,13 @@ const queries = [
 
 export function search() {
   const q = queries[Math.floor(Math.random() * queries.length)];
-  const r = http.get(`${API}/api/v1/search?q=${encodeURIComponent(q)}&limit=10`, { tags: { name: "search" } });
+  const r = http.get(`${API}/api/v1/search?q=${encodeURIComponent(q)}&limit=10`, { headers: AUTH, tags: { name: "search" } });
   check(r, { "search 200": (x) => x.status === 200 });
 }
 
 export function neighborhood() {
   const mbid = seeds[Math.floor(Math.random() * seeds.length)];
-  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood`, { tags: { name: "neighborhood" } });
+  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood`, { headers: AUTH, tags: { name: "neighborhood" } });
   check(r, { "neighborhood 200": (x) => x.status === 200 });
 }
 
@@ -58,7 +62,7 @@ const VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377";
 
 export function artist() {
   const mbid = Math.random() < 0.1 ? VARIOUS_ARTISTS : seeds[Math.floor(Math.random() * seeds.length)];
-  const r = http.get(`${API}/api/v1/artists/${mbid}`, { tags: { name: "artist" } });
+  const r = http.get(`${API}/api/v1/artists/${mbid}`, { headers: AUTH, tags: { name: "artist" } });
   check(r, { "artist 200": (x) => x.status === 200 });
 }
 
@@ -78,7 +82,7 @@ export function filtered() {
   if (Math.random() < 0.5) params.push(`era=${pick(eras)}`);
   if (Math.random() < 0.3) params.push(`at=${1960 + Math.floor(Math.random() * 60)}`);
   if (Math.random() < 0.3) params.push(`types=${pick(typeSets)}`);
-  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood?${params.join("&")}`, { tags: { name: "filtered" } });
+  const r = http.get(`${API}/api/v1/artists/${mbid}/neighborhood?${params.join("&")}`, { headers: AUTH, tags: { name: "filtered" } });
   check(r, { "filtered 200": (x) => x.status === 200 });
 }
 
@@ -87,6 +91,6 @@ export function filtered() {
 export function surprise() {
   const mbid = seeds[Math.floor(Math.random() * seeds.length)];
   const seed = Math.floor(Math.random() * 1e9);
-  const r = http.get(`${API}/api/v1/surprise?from=${mbid}&seed=${seed}`, { tags: { name: "surprise" } });
+  const r = http.get(`${API}/api/v1/surprise?from=${mbid}&seed=${seed}`, { headers: AUTH, tags: { name: "surprise" } });
   check(r, { "surprise 200": (x) => x.status === 200 });
 }

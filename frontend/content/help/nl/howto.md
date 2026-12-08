@@ -279,6 +279,18 @@ Voor alles hieronder moet je ingelogd zijn. Alleen deze help en een kaart die ie
 
 ## Beheer {#administration-tasks}
 
+### Iemand uitnodigen {#admin-invite}
+
+**Wie:** beheerders.
+
+1. Kies **Beheer** in het accountmenu en open **Gebruikers en rechten**.
+2. Vul het e-mailadres van de persoon in, kies een rol en nodig uit.
+3. Kopieer het tijdelijke wachtwoord dat het scherm toont — het wordt één keer getoond — en geef het zelf aan de persoon, samen met
+   het adres van je Sonstellation.
+4. De persoon logt ermee in en kiest een eigen wachtwoord. De regel wordt **Actief**.
+
+**Meer:** [Beheer › Gebruikers en rechten](/help/administration#inviting).
+
 ### De AI-instellingen wijzigen {#admin-settings}
 
 **Wie:** beheerders.

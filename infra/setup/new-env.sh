@@ -57,9 +57,9 @@ random_secret() {
 }
 
 # Generated when empty or missing. Names only, never values.
-generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD SONSTELLATION_SETUP_CLIENT_SECRET AUTH_SECRET AUTH_KEYCLOAK_SECRET DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
-# All the developer switch adds: Compose refuses to start Keycloak without it.
-developer=" SONSTELLATION_SETUP_CLIENT_SECRET "
+generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD SONSTELLATION_SETUP_CLIENT_SECRET SONSTELLATION_INVITATIONS_CLIENT_SECRET AUTH_SECRET AUTH_KEYCLOAK_SECRET DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
+# All the developer switch adds: Compose refuses to start Keycloak without them.
+developer=" SONSTELLATION_SETUP_CLIENT_SECRET SONSTELLATION_INVITATIONS_CLIENT_SECRET "
 # What makes a stack self-hosted: only ever written to a new .env.
 self_hosted=" SONSTELLATION_ENVIRONMENT COMPOSE_PROFILES "
 # Self-hosted defaults for keys .env.example leaves empty for developers.

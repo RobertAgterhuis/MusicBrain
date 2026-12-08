@@ -41,6 +41,11 @@ time, and keep your journeys as maps with your own notes and links — with ever
   that was already told is shown to everyone. On the same page you choose whether stories may use your own notes and links.
 - **Settings for administrators**: AI provider and models, daily limits, prices, write-only keys, a change log and the list
   of deleted accounts to remove from the sign-in service.
+- **Users and rights**: an administrator invites people by e-mail address from Sonstellation itself and gives each a role —
+  **Administrator**, **Data manager** (source data and database maintenance, no users or settings) or **User**. The invited person
+  signs in with a one-time temporary password and chooses their own at once. Roles can be changed, and somebody can be disabled or
+  removed; the screen shows what each role may do. Signing in is no longer enough by itself: somebody who is not on the list, or is
+  disabled, sees the page **No access**. The last administrator cannot be removed, and nobody changes their own role.
 - **Help**: these guides, step-by-step how-tos with screenshots, a glossary, search and print, in English and Dutch.
 - **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
   data with visible progress, explains that every user brings their own AI key and creates your administrator account.

@@ -69,6 +69,11 @@ internal static class AuthenticationSetup
         var provider = string.IsNullOrWhiteSpace(name) ? IdentityProviderKind.Keycloak
             : IdentityProviders.Parse(name.Trim())
               ?? throw new InvalidOperationException("Access__Provider must be keycloak or entra-external-id (ADR 0021).");
-        return new AccessSettings(provider, configuration.GetValue("Access:ProviderVerifiesAddress", false));
+        // An empty value (the key present in .env, nothing after it) is "not set"; anything but true or false stops the start.
+        var statement = configuration["Access:ProviderVerifiesAddress"];
+        var verifies = !string.IsNullOrWhiteSpace(statement)
+            && (bool.TryParse(statement.Trim(), out var stated) ? stated
+                : throw new InvalidOperationException("Access__ProviderVerifiesAddress must be true or false (ADR 0021)."));
+        return new AccessSettings(provider, verifies);
     }
 }

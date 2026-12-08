@@ -112,14 +112,19 @@ Every page leads to the setup screen until you press **Finish setup**:
    **AI and your key**, and only their own stories and questions use it. Without one a user gets no new route story and no
    plain-language question; everything else works.
 5. **Administrator** — your e-mail address and a password (12+ characters). The worker creates the account in Keycloak through the
-   client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights.
+   client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights. It
+   also puts you on the installation's **user list** as its first Administrator: that list, not Keycloak, decides who gets in.
 6. **Finish** — locks setup for good. Sign in as the administrator.
 
 **The first visit after setup.** From then on Sonstellation opens with a **sign-in screen**: every page needs an account (D-58). The
 finished screen offers **Sign in as administrator**; any other address of the app leads to the sign-in screen and, after signing in, to
 the page you asked for. Only the help (`/en/help`, `/nl/help`) and a map shared by its secret link open without an account. Nobody can
-register: you create accounts for others in the Keycloak console (<http://localhost:8081>, realm **sonstellation** → **Users** → **Add
-user**, then a password under **Credentials**), and they sign in with those.
+register: you invite people under **Administration → Users and rights** (D-60). Type an address and choose a role — **User**,
+**Data manager** (source data and database maintenance, nothing else) or **Administrator** — and the screen shows a **temporary
+password once**. Hand it over yourself; Sonstellation sends no e-mail. The worker creates the sign-in account in Keycloak through the
+client `sonstellation-invitations`, which may manage users of the Sonstellation realm and nothing else, and Keycloak makes the person
+choose their own password at the first sign-in. An account that exists in Keycloak but is not on the list can sign in and sees only
+a page saying it has no access. The worker must be running for invitations to complete. Help: Administration → Users and rights.
 
 **You do not have to wait for everything.** *Finish setup* works as soon as **MusicBrainz is imported** and the **administrator exists**.
 Wikimedia, Discogs and the closing database maintenance may still be waiting or running: the Finish step shows them with their progress
@@ -263,6 +268,37 @@ none on a command line. Sign in with it, repair your own account in the Keycloak
 `KEYCLOAK_ADMIN_PASSWORD` from `.env`), then disable the break-glass account again. A new installation does not have this account until
 you run the script. Help: Administration → The break-glass account.
 
+The break-glass account is an Administrator through its Keycloak role `sonstellation-admin`, whatever the user list says — the list
+cannot lock it out, and it cannot be changed there. That role is for this account alone: give nobody else that role in Keycloak.
+
+## Upgrading an installation from before "Users and rights"
+
+Until slice 4.9 everybody with an account in Keycloak got in, and the administrator was whoever held the Keycloak role
+`sonstellation-admin`. Now the installation's own user list decides. When the migrations run (the worker's start), **nobody is locked
+out**:
+
+- everybody who used the app before (everybody with a Sonstellation account) is put on the list once, as **User**, already active;
+- the administrator that setup created is put on it as **Administrator** — found through setup's own record, for as long as the
+  installation still holds that record. An installation whose record is gone, or that never ran setup, starts with Users only:
+  sign in with the break-glass account (above) and give yourself the Administrator role under **Users and rights**;
+- an administrator from before still holds the Keycloak role `sonstellation-admin`, which keeps counting as Administrator. Once your
+  entry on the list says Administrator, remove that role from your own account in the Keycloak console (realm **sonstellation** →
+  **Users** → you → **Role mapping**), so that only the list decides and the role is the break-glass account's alone.
+
+Inviting people needs one client the existing Keycloak realm does not have yet (Keycloak imports the realm file only once). Add its
+secret to `.env`, add the client, and start everything again:
+
+```bash
+pwsh -File infra/setup/new-env.ps1                   # adds the missing key SONSTELLATION_INVITATIONS_CLIENT_SECRET; keeps a copy of .env
+docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+pwsh -File infra/setup/add-invitations-client.ps1    # or: bash infra/setup/add-invitations-client.sh
+docker compose -f infra/docker-compose.yml --env-file .env up -d worker
+```
+
+(`bash infra/setup/new-env.sh` on Linux, macOS and Git Bash.) The script goes through Keycloak's own administrator from `.env`, prints
+no secret and puts none on a command line; run it as often as you like. Without the client the app works, but an invitation's account
+is not created: the entry stays *Invited* and **Users and rights** shows that the account could not be made.
+
 ## Existing development installations
 
 An installation that already holds an imported catalogue is **adopted** as set up when the `ops` migrations run (`Ingest migrate` or the
@@ -272,19 +308,28 @@ A worker **container** on such an installation logs one warning at its start (`i
 client) — with no such client there is nothing to revoke, and the warning says so; a worker run from source without the secret
 configured stays silent.
 
-Compose now refuses to start Keycloak without `SONSTELLATION_SETUP_CLIENT_SECRET`. In a **development checkout** (PostgreSQL, Keycloak
-and telemetry in Docker; API and web tier run from source) add just that key:
+Compose now refuses to start Keycloak without `SONSTELLATION_SETUP_CLIENT_SECRET` and `SONSTELLATION_INVITATIONS_CLIENT_SECRET`. In a
+**development checkout** (PostgreSQL, Keycloak and telemetry in Docker; API and web tier run from source) add just those keys:
 
 ```bash
 pwsh -File infra/setup/new-env.ps1 -Developer    # Windows
 bash infra/setup/new-env.sh --dev                # Linux, macOS, Git Bash
 ```
 
-The developer switch keeps a copy of `.env`, adds that one key and nothing else: no other key, no certificate, no
+The developer switch keeps a copy of `.env`, adds those two keys and nothing else: no other key, no certificate, no
 `SONSTELLATION_ENVIRONMENT`, no `COMPOSE_PROFILES` — the next `up` starts exactly the containers it started before. Without the switch,
 `new-env` on an existing `.env` also adds the other missing keys and the key-ring certificate, but still never those two: an existing
 installation becomes a self-hosted one (API, web tier and worker in containers, Production mode) only when you set
 `SONSTELLATION_ENVIRONMENT=Production` and `COMPOSE_PROFILES=app,worker` in `.env` yourself.
+
+**The user list in a development checkout.** After `Ingest migrate`, run `bash infra/keycloak/provision-dev-users.sh` (with `.env`
+loaded: `set -a; . ./.env; set +a`). It creates the end-to-end accounts in Keycloak and puts them on the user list with their roles
+through the developer command `Sonstellation.Ingest list-user <address> <role>` (refused outside Development) — `e2e-user` and
+`e2e-leaver` as User, `e2e-data` as Data manager, `e2e-stranger` deliberately not at all, `e2e-admin` as the break-glass
+administrator. Your own account: sign in as `e2e-admin` and invite yourself under **Users and rights**, or run `list-user` for it.
+To invite from a development checkout, run `add-invitations-client` once (above) and start a worker
+(`dotnet run --project backend/src/Sonstellation.Ingest -- worker` with `Keycloak__AdminUrl` and
+`Keycloak__InvitationsClientSecret` set from `.env`).
 
 From source, start the web tier with `npm run dev` or `npm start` (in `frontend/`), not with a bare `next dev`: those scripts tell the
 web tier which address each request came from, which the per-visitor rate limit and the setup screen need.

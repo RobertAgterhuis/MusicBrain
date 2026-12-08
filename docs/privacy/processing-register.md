@@ -2,7 +2,7 @@
 
 Sonstellation, local and invite-only while not public (D-36, D-20). Controller: the operator of the instance. This register covers what the
 code stores; it is reviewed at the hosting decision (D-20) and before any public launch. Requirement IDs: NFR-06, FR-090..FR-097, FR-110,
-FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
+FR-111. Last reviewed: 2026-12-08 (slice 4.9: the user list, §2a).
 
 ## 1. Accounts and personal content (`personal` schema)
 
@@ -15,7 +15,7 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 | Recipients | Nobody, except: a map's **read-only share link** shows that map, its artist notes and personal links between its artists to whoever has the link, until revoked (D-41) |
 | Storage | PostgreSQL, forced row-level security per owner; the API reaches the schema only as role `sonstellation_personal` (ADR 0004 amendment, slice 3.1) |
 | Retention | Until the person deletes it or their account. **Trails not kept as a map: 90 days after their last step** (D-38, daily job `TrailRetentionWorker`). Since the sign-in wall (D-58, 2026-12-08) nobody browses anonymously: every artist a person opens becomes a step of their own trail, visible to them alone |
-| Rights | **Access / portability:** "Download my data" on `/me/account` (`POST /api/v1/me/export`): a ZIP with every row of every personal table as JSON, the notes as Markdown and the person's AI usage. **Erasure:** "Delete my account" (`DELETE /api/v1/me`): every row of the person, in one statement through `ON DELETE CASCADE`, then sign-out. **Rectification:** the person edits their own content, also by re-importing an exported Obsidian vault (FR-097: only their own notes, nothing stored from the upload itself) |
+| Rights | **Access / portability:** "Download my data" on `/me/account` (`POST /api/v1/me/export`): a ZIP with every row of every personal table as JSON, the notes as Markdown and the person's AI usage. **Erasure:** "Delete my account" (`DELETE /api/v1/me`): first the person's entry of the user list (§2a), then every row of the person, in one statement through `ON DELETE CASCADE`, then sign-out. Refused for the last active administrator until somebody else is one. **Rectification:** the person edits their own content, also by re-importing an exported Obsidian vault (FR-097: only their own notes, nothing stored from the upload itself). **Since slice 4.9 both need access (the right `use-app`): a person who was disabled or removed from the user list cannot do either themselves and asks the administrator, who gives them access again for as long as that takes (enable the entry, or invite them again); a self-service path is on the BACKLOG.** The data download does not contain the person's user-list entry (it is not a `personal` table); their role is shown to them in the application |
 
 ## 2. Sign-in account (Keycloak)
 
@@ -26,6 +26,26 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 | Storage | Self-hosted Keycloak (D-03), its own database |
 | Retention | Until an administrator removes the user |
 | Erasure | **Manual step (D-42):** when a person deletes their account, the API records the issuer + subject in `admin.account_deletion` — it has no Keycloak admin rights. The admin screen lists these; the administrator removes the user in Keycloak (Users → search by id) and confirms. Confirming deletes any account the person started again in the meantime, makes their AI usage anonymous (§3) and removes the entry |
+
+With Keycloak, the sign-in account of an invited person is created by the worker (ADR 0021): e-mail address as user name and e-mail
+address, marked verified, a temporary password that Keycloak makes the person replace at the first sign-in, and an attribute holding the
+id of the user-list entry it was made for. With Microsoft Entra External ID (D-64, hosted installations; not in use yet) the provider's
+own sign-up creates the account and this installation writes nothing there.
+
+## 2a. The user list (`access.user_entry`; D-60, D-64, ADR 0021)
+
+| Item | Value |
+|---|---|
+| Purpose | Decide who may use this installation and what they may do: an administrator invites a person by e-mail address and gives a role; signing in at the provider gives no access without an active entry |
+| Legal basis | Legitimate interest in controlling access to the installation (art. 6(1)(f)); for the invited person, steps at their request before using the service (art. 6(1)(b)) |
+| Data subjects | Invited people and users; the administrator who invited |
+| Categories | The invited **e-mail address** (trimmed, lower case; none for an account that existed before the list did); role (User, Data manager, Administrator); status (Invited, Active, Disabled); once the person has signed in: the provider's issuer + subject; the state of the invited sign-in account and an error code; the **display name or subject of the administrator who invited** (`setup` for the first administrator); created and first-sign-in times |
+| Recipients | Administrators of the installation, on the screen "Users and rights". Nobody else; the API answers "no access" the same way for somebody not on the list and somebody disabled |
+| Storage | PostgreSQL, schema `access`. No row-level security (the list has no owner); the database itself refuses a change of a bound identity and the loss of the last active administrator (ADR 0021 decision 2) |
+| Retention | Until an administrator removes the entry or the person deletes their account; then the row, and with it the address, is gone. Removing an entry does **not** remove the person's own content (§1) or their sign-in account (§2) |
+| Audit | `admin.audit` rows `user_invited`, `user_role_changed`, `user_disabled`, `user_enabled`, `user_removed`, `user_first_sign_in`, `user_password_reissued` name the entry by **id only** (`user:<id>`), with the role or status old → new — never the address. Kept as §4 |
+| The temporary password (Keycloak only) | Made by the API from the operating system's random generator; shown **once** to the inviting administrator in the answer to the invitation; encrypted (Data Protection, purpose `access.invite`) in `ops.job.encrypted_payload` together with the address until the worker has created the account — wiped in the transaction that ends the job, and thrown away unused after one hour; set in Keycloak as a temporary credential. Never in a log, an audit row or a URL. The administrator hands it to the person outside the application (the operator's responsibility) |
+| Arrival of the list | One-time, in the migration: everybody with an account became an active User without an address; the administrator that setup created became Administrator where the setup job's result was still stored |
 
 ## 3. AI usage ledger (`admin.ai_usage`)
 
@@ -53,7 +73,7 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 | Item | Value |
 |---|---|
 | Purpose | Accountability for admin changes (FR-110): who changed which setting or key, when, old → new (never secret values) |
-| Categories | The **administrator's** subject and display name (here and in `admin.credential.updated_by_*`); the display name may be the e-mail address |
+| Categories | The subject and display name of whoever made the change — an administrator or, for data updates and maintenance, a data manager (here and in `admin.credential.updated_by_*`); the display name may be the e-mail address. A first sign-in is recorded with the subject of the person who signed in (`user_first_sign_in`) |
 | Retention | Kept; an administrator's own account deletion does not remove their audit rows (legitimate interest, art. 6(1)(f), and art. 17(3)(b)/(e)). The entry for a handled account deletion names no user. A requested job cancel is audited as `JobCancelRequested` (who, when, `job:<id>`; never the job's payload) |
 
 ## 4a. Data jobs (`ops.job`, `ops.job_log`; ADR 0018)
@@ -61,7 +81,7 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 | Item | Value |
 |---|---|
 | Purpose | Run and show downloads, imports and maintenance (D-49..D-54) |
-| Categories | `ops.job.requested_by`: the **administrator's** display name or subject who started a chain (or `setup` / a command-line marker); job logs hold no personal data. The first admin's e-mail and password pass through `ops.job.encrypted_payload` (Data Protection) only while that job runs and are wiped in the transaction that ends it (slice 4.2) |
+| Categories | `ops.job.requested_by`: the **administrator's** display name or subject who started a chain (or `setup` / a command-line marker); job logs hold no personal data. The first admin's e-mail and password pass through `ops.job.encrypted_payload` (Data Protection) only while that job runs and are wiped in the transaction that ends it (slice 4.2); since slice 4.9 the job then puts the first administrator on the user list (§2a: address, role Administrator, the account's subject, listed by `setup`) and grants no role in Keycloak. An invitation's job (`invite-account`) names only the entry id in its readable payload; address and temporary password are in the encrypted payload as described in §2a |
 | Legal basis | Legitimate interest in operating the instance (art. 6(1)(f)) |
 | Retention | **90 days** after a chain finished: the worker deletes whole finished chains and their logs once a day (`JobHousekeeping`, review 4.1 L8) |
 

@@ -44,6 +44,12 @@ en de AI legt alleen uit, verzint nooit iets.
   notities en eigen links mogen gebruiken.
 - **Instellingen voor beheerders**: AI-aanbieder en modellen, daglimieten, prijzen, sleutels die je alleen kunt schrijven, een
   wijzigingslog en de lijst met verwijderde accounts die nog uit de aanmeldservice moeten.
+- **Gebruikers en rechten**: een beheerder nodigt mensen vanuit Sonstellation zelf uit op e-mailadres en geeft ieder een rol —
+  **Beheerder**, **Databeheerder** (brondata en databaseonderhoud, geen gebruikers of instellingen) of **Gebruiker**. Wie is
+  uitgenodigd logt in met een eenmalig tijdelijk wachtwoord en kiest meteen een eigen wachtwoord. Rollen kun je wijzigen, en iemand
+  kan worden uitgeschakeld of verwijderd; het scherm toont wat elke rol mag. Inloggen alleen is niet meer genoeg: wie niet op de lijst
+  staat of is uitgeschakeld, ziet de pagina **Geen toegang**. De laatste beheerder kan niet worden verwijderd, en niemand wijzigt zijn
+  eigen rol.
 - **Help**: deze handleidingen, stap-voor-stapinstructies met schermafbeeldingen, een woordenlijst, zoeken en afdrukken, in het Engels
   en het Nederlands.
 - **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de
