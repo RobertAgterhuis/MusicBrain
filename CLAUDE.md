@@ -774,3 +774,17 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     wall (slice 4.8, lane `lane-wall`), **D-59** Azure within €45 per month (estimate, Bicep and the "waking up" page prepared in lane
     `lane-azure`; nothing deployed), **D-60** rights matrix with three roles and invitations from the app (slice 4.9, after 4.7 and 4.8
     because it touches the same admin code).
+60. 2026-12-08 — **Azure within €45 (D-59), lane `lane-azure` merged; ADR 0019 Proposed; nothing deployed, no call to the subscription.**
+    - Estimate `docs/azurecosts` (prices retrieved 2026-12-08, Sweden Central, **excl. VAT**): Container Apps at zero + PostgreSQL
+      Burstable B2s (version 18, 64 GiB) + Static Web Apps Free = **€41.88** at 60 awake hours a month (the limit is 78 hours); with B1ms
+      €28.64; one VM running Compose €40.65 (4 GiB, probably too small) or €66.54 (8 GiB). Incl. 21 % VAT only B1ms fits — **open
+      question for the user: is €45 incl. or excl. VAT, and the sleeping variant or the VM**.
+    - `infra/bicep`: subscription scope, creates `rg-sonstellation`, a module per concern, one identity with Key Vault Secrets User, no
+      VNet, a budget alert at €45; secrets through `readEnvironmentVariable`; the apps only once image parameters exist. Build and lint
+      clean; never applied. The owner's steps are in `infra/bicep/README.md`; the ids go in at run time, never into the repository.
+    - `hosting/wake`: the static "waking up" page (no build, no third parties, en/nl, strict CSP, noindex); it forwards only to the
+      configured app origin plus its own path (no open redirect); 11 unit tests, 9 Playwright + axe checks.
+    - **The product cannot be installed there yet** (all on the BACKLOG): setup does not answer behind a cloud ingress (D-52), the
+      worker never stops by itself (a job needs a run-once mode), CI publishes no images, PostgreSQL 19 is not offered in Europe, the
+      Data Protection certificate is a file path. Unexplained on Learn: a price meter "Environment Management Hour" (€66.54 a month) —
+      check the first invoice lines. Cold starts and the import duration on B2s are unmeasured.
