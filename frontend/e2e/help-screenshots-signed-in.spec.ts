@@ -5,8 +5,8 @@
 // it removes that again at the end. Nothing personal appears: example.invalid accounts, the account menu and every name are masked, and
 // the stored keys' hints and the change log are masked on the administrator's screen. No job is started and no setting is saved.
 import { expect, test, type Page } from "@playwright/test";
-import { artistUrl } from "./fixtures";
-import { hydrated, SHOT_USE, shot, skyReady } from "./help-shots";
+import { artistUrl, signInThroughKeycloak } from "./fixtures";
+import { adminShots, hydrated, ownKeyShot, SHOT_USE, shot, skyReady } from "./help-shots";
 
 const LEAVER = { username: process.env.E2E_LEAVER_USERNAME || "e2e-leaver@example.invalid", password: process.env.E2E_USER_PASSWORD };
 const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
@@ -33,13 +33,9 @@ test.skip(
 test.use({ ...SHOT_USE, baseURL: external ?? `http://localhost:${port}` });
 test.describe.configure({ mode: "serial" });
 
+/** Since the sign-in wall (D-58) a page without a session leads to the sign-in screen and, after signing in, back to the page. */
 async function signIn(page: Page, url: string, who: { username: string; password?: string }) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(who.username);
-  await page.locator("#password").fill(who.password!);
-  await page.locator("#kc-login").click();
+  await signInThroughKeycloak(page, url, { username: who.username, password: who.password! });
   await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
   await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
 }
@@ -103,10 +99,7 @@ for (const locale of ["en", "nl"] as const) {
       await expect(page.getByTestId("account-export")).toBeVisible();
       await shot(page, locale, "your-data");
 
-      await page.goto(`/${locale}/me/ai`);
-      await hydrated(page);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await shot(page, locale, "ai-consent");
+      await ownKeyShot(page, locale);
     } finally {
       await page.goto(artistUrl(MELVINS, "", locale));
       await hydrated(page);
@@ -123,36 +116,6 @@ for (const locale of ["en", "nl"] as const) {
   test(`Signed-in help screenshots: administration (${locale})`, async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page, `/${locale}/admin`, ADMIN);
-    await hydrated(page);
-    // Who is signed in, who changed what, and the hints of the stored keys stay out of the picture.
-    const hidden = [
-      page.getByTestId("signed-in-as"),
-      page.getByTestId("audit"),
-      page.getByTestId("settings-last-change"),
-      page.locator('[data-testid^="credential-"][data-testid$="-status"]'),
-    ];
-    await expect(page.getByTestId("settings-form")).toBeVisible();
-    await shot(page, locale, "admin-settings", hidden);
-
-    const source = page.getByTestId("source-data");
-    await expect(source).toBeVisible({ timeout: 15_000 });
-    // "Last run, started by …" names the administrator who pressed the button: the picture shows a neutral address instead.
-    await page.evaluate((name) => {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.nodeValue?.includes(name)) node.nodeValue = node.nodeValue.replaceAll(name, "admin@example.org");
-      }
-    }, ADMIN.username);
-    await source.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await page.evaluate(() => window.scrollBy(0, -88));
-    await page.waitForTimeout(300);
-    await shot(page, locale, "admin-source-data", hidden);
-
-    const database = page.getByTestId("database");
-    await expect(database).toBeVisible({ timeout: 15_000 });
-    await database.evaluate((element) => element.scrollIntoView({ block: "start" }));
-    await page.evaluate(() => window.scrollBy(0, -88));
-    await page.waitForTimeout(300);
-    await shot(page, locale, "admin-database", hidden);
+    await adminShots(page, locale, ADMIN.username);
   });
 }

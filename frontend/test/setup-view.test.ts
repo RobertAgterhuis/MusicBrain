@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import en from "../messages/en.json";
+import nl from "../messages/nl.json";
 import type { SetupJob, SetupProgress } from "@/lib/setup-server";
 import {
   addSample,
@@ -168,5 +170,24 @@ describe("pollWhileVisible (C-L6: one request at a time, none while hidden, none
     expect(signals[0]!.aborted).toBe(true);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what the setup screen promises (D-57, D-60)", () => {
+  // The keys step is explanation only since slice 4.7: no step may announce that keys are entered during setup.
+  it.each([
+    ["en", en.setup.welcome.items.keys, /\benter keys\b|\bskip\b/i, /their own AI key/],
+    ["nl", nl.setup.welcome.items.keys, /\binvullen\b|\boverslaan\b/i, /eigen AI-sleutel/],
+  ] as const)("the welcome step (%s) announces no key to enter, and says whose key it is", (_locale, text, asks, own) => {
+    expect(text).not.toMatch(asks);
+    expect(text).toMatch(own);
+  });
+
+  // Since slice 4.9 the first administrator also manages who gets in.
+  it.each([
+    ["en", en.setup.admin.intro, /who may use it/],
+    ["nl", nl.setup.admin.intro, /wie het mag gebruiken/],
+  ] as const)("the administrator step (%s) names the user list", (_locale, text, users) => {
+    expect(text).toMatch(users);
   });
 });
