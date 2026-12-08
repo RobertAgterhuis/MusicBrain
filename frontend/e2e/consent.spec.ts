@@ -63,6 +63,8 @@ test("the consent page in Dutch, and signed out it asks to sign in (FR-111, D-06
   const context = await browser.newContext({ baseURL: `http://localhost:${port}` });
   const anonymous = await context.newPage();
   await anonymous.goto("/en/me/ai");
-  await expect(anonymous.getByTestId("consent-signed-out")).toBeVisible();
+  // Behind the sign-in wall (D-58) a visitor without a session never reaches the page: the sign-in screen answers.
+  await expect(anonymous.getByTestId("sign-in-screen")).toBeVisible();
+  await expect(anonymous.getByTestId("consent-signed-out")).toHaveCount(0);
   await context.close();
 });

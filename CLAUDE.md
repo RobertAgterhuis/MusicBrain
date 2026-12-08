@@ -790,3 +790,18 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       worker never stops by itself (a job needs a run-once mode), CI publishes no images, PostgreSQL 19 is not offered in Europe, the
       Data Protection certificate is a file path. Unexplained on Learn: a price meter "Environment Management Hour" (€66.54 a month) —
       check the first invoice lines. Cold starts and the import duration on B2s are unmeasured.
+61. 2026-12-08 — **Slice 4.8 sign-in wall (D-58), lane `lane-wall` merged into `phase-4`** (ADR 0004 amendment "Sign-in wall").
+    - Rule `sign-in-wall-v1`: one pure classifier (`lib/wall.ts`), deny by default, in `proxy.ts` after the setup gate; a page without a
+      session → 307 to `/[l]?returnTo=…`, a BFF route → 401 problem+json. Open: help, shared maps, setup, the auth routes, goodbye,
+      health, `/api/account` (200 `signedIn:false`), static files; `/_next/image` and `/api/additions` closed. The entry has two faces:
+      the sign-in screen (by rewrite; sky and title of design 01, one button, "accounts are by invitation", a help link) or the landing.
+    - Session upkeep on every request behind the wall: one refresh per refresh token per process (the realm rotates them).
+    - e2e runs signed in: `test` from `e2e/fixtures.ts` with a `role` option, one Keycloak sign-in per role **per worker** in
+      `e2e/.auth/` (rotation rules out one global sign-in); a stranger needs `storageState: ANONYMOUS`; the suite uses `localhost`,
+      not 127.0.0.1. Signed in, note editors join a page once the account is known: read text after `signedInHeader` (`path.spec`).
+    - Security self-review in the lane: path tricks, `_next/data`, RSC, server actions on open pages, the middleware-bypass headers,
+      forged cookies and hosts — all closed; one finding fixed (`/_next/image` was classed as an open asset).
+    - Known limitation (BACKLOG): the API itself is not behind the wall; Compose publishes no API port, but anything on the Compose
+      network reads the catalogue without a token. The signed-out states inside pages are no longer reachable through the web tier.
+    - Verified after the merge on the full dump: Vitest 820; Playwright + axe 118 passed twice in a row (22 opt-in skipped); format,
+      lint, typecheck clean. Not run: `setup.spec.ts` (own container stack; adapted to the wall in the lane).

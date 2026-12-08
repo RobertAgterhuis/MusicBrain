@@ -1,6 +1,6 @@
 // Phase 2 slice 2.1 journeys: FR-050 (shortest route), FR-051 (route in the sky and as a list), FR-070 (URL state), NFR-02, axe.
 // Runs against the full local dump (D-11): Bo Diddley → Queens of the Stone Age is the Phase 2 demo pair.
-import { expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
+import { expect, expectNoSeriousA11yViolations, KINGS_X, signedInHeader, test } from "./fixtures";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";
@@ -51,12 +51,18 @@ test("writer credits stay out of the route until switched on, and the choice liv
 });
 
 test("the same URL gives the same route in another browser context (FR-070, NFR-02)", async ({ page, browser }) => {
+  // Signed in, the note editors join the steps once the account is known: read the text after that, in both contexts.
+  const stepsText = async (p: typeof page) => {
+    await signedInHeader(p);
+    await expect(p.getByTestId("route-steps")).toContainText("Add your note");
+    return p.getByTestId("route-steps").innerText();
+  };
   await page.goto(demo);
-  const first = await page.getByTestId("route-steps").innerText();
+  const first = await stepsText(page);
   const other = await browser.newContext();
   const page2 = await other.newPage();
   await page2.goto(demo);
-  expect(await page2.getByTestId("route-steps").innerText()).toBe(first);
+  expect(await stepsText(page2)).toBe(first);
   await other.close();
 });
 
@@ -165,6 +171,9 @@ test("other routes of equal length: the card lists them, route 2 is shown from t
 
   const steps = page.getByTestId("route-steps").getByRole("listitem");
   await expect(steps).toHaveCount(4);
+  // Behind the wall every visitor is signed in: the note editors join the steps once the account is known, so read the text after that.
+  await signedInHeader(page);
+  await expect(page.getByTestId("route-steps")).toContainText("Add your note");
   const first = await page.getByTestId("route-steps").innerText();
   const firstHash = await page.getByTestId("sky").getAttribute("data-layout-hash");
   await expect(page.getByTestId("narration")).toHaveAttribute("data-phase", "idle");

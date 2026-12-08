@@ -112,6 +112,8 @@ export const artistUrl = (mbid: string, query = "", locale = "en") => `/${locale
 
 /** WCAG 2.1 AA scan; serious and critical violations fail the test (brief §7). */
 export async function expectNoSeriousA11yViolations(page: Page): Promise<void> {
+  // After a server action the document title is briefly absent while the new render streams in; a page that never gets one fails here.
+  await expect(page).toHaveTitle(/\S/, { timeout: 15_000 });
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
