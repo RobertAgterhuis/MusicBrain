@@ -2,6 +2,7 @@
   "name": "@sonstellation/design-tokens",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Sonstellation design tokens (W3C DTCG) built with Style Dictionary into CSS variables, a Tailwind v4 theme and TS constants (ADR 0006).",
   "type": "module",
   "main": "./dist/tokens.js",

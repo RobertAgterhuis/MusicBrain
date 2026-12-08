@@ -1,0 +1,57 @@
+name: Feature request
+description: A concrete change you would like to see. For a loose idea or a question, start a discussion instead.
+title: "Feature: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sonstellation keeps its scope deliberately: a request that fits is planned, one that does not is parked in `docs/BACKLOG.md`
+        with its reason. The project is non-commercial and has one maintainer, so nothing here is a promise.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The situation and what is in your way today. A concrete example helps more than a general wish.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: What it would look like for the person using it. Name the screens and words as they are in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways you considered
+    validations:
+      required: false
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Who it is for
+      options:
+        - People exploring (the sky, routes, time, questions)
+        - People keeping their own layer (maps, notes, Obsidian)
+        - Administrators of an installation
+        - Developers
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data it needs
+      description: >-
+        If the idea needs data Sonstellation does not have: where would it come from, and under which licence? Every source has to be
+        open and its licence compatible with a non-commercial project (NOTICE.md).
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the issues, the discussions and docs/BACKLOG.md for this idea.
+          required: true

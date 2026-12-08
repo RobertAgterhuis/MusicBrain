@@ -16,6 +16,17 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 
 | Item | Origin | Note |
 |---|---|---|
+| "Source" link in the app (AGPL section 13) | D-62, ADR 0020 | The app shows no link to its source code. Add one to the landing footer (`frontend/src/app/[locale]/page.tsx`) and the help shell (`HelpShell.tsx`), address configurable for a modified version; en/nl |
+| Licence texts in the container images | D-62, ADR 0020 | The images ship MIT, Apache-2.0, OFL and possibly LGPL (libvips) components without their notices: copy `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.md` into both images; check whether `sharp` is in the standalone output |
+| `node tools/third-party-notices.mjs --check` in CI | ADR 0020 | Fails a pull request whose dependencies changed without regenerating the notices, or that brings a licence not on the accepted list; needs the NuGet cache after restore |
+| DCO check on pull requests | ADR 0020 | CONTRIBUTING asks for `Signed-off-by`; nothing enforces it yet (a GitHub app or a small workflow) |
+| Call `pages.yml` from the deployment workflow | D-62, ADR 0020 | The hook (`workflow_call`) exists; there is no deployment workflow yet (ADR 0019) |
+| Help diagrams as data, so the site can draw them | ADR 0020 | The Architecture guide's diagrams live in `HelpDiagram.tsx`; the site shows a note instead. Move the diagram data to a pure module in `lib/help` |
+| Mermaid diagrams rendered at build time on the site | ADR 0020 | `docs/domain-model.md` shows its diagrams as source; rendering needs a headless browser in the build or a hand-written SVG |
+| Fonts on the site (Inter, Instrument Serif, OFL) | ADR 0020 | The site uses system fonts; self-hosted font files would match the app's look at ~200 kB |
+| First numbered release and tags | D-62 | "Release" is the release notes for now; SECURITY.md supports `main` only |
+| Custom domain for the site | D-62, open topic 2 | The build takes `--base /`; needs a registered domain and a `CNAME` |
+| `.dockerignore`: leave `site/` out of the image build contexts | ADR 0020 | The web image copies `frontend/` and `packages/` only, so nothing ships; the context upload is larger than needed |
 | Choose the hosting target and region | D-02 | At the Phase 1 gate; Bicep skeleton exists from Phase 0 |
 | Move infrastructure secrets to Key Vault (managed identity) | D-08 | When hosting is chosen |
 | Rename the repository folder `MusicBrain` → `sonstellation` | D-04 | Cosmetic; do it when the GitHub repository is created |
