@@ -1,5 +1,7 @@
 // D-49 / D-51 / D-52 (ADR 0018 "Slice 4.2"): the whole first-run setup, once, against its own stack — a fresh installation with the fixture
 // sources and its own Keycloak (e2e/setup-stack/run.sh brings it up; the journey locks setup, so every run needs a new stack).
+// D-56: setup is finished while the Discogs download still runs (the fixture server holds it back): the Finish step shows the progress,
+// the app opens, every visitor sees the notice in en and nl, the admin card shows the running job, and the notice goes when the chain ends.
 // Opt-in: SETUP_E2E=1 with E2E_BASE_URL=http://localhost:13000. Also photographs every step at 1440×900 and 390×844 into artifacts/setup/
 // and, with HELP_SCREENSHOTS=1, the help screenshots (1280×800, en and nl) into public/help/.
 import { execFileSync } from "node:child_process";
@@ -63,6 +65,12 @@ async function photograph(page: Page, name: string) {
   await page.setViewportSize(DESKTOP);
 }
 
+/** D-56: the Finish step, the finished screen and the notice at 1440×900 (viewport, dark), for the side-by-side check. */
+const finishShots = process.env.FINISH_SHOTS_DIR ?? path.resolve(__dirname, "../../artifacts/finish-early");
+async function shot(page: Page, name: string) {
+  await page.screenshot({ path: path.join(finishShots, `${name}.png`) });
+}
+
 /** The same screen in both languages for the help pages; a reload lands on the step the server's state gives. */
 async function helpShots(page: Page, name: string) {
   if (!process.env.HELP_SCREENSHOTS) return;
@@ -78,7 +86,7 @@ async function helpShots(page: Page, name: string) {
 test("first run: every page leads to setup, the setup runs to the end, the new administrator signs in, and setup is gone", async ({
   page,
 }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   await page.setViewportSize(DESKTOP);
 
   // Before setup every page leads to it; the status tells anyone the phase and nothing more.
@@ -170,19 +178,54 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   await page.getByTestId("setup-source-wikimedia").uncheck();
   await expect(page.getByTestId("setup-contact")).toHaveCount(0);
   await expect(page.getByTestId("setup-estimate")).toContainText("There is enough room.");
+  // D-56: the Discogs download is held back (one byte a second), so that setup is finished while it still runs.
+  expect(fromStack("http://127.0.0.1:8080/control/hold", "POST").status).toBe(204);
   await page.getByTestId("setup-start").click();
 
   // Import: download and import MusicBrainz, then Discogs, then maintenance; progress survives a reload.
   await atStep(page, "import");
   await expect(page.getByTestId("setup-job")).toHaveCount(5);
+  // What the import reports while it runs, sampled next to the screen's own polling: every step it was seen in, and whether that step
+  // had a total (a percentage) or not (the moving band).
+  const seen = new Map<string, boolean>();
+  let watching = true;
+  const watch = (async () => {
+    while (watching) {
+      const answer = await api.get("/api/setup/progress").catch(() => null);
+      if (answer?.status() === 200) {
+        const body = (await answer.json()) as {
+          chain: { kind: string; state: string; step?: string | null; bytesTotal?: number | string | null }[];
+        };
+        for (const job of body.chain) {
+          if (job.state === "running" && job.step) seen.set(`${job.kind} ${job.step}`, Number(job.bytesTotal ?? 0) > 0);
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  })();
   await photograph(page, "04-import");
   await page.reload();
   await atStep(page, "import");
-  await expect(page.getByTestId("setup-import-done")).toBeVisible({ timeout: 300_000 });
-  await expect(page.locator('[data-testid="setup-job"][data-state="succeeded"]')).toHaveCount(5);
+  const jobs = page.getByTestId("setup-job");
+  // MusicBrainz is in; the Discogs download runs on, with a bar that moves.
+  await expect(jobs.nth(1)).toHaveAttribute("data-state", "succeeded", { timeout: 300_000 });
+  await expect(jobs.nth(2)).toHaveAttribute("data-state", "running", { timeout: 60_000 });
+  await expect(jobs.nth(2).getByTestId("setup-job-bar")).toBeVisible({ timeout: 60_000 });
+  await expect(jobs.nth(2)).toContainText("Download Discogs · Downloading");
+  watching = false;
+  await watch;
+  // The set-based stages of an import have no total: the screen shows the moving band with the step in words (unit-tested); here: no
+  // such stage ever reported one, and every step the worker reported has words.
+  const imports = [...seen].filter(([step]) => step.startsWith("import "));
+  test.info().annotations.push({ type: "steps seen", description: [...seen].map(([s, total]) => `${s}${total ? " (%)" : ""}`).join(", ") });
+  for (const [step, total] of imports) {
+    if (step !== "import import:stage") expect(total, step).toBe(false);
+  }
+  await expect(page.getByTestId("setup-import-done")).toHaveCount(0);
+  await expect(page.getByTestId("setup-import-next")).toHaveText("Continue while it imports");
   await expect(page.getByTestId("setup-log")).toBeVisible();
   await expectNoSeriousA11yViolations(page);
-  await photograph(page, "04-import-done");
+  await photograph(page, "04-import-running");
   await helpShots(page, "setup-import");
   await page.goto("/en/setup");
   await atStep(page, "import");
@@ -217,16 +260,52 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   expect(JSON.stringify(await (await api.get("/api/setup/progress")).json())).not.toContain(ADMIN.email);
   await photograph(page, "06-admin-created");
 
-  // Finish: locks setup for good.
+  // Finish (D-56, rule setup-finish-v2): MusicBrainz is in and the administrator exists, so setup can be finished while the Discogs
+  // download still runs. The step shows both groups with the same rows as the import step.
   await page.getByTestId("setup-admin-next").click();
   await atStep(page, "done");
-  await expect(page.getByText("Everything is ready.")).toBeVisible();
+  const needed = page.getByTestId("finish-needed");
+  const background = page.getByTestId("finish-background");
+  await expect(needed.locator('[data-testid="setup-job"][data-state="succeeded"]')).toHaveCount(2);
+  await expect(needed.getByTestId("finish-admin")).toHaveAttribute("data-state", "done");
+  await expect(background.getByTestId("setup-job")).toHaveCount(3);
+  await expect(background.locator('[data-testid="setup-job"][data-state="running"]').getByTestId("setup-job-bar")).toBeVisible();
+  await expect(background).toContainText("You can use Sonstellation meanwhile");
+  await expect(page.getByTestId("setup-missing")).toHaveCount(0);
+  await expect(page.getByTestId("setup-ready")).toHaveText("You can finish now. What still runs goes on in the background.");
+  await expect(page.getByTestId("setup-finish")).toBeEnabled();
   await expectNoSeriousA11yViolations(page);
   await photograph(page, "07-finish");
+  await shot(page, "finish-step-en");
+
+  // The same step in Dutch, in a second tab that stays open over the finish.
+  const dutch = await page.context().newPage();
+  await dutch.setViewportSize(DESKTOP);
+  await dutch.goto("/nl/setup");
+  await atStep(dutch, "done");
+  await expect(dutch.getByTestId("finish-background")).toContainText("Gaat op de achtergrond verder");
+  await expect(dutch.getByTestId("finish-background").getByTestId("setup-job-bar")).toBeVisible();
+  await expectNoSeriousA11yViolations(dutch);
+  await shot(dutch, "finish-step-nl");
+
   await page.getByTestId("setup-finish").click();
   await expect(page.getByTestId("setup-finished")).toBeVisible();
+  await expect(page.getByTestId("setup-finished-background")).toContainText(
+    "Still being added in the background: credits from Discogs. You can explore already; artist pages and routes get richer when it is done. The progress is on the admin screen, under Source data.",
+  );
   await expectNoSeriousA11yViolations(page);
   await photograph(page, "08-finished");
+  await shot(page, "finished-en");
+  // The other tab finds setup closed at its next poll and says the same.
+  await expect(dutch.getByTestId("setup-finished-background")).toContainText(
+    "Op de achtergrond wordt nog toegevoegd: credits van Discogs.",
+    {
+      timeout: 15_000,
+    },
+  );
+  await expectNoSeriousA11yViolations(dutch);
+  await shot(dutch, "finished-nl");
+  await dutch.close();
 
   // The new administrator signs in and reaches the admin screen.
   await page.getByTestId("setup-sign-in").click();
@@ -241,6 +320,71 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   // S-L4: setup left its trail in the change log, as actor setup, without the address.
   await expect(page.getByText("First administrator requested in setup")).toBeVisible();
   await expect(page.getByText("Setup finished", { exact: false })).toBeVisible();
+
+  // D-56: the app is open while Discogs is still imported. The administrator sees the running job on the "Source data" card, and the
+  // notice with a link to it.
+  const card = page.getByTestId("source-data");
+  await expect(card.getByTestId("source-data-chain")).toHaveAttribute("data-state", "running");
+  const running = card.locator('li[data-job-state="running"]');
+  await expect(running).toContainText("Download · Discogs");
+  await expect(running.locator("progress")).toBeVisible();
+  const notice = page.getByTestId("additions-notice");
+  await expect(notice).toHaveAttribute("data-sources", "discogs");
+  await expect(notice.getByTestId("additions-admin-link")).toHaveAttribute("href", "/en/admin#source-data");
+
+  // A visitor who is not signed in: the same notice in words, in both languages, without the link — and the read behind it gives
+  // source names and nothing else.
+  const visitor = await page.context().browser()!.newContext({ colorScheme: "dark", reducedMotion: "reduce", viewport: DESKTOP });
+  const anon = await visitor.newPage();
+  expect(await (await anon.request.get("/api/additions")).json()).toEqual({ sources: ["discogs"] });
+  const artist = ((await (await anon.request.get("/api/search?q=Xenuphobe")).json()) as { hits: { mbid: string }[] }).hits[0]!.mbid;
+  const anonNotice = anon.getByTestId("additions-notice");
+  for (const [locale, text] of [
+    ["en", "Still adding data: credits from Discogs. You can explore already; artist pages and routes get richer when it is done."],
+    [
+      "nl",
+      "Er worden nog gegevens toegevoegd: credits van Discogs. Je kunt al verkennen; artiestpagina’s en routes worden rijker zodra het klaar is.",
+    ],
+  ] as const) {
+    await anon.goto(`/${locale}`);
+    await expect(anonNotice).toContainText(text);
+    await expect(anonNotice).toBeInViewport();
+    await expect(anon.getByTestId("additions-admin-link")).toHaveCount(0);
+    await expect(anon.getByRole("combobox").first()).toBeVisible();
+    await expectNoSeriousA11yViolations(anon);
+    await shot(anon, `notice-landing-${locale}`);
+    await anon.goto(`/${locale}/artist/${artist}`);
+    await expect(anonNotice).toContainText(text);
+    await expect(anon.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoSeriousA11yViolations(anon);
+    await shot(anon, `notice-artist-${locale}`);
+  }
+  // On a phone it sits under the one-row header and makes nothing scroll sideways.
+  await anon.setViewportSize(PHONE);
+  await anon.goto("/en");
+  await expect(anonNotice).toBeInViewport();
+  expect(await anon.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  await expectNoSeriousA11yViolations(anon);
+  await shot(anon, "notice-landing-phone-en");
+  // Closed for this browser session: gone here and on the next page.
+  await anon.getByTestId("additions-dismiss").click();
+  await expect(anonNotice).not.toHaveAttribute("data-sources", /./);
+  await anon.goto(`/en/artist/${artist}`);
+  await expect(anon.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(anonNotice).not.toHaveAttribute("data-sources", /./);
+  await visitor.close();
+
+  // The download is let go: Discogs is imported, and the notice on the page the administrator still has open goes away by itself.
+  await expect(notice).toHaveAttribute("data-sources", "discogs");
+  expect(fromStack("http://127.0.0.1:8080/control/release", "POST").status).toBe(204);
+  await expect(notice).not.toHaveAttribute("data-sources", /./, { timeout: 300_000 });
+  expect(await (await api.get("/api/additions")).json()).toEqual({ sources: [] });
+  await expect(async () => {
+    await page.reload();
+    await expect(card.getByTestId("source-data-chain")).toHaveAttribute("data-state", "succeeded", { timeout: 5000 });
+  }).toPass({ timeout: 300_000 });
+  await expect(card.locator('li[data-job-state="succeeded"]')).toHaveCount(5);
+  await expect(notice).not.toHaveAttribute("data-sources", /./);
 
   // S-M2 / C-M1: the setup client still signs in to Keycloak, but may no longer touch the realm's users (403).
   const keycloak = process.env.SETUP_E2E_KEYCLOAK_URL ?? "http://localhost:18081";

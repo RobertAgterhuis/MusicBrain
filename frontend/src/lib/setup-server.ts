@@ -74,6 +74,14 @@ export async function installationPhase(now: number = Date.now()): Promise<Insta
   }
 }
 
+/**
+ * After Finish succeeded through this process (D-56): the open phase it kept for two seconds is out of date, so the next question goes
+ * to the API at once — the first page after Finish must already know setup is completed (the "still adding data" notice depends on it).
+ */
+export function forgetOpenPhase(): void {
+  cached = null;
+}
+
 /** Tests only: forget what this process learnt. */
 export function resetInstallationPhaseCache(): void {
   completed = false;

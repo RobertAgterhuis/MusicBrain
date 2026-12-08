@@ -3,8 +3,9 @@
 //   /musicbrainz/<path>                      static files (LATEST, SHA256SUMS, archives), like data.metabrainz.org
 //   /discogs/?prefix=data/<year>/             a listing with the releases dump, like data.discogs.com
 //   /discogs/?download=data/<year>/<name>     the file itself
+//   POST /control/hold | /control/release     from inside this container only: slow the Discogs dump down, or let it go (D-56)
 // HEAD answers the length (the probe and the download read it), and a single byte range is honoured (resumed downloads). Nothing else.
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, normalize } from "node:path";
 
@@ -40,8 +41,44 @@ function send(request, response, found) {
   else createReadStream(found.path, { start }).pipe(response);
 }
 
+// D-56: the journey finishes setup while the Discogs download still runs. While held, the releases dump is sent one byte a second (the
+// downloader gives up on a silent connection after two minutes, so it must keep moving); on release the rest follows at once.
+let held = false;
+const waiting = new Set();
+
+function sendSlowly(request, response, found) {
+  const range = /^bytes=(\d+)-$/.exec(request.headers.range ?? "");
+  let offset = range ? Number(range[1]) : 0;
+  const headers = { "Content-Length": String(found.size - offset), "Accept-Ranges": "bytes", "Content-Type": "application/octet-stream" };
+  if (range) headers["Content-Range"] = `bytes ${offset}-${found.size - 1}/${found.size}`;
+  response.writeHead(range ? 206 : 200, headers);
+  const bytes = readFileSync(found.path);
+  const finish = () => {
+    clearInterval(timer);
+    waiting.delete(finish);
+    response.end(bytes.subarray(offset));
+  };
+  // Never the last byte while held: the download cannot complete before the journey says so.
+  const timer = setInterval(() => {
+    if (offset < found.size - 1) response.write(bytes.subarray(offset, ++offset));
+  }, 1000);
+  waiting.add(finish);
+  response.on("close", () => {
+    clearInterval(timer);
+    waiting.delete(finish);
+  });
+}
+
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://fixtures");
+  // The journey's switch, from inside this container only (docker exec): POST /control/hold, POST /control/release.
+  if (url.pathname.startsWith("/control/")) {
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress ?? "");
+    if (!local || request.method !== "POST") return void response.writeHead(404).end();
+    held = url.pathname === "/control/hold";
+    if (!held) for (const finish of [...waiting]) finish();
+    return void response.writeHead(204).end();
+  }
   if (request.method !== "GET" && request.method !== "HEAD") return void response.writeHead(405).end();
   if (url.pathname.startsWith("/musicbrainz/"))
     return send(request, response, file(join("musicbrainz", url.pathname.slice("/musicbrainz/".length))));
@@ -60,7 +97,9 @@ createServer((request, response) => {
       return void response.end(request.method === "HEAD" ? undefined : body);
     }
     const key = /^data\/2026\/(discogs_\d{8}_[A-Za-z]+\.(?:xml\.gz|txt))$/.exec(url.searchParams.get("download") ?? "")?.[1];
-    return send(request, response, key ? file(join("discogs", key)) : null);
+    const found = key ? file(join("discogs", key)) : null;
+    if (held && found && request.method === "GET" && key.endsWith("_releases.xml.gz")) return sendSlowly(request, response, found);
+    return send(request, response, found);
   }
   response.writeHead(404).end();
 }).listen(port, () => console.log(`fixture server on ${port}, serving ${root}`));

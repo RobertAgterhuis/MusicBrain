@@ -51,7 +51,7 @@ services:
   # one Compose builds for the web service of this project.
   web-exposed:
     profiles: ["app"]
-    image: sonst-setup-e2e-web
+    image: ${COMPOSE_PROJECT_NAME:-sonst-setup-e2e}-web
     pull_policy: never
     environment:
       SONSTELLATION_API_URL: http://api:8080
@@ -62,7 +62,7 @@ services:
         condition: service_started
   web-proxied:
     profiles: ["app"]
-    image: sonst-setup-e2e-web
+    image: ${COMPOSE_PROJECT_NAME:-sonst-setup-e2e}-web
     pull_policy: never
     environment:
       SONSTELLATION_API_URL: http://api:8080
