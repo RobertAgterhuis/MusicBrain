@@ -1,6 +1,6 @@
 // Slice 4.0a/b (D-47, design 01): the landing's living sky, Surprise me in the search bar, the "Try" chips and the page sections.
-import { expect, test } from "@playwright/test";
-import { expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+// Since D-58 this is the landing of a signed-in visitor; without a session the same address is the sign-in screen (wall.spec.ts).
+import { expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
 
 test("the landing sky starts after load, its stars and chips travel, and Surprise me jumps from a named star (FR-001, FR-060)", async ({
   page,

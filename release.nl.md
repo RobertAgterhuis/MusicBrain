@@ -29,6 +29,9 @@ en de AI legt alleen uit, verzint nooit iets.
 - **Verras me**: een sprong naar een minder bekende artiest twee tot vier stappen verderop, met een link die je kunt delen.
 - **Stel een vraag**: vraag het in gewone taal; je ziet de zoekopdracht en kunt die aanpassen, en het antwoord komt uit de catalogus.
 - **Credits uit Discogs**: producers, technici, muzikanten en schrijvers op releases verbinden ook artiesten.
+- **Eerst inloggen**: Sonstellation opent nu met een inlogscherm, en elke pagina vraagt een account. Accounts zijn op uitnodiging. Een
+  link naar een pagina binnen Sonstellation brengt je na het inloggen terug op die pagina. Deze help en een per link gedeelde kaart
+  blijven open zonder account.
 - **Aanmelden, kaarten en sporen**: elke artiest die je opent wordt een stap van een spoor; bewaar een spoor als **kaart**, voeg
   artiesten toe en deel de kaart met een **alleen-lezen link**.
 - **Notities, verbindingen, tags en favorieten**: je eigen Markdown-notities, je eigen verbindingen gestippeld in roze, tags en favorieten.
@@ -43,7 +46,7 @@ en de AI legt alleen uit, verzint nooit iets.
 - **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de
   muziekdata met zichtbare voortgang, legt de optionele sleutels uit en maakt je beheerdersaccount aan.
 - **Eerder beginnen met verkennen**: **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat.
-  Wikimedia en Discogs gaan op de achtergrond verder, de stap **Afronden** toont hun voortgang, en elke bezoeker ziet de melding *Er
+  Wikimedia en Discogs gaan op de achtergrond verder, de stap **Afronden** toont hun voortgang, en iedereen die is ingelogd ziet de melding *Er
   worden nog gegevens toegevoegd* tot ze binnen zijn.
 - **Brondata**: de worker kijkt elke dag of MusicBrainz, Discogs of Wikimedia nieuwere data heeft gepubliceerd; een beheerder ziet
   **Nieuwe data beschikbaar** en kiest **Nu bijwerken**, na een controle van de vrije schijfruimte.

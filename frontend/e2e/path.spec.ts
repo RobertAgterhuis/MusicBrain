@@ -1,7 +1,6 @@
 // Phase 2 slice 2.1 journeys: FR-050 (shortest route), FR-051 (route in the sky and as a list), FR-070 (URL state), NFR-02, axe.
 // Runs against the full local dump (D-11): Bo Diddley → Queens of the Stone Age is the Phase 2 demo pair.
-import { expect, test } from "@playwright/test";
-import { expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+import { expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";

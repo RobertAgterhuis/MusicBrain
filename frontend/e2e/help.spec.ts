@@ -1,7 +1,9 @@
 // D-55 help system (kit rule 09 adapted): every help page loads in English and Dutch and is axe-clean, search finds a topic and opens it,
 // the glossary filter narrows the terms, Help is in the header (desktop) and the phone menu, and the artist panel's (?) opens its guide section.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+// The help is open without a session (D-58), so these journeys run without one; the ways into the help from inside the app run signed in.
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
+
+test.use({ role: "anonymous" });
 
 const PAGES = [
   "",
@@ -86,30 +88,64 @@ test("the glossary filter narrows the terms; a term links to where it is explain
   await expect(page.locator("#term-at dt")).toHaveText("Tijdlijn");
 });
 
-test("Help is in the desktop header and in the phone menu", async ({ page }) => {
-  await page.goto("/en/ask");
-  await page.getByTestId("header-help").click();
+test("without a session the help asks nothing behind the wall, shows its pictures, and its links into the app lead to sign-in (D-58)", async ({
+  page,
+  request,
+}) => {
+  const refused: string[] = [];
+  const asked: string[] = [];
+  page.on("response", (r) => {
+    if (r.status() >= 400) refused.push(`${r.status()} ${new URL(r.url()).pathname}`);
+  });
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+
+  await page.goto("/en/help/howto");
+  await expect(page.getByTestId("account").first()).toHaveAttribute("data-state", "signedOut");
+  const picture = page.locator("main img").first();
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await page.getByTestId("help-search-input").fill("sign in");
+  await expect(page.getByTestId("help-search-hit").first()).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("help-search-input").press("Escape");
+  expect(refused).toEqual([]);
+  expect(asked.filter((p) => p.startsWith("/api/") && p !== "/api/account")).toEqual([]);
+  expect((await request.get("/help/en/landing.png", { maxRedirects: 0 })).status()).toBe(200);
+
+  // The header's way into the app: the sign-in screen, and nothing of the app.
+  await page.locator('header a[href="/en"]').first().click();
+  await expect(page.getByTestId("sign-in-screen")).toBeVisible();
+  await page.getByTestId("sign-in-help").click();
   await expect(page).toHaveURL(/\/en\/help$/);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/nl/ask");
-  await page.getByTestId("header-menu").locator("summary").click();
-  await page.getByTestId("header-help-menu").click();
-  await expect(page).toHaveURL(/\/nl\/help$/);
-  await expect(page.locator("h1")).toHaveText("Help");
-  await expect(page.getByTestId("help-contents-mobile")).toBeVisible();
 });
 
-test("the artist panel's (?) opens the guide section about it", async ({ page }) => {
-  await page.goto(artistUrl(KINGS_X));
-  const help = page.getByTestId("help-link-artist");
-  await expect(help).toHaveAccessibleName("Help: the artist page");
-  await help.click();
-  await expect(page).toHaveURL(/\/en\/help\/explore#panel$/);
-  await expect(page.locator("#panel")).toBeInViewport();
-});
+test.describe("from inside the app", () => {
+  test.use({ role: "user" });
 
-test("the route page links to its guide", async ({ page }) => {
-  await page.goto("/en/path");
-  await expect(page.getByTestId("help-link-path")).toHaveAttribute("href", "/en/help/paths#find-route");
+  test("Help is in the desktop header and in the phone menu", async ({ page }) => {
+    await page.goto("/en/ask");
+    await page.getByTestId("header-help").click();
+    await expect(page).toHaveURL(/\/en\/help$/);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/nl/ask");
+    await page.getByTestId("header-menu").locator("summary").click();
+    await page.getByTestId("header-help-menu").click();
+    await expect(page).toHaveURL(/\/nl\/help$/);
+    await expect(page.locator("h1")).toHaveText("Help");
+    await expect(page.getByTestId("help-contents-mobile")).toBeVisible();
+  });
+
+  test("the artist panel's (?) opens the guide section about it", async ({ page }) => {
+    await page.goto(artistUrl(KINGS_X));
+    const help = page.getByTestId("help-link-artist");
+    await expect(help).toHaveAccessibleName("Help: the artist page");
+    await help.click();
+    await expect(page).toHaveURL(/\/en\/help\/explore#panel$/);
+    await expect(page.locator("#panel")).toBeInViewport();
+  });
+
+  test("the route page links to its guide", async ({ page }) => {
+    await page.goto("/en/path");
+    await expect(page.getByTestId("help-link-path")).toHaveAttribute("href", "/en/help/paths#find-route");
+  });
 });

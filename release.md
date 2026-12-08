@@ -27,6 +27,9 @@ time, and keep your journeys as maps with your own notes and links — with ever
 - **Surprise me**: a jump to a lesser-known artist two to four steps away, with a link you can share.
 - **Ask a question**: ask in plain language; you see and can change the query, and the answer comes from the catalogue.
 - **Discogs credits**: producers, engineers, performers and writers on releases connect artists too.
+- **Sign in first**: Sonstellation now opens with a sign-in screen, and every page needs an account. Accounts are by invitation. A
+  link to a page inside Sonstellation brings you back to that page after signing in. This help and a map shared by link stay open
+  without an account.
 - **Sign in, maps and trails**: every artist you open becomes a step of a trail; keep a trail as a **map**, add artists, and share it
   with a **read-only link**.
 - **Notes, links, tags and favourites**: your own Markdown notes, your own connections drawn dotted in pink, tags and favourites.
@@ -40,7 +43,7 @@ time, and keep your journeys as maps with your own notes and links — with ever
 - **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
   data with visible progress, explains the optional keys and creates your administrator account.
 - **Start exploring sooner**: **Finish setup** works as soon as MusicBrainz is imported and the administrator exists. Wikimedia and
-  Discogs go on in the background, the **Finish** step shows their progress, and every visitor sees the notice *Still adding data*
+  Discogs go on in the background, the **Finish** step shows their progress, and everyone who is signed in sees the notice *Still adding data*
   until they are in.
 - **Source data**: the worker checks every day whether MusicBrainz, Discogs or Wikimedia published newer data; an administrator sees
   **New data available** and chooses **Update now**, after a check of the free disk space.

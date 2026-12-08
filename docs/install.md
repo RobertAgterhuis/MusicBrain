@@ -113,11 +113,17 @@ Every page leads to the setup screen until you press **Finish setup**:
    client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights.
 6. **Finish** — locks setup for good. Sign in as the administrator.
 
+**The first visit after setup.** From then on Sonstellation opens with a **sign-in screen**: every page needs an account (D-58). The
+finished screen offers **Sign in as administrator**; any other address of the app leads to the sign-in screen and, after signing in, to
+the page you asked for. Only the help (`/en/help`, `/nl/help`) and a map shared by its secret link open without an account. Nobody can
+register: you create accounts for others in the Keycloak console (<http://localhost:8081>, realm **sonstellation** → **Users** → **Add
+user**, then a password under **Credentials**), and they sign in with those.
+
 **You do not have to wait for everything.** *Finish setup* works as soon as **MusicBrainz is imported** and the **administrator exists**.
 Wikimedia, Discogs and the closing database maintenance may still be waiting or running: the Finish step shows them with their progress
 under *Continues in the background*, and they go on after you finish — nothing is cancelled. Meanwhile:
 
-- the app can be used. Every visitor sees a slim notice — *Still adding data: texts from Wikimedia and credits from Discogs. You can
+- the app can be used. Everyone who is signed in sees a slim notice — *Still adding data: texts from Wikimedia and credits from Discogs. You can
   explore already; artist pages and routes get richer when it is done.* It goes away by itself when the imports end, and a visitor can
   close it for their browser session. It names sources only: no progress, no errors;
 - the progress is on **Admin → Source data**, with the same steps and bars as the setup screen;

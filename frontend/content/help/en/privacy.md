@@ -5,7 +5,7 @@ summary: What Sonstellation keeps about you, how to download all of it, how to d
 
 ## What is kept {#what-is-kept}
 
-Exploring needs no account and keeps nothing about you. With an account, Sonstellation keeps:
+Reading this help or a map shared with you keeps nothing about you. Everything else needs an account, and with it Sonstellation keeps:
 
 - Your **account**: only the sign-in service's identifier — no name and no e-mail address.
 - What you make: **maps**, **trails**, **notes** and their history, **personal links**, **tags** and **favourites**.

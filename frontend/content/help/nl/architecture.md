@@ -13,8 +13,9 @@ loopt via Keycloak; AI-aanroepen gaan naar een aanbieder die de beheerder kiest.
 
 {{diagram:functional}}
 
-Iedereen kan zonder account verkennen, routes vinden, verhalen horen en vragen stellen. Ingelogde gebruikers voegen hun eigen laag toe;
-beheerders beheren de AI-instellingen, sleutels en verwijderde accounts.
+Alles zit achter inloggen: ingelogde gebruikers verkennen, vinden routes, horen verhalen, stellen vragen en voegen hun eigen laag toe;
+beheerders beheren de AI-instellingen, sleutels en verwijderde accounts. Alleen deze help en een per link gedeelde kaart openen zonder
+account.
 
 ## Datapad {#data-path}
 

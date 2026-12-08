@@ -232,13 +232,14 @@ describe("refresh and configuration (security review M-2, L-2)", () => {
   });
 });
 
-describe("proxy matcher (security review M-1)", () => {
-  // Next.js needs the matcher as a literal in proxy.ts (static analysis), so the test reads it from the source as written.
-  it("runs on locale pages and skips API routes, Next internals and files", () => {
+describe("page paths in the proxy (security review M-1)", () => {
+  // Since D-58 the proxy's matcher takes every path (test/wall.test.ts); next-intl and the setup gate still handle pages only, by the
+  // pattern that used to be the matcher. The test reads it from the source as written.
+  it("are locale pages, not API routes, Next internals or files", () => {
     const source = readFileSync(fileURLToPath(new URL("../src/proxy.ts", import.meta.url)), "utf8");
-    const literal = /matcher:\s*("(?:[^"\\]|\\.)*")/.exec(source)?.[1];
-    const matcher = JSON.parse(literal!) as string;
-    const matches = (path: string) => new RegExp(`^${matcher}$`).test(path);
+    const literal = /const PAGE_PATH = (\/.+\/);/.exec(source)?.[1];
+    const pattern = new RegExp(literal!.slice(1, -1));
+    const matches = (path: string) => pattern.test(path);
     expect(["/", "/en", "/en/admin", "/nl/admin", "/en/artist/c8f5272e-8a94-4807-9099-70181e92fc46"].every(matches)).toBe(true);
     expect(["/api/auth/login", "/_next/static/x.js", "/favicon.ico", "/en/robots.txt"].some(matches)).toBe(false);
   });

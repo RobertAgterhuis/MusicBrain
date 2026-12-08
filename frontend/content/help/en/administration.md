@@ -12,7 +12,7 @@ Every change is recorded in the [change log](#change-log) with who made it and w
 
 ## Signing in {#signing-in}
 
-Signed out, the settings page shows **Sign in to manage Sonstellation**. After signing in, the page shows **Signed in as …** and a
+Without a session the settings page leads to the sign-in screen, like every page. After signing in, the page shows **Signed in as …** and a
 **Sign out** button. When your session ends while you work, a save says *Your session has ended. Sign in again.*
 
 ## AI settings {#ai-settings}

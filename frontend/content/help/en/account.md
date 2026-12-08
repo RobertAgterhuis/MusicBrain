@@ -5,17 +5,21 @@ summary: Who can use Sonstellation, signing in and out, the account menu, the la
 
 ## Who can use Sonstellation {#who}
 
-Everyone can explore without an account: search, the sky, lenses, time, routes, stories, questions and *Surprise me*. An account adds your
-own layer: trails and maps, notes, links, tags and favourites, the Obsidian export and AI use of your notes.
+Sonstellation is for people with an account. Signed in you can search and explore the sky, lenses, time, routes, stories, questions and
+*Surprise me*, and you have your own layer: trails and maps, notes, links, tags and favourites, the Obsidian export and AI use of your
+notes.
 
-While Sonstellation is not public, accounts are **by invitation**: an administrator creates your account in the sign-in service. There is no
-self-registration.
+Accounts are **by invitation**: an administrator creates your account in the sign-in service. There is no self-registration.
+
+Two things open without signing in: this help, and a map that someone shared with you by link (you see that map, its notes and links,
+and nothing else).
 
 ## Signing in {#sign-in}
 
-1. Choose **Sign in** in the header (on a phone: in the menu).
-2. The sign-in page of the sign-in service (Keycloak) opens. Enter your user name and password.
-3. You return to the page you came from.
+1. Open Sonstellation. Without a session you see the sign-in screen; a link to a page inside Sonstellation leads there too.
+2. Press **Sign in** (also in the header; on a phone: in the menu). The sign-in page of the sign-in service (Keycloak) opens. Enter
+   your user name and password.
+3. You arrive on the page you asked for, with everything that was in its address — the lens, the year, the filters.
 
 The first time you sign in, Sonstellation creates your account. It keeps only the sign-in service's identifier — no name and no e-mail
 address. See [Your data and privacy](/help/privacy#what-is-kept).
@@ -36,8 +40,9 @@ Signed in, the header shows **Signed in** with a menu:
 
 ## Signing out {#sign-out}
 
-**Sign out** in the account menu ends your session in Sonstellation and at the sign-in service. Your session also ends after a while
-without use; pages that need an account then ask you to sign in again.
+**Sign out** in the account menu ends your session in Sonstellation and at the sign-in service, and brings you to the sign-in screen.
+Your session also ends after a while without use; the next page you open is then the sign-in screen, and after signing in you are back
+on that page.
 
 ## Troubleshooting {#troubleshooting}
 

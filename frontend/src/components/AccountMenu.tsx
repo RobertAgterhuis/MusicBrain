@@ -3,6 +3,7 @@
 // page has loaded, so static pages stay static; until it arrives the slot stays empty (no wrong state flashes).
 import { useLocale, useTranslations } from "next-intl";
 import { useAccount } from "@/lib/use-account";
+import { headerReturnTo } from "@/lib/wall";
 
 /** `bar`: the desktop header row; `menu`: stacked items with 44 px targets in the phone header's menu (design 07). */
 export function AccountMenu({ variant = "bar" }: { variant?: "bar" | "menu" }) {
@@ -16,8 +17,9 @@ export function AccountMenu({ variant = "bar" }: { variant?: "bar" | "menu" }) {
 
   if (!status) return <div className={menu ? "min-h-11" : "min-w-[72px]"} data-testid="account" data-state="loading" aria-hidden="true" />;
 
-  // The page to return to after sign-in; only read in the browser (the status is never known during the server render).
-  const here = window.location.pathname + window.location.search;
+  // The page to return to after sign-in; only read in the browser (the status is never known during the server render). Behind the
+  // sign-in wall (D-58) a visitor without a session sees this link on the open pages only: help, a shared map, the sign-in screen.
+  const here = headerReturnTo(window.location.pathname, window.location.search);
   if (!status.signedIn) {
     return (
       <div data-testid="account" data-state="signedOut" className={menu ? "flex flex-col" : "shrink-0"}>

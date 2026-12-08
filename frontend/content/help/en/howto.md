@@ -7,11 +7,25 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ## Getting started {#getting-started}
 
+### Open Sonstellation and sign in {#open}
+
+**Who:** people with an account. Accounts are by invitation: an administrator creates yours; you cannot register yourself.
+
+1. Open Sonstellation. Without a session you see the sign-in screen: the night sky, the name and one button.
+2. Press **Sign in** and enter your user name and password on the sign-in page.
+3. You arrive on the start page — or on the page you asked for, when you opened a link to an artist, a route or a map.
+
+![The sign-in screen: Sonstellation asks you to sign in before anything else](shot:sign-in)
+
+Everything below needs you to be signed in. Only this help and a map someone shared with you by link open without it.
+
+**More:** [Your account](/help/account#sign-in).
+
 ### Search an artist {#search-artist}
 
-**Who:** anyone, no account needed.
+**Who:** signed-in users.
 
-1. Open Sonstellation. The start page shows a living night sky with a search box in the middle.
+1. Open the start page (the logo in the header). It shows a living night sky with a search box in the middle.
 2. Type part of a band's or an artist's name in **Search an artist or band…**.
 3. Choose a result with **↑** and **↓** and press **Enter**, or click it. **Esc** closes the list.
 
@@ -23,7 +37,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Travel through the sky {#travel}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. On an artist page the artist is the bright star in the middle; its connections glow around it.
 2. Click a star to travel to that artist. The sky moves and the new artist becomes the centre.
@@ -36,7 +50,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Choose a lens and filter the neighbours {#lenses-filters}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. Choose **People**, **Sound** or **Credits** in the header to change which kinds of connection you see.
 2. Open **Filters** under the artist's name.
@@ -49,7 +63,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Travel through time {#time-panel}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. On an artist page, find the time panel at the bottom of the sky.
 2. Drag the **Year** slider, or press **Play through time** to step one year at a time. **Pause** stops it.
@@ -62,7 +76,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### See the connections as a list {#list-view}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. Press **L** on an artist page, or use the **List view** button in the header (on a phone: in the menu).
 2. Move with **↑** and **↓**, **Home** and **End**; press **Enter** to travel to the artist in that row.
@@ -75,7 +89,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Find the route between two artists {#find-route}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. On an artist page choose **Find a route from here**, or open the route page directly.
 2. Pick the start and the destination in the two search boxes at the top.
@@ -89,7 +103,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Hear the story of a route {#story}
 
-**Who:** anyone; stories count towards a daily limit.
+**Who:** signed-in users; stories count towards a daily limit.
 
 1. Find a route (see above).
 2. In the panel, press **Tell the story**. The story appears part by part.
@@ -102,7 +116,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Let Sonstellation surprise you {#surprise}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. On an artist page, press **Surprise me** in the header.
 2. You land on a lesser-known artist two to four steps away; the page says where you jumped from.
@@ -114,7 +128,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Ask a question in plain language {#ask-question}
 
-**Who:** anyone; questions count towards a daily limit.
+**Who:** signed-in users; questions count towards a daily limit.
 
 1. On the start page choose **Or ask a question in plain language**.
 2. Type a question such as *Krautrock bands from Germany* and press **Ask**.
@@ -127,7 +141,7 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 ### Listen to an artist {#listen}
 
-**Who:** anyone.
+**Who:** signed-in users.
 
 1. On an artist page open the **Listen** tab.
 2. Choose a player (YouTube, Spotify or Deezer) and press **Load … player**. Nothing loads before you ask.
@@ -141,9 +155,9 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 **Who:** people with an account. Accounts are created by an administrator; you cannot register yourself.
 
-1. Choose **Sign in** in the header (on a phone: in the menu).
-2. Sign in with your user name and password on the sign-in page.
-3. You return to the page you were on. The header now shows **Signed in** with your menu.
+1. Open Sonstellation, or any link into it. Without a session you see the sign-in screen.
+2. Press **Sign in** (also in the header; on a phone: in the menu) and enter your user name and password on the sign-in page.
+3. You arrive on the page you asked for. The header now shows **Signed in** with your menu.
 
 **More:** [Your account](/help/account#sign-in).
 

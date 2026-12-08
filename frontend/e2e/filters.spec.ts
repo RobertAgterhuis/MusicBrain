@@ -1,6 +1,5 @@
 // Slice 2.6 journeys: FR-020 (lenses), FR-021 (filters), FR-070 (all of it in the URL), NFR-02, WCAG 2.1 AA.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, layoutHash } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, layoutHash, test } from "./fixtures";
 
 // The URL is written when the server render commits; under the full parallel suite, with the sky drawing, that can pass 5 s (4.0b).
 const URL_SETTLE = { timeout: 15_000 };

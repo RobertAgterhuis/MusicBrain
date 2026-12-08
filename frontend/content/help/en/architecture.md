@@ -13,8 +13,8 @@ in goes through Keycloak; AI calls go to a provider the administrator chooses. E
 
 {{diagram:functional}}
 
-Anyone can explore, find routes, hear stories and ask questions without an account. Signed-in users add their own layer; administrators
-manage the AI settings, keys and deleted accounts.
+Everything is behind sign-in: signed-in users explore, find routes, hear stories, ask questions and add their own layer; administrators
+manage the AI settings, keys and deleted accounts. Only this help and a map shared by link open without an account.
 
 ## Data path {#data-path}
 

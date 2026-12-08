@@ -1,6 +1,6 @@
 // NFR-01: graph renders ≥ 50 fps (p95 frame time ≤ 20 ms) with 2,000 nodes. Run with BENCH=1 (the app must run with SONSTELLATION_BENCH=1;
 // playwright.config.ts passes it when BENCH=1). Measures the production renderer on this machine's GPU, which the result names.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.skip(!process.env.BENCH, "set BENCH=1 to run the render benchmark");
 

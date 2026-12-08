@@ -1,7 +1,7 @@
 // Slice 4.0h (design 06, FR-100, FR-070): the list view over the sky — header button and L key, ?view=list in the URL, a modal dialog
 // that returns focus, SHOW chips, keyboard travel. Slice 4.0i (design 07): the one-row phone header with lens and menu popovers.
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
 
 const URL_SETTLE = { timeout: 15_000 };
 /** An arbitrary artist id, only the other end of a mocked personal link (never fetched). */
@@ -167,7 +167,7 @@ test.describe("phone header (design 07)", () => {
     await menu.click();
     const body = header.getByTestId("header-menu");
     await expect(body.getByRole("link", { name: "NL" })).toBeVisible();
-    await expect(body.getByTestId("account-sign-in")).toBeVisible();
+    await expect(body.getByTestId("account-sign-out")).toBeVisible();
     await expectNoSeriousA11yViolations(page);
     await body.getByTestId("list-view-open-menu").click();
     const dialog = page.getByRole("dialog");

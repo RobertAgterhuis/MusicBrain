@@ -1,6 +1,5 @@
 // Slice 2.8 journey: Discogs credits (D-27, ADR 0017) in the Credits lens, with source and licence on every row (FR-042, NFR-07), WCAG 2.1 AA.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
 
 const discogsRows = (page: import("@playwright/test").Page) =>
   page

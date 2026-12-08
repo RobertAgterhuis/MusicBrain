@@ -7,11 +7,25 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ## Aan de slag {#getting-started}
 
+### Sonstellation openen en inloggen {#open}
+
+**Wie:** mensen met een account. Accounts zijn op uitnodiging: een beheerder maakt het jouwe aan; je kunt je niet zelf registreren.
+
+1. Open Sonstellation. Zonder sessie zie je het inlogscherm: de nachthemel, de naam en één knop.
+2. Druk op **Inloggen** en vul op de inlogpagina je gebruikersnaam en wachtwoord in.
+3. Je komt op de startpagina — of op de pagina die je vroeg, als je een link naar een artiest, een route of een kaart opende.
+
+![Het inlogscherm: Sonstellation vraagt je eerst in te loggen](shot:sign-in)
+
+Voor alles hieronder moet je ingelogd zijn. Alleen deze help en een kaart die iemand per link met je deelde, openen zonder.
+
+**Meer:** [Je account](/help/account#sign-in).
+
 ### Een artiest zoeken {#search-artist}
 
-**Wie:** iedereen, geen account nodig.
+**Wie:** ingelogde gebruikers.
 
-1. Open Sonstellation. De startpagina toont een levende nachthemel met een zoekvak in het midden.
+1. Open de startpagina (het logo in de kop). Die toont een levende nachthemel met een zoekvak in het midden.
 2. Typ een deel van de naam van een band of artiest in **Zoek een artiest of band…**.
 3. Kies een resultaat met **↑** en **↓** en druk op **Enter**, of klik erop. **Esc** sluit de lijst.
 
@@ -23,7 +37,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Door de hemel reizen {#travel}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Op een artiestpagina is de artiest de heldere ster in het midden; de verbindingen lichten eromheen op.
 2. Klik op een ster om naar die artiest te reizen. De hemel beweegt en de nieuwe artiest wordt het middelpunt.
@@ -37,7 +51,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Een lens kiezen en de buren filteren {#lenses-filters}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Kies **Mensen**, **Klank** of **Credits** in de kop om te wisselen welke soorten verbinding je ziet.
 2. Open **Filters** onder de naam van de artiest.
@@ -50,7 +64,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Door de tijd reizen {#time-panel}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Op een artiestpagina vind je het tijdpaneel onder in de hemel.
 2. Sleep de schuif **Jaar**, of druk op **Speel door de tijd** om jaar voor jaar verder te gaan. **Pauze** stopt het.
@@ -63,7 +77,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### De verbindingen als lijst bekijken {#list-view}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Druk op **L** op een artiestpagina, of gebruik de knop **Lijstweergave** in de kop (op een telefoon: in het menu).
 2. Beweeg met **↑** en **↓**, **Home** en **End**; druk op **Enter** om naar de artiest in die rij te reizen.
@@ -76,7 +90,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### De route tussen twee artiesten vinden {#find-route}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Kies op een artiestpagina **Zoek een route vanaf hier**, of open de routepagina direct.
 2. Kies de start en de bestemming in de twee zoekvakken bovenaan.
@@ -90,7 +104,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Het verhaal van een route horen {#story}
 
-**Wie:** iedereen; verhalen tellen mee voor een daglimiet.
+**Wie:** ingelogde gebruikers; verhalen tellen mee voor een daglimiet.
 
 1. Zoek een route (zie hierboven).
 2. Druk in het paneel op **Vertel het verhaal**. Het verhaal verschijnt deel voor deel.
@@ -103,7 +117,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Laat Sonstellation je verrassen {#surprise}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Druk op een artiestpagina op **Verras me** in de kop.
 2. Je komt uit bij een minder bekende artiest twee tot vier stappen verderop; de pagina zegt waar je vandaan sprong.
@@ -115,7 +129,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Een vraag stellen in gewone taal {#ask-question}
 
-**Wie:** iedereen; vragen tellen mee voor een daglimiet.
+**Wie:** ingelogde gebruikers; vragen tellen mee voor een daglimiet.
 
 1. Kies op de startpagina **Of stel een vraag in gewone taal**.
 2. Typ een vraag zoals *Krautrockbands uit Duitsland* en druk op **Vraag**.
@@ -128,7 +142,7 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 ### Naar een artiest luisteren {#listen}
 
-**Wie:** iedereen.
+**Wie:** ingelogde gebruikers.
 
 1. Open op een artiestpagina het tabblad **Luisteren**.
 2. Kies een speler (YouTube, Spotify of Deezer) en druk op **…-speler laden**. Er laadt niets voordat je erom vraagt.
@@ -142,9 +156,9 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 **Wie:** mensen met een account. Accounts worden door een beheerder aangemaakt; je kunt je niet zelf registreren.
 
-1. Kies **Inloggen** in de kop (op een telefoon: in het menu).
-2. Log op de inlogpagina in met je gebruikersnaam en wachtwoord.
-3. Je komt terug op de pagina waar je was. De kop toont nu **Ingelogd** met je menu.
+1. Open Sonstellation, of een link ernaartoe. Zonder sessie zie je het inlogscherm.
+2. Druk op **Inloggen** (ook in de kop; op een telefoon: in het menu) en vul op de inlogpagina je gebruikersnaam en wachtwoord in.
+3. Je komt op de pagina die je vroeg. De kop toont nu **Ingelogd** met je menu.
 
 **Meer:** [Je account](/help/account#sign-in).
 

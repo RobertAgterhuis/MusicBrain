@@ -1,7 +1,7 @@
 // Slice 4.0m journeys: a link to another website opens in its own tab (target="_blank", rel with noopener) and says so to assistive
 // technology; links inside Sonstellation stay in the same tab. Landing, artist page (every panel tab) and the path page, plus axe.
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X, openPanelTab } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, openPanelTab, test } from "./fixtures";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";

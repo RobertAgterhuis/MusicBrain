@@ -1,6 +1,5 @@
 // Slice 2.5 journeys: FR-030 (time slider), FR-031 (line-up), FR-070 (year in the URL), FR-100 (table alternative), WCAG 2.1 AA.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, openPanelTab } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, openPanelTab, test } from "./fixtures";
 
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 

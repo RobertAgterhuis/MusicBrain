@@ -1085,6 +1085,14 @@
   "common": {
     "newTab": "(opens in a new tab)"
   },
+  "signIn": {
+    "metaTitle": "Sign in · Sonstellation",
+    "lead": "Members, side projects, credits and kindred sounds, drawn as a night sky you can travel. Sign in to explore.",
+    "continue": "Sign in to open the page you asked for.",
+    "action": "Sign in",
+    "invite": "Accounts are by invitation. Ask the administrator of this Sonstellation for one.",
+    "help": "How Sonstellation works"
+  },
   "additions": {
     "adding": "Still adding data: {list}.",
     "what": {

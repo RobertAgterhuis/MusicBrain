@@ -1,31 +1,13 @@
 // Slice 3.5 journey: FR-096 — download a map as an Obsidian vault and check what is inside (names, frontmatter, note, wikilinks), the
-// reproducible variant byte for byte, and axe on the map page in en/nl. Needs the local Keycloak (skipped without it, D-34).
-import { expect, test, type Download, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+// reproducible variant byte for byte, and axe on the map page in en/nl. Runs signed in as e2e-user (fixtures.ts, D-58); skipped without the
+// local Keycloak (D-34).
+import type { Download, Page } from "@playwright/test";
+import { artistUrl, expect, expectNoSeriousA11yViolations, openSignedIn, test } from "./fixtures";
 import { bytes, unzip } from "./zip";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
 // Artists no other personal spec writes to, so parallel workers never share a note.
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 const GILLAN = "ff2a0e30-aec1-44dd-ae06-dc78877f512d";
-
-test.skip(
-  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
-  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
-);
-test.use({ baseURL: `http://localhost:${port}` });
-
-async function signIn(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
-}
 
 async function download(page: Page, reproducible: boolean): Promise<Download> {
   const form = page.getByTestId("vault-export");
@@ -36,7 +18,7 @@ async function download(page: Page, reproducible: boolean): Promise<Download> {
 }
 
 test("a map downloads as an Obsidian vault with notes, facts and working wikilinks (FR-096)", async ({ page }) => {
-  await signIn(page, artistUrl(DEEP_PURPLE));
+  await openSignedIn(page, artistUrl(DEEP_PURPLE));
   const note = `Machine Head, side two ${Date.now()}`;
   const editor = page.locator('[data-testid="note-editor"][data-kind="artist"]');
   await editor.locator("summary").click();
