@@ -469,6 +469,7 @@ public sealed class SetupRulesTests
     [InlineData(JobKind.UpdateCheck, JobLane.Data)]
     [InlineData(JobKind.Probe, JobLane.Control)]
     [InlineData(JobKind.FirstAdmin, JobLane.Control)]
+    [InlineData(JobKind.InviteAccount, JobLane.Control)]
     public void Job_lane_v1_keeps_short_control_jobs_apart_from_the_data_chain(JobKind kind, JobLane lane) =>
         Assert.Equal(lane, JobLanes.Of(kind));
 
@@ -483,8 +484,19 @@ public sealed class SetupRulesTests
     public void Kinds_of_a_lane_are_listed_in_order()
     {
         Assert.Equal([JobKind.Download, JobKind.Import, JobKind.Maintenance, JobKind.UpdateCheck], JobLanes.Kinds(JobLane.Data));
-        Assert.Equal([JobKind.Probe, JobKind.FirstAdmin], JobLanes.Kinds(JobLane.Control));
+        Assert.Equal([JobKind.Probe, JobKind.FirstAdmin, JobKind.InviteAccount], JobLanes.Kinds(JobLane.Control));
     }
+
+    /// <summary>Slice 4.9: the setup's two control jobs are refused while one of their kind waits; invitations queue side by side.</summary>
+    [Theory]
+    [InlineData(JobKind.Probe, true)]
+    [InlineData(JobKind.FirstAdmin, true)]
+    [InlineData(JobKind.InviteAccount, false)]
+    [InlineData(JobKind.Download, false)]
+    [InlineData(JobKind.Import, false)]
+    [InlineData(JobKind.Maintenance, false)]
+    [InlineData(JobKind.UpdateCheck, false)]
+    public void Only_the_setups_control_jobs_are_one_at_a_time(JobKind kind, bool one) => Assert.Equal(one, JobLanes.OneAtATime(kind));
 
     [Fact]
     public void The_setup_estimate_counts_extraction_for_musicbrainz_only_and_growth_for_all()

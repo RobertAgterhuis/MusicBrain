@@ -1,7 +1,8 @@
 using System.IO.Compression;
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Personal;
 
@@ -15,6 +16,7 @@ public sealed class PersonalDataServiceTests
     private readonly Data _data = new();
     private readonly Deletions _deletions = new();
     private readonly Accounts _accounts = new();
+    private readonly FakeAccessStore _list = new();
 
     [Fact]
     public async Task The_export_has_a_readme_every_table_the_usage_and_each_note_as_markdown()
@@ -29,7 +31,7 @@ public sealed class PersonalDataServiceTests
         Assert.Equal("sonstellation-my-data.zip", export.FileName);
         using var zip = new ZipArchive(new MemoryStream(export.Content));
         Assert.Equal(
-            ["README.md", "tables/map.json", "tables/note.json", "ai-usage.json", "notes/artist--07b8e8a3-3d0c-4b63-9a13-e5a10a6a6b0f.md",
+            ["README.md", "tables/map.json", "tables/note.json", "ai-usage.json", "access.json", "notes/artist--07b8e8a3-3d0c-4b63-9a13-e5a10a6a6b0f.md",
              "notes/release-group--00000000-0000-0000-0000-000000000001.md", "notes/relation--00000000-0000-0000-0000-000000000002.md",
              "notes/other--00000000-0000-0000-0000-000000000003.md"],
             zip.Entries.Select(e => e.FullName["sonstellation-my-data/".Length..]));
@@ -38,8 +40,36 @@ public sealed class PersonalDataServiceTests
         Assert.Contains("Tables: `map`, `note`.", readme, StringComparison.Ordinal);
         Assert.Contains("2026-12-06 12:00 UTC", readme, StringComparison.Ordinal);
         Assert.Equal("[\n  {\n    \"name\": \"Mine\"\n  }\n]\n", new StreamReader(zip.Entries[1].Open()).ReadToEnd().ReplaceLineEndings("\n"));
-        Assert.Equal("loud\n", new StreamReader(zip.Entries[4].Open()).ReadToEnd());
+        Assert.Equal("loud\n", new StreamReader(zip.Entries[5].Open()).ReadToEnd());
         Assert.Equal("user:sub", _deletions.ExportedBucket);
+    }
+
+    /// <summary>NFR-06 with slice 4.9: what the user list holds about the caller — the address they were invited with — is theirs to take along, and nobody else's entry is.</summary>
+    [Fact]
+    public async Task The_export_holds_the_callers_own_entry_of_the_user_list_and_nobody_elses()
+    {
+        _list.Add("other@example.org", UserStatus.Active, AccessRole.Administrator, "https://kc.test", "other");
+        _list.Add("me@example.org", UserStatus.Active, AccessRole.DataManager, "https://kc.test", "sub");
+        _data.Tables = [];
+
+        using var zip = new ZipArchive(new MemoryStream((await Service().ExportAsync("user:sub", default)).Content));
+
+        var access = new StreamReader(zip.Entries.Single(e => e.FullName.EndsWith("/access.json", StringComparison.Ordinal)).Open()).ReadToEnd();
+        using var json = System.Text.Json.JsonDocument.Parse(access);
+        Assert.Equal(("me@example.org", "data-manager", "active"),
+            (json.RootElement.GetProperty("email").GetString(), json.RootElement.GetProperty("role").GetString(), json.RootElement.GetProperty("status").GetString()));
+        Assert.DoesNotContain("other@example.org", access, StringComparison.Ordinal);
+        Assert.Contains("`access.json`", new StreamReader(zip.Entries[0].Open()).ReadToEnd(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Somebody_who_is_on_no_list_entry_gets_an_empty_one()
+    {
+        _data.Tables = [];
+
+        using var zip = new ZipArchive(new MemoryStream((await Service().ExportAsync("user:sub", default)).Content));
+
+        Assert.Equal("null\n", new StreamReader(zip.Entries.Single(e => e.FullName.EndsWith("/access.json", StringComparison.Ordinal)).Open()).ReadToEnd());
     }
 
     [Fact]
@@ -80,9 +110,9 @@ public sealed class PersonalDataServiceTests
     [Fact]
     public async Task Only_administrators_see_and_resolve_the_queue_and_the_audit_names_no_user()
     {
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => Service().PendingAsync(default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => Service().ResolveAsync(Guid.NewGuid(), default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => Service(signedIn: false, admin: true).PendingAsync(default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => Service().PendingAsync(default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => Service().ResolveAsync(Guid.NewGuid(), default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => Service(signedIn: false, admin: true).PendingAsync(default));
         var pending = new PendingAccountDeletion(Guid.NewGuid(), "https://kc.test", "gone", Now);
         _deletions.Pending = [pending];
         Assert.Equal([pending], await Service(admin: true).PendingAsync(default));
@@ -100,11 +130,56 @@ public sealed class PersonalDataServiceTests
         Assert.Null(_deletions.Audit.NewValue);
     }
 
-    private PersonalDataService Service(bool signedIn = true, bool admin = false)
+    [Fact]
+    public async Task Deleting_takes_the_callers_entry_off_the_user_list_before_any_data_goes()
+    {
+        var mine = _list.Add("me@example.org", UserStatus.Active, AccessRole.User, "https://kc.test", "sub");
+        var other = _list.Add("other@example.org", UserStatus.Active, AccessRole.Administrator, "https://kc.test", "other");
+        _accounts.Existing = new User(new UserId(MyId), OidcIdentity.From("https://kc.test", "sub")!, Now);
+        _data.OnDelete = () => Assert.DoesNotContain(_list.Entries, e => e.Id == mine.Id);
+
+        await Service().DeleteAsync("user:sub", default);
+
+        Assert.Equal([other.Id], _list.Entries.Select(e => e.Id));
+        Assert.Equal(new UserId(MyId), _data.Deleted);
+    }
+
+    [Fact]
+    public async Task The_last_active_administrator_cannot_delete_their_account_and_nothing_is_deleted()
+    {
+        _list.Add("me@example.org", UserStatus.Active, AccessRole.Administrator, "https://kc.test", "sub");
+        _list.Add("off@example.org", UserStatus.Disabled, AccessRole.Administrator, "https://kc.test", "off");
+        _accounts.Existing = new User(new UserId(MyId), OidcIdentity.From("https://kc.test", "sub")!, Now);
+
+        await Assert.ThrowsAsync<LastAdministratorException>(() => Service(admin: true).DeleteAsync("user:sub", default));
+
+        Assert.Equal(2, _list.Entries.Count);
+        Assert.Null(_data.Deleted);
+        Assert.Null(_deletions.Recorded);
+        Assert.DoesNotContain("remove-own", _list.Calls);
+
+        // With a second active administrator the first may leave.
+        _list.Add("two@example.org", UserStatus.Active, AccessRole.Administrator, "https://kc.test", "two");
+        await Service(admin: true).DeleteAsync("user:sub", default);
+        Assert.Equal(new UserId(MyId), _data.Deleted);
+    }
+
+    [Fact]
+    public async Task A_caller_the_user_list_gives_no_access_reaches_neither_export_nor_delete()
+    {
+        await Assert.ThrowsAsync<AccessDeniedException>(() => Service(listed: false).ExportAsync("user:sub", default));
+        var refused = await Assert.ThrowsAsync<AccessDeniedException>(() => Service(listed: false).DeleteAsync("user:sub", default));
+        Assert.True(refused.NoAccess);
+        Assert.Equal(0, _accounts.Ensured);
+        Assert.Null(_deletions.Recorded);
+    }
+
+    private PersonalDataService Service(bool signedIn = true, bool admin = false, bool listed = true)
     {
         var user = new Caller(signedIn, admin);
-        var accounts = new PersonalAccountService(_accounts, user, new FixedTime(Now), new Ids());
-        return new PersonalDataService(accounts, _accounts, _data, _deletions, user, new FixedTime(Now), new Ids());
+        var access = TestAccess.Of(user, listed ? admin ? AccessRole.Administrator : AccessRole.User : null);
+        var accounts = new PersonalAccountService(_accounts, user, access, new FixedTime(Now), new Ids());
+        return new PersonalDataService(accounts, _accounts, _data, _deletions, user, access, _list, new FixedTime(Now), new Ids());
     }
 
     private sealed record Caller(bool IsAuthenticated, bool IsAdministrator) : ICurrentUser

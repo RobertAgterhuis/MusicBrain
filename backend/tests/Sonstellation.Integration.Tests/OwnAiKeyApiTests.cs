@@ -43,6 +43,7 @@ public sealed class OwnAiKeyApiTests : IClassFixture<ApiFactory>, IDisposable
     {
         _factory = factory;
         _provider = new LanguageModelAdapterTests.Stub(Answer);
+        // Every request here names its caller, or is nobody's (Send with a null token): no default token.
         _client = factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
         {
             // Both adapters talk to the stub and to nothing else: no test here can reach a real provider.
@@ -80,8 +81,13 @@ public sealed class OwnAiKeyApiTests : IClassFixture<ApiFactory>, IDisposable
             Assert.Equal("no_key", (await Read(question)).GetProperty("code").GetString());
         }
 
-        // Nobody signed in: the same, by the API itself.
-        Assert.Equal("sign_in_required", Assert.Single(await Narrate(route1, null)).Data.GetProperty("code").GetString());
+        // Nobody signed in: refused by the API itself, before any stream (slice 4.9: as every catalogue read).
+        using (var story = await Send(null, HttpMethod.Get, "/api/v1/narration/path?" + route1, null))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, story.StatusCode);
+            Assert.Equal("sign_in_required", (await Read(story)).GetProperty("code").GetString());
+        }
+
         using (var question = await Send(null, HttpMethod.Post, "/api/v1/query", new { question = "bands from Texas" }))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, question.StatusCode);
@@ -97,8 +103,8 @@ public sealed class OwnAiKeyApiTests : IClassFixture<ApiFactory>, IDisposable
         Assert.Equal("Bearer " + KeyA, first.Headers["Authorization"]);
         Assert.StartsWith("http://anthropic.stub/", first.Uri, StringComparison.Ordinal);
 
-        // B, still without a key, and a visitor now get the stored story — no call.
-        foreach (var listenerToken in new[] { b, null })
+        // B, still without a key, and another user who never entered one now get the stored story — no call.
+        foreach (var listenerToken in new[] { b, TestTokens.User("own-key-listener-" + Guid.NewGuid()) })
         {
             var replay = await Narrate(route1, listenerToken);
             Assert.True(replay[0].Data.GetProperty("cached").GetBoolean());
@@ -437,7 +443,9 @@ public sealed class OwnAiKeyApiTests : IClassFixture<ApiFactory>, IDisposable
 
     private async Task<string> TwoHopNeighbourAsync()
     {
-        var body = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/artists/{KingsX}/neighborhood?depth=2&limit=200", UriKind.Relative));
+        using var response = await Send(TestTokens.User("own-key-reader"), HttpMethod.Get, $"/api/v1/artists/{KingsX}/neighborhood?depth=2&limit=200", null);
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var direct = body.GetProperty("edges").EnumerateArray()
             .Select(e => (e.GetProperty("from").GetString(), e.GetProperty("to").GetString()))
             .Where(e => e.Item1 == KingsX || e.Item2 == KingsX)

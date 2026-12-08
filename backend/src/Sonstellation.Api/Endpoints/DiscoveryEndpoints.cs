@@ -145,8 +145,8 @@ internal static class DiscoveryEndpoints
         }
 
         var path = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), cancellationToken);
-        // D-57: the caller is the validated token's subject or nobody. An anonymous caller still gets a stored story; a new one needs
-        // the asker's own key, and the narrator refuses by itself (sign_in_required) — this endpoint does not rely on a sign-in wall.
+        // D-57: the caller is the validated token's subject. Since slice 4.9 nobody gets here without the right to use the app; the
+        // narrator still refuses a caller without an identity by itself (sign_in_required), as a second line. A new story needs the asker's own key.
         var caller = AiCallers.For(user);
         var events = path.Outcome == PathOutcome.Found
             ? narrator.NarrateAsync(path, caller, cancellationToken)

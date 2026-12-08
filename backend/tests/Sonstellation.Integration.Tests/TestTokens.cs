@@ -20,10 +20,10 @@ public static class TestTokens
 
     public static string Create(
         string subject, string? name, IReadOnlyList<string> roles, string issuer = Issuer, string audience = Audience,
-        TimeSpan? lifetime = null, bool otherKey = false, string rolesClaim = "roles")
+        TimeSpan? lifetime = null, bool otherKey = false, string rolesClaim = "roles", Dictionary<string, object>? claims = null)
     {
         var now = DateTime.UtcNow;
-        var claims = new Dictionary<string, object> { ["sub"] = subject, [rolesClaim] = roles.ToArray() };
+        claims = new Dictionary<string, object>(claims ?? []) { ["sub"] = subject, [rolesClaim] = roles.ToArray() };
         if (name is not null) claims["preferred_username"] = name;
         var expires = now + (lifetime ?? TimeSpan.FromMinutes(5));
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor

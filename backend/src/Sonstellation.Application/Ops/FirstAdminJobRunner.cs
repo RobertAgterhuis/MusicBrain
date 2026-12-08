@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Ops;
@@ -23,9 +24,13 @@ public sealed record FirstAdminResult(string UserId)
 /// up and needs no payload. A failed attempt before the record keeps the access, so another address can be tried. A payload that waited longer
 /// than the rule allows is not used (<c>payload_expired</c>). After setup is completed the job creates nothing (<c>setup_closed</c>).
 /// </summary>
-public sealed class FirstAdminJobRunner(IIdentityAdmin identity, IJobPayloadProtector protector, IInstallationStore installation, TimeProvider time) : IJobRunner
+public sealed class FirstAdminJobRunner(
+    IIdentityAdmin identity, IJobPayloadProtector protector, IInstallationStore installation, IAccessStore list, IIdGenerator ids, TimeProvider time) : IJobRunner
 {
     public const string AccountStep = "account";
+
+    /// <summary>Who the user list names as the one who listed the first administrator.</summary>
+    public const string ListedBy = "setup";
 
     public JobKind Kind => JobKind.FirstAdmin;
 
@@ -36,7 +41,7 @@ public sealed class FirstAdminJobRunner(IIdentityAdmin identity, IJobPayloadProt
         var work = FirstAdminRun.Decide(state.Phase == InstallationPhase.Completed, state.AdminCreatedAt is not null);
         if (work == FirstAdminWork.Refuse)
         {
-            throw new JobFailedException(JobErrorCodes.SetupClosed, "Setup is completed: administrators are managed in Keycloak now.");
+            throw new JobFailedException(JobErrorCodes.SetupClosed, "Setup is completed: administrators are appointed on the screen Users and rights now.");
         }
 
         try
@@ -47,7 +52,10 @@ public sealed class FirstAdminJobRunner(IIdentityAdmin identity, IJobPayloadProt
                 await lease.ReportAsync(new JobProgress("find-user"), cancellationToken).ConfigureAwait(false);
                 var userId = await EnsureUserAsync(lease, payload, cancellationToken).ConfigureAwait(false);
                 await lease.ReportAsync(new JobProgress("grant-role"), cancellationToken).ConfigureAwait(false);
-                await identity.GrantAdminRoleAsync(userId, cancellationToken).ConfigureAwait(false);
+                // Slice 4.9 (D-60): the first administrator is whoever setup creates — an entry of the user list with the Administrator
+                // role, bound to this account's subject at their first sign-in. No role in Keycloak: that one is the break-glass account's.
+                await list.EnsureListedAsync(ListAddress.Normalise(payload.Email), userId, AccessRole.Administrator, ListedBy, ids.NewId(), time.GetUtcNow(),
+                    cancellationToken).ConfigureAwait(false);
                 await lease.SetResultAsync(new FirstAdminResult(userId).ToJson(), cancellationToken).ConfigureAwait(false);
                 // The record first: from here on no job needs the access again, whatever happens to this one.
                 await installation.RecordAdminCreatedAsync(cancellationToken).ConfigureAwait(false);

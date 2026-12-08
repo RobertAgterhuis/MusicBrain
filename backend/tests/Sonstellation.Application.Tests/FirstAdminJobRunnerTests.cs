@@ -1,5 +1,6 @@
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Tests;
@@ -20,13 +21,22 @@ public sealed class FirstAdminJobRunnerTests
     private static Lease LeaseWith(string email = "robert@example.org", string password = "correct horse battery", string[]? completedSteps = null) =>
         new(completedSteps ?? [], Protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload(email, password).ToJson()));
 
-    private FirstAdminJobRunner Runner() => new(_identity, Protector, _installation, _time);
+    private readonly FakeAccessStore _list = new();
+
+    private FirstAdminJobRunner Runner() => new(_identity, Protector, _installation, _list, new Ids(), _time);
+
+    /// <summary>Slice 4.9: the administrators are the user list's — the accounts (by subject) listed with the Administrator role.</summary>
+    private IEnumerable<string> Admins => _list.Entries.Where(e => e.Role == AccessRole.Administrator).Select(e => e.Subject!);
 
     [Fact]
     public async Task Once_the_account_is_ready_it_is_recorded_and_the_worker_gives_up_its_own_access_to_the_identity_provider()
     {
         var lease = LeaseWith();
-        _identity.OnRevoke = () => Assert.True(_installation.AdminRecorded); // recorded before the access goes: a run that dies in between never needs it again
+        _identity.OnRevoke = () =>
+        {
+            Assert.True(_installation.AdminRecorded); // recorded before the access goes: a run that dies in between never needs it again
+            Assert.Single(_list.Entries); // and on the user list before that
+        };
 
         await Runner().RunAsync(lease, default);
 
@@ -34,7 +44,30 @@ public sealed class FirstAdminJobRunnerTests
         Assert.Equal(["find-user", "create-user", "grant-role", "revoke-access", "done"], lease.Steps);
         Assert.Equal(["account"], lease.StepsDone);
         Assert.True(_installation.AdminRecorded);
-        Assert.True(_identity.RevokedAfterAdmins);
+    }
+
+    /// <summary>D-60: the first administrator is whoever setup creates — an invitation with the Administrator role, bound by the account's subject.</summary>
+    [Fact]
+    public async Task The_first_administrator_goes_on_the_user_list_and_gets_no_role_in_the_identity_provider()
+    {
+        await Runner().RunAsync(LeaseWith(email: " Robert@Example.org "), default);
+
+        var entry = Assert.Single(_list.Entries);
+        var account = Assert.Single(_identity.Users).Value;
+        Assert.Equal(("robert@example.org", UserStatus.Invited, AccessRole.Administrator, (string?)null, account.Id, AccountState.Created, "setup", _time.GetUtcNow()),
+            (entry.Email, entry.Status, entry.Role, entry.Issuer, entry.Subject!, entry.Account, entry.InvitedBy, entry.CreatedAt));
+        Assert.Equal(0, _identity.RoleGrants);
+    }
+
+    [Fact]
+    public async Task A_repeated_job_lists_the_first_administrator_once()
+    {
+        _identity.Users["robert@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
+        _list.Add("robert@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
+
+        await Runner().RunAsync(LeaseWith(), default);
+
+        Assert.Single(_list.Entries);
     }
 
     // Rule first-admin-run-v1, one test per point where a run can be cut off (C-M1).
@@ -47,7 +80,7 @@ public sealed class FirstAdminJobRunnerTests
         await Runner().RunAsync(LeaseWith(), default);
 
         Assert.Equal((0, 1), (_identity.Creates, _identity.Revocations));
-        Assert.Equal(["kc-1"], _identity.Admins);
+        Assert.Equal(["kc-1"], Admins);
         Assert.True(_installation.AdminRecorded);
     }
 
@@ -55,7 +88,7 @@ public sealed class FirstAdminJobRunnerTests
     public async Task Cut_off_after_the_role_was_granted_the_next_job_records_and_revokes_without_a_second_account()
     {
         _identity.Users["robert@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
-        _identity.Admins.Add("kc-1");
+        _list.Add("robert@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
 
         await Runner().RunAsync(LeaseWith(), default);
 
@@ -74,7 +107,7 @@ public sealed class FirstAdminJobRunnerTests
         await Runner().RunAsync(lease, default);
 
         Assert.Equal((0, 0, 1), (_identity.Lookups, _identity.Creates, _identity.Revocations));
-        Assert.Empty(_identity.Admins);
+        Assert.Empty(Admins);
         Assert.Equal(["revoke-access", "done"], lease.Steps);
     }
 
@@ -101,7 +134,7 @@ public sealed class FirstAdminJobRunnerTests
         await Runner().RunAsync(lease, default);
 
         Assert.Equal((0, 0, 1), (_identity.Lookups, _identity.Creates, _identity.Revocations));
-        Assert.Empty(_identity.Admins);
+        Assert.Empty(Admins);
         Assert.Equal(["revoke-access", "done"], lease.Steps);
     }
 
@@ -189,7 +222,7 @@ public sealed class FirstAdminJobRunnerTests
 
         var user = Assert.Single(_identity.Users);
         Assert.Equal(("robert@example.org", "correct horse battery", lease.Job.Id.ToString("D")), (user.Key, user.Value.Password, user.Value.SetupJob));
-        Assert.Equal([user.Value.Id], _identity.Admins);
+        Assert.Equal([user.Value.Id], Admins);
         Assert.Equal($$"""{"userId":"{{user.Value.Id}}"}""", lease.Result);
         Assert.Contains(lease.Steps, s => s == "done");
         Assert.DoesNotContain(lease.Log, l => l.Contains("horse", StringComparison.Ordinal) || l.Contains("robert@", StringComparison.Ordinal));
@@ -204,7 +237,7 @@ public sealed class FirstAdminJobRunnerTests
         await Runner().RunAsync(LeaseWith(password: "a newer password"), default);
 
         Assert.Equal("a newer password", _identity.Users["robert@example.org"].Password);
-        Assert.Equal(["kc-1"], _identity.Admins);
+        Assert.Equal(["kc-1"], Admins);
         Assert.Equal(0, _identity.Creates);
     }
 
@@ -217,7 +250,7 @@ public sealed class FirstAdminJobRunnerTests
 
         Assert.Equal(JobErrorCodes.UserExists, failed.ErrorCode);
         Assert.Equal("their password", _identity.Users["robert@example.org"].Password);
-        Assert.Empty(_identity.Admins);
+        Assert.Empty(Admins);
     }
 
     [Fact]
@@ -231,7 +264,7 @@ public sealed class FirstAdminJobRunnerTests
         _identity.Users.Clear();
         _identity.Sneak = ("robert@example.org", new("kc-8", "x", Guid.NewGuid().ToString("D")));
         await Runner().RunAsync(LeaseWith(), default);
-        Assert.Equal(["kc-8"], _identity.Admins);
+        Assert.Equal(["kc-8"], Admins);
     }
 
     [Fact]
@@ -279,11 +312,10 @@ public sealed class FirstAdminJobRunnerTests
     private sealed class Identity : IIdentityAdmin
     {
         public Dictionary<string, StoredUser> Users { get; } = [];
-        public List<string> Admins { get; } = [];
+        public int RoleGrants { get; private set; }
         public int Creates { get; private set; }
         public int Lookups { get; private set; }
         public int Revocations { get; private set; }
-        public bool RevokedAfterAdmins { get; private set; }
         public string? Refuse { get; set; }
         public bool RefuseLookups { get; set; }
         public string? RefuseRevocation { get; set; }
@@ -304,7 +336,6 @@ public sealed class FirstAdminJobRunnerTests
             if (RefuseRevocation is { } code) throw new IdentityAdminException(code, "still allowed");
             OnRevoke?.Invoke();
             Revocations++;
-            RevokedAfterAdmins = Admins.Count > 0;
             return Task.CompletedTask;
         }
 
@@ -332,9 +363,14 @@ public sealed class FirstAdminJobRunnerTests
 
         public Task GrantAdminRoleAsync(string userId, CancellationToken cancellationToken)
         {
-            if (!Admins.Contains(userId)) Admins.Add(userId);
+            RoleGrants++;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class Ids : IIdGenerator
+    {
+        public Guid NewId() => Guid.NewGuid();
     }
 
     private sealed class Installation : IInstallationStore

@@ -13,6 +13,7 @@ public static class OpsWireNames
         JobKind.UpdateCheck => "update-check",
         JobKind.Probe => "probe",
         JobKind.FirstAdmin => "first-admin",
+        JobKind.InviteAccount => "invite-account",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

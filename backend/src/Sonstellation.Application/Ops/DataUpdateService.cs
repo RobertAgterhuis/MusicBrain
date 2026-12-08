@@ -1,5 +1,6 @@
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
@@ -62,7 +63,7 @@ public sealed record UpdateRequestResult(UpdateRequestOutcome Outcome, Guid? Cha
 /// (ADR 0004 §5, checked again here); every action is audited in the transaction that enqueues it (FR-110).
 /// </summary>
 public sealed class DataUpdateService(
-    IJobQueue queue, IJobHistory history, IOpsStatusStore status, ICurrentUser user, IIdGenerator ids, TimeProvider time)
+    IJobQueue queue, IJobHistory history, IOpsStatusStore status, ICallerAccess access, IIdGenerator ids, TimeProvider time)
 {
     /// <summary>A probe older than this means the worker is not running: its numbers are shown but nothing is refused on them.</summary>
     public static readonly TimeSpan ProbeFreshFor = TimeSpan.FromMinutes(5);
@@ -72,7 +73,7 @@ public sealed class DataUpdateService(
     /// <summary>The card's data; the estimate is for <paramref name="chosen"/>, or, when none are named, for every source with an update available.</summary>
     public async Task<DataStatus> GetAsync(IReadOnlyCollection<DataSource>? chosen, CancellationToken cancellationToken)
     {
-        RequireAdmin();
+        await access.RequireAsync(AccessRight.RunDataUpdates, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
         var installed = (await status.GetInstalledAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(i => i.Source);
         var checks = (await status.GetSourceChecksAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Source);
@@ -103,7 +104,7 @@ public sealed class DataUpdateService(
     /// </summary>
     public async Task<UpdateRequestResult> RequestUpdateAsync(IReadOnlyCollection<DataSource> sources, bool allowLargeDelete, CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
+        var actor = await access.RequireAsync(AccessRight.RunDataUpdates, cancellationToken).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(sources);
         if (sources.Count == 0) throw new ArgumentException("Name at least one source.", nameof(sources));
         var current = await GetAsync(sources, cancellationToken).ConfigureAwait(false);
@@ -126,11 +127,11 @@ public sealed class DataUpdateService(
     }
 
     /// <summary>Enqueues an update check now (a chain of one); null while another chain is unfinished.</summary>
-    public Task<Guid?> CheckNowAsync(CancellationToken cancellationToken)
+    public async Task<Guid?> CheckNowAsync(CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
-        return history.EnqueueAuditedChainAsync([new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}")], actor.Display,
-            AuditEntry.UpdateCheckRequested(ids.NewId(), time.GetUtcNow(), actor), cancellationToken);
+        var actor = await access.RequireAsync(AccessRight.RunDataUpdates, cancellationToken).ConfigureAwait(false);
+        return await history.EnqueueAuditedChainAsync([new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}")], actor.Display,
+            AuditEntry.UpdateCheckRequested(ids.NewId(), time.GetUtcNow(), actor), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -174,10 +175,4 @@ public sealed class DataUpdateService(
     }
 
     private static string WireName(DataSource source) => source.ToString().ToLowerInvariant();
-
-    private Actor RequireAdmin()
-    {
-        if (!user.IsAuthenticated || !user.IsAdministrator || string.IsNullOrEmpty(user.Subject)) throw new AdminAccessDeniedException();
-        return new Actor(user.Subject, user.Name);
-    }
 }

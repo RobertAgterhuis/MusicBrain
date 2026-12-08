@@ -1,12 +1,16 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Application.Personal;
+
+/// <summary>"Delete my account" from the last active administrator: refused, somebody must be able to manage the installation (rule access-guard-v1).</summary>
+public sealed class LastAdministratorException() : Exception("The last active administrator cannot delete their account.");
 
 /// <summary>NFR-06: the data export as a ZIP and its file name.</summary>
 public sealed record PersonalDataExport(string FileName, byte[] Content);
@@ -20,7 +24,7 @@ public sealed record PersonalDataExport(string FileName, byte[] Content);
 /// </summary>
 public sealed class PersonalDataService(
     PersonalAccountService accounts, IPersonalAccountStore accountStore, IPersonalDataStore data, IAccountDeletionStore deletions,
-    ICurrentUser user, TimeProvider time, IIdGenerator ids)
+    ICurrentUser user, ICallerAccess access, IAccessStore list, TimeProvider time, IIdGenerator ids)
 {
     public const string Folder = "sonstellation-my-data";
 
@@ -37,32 +41,43 @@ public sealed class PersonalDataService(
         var files = new List<VaultFile> { new("README.md", Readme(account, at, tables)) };
         files.AddRange(tables.Select(t => new VaultFile($"tables/{t.Name}.json", Pretty(t.RowsJson))));
         files.Add(new VaultFile("ai-usage.json", Pretty(usage)));
+        files.Add(new VaultFile("access.json", Pretty(await OwnListEntryAsync(cancellationToken).ConfigureAwait(false))));
         files.AddRange(Notes(tables));
         return new PersonalDataExport($"{Folder}.zip", VaultArchive.Zip(Folder, files));
     }
 
     /// <summary>Deletes the caller's personal data; <see cref="SignInRequiredException"/> without a valid identity.</summary>
+    /// <remarks>
+    /// Slice 4.9: the caller's entry of the user list goes with the account — the address on it is personal data too, and without the entry
+    /// the sign-in account that is still to be removed (D-42) gives no access. The last active administrator cannot leave
+    /// (<see cref="LastAdministratorException"/>, rule access-guard-v1): asked before anything is deleted, and refused again by the list
+    /// itself when the entry is removed.
+    /// </remarks>
     public async Task DeleteAsync(string usageBucket, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(usageBucket);
         var identity = (user.IsAuthenticated ? OidcIdentity.From(user.Issuer, user.Subject) : null) ?? throw new SignInRequiredException();
-        await DeleteDataAsync(identity, cancellationToken).ConfigureAwait(false);
+        await access.RequireAsync(AccessRight.UseApp, cancellationToken).ConfigureAwait(false);
+        if (await list.CheckLeavingAsync(identity, cancellationToken).ConfigureAwait(false) != GuardVerdict.Allowed) throw new LastAdministratorException();
+        // The entry first: if another administrator was demoted a moment ago, this is where it is refused — before any data is gone.
+        if (await list.RemoveOwnAsync(identity, cancellationToken).ConfigureAwait(false) != GuardVerdict.Allowed) throw new LastAdministratorException();
+        await DeleteDataAsync(identity, CancellationToken.None).ConfigureAwait(false);
 
         // The data is gone: the queue entry must follow even if the caller disconnects now (both steps may be repeated).
         await deletions.RecordAsync(identity, usageBucket, ids.NewId(), time.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>D-42: deleted users whose sign-in account is still to be removed (administrators only).</summary>
-    public Task<IReadOnlyList<PendingAccountDeletion>> PendingAsync(CancellationToken cancellationToken)
+    /// <summary>D-42: deleted users whose sign-in account is still to be removed (right <see cref="AccessRight.HandleDeletedAccounts"/>).</summary>
+    public async Task<IReadOnlyList<PendingAccountDeletion>> PendingAsync(CancellationToken cancellationToken)
     {
-        RequireAdmin();
-        return deletions.ListPendingAsync(cancellationToken);
+        await access.RequireAsync(AccessRight.HandleDeletedAccounts, cancellationToken).ConfigureAwait(false);
+        return await deletions.ListPendingAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>D-42: an administrator confirms the sign-in account is gone; audited without naming the user.</summary>
     public async Task<bool> ResolveAsync(Guid id, CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
+        var actor = await access.RequireAsync(AccessRight.HandleDeletedAccounts, cancellationToken).ConfigureAwait(false);
         if (await deletions.GetAsync(id, cancellationToken).ConfigureAwait(false) is not { } entry) return false;
         if (OidcIdentity.From(entry.Issuer, entry.Subject) is { } identity) await DeleteDataAsync(identity, cancellationToken).ConfigureAwait(false);
         return await deletions.ResolveAsync(id, AuditEntry.AccountDeletionHandled(ids.NewId(), time.GetUtcNow(), actor), cancellationToken)
@@ -75,12 +90,6 @@ public sealed class PersonalDataService(
         {
             await data.DeleteAccountAsync(account.Id, cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    private Actor RequireAdmin()
-    {
-        if (!user.IsAuthenticated || !user.IsAdministrator || string.IsNullOrEmpty(user.Subject)) throw new AdminAccessDeniedException();
-        return new Actor(user.Subject, user.Name);
     }
 
     private static string Pretty(string json)
@@ -109,15 +118,39 @@ public sealed class PersonalDataService(
         }
     }
 
+    /// <summary>
+    /// Slice 4.9: the caller's own entry of the user list, the one place the installation keeps an address — by the bound identity only, so
+    /// never an invitation that is not theirs yet, and never anybody else's. <c>null</c> for somebody without an entry (the break-glass account).
+    /// </summary>
+    private async Task<string> OwnListEntryAsync(CancellationToken cancellationToken)
+    {
+        var identity = user.IsAuthenticated ? OidcIdentity.From(user.Issuer, user.Subject) : null;
+        var entry = identity is null ? null : await list.FindForCallerAsync(identity, includeUnboundSubject: false, cancellationToken).ConfigureAwait(false);
+        return entry is null
+            ? "null"
+            : JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["email"] = entry.Email,
+                ["role"] = AccessNames.Of(entry.Role),
+                ["status"] = AccessNames.Of(entry.Status),
+                ["invitedBy"] = entry.InvitedBy,
+                ["listedAt"] = entry.CreatedAt,
+                ["activeSince"] = entry.ActivatedAt,
+            });
+    }
+
     private static string Readme(User account, DateTimeOffset at, IReadOnlyList<OwnedTable> tables)
     {
         var md = new StringBuilder();
         md.Append("# Your data in Sonstellation\n\n");
         md.Append(CultureInfo.InvariantCulture, $"Exported {at.UtcDateTime:yyyy-MM-dd HH:mm} UTC for account `{account.Id.Value}` (created {account.CreatedAt.UtcDateTime:yyyy-MM-dd}).\n\n");
-        md.Append("Sonstellation keeps no name or e-mail address: your account is the sign-in service's issuer and subject only.\n\n");
+        md.Append("Your account is the sign-in service's issuer and subject only; your maps and notes carry no name or e-mail address. The one ");
+        md.Append("address Sonstellation keeps is the one you were invited with, on the installation's user list.\n\n");
         md.Append("- `tables/` — every row you own in every personal table, as stored (one JSON file per table).\n");
         md.Append("- `notes/` — each note as Markdown, exactly as you wrote it (`{kind}--{id}.md`).\n");
-        md.Append("- `ai-usage.json` — your AI narrations and questions: when, which model, tokens and cost.\n\n");
+        md.Append("- `ai-usage.json` — your AI narrations and questions: when, which model, tokens and cost.\n");
+        md.Append("- `access.json` — your entry of the user list: the address you were invited with (if any), your role and status, who invited ");
+        md.Append("you and when. `null` when the list has no entry for you.\n\n");
         md.Append("Your own AI key is not in this download, in no form: `tables/ai_key.json` says only that one is stored, for which provider and ");
         md.Append("address, and since when. You have the key itself at your provider.\n\n");
         md.Append("`tables/map.json` holds the secret of every map you share (`share_token`): anyone with it can open that map until you stop ");

@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208091433_RemoveInstallationAiKey";
+    public override string LastMigrationId => "20261208120617_UserList";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -388,6 +388,97 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ux_narration_record_cache_key");
 
                 b.ToTable("narration_record", "narration");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Admin.UserEntryRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Account")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("account");
+
+                b.Property<string>("AccountError")
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)")
+                    .HasColumnName("account_error");
+
+                b.Property<DateTimeOffset?>("ActivatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("activated_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("email");
+
+                b.Property<string>("InvitedBy")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("invited_by");
+
+                b.Property<string>("Issuer")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("issuer");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("role");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_user_entry");
+
+                b.HasIndex("Email")
+                    .IsUnique()
+                    .HasDatabaseName("ux_user_entry_email")
+                    .HasFilter("email is not null");
+
+                b.HasIndex("Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ux_user_entry_invited_subject")
+                    .HasFilter("issuer is null and subject is not null");
+
+                b.HasIndex("Issuer", "Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ux_user_entry_identity")
+                    .HasFilter("issuer is not null");
+
+                b.ToTable("user_entry", "access", t =>
+                    {
+                        t.HasCheckConstraint("ck_user_entry_account", "account in ('none', 'pending', 'created', 'linked', 'failed')");
+
+                        t.HasCheckConstraint("ck_user_entry_email_normalised", "email = lower(btrim(email))");
+
+                        t.HasCheckConstraint("ck_user_entry_identity", "(status = 'invited' and issuer is null) or (status <> 'invited' and issuer is not null and subject is not null)");
+
+                        t.HasCheckConstraint("ck_user_entry_not_blank", "email <> '' and issuer <> '' and subject <> ''");
+
+                        t.HasCheckConstraint("ck_user_entry_role", "role in ('user', 'data-manager', 'administrator')");
+
+                        t.HasCheckConstraint("ck_user_entry_status", "status in ('invited', 'active', 'disabled')");
+                    });
             });
 #pragma warning restore 612, 618
     }

@@ -199,10 +199,10 @@ public sealed class ResultCacheApiTests(ApiFactory factory) : IClassFixture<ApiF
     public async Task Cached_answers_equal_uncached_ones(string path)
     {
         using var uncached = factory.WithWebHostBuilder(b => b.UseSetting("Caching:Enabled", "false"));
-        var client = factory.CreateClient();
+        var client = factory.CreateReader();
         var uri = new Uri(path, UriKind.Relative);
 
-        var expected = await uncached.CreateClient().GetStringAsync(uri);
+        var expected = await uncached.CreateReader().GetStringAsync(uri);
         var first = await client.GetStringAsync(uri);
         var size = factory.Services.GetRequiredService<ResultCache>().EstimatedSize;
         var second = await client.GetStringAsync(uri);
@@ -216,7 +216,7 @@ public sealed class ResultCacheApiTests(ApiFactory factory) : IClassFixture<ApiF
     [Fact]
     public async Task An_unknown_artist_is_still_404_and_not_stored()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateReader();
         var unknown = Guid.NewGuid();
 
         foreach (var path in new[] { $"/api/v1/artists/{unknown}", $"/api/v1/artists/{unknown}/neighborhood", $"/api/v1/paths?from={KingsX}&to={unknown}" })

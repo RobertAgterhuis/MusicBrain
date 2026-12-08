@@ -14,7 +14,8 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
 {
     private const string KingsX = "c8f5272e-8a94-4807-9099-70181e92fc46";
     private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
-    private readonly HttpClient _client = factory.CreateClient();
+    // Slice 4.9: the catalogue is for people on the user list; AccessApiTests holds what everybody else gets.
+    private readonly HttpClient _client = factory.CreateReader();
 
     [Fact]
     public void In_production_the_api_does_not_log_every_sql_command()
@@ -182,7 +183,7 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.NotEmpty(normal.GetProperty("genres").EnumerateArray());
         Assert.Contains(normal.GetProperty("attributions").EnumerateArray(), a => a.GetProperty("license").GetString() == "CC-BY-NC-SA-3.0");
 
-        using var commercial = factory.WithWebHostBuilder(b => b.UseSetting("Licensing:CommercialMode", "true")).CreateClient();
+        using var commercial = factory.WithWebHostBuilder(b => b.UseSetting("Licensing:CommercialMode", "true")).CreateReader();
         var body = await commercial.GetFromJsonAsync<JsonElement>(uri);
         Assert.Empty(body.GetProperty("genres").EnumerateArray());
         Assert.DoesNotContain(body.GetProperty("attributions").EnumerateArray(), a => a.GetProperty("license").GetString() == "CC-BY-NC-SA-3.0");

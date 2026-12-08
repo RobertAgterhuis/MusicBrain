@@ -19,7 +19,15 @@ public sealed record QueryResponse(
     IReadOnlyList<string> Rules);
 
 /// <summary>FR-090: the signed-in account. No name or e-mail: the personal layer stores neither (NFR-06).</summary>
-public sealed record MeResponse(Guid Id, DateTimeOffset CreatedAt, bool IsAdministrator);
+public sealed record MeResponse(
+    Guid Id,
+    DateTimeOffset CreatedAt,
+    [property: System.ComponentModel.Description("True when the caller's role is administrator (D-60: from the user list, or the break-glass account).")]
+    bool IsAdministrator,
+    [property: System.ComponentModel.Description("The caller's role on the user list: user, data-manager or administrator.")]
+    string Role,
+    [property: System.ComponentModel.Description("What the role allows (rule rights-matrix-v1), e.g. use-app, manage-users.")]
+    IReadOnlyList<string> Rights);
 
 /// <summary>FR-091: a map in the owner's list. Visibility: private or shared_link (D-41).</summary>
 public sealed record MapSummaryDto(Guid Id, string Name, int NodeCount, string Visibility, DateTimeOffset UpdatedAt);

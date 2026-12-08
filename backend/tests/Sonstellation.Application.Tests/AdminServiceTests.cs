@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Admin;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Common;
 
@@ -16,7 +18,9 @@ public sealed class AdminServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero));
     private int _ids;
 
-    private AdminService Service() => new(_store, _credentials, _user, _time, new Ids(() => new Guid(++_ids, 0, 0, new byte[8])));
+    private AdminService Service() => new(_store, _credentials,
+        TestAccess.Of(_user, () => _user.IsAdministrator ? AccessRole.Administrator : AccessRole.DataManager), _time,
+        new Ids(() => new Guid(++_ids, 0, 0, new byte[8])));
 
     public static TheoryData<bool, bool, string?> NotAdmin => new()
     {
@@ -35,12 +39,12 @@ public sealed class AdminServiceTests
         _user.Subject = subject;
         var s = Service();
 
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetSettingsAsync(default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.UpdateSettingsAsync(AdminSettings.Defaults, 0, default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetCredentialsAsync(default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.SetCredentialAsync(CredentialKind.Spotify, Key, default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.ClearCredentialAsync(CredentialKind.Spotify, default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetAuditAsync(10, default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.GetSettingsAsync(default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.UpdateSettingsAsync(AdminSettings.Defaults, 0, default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.GetCredentialsAsync(default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.SetCredentialAsync(CredentialKind.Spotify, Key, default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.ClearCredentialAsync(CredentialKind.Spotify, default));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => s.GetAuditAsync(10, default));
         Assert.Empty(_store.Audit);
     }
 

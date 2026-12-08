@@ -12,7 +12,8 @@ public static class WorkerServiceCollectionExtensions
     /// the pipelines and the job queue.
     /// </summary>
     public static IServiceCollection AddSonstellationWorker(
-        this IServiceCollection services, WorkerOptions options, KeycloakAdminOptions? keycloak = null, JobProcessorOptions? processor = null)
+        this IServiceCollection services, WorkerOptions options, KeycloakAdminOptions? keycloak = null, JobProcessorOptions? processor = null,
+        KeycloakAdminOptions? invitations = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         services.AddSingleton(options);
@@ -32,6 +33,11 @@ public static class WorkerServiceCollectionExtensions
             new HttpClient(KeycloakAdminClient.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) }, keycloak, sp.GetRequiredService<TimeProvider>()));
         // ADR 0018 "Review of 4.2": the setup client's rights end with setup, whether or not a first-admin job ever succeeded.
         services.AddSingleton<SetupAccessRevoker>();
+        // Slice 4.9 (D-60, ADR 0021): invited accounts, through the lasting client that may manage the realm's users and nothing else — a
+        // second client, so the setup client's rights can end with setup as before.
+        services.AddSingleton<IInvitationAccounts>(sp => new KeycloakAdminClient(
+            new HttpClient(KeycloakAdminClient.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) }, invitations, sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IJobRunner, Sonstellation.Application.Access.InviteAccountJobRunner>();
         services.AddSingleton<WikimediaUserAgentSource>();
         services.AddSingleton<IJobRunner, UpdateCheckJobRunner>();
         // Slices 4.3, 4.4: the worker's disk probe and its daily update check (rule update-check-schedule-v1), run from the worker loop.

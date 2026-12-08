@@ -91,7 +91,7 @@ public sealed class PersonalMarkServiceTests
     }
 
     private PersonalMarkService Service(bool signedIn = true) =>
-        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids()), _store, new PersonalMapServiceTests.Graph(),
+        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), TestAccess.Of(new Caller(signedIn)), new FixedTime(Now), new Ids()), _store, new PersonalMapServiceTests.Graph(),
             new FixedTime(Now), new Ids());
 
     private sealed record Caller(bool IsAuthenticated) : ICurrentUser
@@ -99,7 +99,6 @@ public sealed class PersonalMarkServiceTests
         public string? Subject => "sub";
         public string? Issuer => "https://kc.test";
         public string? Name => null;
-        public bool IsAdministrator => false;
     }
 
     private sealed class Accounts : IPersonalAccountStore

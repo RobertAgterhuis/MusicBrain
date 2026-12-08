@@ -25,7 +25,7 @@ public sealed class OwnAiServiceTests
     private readonly Settings _settings = new();
 
     private OwnAiService Service() =>
-        new(new PersonalAccountService(new Accounts(), _user, _time, new Ids()), _store, _ledger, _settings, _user, _time);
+        new(new PersonalAccountService(new Accounts(), _user, TestAccess.Of(_user), _time, new Ids()), _store, _ledger, _settings, _user, _time);
 
     [Fact]
     public async Task Without_a_key_the_overview_says_not_set_with_the_default_cap_and_both_kinds_at_zero()

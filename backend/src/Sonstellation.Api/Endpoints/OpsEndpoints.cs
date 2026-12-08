@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
@@ -15,18 +16,20 @@ internal static class OpsEndpoints
 {
     public static RouteGroupBuilder MapDataOps(this RouteGroupBuilder admin)
     {
-        admin.MapGet("/data-status", GetDataStatus).WithName("getDataStatus")
+        var data = admin.MapGroup("").RequireRight(Domain.Access.AccessRight.RunDataUpdates);
+        var database = admin.MapGroup("").RequireRight(Domain.Access.AccessRight.RunMaintenance);
+        data.MapGet("/data-status", GetDataStatus).WithName("getDataStatus")
             .WithSummary("Source data: installed against newest published release per source, the worker's disks and what an update needs (slice 4.3).");
-        admin.MapPost("/data-updates", RequestUpdate).WithName("requestDataUpdate")
+        data.MapPost("/data-updates", RequestUpdate).WithName("requestDataUpdate")
             .WithSummary("Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small.")
             .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces<DiskSpaceProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json");
-        admin.MapPost("/data-status/check", CheckNow).WithName("checkForDataUpdates")
+        data.MapPost("/data-status/check", CheckNow).WithName("checkForDataUpdates")
             .WithSummary("Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs.")
             .ProducesProblem(StatusCodes.Status409Conflict);
-        admin.MapGet("/database", GetDatabaseStatus).WithName("getDatabaseStatus")
+        database.MapGet("/database", GetDatabaseStatus).WithName("getDatabaseStatus")
             .WithSummary("Database: size, the worker's disks and the last maintenance run with what it did (slice 4.4).");
-        admin.MapPost("/database/maintenance", RunMaintenance).WithName("runDatabaseMaintenance")
+        database.MapPost("/database/maintenance", RunMaintenance).WithName("runDatabaseMaintenance")
             .WithSummary("Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs.")
             .ProducesProblem(StatusCodes.Status409Conflict);
         return admin;

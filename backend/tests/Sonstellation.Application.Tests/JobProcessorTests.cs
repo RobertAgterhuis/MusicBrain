@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
@@ -297,10 +298,10 @@ public sealed class JobProcessorTests
         var anonymous = Service(queue, new Caller(false, false));
         var user = Service(queue, new Caller(true, false));
 
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => anonymous.ListAsync(5, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.GetAsync(Guid.Empty, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.CancelAsync(Guid.Empty, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => anonymous.ListAsync(5, CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => user.GetAsync(Guid.Empty, CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => user.CancelAsync(Guid.Empty, CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => user.EnqueueImportChainAsync([DataSource.Discogs], CancellationToken.None));
         Assert.Empty(queue.Enqueued);
         Assert.Empty(queue.CancelAudits);
     }
@@ -340,11 +341,13 @@ public sealed class JobProcessorTests
     [Fact]
     public async Task A_cancel_request_is_audited_with_who_when_and_the_job_but_no_payload()
     {
-        var queue = new FakeQueue(null);
-        var jobId = Guid.NewGuid();
+        var job = Job(JobKind.Import);
+        var queue = new FakeQueue(null) { Stored = job };
+        var jobId = job.Id;
         var auditId = Guid.NewGuid();
 
-        await new JobService(queue, new Caller(true, true, "robert"), new Ids(() => auditId), _time).CancelAsync(jobId, CancellationToken.None);
+        await new JobService(queue, TestAccess.Of(new Caller(true, true, "robert"), AccessRole.DataManager), new Ids(() => auditId), _time)
+            .CancelAsync(jobId, CancellationToken.None);
 
         var audit = Assert.Single(queue.CancelAudits);
         Assert.Equal(new AuditEntry(auditId, _time.GetUtcNow(), new Actor("subject-1", "robert"), AuditAction.JobCancelRequested, $"job:{jobId}", null, null),
@@ -368,6 +371,29 @@ public sealed class JobProcessorTests
         Assert.Null(await service.GetAsync(Guid.NewGuid(), CancellationToken.None));
         Assert.Equal(CancelRequest.Requested, await service.CancelAsync(job.Id, CancellationToken.None));
         Assert.Equal("subject-1", queue.Enqueued[0].By);
+        Assert.Equal(JobLane.Data, queue.ListedLane);
+    }
+
+    /// <summary>Slice 4.9: the control lane holds the setup's and the invitations' jobs — who asked for an account, and when.</summary>
+    [Theory]
+    [InlineData(JobKind.InviteAccount)]
+    [InlineData(JobKind.FirstAdmin)]
+    [InlineData(JobKind.Probe)]
+    public async Task A_data_manager_neither_sees_nor_cancels_a_job_of_the_control_lane_an_administrator_does(JobKind kind)
+    {
+        var job = Job(kind);
+        var queue = new FakeQueue(null) { Stored = job };
+        var manager = new JobService(queue, TestAccess.Of(new Caller(true, true), AccessRole.DataManager), new Ids(Guid.NewGuid), _time);
+        var administrator = new JobService(queue, TestAccess.Of(new Caller(true, true), AccessRole.Administrator), new Ids(Guid.NewGuid), _time);
+
+        Assert.Null(await manager.GetAsync(job.Id, CancellationToken.None));
+        Assert.Equal(CancelRequest.NotFound, await manager.CancelAsync(job.Id, CancellationToken.None));
+        Assert.Empty(queue.CancelAudits);
+
+        Assert.Equal(job, (await administrator.GetAsync(job.Id, CancellationToken.None))!.Job);
+        Assert.Equal(CancelRequest.Requested, await administrator.CancelAsync(job.Id, CancellationToken.None));
+        await administrator.ListAsync(3, CancellationToken.None);
+        Assert.Null(queue.ListedLane);
     }
 
     [Fact]
@@ -385,7 +411,8 @@ public sealed class JobProcessorTests
     private JobProcessor Processor(FakeQueue queue, IJobCleanup[] cleanups, params IJobRunner[] runners) =>
         new(queue, runners, JobProcessorOptions.Default, _time, NullLogger<JobProcessor>.Instance, cleanups);
 
-    private JobService Service(FakeQueue queue, Caller caller) => new(queue, caller, new Ids(Guid.NewGuid), _time);
+    private JobService Service(FakeQueue queue, Caller caller) =>
+        new(queue, TestAccess.Of(caller, caller.IsAdministrator ? AccessRole.DataManager : AccessRole.User), new Ids(Guid.NewGuid), _time);
 
     private static async Task BlockUntilCancelled(IJobLease lease, CancellationToken cancellationToken) =>
         await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
@@ -537,8 +564,13 @@ public sealed class JobProcessorTests
         public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<JobRecord>>([]);
 
-        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<JobRecord>>([]);
+        public JobLane? ListedLane { get; private set; }
+
+        public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken)
+        {
+            (ListedChains, ListedLane) = (chains, lane);
+            return Task.FromResult<IReadOnlyList<JobRecord>>([]);
+        }
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => Task.FromResult<JobRecord?>(null);
 

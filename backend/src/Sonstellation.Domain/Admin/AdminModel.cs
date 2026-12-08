@@ -276,6 +276,27 @@ public enum AuditAction
 
     /// <summary>Slice 4.2 (rule installation-v2): an installation with an imported catalogue was adopted as set up, without the setup screen.</summary>
     InstallationAdopted,
+
+    /// <summary>Slice 4.9 (D-60): someone was put on the user list (target: the entry id; new value: the role). Never the address.</summary>
+    UserInvited,
+
+    /// <summary>Slice 4.9: a user's role was changed (old → new).</summary>
+    UserRoleChanged,
+
+    /// <summary>Slice 4.9: a user was disabled (no access; the entry is kept).</summary>
+    UserDisabled,
+
+    /// <summary>Slice 4.9: a disabled user was enabled again.</summary>
+    UserEnabled,
+
+    /// <summary>Slice 4.9: an entry was removed from the user list (old value: its role and status).</summary>
+    UserRemoved,
+
+    /// <summary>Slice 4.9: an invited person signed in for the first time; the entry is bound to them from then on (the actor is that person).</summary>
+    UserFirstSignIn,
+
+    /// <summary>Slice 4.9: a new temporary password was issued for an invitation (never the password).</summary>
+    UserPasswordReissued,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -320,4 +341,16 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
     /// <summary>Slice 4.2: setup was finished.</summary>
     public static AuditEntry SetupFinished(Guid id, DateTimeOffset at, Actor actor) =>
         new(id, at, actor, AuditAction.SetupFinished, "installation", null, null);
+
+    /// <summary>
+    /// Slice 4.9 (D-60): a change of the user list. The target is the entry's id, never the e-mail address: the change log outlives the entry,
+    /// and an address must go when its entry goes (processing register). Values are role and status names; never a password.
+    /// </summary>
+    public static AuditEntry UserList(Guid id, DateTimeOffset at, Actor actor, AuditAction action, Guid entryId, string? oldValue, string? newValue) =>
+        action is AuditAction.UserInvited or AuditAction.UserRoleChanged or AuditAction.UserDisabled or AuditAction.UserEnabled
+            or AuditAction.UserRemoved or AuditAction.UserFirstSignIn or AuditAction.UserPasswordReissued
+            ? new(id, at, actor, action, UserTarget(entryId), oldValue, newValue)
+            : throw new ArgumentOutOfRangeException(nameof(action), action, "Not a user-list action.");
+
+    public static string UserTarget(Guid entryId) => "user:" + entryId.ToString("D");
 }

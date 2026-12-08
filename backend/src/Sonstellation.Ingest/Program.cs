@@ -18,6 +18,8 @@ using Sonstellation.Infrastructure.Platform;
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia-fetch <snapshot-dir> [--top N]   (network; needs Wikimedia__UserAgent)
 //   dotnet run --project src/Sonstellation.Ingest -- wikimedia <snapshot-dir>                    (after a MusicBrainz import)
 //   dotnet run --project src/Sonstellation.Ingest -- discogs <discogs_YYYYMMDD_releases.xml.gz>  (after a MusicBrainz import)
+//   dotnet run --project src/Sonstellation.Ingest -- list-user <address> <role> [--subject <id>] (Development only: an existing Keycloak
+//                                                                 account on the user list, slice 4.9; infra/keycloak/provision-dev-users.sh)
 //   add --allow-large-delete to an import when the source really shrank by more than 5 % (rule delete-guard-v1)
 //   dotnet run --project src/Sonstellation.Ingest -- worker      (D-50, ADR 0018: long-running; a data lane for download/import/maintenance/
 //                                                                 update-check and a control lane for probe/first-admin jobs, rule job-lane-v1)
@@ -38,7 +40,8 @@ if (command == "worker")
     // ADR 0018 §5: the worker reads job payloads the API encrypted, so it shares the API's key ring.
     builder.Services.AddSonstellationDataProtection(builder.Configuration, requireProtectedKeyRing: !builder.Environment.IsDevelopment());
     builder.Services.AddSonstellationWorker(WorkerOptions.FromConfiguration(builder.Configuration, builder.Environment.EnvironmentName),
-        KeycloakAdminOptions.FromConfiguration(builder.Configuration));
+        KeycloakAdminOptions.FromConfiguration(builder.Configuration),
+        invitations: KeycloakAdminOptions.InvitationsFromConfiguration(builder.Configuration));
     builder.Services.AddHostedService<Sonstellation.Ingest.JobWorkerService>();
     // A stopping worker releases its job (running → queued); give that write time.
     builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(30));
@@ -101,8 +104,49 @@ switch (command)
             return 0;
         }
 
+    case "list-user" when args.Length >= 3:
+        {
+            // Development and tests only (slice 4.9): puts a sign-in account that exists in Keycloak on the user list with a role, so the
+            // e2e accounts of a developer stack get in without anybody editing a table. Not a security boundary — whoever can run this
+            // holds the database's connection string already — but an installation's way in is setup's first administrator or the
+            // break-glass account, and its user list is kept on the screen, with an audit row per change.
+            if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
+            {
+                Console.Error.WriteLine("list-user is a developer command (DOTNET_ENVIRONMENT=Development). On an installation use the screen \"Users and rights\".");
+                return 2;
+            }
+
+            var address = Sonstellation.Domain.Access.ListAddress.Normalise(args[1]);
+            var role = Sonstellation.Domain.Access.AccessNames.ParseRole(args[2]);
+            if (address is null || role is null)
+            {
+                Console.Error.WriteLine("Usage: list-user <e-mail address> <user|data-manager|administrator> [--subject <account id>]");
+                return 2;
+            }
+
+            var subject = args.SkipWhile(a => a != "--subject").Skip(1).FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(subject))
+            {
+                // Without a subject the account is looked up by its address, through the invitations client (the realm's users and nothing else).
+                using var http = new HttpClient(KeycloakAdminClient.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) };
+                var accounts = new KeycloakAdminClient(http, KeycloakAdminOptions.InvitationsFromConfiguration(builder.Configuration), TimeProvider.System);
+                subject = (await accounts.FindAsync(address, CancellationToken.None))?.Id;
+                if (subject is null)
+                {
+                    Console.Error.WriteLine($"No sign-in account for {address} in Keycloak: create it first (infra/keycloak/provision-dev-users.sh), or pass --subject.");
+                    return 1;
+                }
+            }
+
+            var listed = await host.Services.GetRequiredService<IAccessStore>().EnsureListedAsync(address, subject, role.Value, "developer command",
+                host.Services.GetRequiredService<IIdGenerator>().NewId(), TimeProvider.System.GetUtcNow(), CancellationToken.None);
+            Console.WriteLine($"{address}: on the user list as {Sonstellation.Domain.Access.AccessNames.Of(listed.Role)} ({Sonstellation.Domain.Access.AccessNames.Of(listed.Status)}).");
+            return 0;
+        }
+
     default:
         Console.WriteLine("Usage: Sonstellation.Ingest migrate | worker | musicbrainz <extracted-dump-dir> | wikimedia-fetch <snapshot-dir> [--top N] | wikimedia <snapshot-dir> | discogs <releases-dump>");
+        Console.WriteLine("       Development only: list-user <e-mail address> <user|data-manager|administrator> [--subject <account id>]");
         Console.WriteLine("       Imports refuse to delete more than 5 % of the artists or relations (delete-guard-v1); add --allow-large-delete when the source really shrank.");
         return 2;
 }

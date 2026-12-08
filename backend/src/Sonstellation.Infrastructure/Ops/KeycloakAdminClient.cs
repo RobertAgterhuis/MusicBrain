@@ -41,6 +41,30 @@ public sealed record KeycloakAdminOptions(Uri Origin, string Realm, string Admin
             string.IsNullOrWhiteSpace(clientId) ? DefaultClientId : clientId.Trim(), secret);
     }
 
+    public const string InvitationsClientId = "sonstellation-invitations";
+
+    /// <summary>
+    /// Slice 4.9 (D-60, ADR 0021): the lasting client the worker creates invited accounts with — <c>Keycloak__AdminUrl</c> and
+    /// <c>Keycloak__InvitationsClientSecret</c> (<c>SONSTELLATION_INVITATIONS_CLIENT_SECRET</c> in .env); null when either is missing (an
+    /// invitation's job then fails with <c>configuration_missing</c>). Its service account holds the realm-management role
+    /// <c>manage-users</c> and nothing else, and unlike the setup client it keeps it.
+    /// </summary>
+    public static KeycloakAdminOptions? InvitationsFromConfiguration(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var secret = configuration["Keycloak:InvitationsClientSecret"];
+        if (string.IsNullOrWhiteSpace(secret)) return null;
+        var setup = FromConfiguration(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Keycloak:AdminUrl"] = configuration["Keycloak:AdminUrl"],
+            ["Keycloak:SetupClientSecret"] = secret,
+            ["Keycloak:Realm"] = configuration["Keycloak:Realm"],
+            ["Keycloak:AdminRole"] = configuration["Keycloak:AdminRole"],
+        }).Build());
+        var clientId = configuration["Keycloak:InvitationsClientId"];
+        return setup is null ? null : setup with { ClientId = string.IsNullOrWhiteSpace(clientId) ? InvitationsClientId : clientId.Trim() };
+    }
+
     /// <summary>Never print the secret.</summary>
     public override string ToString() => $"KeycloakAdminOptions {{ Origin = {Origin}, Realm = {Realm}, AdminRole = {AdminRole}, ClientId = {ClientId} }}";
 }
@@ -51,8 +75,76 @@ public sealed record KeycloakAdminOptions(Uri Origin, string Realm, string Admin
 /// credentials of the setup client (setup makes a handful of calls; nothing is cached, so a revoked right is felt at once). Transient failures (connection, 5xx) are retried with back-off, because
 /// Keycloak may still be starting when the worker gets the job. Errors carry stable codes and never Keycloak's text or the password.
 /// </summary>
-public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? options, TimeProvider time) : IIdentityAdmin
+public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? options, TimeProvider time) : IIdentityAdmin, IInvitationAccounts
 {
+    /// <summary>
+    /// Slice 4.9: the account that carries an invited address — as its e-mail address or, failing that, as its user name. More than one
+    /// account with the address is nobody's in particular: reported as one unverified account, so it is never linked.
+    /// </summary>
+    public async Task<InvitationAccount?> FindAsync(string address, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        var users = $"admin/realms/{Uri.EscapeDataString(Options.Realm)}/users?exact=true&briefRepresentation=false";
+        var byEmail = (await UsersAsync($"{users}&email={Uri.EscapeDataString(address)}", cancellationToken).ConfigureAwait(false))
+            .Where(u => u.Id is not null && string.Equals(u.Email, address, StringComparison.OrdinalIgnoreCase)).ToList();
+        var found = byEmail.Count > 0 ? byEmail
+            : [.. (await UsersAsync($"{users}&username={Uri.EscapeDataString(address)}", cancellationToken).ConfigureAwait(false))
+                .Where(u => u.Id is not null && string.Equals(u.Username, address, StringComparison.OrdinalIgnoreCase))];
+        if (found.Count == 0) return null;
+        var user = found[0];
+        var marker = user.Attributes?.GetValueOrDefault(KeycloakAdminOptions.SetupJobAttribute)?.FirstOrDefault();
+        var verified = found.Count == 1 && user.EmailVerified == true && string.Equals(user.Email, address, StringComparison.OrdinalIgnoreCase);
+        return new InvitationAccount(user.Id!, found.Count == 1 && Guid.TryParse(marker, out var createdFor) ? createdFor : null, verified);
+    }
+
+    /// <summary>
+    /// Slice 4.9: an invited person's account. The password is temporary: Keycloak asks for a new one at the first sign-in and gives no token
+    /// before that. The address counts as verified because an administrator of this installation typed it and hands the password over.
+    /// </summary>
+    public async Task<string> CreateAsync(string address, string temporaryPassword, Guid entryId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        ArgumentException.ThrowIfNullOrEmpty(temporaryPassword);
+        await RequireMarkerAttributeAsync(cancellationToken).ConfigureAwait(false);
+        var body = new UserRepresentation
+        {
+            Username = address,
+            Email = address,
+            Enabled = true,
+            EmailVerified = true,
+            Attributes = new() { [KeycloakAdminOptions.SetupJobAttribute] = [entryId.ToString("D")] },
+            Credentials = [new CredentialRepresentation(temporaryPassword, Temporary: true)],
+            RequiredActions = [UpdatePasswordAction],
+        };
+        using var response = await SendAsync(HttpMethod.Post, $"admin/realms/{Uri.EscapeDataString(Options.Realm)}/users", body, cancellationToken)
+            .ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.Conflict) throw new IdentityAdminException(JobErrorCodes.UserExists, "Keycloak: the user exists.");
+        await RefusePolicyAsync(response, cancellationToken).ConfigureAwait(false);
+        Expect(response, HttpStatusCode.Created);
+        var id = response.Headers.Location?.Segments.LastOrDefault()?.Trim('/');
+        if (string.IsNullOrEmpty(id)) throw new IdentityAdminException(JobErrorCodes.IdentityUnavailable, "Keycloak did not name the new user.");
+        return id;
+    }
+
+    public async Task SetTemporaryPasswordAsync(string accountId, string temporaryPassword, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrEmpty(temporaryPassword);
+        using var response = await SendAsync(HttpMethod.Put, $"{UserPath(accountId)}/reset-password",
+            new CredentialRepresentation(temporaryPassword, Temporary: true), cancellationToken).ConfigureAwait(false);
+        await RefusePolicyAsync(response, cancellationToken).ConfigureAwait(false);
+        Expect(response, HttpStatusCode.NoContent);
+    }
+
+    private async Task<List<UserRepresentation>> UsersAsync(string relative, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(HttpMethod.Get, relative, null, cancellationToken).ConfigureAwait(false);
+        Expect(response, HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<List<UserRepresentation>>(Json, cancellationToken).ConfigureAwait(false) ?? [];
+    }
+
+    private const string UpdatePasswordAction = "UPDATE_PASSWORD";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     internal static TimeSpan[] Backoff { get; set; } = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)];
@@ -201,7 +293,8 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
 
     private KeycloakAdminOptions Options => options
         ?? throw new JobFailedException(JobErrorCodes.ConfigurationMissing,
-            "The worker has no Keycloak access: set Keycloak__AdminUrl and SONSTELLATION_SETUP_CLIENT_SECRET for the worker (infra/setup/new-env).");
+            "The worker has no Keycloak access: set Keycloak__AdminUrl and SONSTELLATION_SETUP_CLIENT_SECRET (setup) or "
+            + "SONSTELLATION_INVITATIONS_CLIENT_SECRET (invitations) for the worker (infra/setup/new-env).");
 
     private string UserPath(string userId) => $"admin/realms/{Uri.EscapeDataString(Options.Realm)}/users/{Uri.EscapeDataString(userId)}";
 
@@ -254,7 +347,8 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
         {
             // 404: the realm has no such client — an installation whose realm was imported before the setup client existed.
             throw new IdentityAdminException(JobErrorCodes.IdentityRefused,
-                "Keycloak refused the worker's setup client (SONSTELLATION_SETUP_CLIENT_SECRET in .env must be the secret the realm was imported with).");
+                $"Keycloak refused the worker's client {o.ClientId} (its secret in .env must be the one the realm was imported with; "
+                + "an older realm may lack the client: see docs/install.md).");
         }
 
         if ((int)response.StatusCode >= 500) throw new HttpRequestException("Keycloak token endpoint answered " + (int)response.StatusCode);

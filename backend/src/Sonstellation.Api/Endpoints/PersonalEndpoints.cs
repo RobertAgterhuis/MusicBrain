@@ -19,8 +19,9 @@ internal static class PersonalEndpoints
 {
     public static RouteGroupBuilder MapPersonal(this RouteGroupBuilder api)
     {
-        var me = api.MapGroup("/me").WithTags("Personal").RequireAuthorization(SignedInPolicy.Name)
+        var me = api.MapGroup("/me").WithTags("Personal").RequireRight(Domain.Access.AccessRight.UseApp)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .AddEndpointFilter(async (ctx, next) =>
             {
                 ctx.HttpContext.Response.Headers.CacheControl = "no-store";
@@ -127,7 +128,7 @@ internal static class PersonalEndpoints
     private static async Task<Ok<MeResponse>> GetMe(PersonalAccountService accounts, CancellationToken ct)
     {
         var me = await accounts.GetMeAsync(ct);
-        return TypedResults.Ok(new MeResponse(me.Id.Value, me.CreatedAt, me.IsAdministrator));
+        return TypedResults.Ok(new MeResponse(me.Id.Value, me.CreatedAt, me.IsAdministrator, AccessEndpoints.RoleName(me.Access), AccessEndpoints.Rights(me.Access)));
     }
 
     /// <summary>D-41: a shared map for anyone with its link. Not indexed, never cached (a revoked link stops at once), no referrer onwards.</summary>
@@ -135,6 +136,7 @@ internal static class PersonalEndpoints
     {
         api.MapGet("/shared/maps/{token}", GetSharedMap).WithTags("Personal").WithName("getSharedMap")
             .WithSummary("A map shared by its owner through a read-only link (D-41); no account needed.")
+            .Open("D-41: a shared map is read by anyone who holds its secret link; the token is the key.")
             .RequireRateLimiting(SharedRateLimit.Policy)
             .AddEndpointFilter(async (ctx, next) =>
             {
@@ -399,10 +401,21 @@ internal static class PersonalEndpoints
         return TypedResults.File(export.Content, "application/zip", export.FileName);
     }
 
-    private static async Task<NoContent> DeleteMyAccount(PersonalDataService data, ICurrentUser user, CancellationToken ct)
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteMyAccount(PersonalDataService data, ICurrentUser user, CancellationToken ct)
     {
         var caller = AiCallers.For(user) ?? throw new SignInRequiredException();
-        await data.DeleteAsync(caller.Bucket, ct).ConfigureAwait(false);
+        try
+        {
+            await data.DeleteAsync(caller.Bucket, ct).ConfigureAwait(false);
+        }
+        catch (LastAdministratorException)
+        {
+            // Rule access-guard-v1: somebody must be able to manage the installation.
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "The last administrator cannot leave.",
+                detail: "Make somebody else an administrator first.",
+                extensions: new Dictionary<string, object?> { ["code"] = UserEndpoints.LastAdministratorCode });
+        }
+
         return TypedResults.NoContent();
     }
 
