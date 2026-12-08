@@ -16,7 +16,6 @@ Ideas and deferred work. Nothing here is in scope until it is moved into a phase
 
 | Item | Origin | Note |
 |---|---|---|
-| "Source" link in the app (AGPL section 13) | D-62, ADR 0020 | The app shows no link to its source code. Add one to the landing footer (`frontend/src/app/[locale]/page.tsx`) and the help shell (`HelpShell.tsx`), address configurable for a modified version; en/nl |
 | Licence texts in the container images | D-62, ADR 0020 | The images ship MIT, Apache-2.0, OFL and possibly LGPL (libvips) components without their notices: copy `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.md` into both images; check whether `sharp` is in the standalone output |
 | `node tools/third-party-notices.mjs --check` in CI | ADR 0020 | Fails a pull request whose dependencies changed without regenerating the notices, or that brings a licence not on the accepted list; needs the NuGet cache after restore |
 | DCO check on pull requests | ADR 0020 | CONTRIBUTING asks for `Signed-off-by`; nothing enforces it yet (a GitHub app or a small workflow) |

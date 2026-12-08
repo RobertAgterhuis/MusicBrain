@@ -30,9 +30,9 @@ Section 13 of the licence is what makes it the *Affero* GPL: if you **modify** S
 network, you must offer those people the source code of your version, from a network server, at no charge. Running an unmodified copy
 asks nothing extra of you; the source is this repository.
 
-The licence asks that the offer be made **prominently to the users of the program**. Today the app itself shows no link to its source
-code; a **Source** link in the app's footer and help is on the backlog (`docs/BACKLOG.md`). Until it is there, an operator of a
-modified version must add that link themselves.
+The licence asks that the offer be made **prominently to the users of the program**. The app shows a **Source code** link on the
+sign-in screen, on every help page and in the footer of the start page — so also to someone without an account. It points at this
+repository. An operator of a modified version sets `SONSTELLATION_SOURCE_URL` in `.env` to the https address of their own source.
 
 ## The music data is not ours
 

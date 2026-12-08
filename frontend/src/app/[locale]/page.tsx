@@ -6,6 +6,7 @@ import { LandingSky } from "@/components/landing/LandingSky";
 import { LandingSurprise } from "@/components/landing/LandingSurprise";
 import { SearchBox } from "@/components/SearchBox";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SourceLink } from "@/components/SourceLink";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { genreColour } from "@/lib/genre";
@@ -150,7 +151,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <ExternalLink className="underline hover:text-text-secondary" href="https://www.discogs.com/data/">
             Discogs
           </ExternalLink>{" "}
-          (CC0) · {t("aiNote")}
+          (CC0) · {t("aiNote")} · <SourceLink className="underline hover:text-text-secondary" />
         </p>
         <LandingCounts />
       </footer>
