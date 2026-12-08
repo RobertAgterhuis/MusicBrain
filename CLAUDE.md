@@ -13,7 +13,10 @@ Show this list at the start of every session. Only remove an item when it is don
 
 1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, D-48: slices 4.0h–4.0k in lanes),
    then the **self-hosted Docker variant** (D-49): docs/how-to, first-run setup with data download, data updates, maintenance, first admin.
-   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
+   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46). Slices 4.1–4.6 approved (D-61).
+   **Open in Phase 4:** 4.7 AI keys per user (D-57), 4.8 sign-in wall (D-58), 4.9 rights matrix and invitations (D-60), and the
+   Azure hosting on a budget (D-59: the user named the subscription, tenant and resource group `rg-sonstellation`; every deployment
+   still needs the user's confirmation at that moment; the ids are never written into the repository).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
 3. Public hosting target and region → **BACKLOG** (D-49); revisit before any public demo (D-20). At that decision also SonarQube/Sigrid
@@ -95,6 +98,8 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-57 | AI keys per user (revises D-07, D-08, FR-110) | **Every user enters their own AI key; the installation key is removed, also for self-hosting; the solution never uses another user's key** (user, 2026-12-08). Without an own key there is no narration and no natural-language question; anonymous AI ends. **The cache of narrations over public data stays shared** (user): a cached story is shown to anyone, a new one is made only with the asker's key | Claude proposed it this way; the global monthly cap goes, limits become the user's own; installation-level settings (Wikimedia contact, allowed providers and hosts) stay with the admin |
 | D-58 | Sign-in wall (revises the open browsing of Phases 1–3) | **The app is behind sign-in; shared-map links (D-41) and the help pages stay open** (user, 2026-12-08), fitting invite-only accounts (D-36) | Claude proposed the exceptions; setup, sign-in/out and health stay reachable as they must |
 | D-59 | Azure budget and cold start | **At most €45 per month** if it is ever hosted in Azure (user, 2026-12-08); with scale to zero a free static front page shows "waking up" and forwards once the app answers | Hosting itself stays on the BACKLOG (D-49); the front page is built with it |
+| D-60 | Rights matrix (revises D-42 for the worker; replaces the single admin role of FR-110) | **Roles and rights are kept in the app's own database and assigned on a screen "Users and rights"; three roles: Administrator, Data manager (data updates and maintenance, no users or settings), User; an administrator invites people from the app** (user, 2026-12-08: data updates may only be run by the product's administrator; the user is the admin and can appoint admins). The worker gets a lasting scoped Keycloak client to create invited accounts; the API still gets no Keycloak rights. Keycloak only signs people in; its role `sonstellation-admin` remains for the break-glass account | Claude proposed app-side rights (the kit's rights matrix pattern) and two roles; the user chose three. The first administrator is whoever setup creates — no address in code or in the repository |
+| D-61 | 4.6 gate | **Approved** (user, 2026-12-08: "de setup test is klaar en ik ben hier tevreden mee") after the user's own clean install with the D-56 flow: Finish pressed while Wikimedia and Discogs still ran | Slices 4.1–4.6 done; 4.7–4.9 follow from D-57, D-58, D-60 |
 
 ## Requirements added after the brief
 
@@ -761,3 +766,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - Verified after the merge: .NET Domain 1071, Application 493, Architecture 10, Integration 665; Vitest 597; Playwright + axe 105
       passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker 100 % (`SetupRules.cs`), oasdiff no
       breaking change (additive: `/catalog/additions`), the setup journey twice on a fresh isolated stack. No migration.
+59. 2026-12-08 — **4.6 gate approved by the user (D-61)** after their own clean install on `sonst-clean` with the D-56 flow: MusicBrainz
+    download + unpack 23 min, import incl. `analyse` 4 min 51 s, first admin < 1 s, Finish pressed 6 min after the import while the
+    Wikimedia fetch ran (counter moving: 2,000 of 15,016 pages after 10 min; a log line per phase) and Discogs waited; `/api/additions`
+    named both sources. New user decisions the same morning: **D-57** AI keys per user (slice 4.7, lane `lane-keys`), **D-58** sign-in
+    wall (slice 4.8, lane `lane-wall`), **D-59** Azure within €45 per month (estimate, Bicep and the "waking up" page prepared in lane
+    `lane-azure`; nothing deployed), **D-60** rights matrix with three roles and invitations from the app (slice 4.9, after 4.7 and 4.8
+    because it touches the same admin code).
