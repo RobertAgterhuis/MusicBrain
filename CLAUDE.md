@@ -24,11 +24,11 @@ Show this list at the start of every session. Only remove an item when it is don
 
 ## Relation to the FabricSuite kit
 
-Sonstellation is **not a FabricSuite product** (user, 2026-12-04: *"dit is geen product voor de fabric suite maar wij gebruiken wel de werkwijze,
-de code patterns … de frontend en database zullen naar alle waarschijnlijkheid afwijken. We maken ook niet een fabric-suite frontend."*).
+Sonstellation is **not a FabricSuite product** (user decision, 2026-12-04): it uses the kit's way of working and its code
+patterns; the frontend and the database will most probably differ, and it gets no FabricSuite frontend.
 
-- The kit `fabric-suite-rules` is a **reference, not a submodule** (D-10). Snapshot used: `fabric-suite-rules@e0405e6`, local copy
-  `G:/PERSONAL/REPOS/ClaudePersonalSkillKit/plugins/fabricsuite/kit` (`S:\fabric-suite` does not exist on this machine).
+- The kit `fabric-suite-rules` is a **reference, not a submodule** (D-10). Snapshot used: `fabric-suite-rules@e0405e6`, read from
+  a local copy outside this repository.
 - Which kit rules apply, which are adapted and which do not apply: **`docs/fabricsuite-kit-summary.md`**. Where this file or an ADR says
   otherwise, this file / the ADR wins.
 - No FabricSuite branding, introduction, workspaces or shared Entra app. The help system and manuals **do** apply since D-55 (adapted).
@@ -57,12 +57,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
 | D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
-| D-19 | Phase 1 gate | **Approved** (user, 2026-12-05: *"fase 1 akkoord"*), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
+| D-19 | Phase 1 gate | **Approved** (user, 2026-12-05), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
 | D-20 | Hosting (G-2, OQ-01) | **Local through Phase 2**; target chosen before the first public demo | D-02 continues |
 | D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment **median < 3 s, p95 < 6 s** (revised by the user 2026-12-05 after the live measurement; was p95 < 3 s), availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | The slowest narrations wait on the provider's first token; Haiku 5.5 is compared in slice 2.4 with the evals |
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
-| D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
+| D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
 | D-25 | Phase 2 order | **Risk first**: paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources (user, 2026-12-05) | Claude proposed quick wins first |
 | D-26 | ListenBrainz | **Allowed** (user, 2026-12-05, revised: no e-mail): the ListenBrainz "Open source" statement on listenbrainz.org ("the music and listen data that our users contribute is all open source … copy and modify it for their own use") is taken as permission under D-01 | No formal licence found in docs or dumps (checked 2026-12-05); attribution to ListenBrainz shown; re-review before any commercial launch |
 | D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
@@ -70,7 +70,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
 | D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
 | D-31 | ListenBrainz in Phase 2 | **Not now** (user, 2026-12-05): no downloadable similar-artists dataset exists (only the labs endpoint, not declared ready for external use); Discogs goes ahead alone in slice 2.8 | BACKLOG until MetaBrainz publishes a dump or a stable API; the Sound lens stays at Wikidata influences |
-| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06: answered "Akkoord" on the gate questions) | `docs/reports/phase-2-gate.md` |
+| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06, on the gate questions) | `docs/reports/phase-2-gate.md` |
 | D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
 | D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
 | D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
@@ -99,9 +99,9 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-58 | Sign-in wall (revises the open browsing of Phases 1–3) | **The app is behind sign-in; shared-map links (D-41) and the help pages stay open** (user, 2026-12-08), fitting invite-only accounts (D-36) | Claude proposed the exceptions; setup, sign-in/out and health stay reachable as they must |
 | D-59 | Azure budget and cold start | **At most €45 per month** if it is ever hosted in Azure (user, 2026-12-08); with scale to zero a free static front page shows "waking up" and forwards once the app answers | Prepared in lane `lane-azure` (note 60, ADR 0019). **The user chose the sleeping variant (Container Apps at zero), starting on the small database B1ms and scaling the SKU up when it does not perform** (2026-12-08; whether €45 is incl. or excl. VAT the user does not know). The product work it needs comes after 4.7–4.9; setup behind a cloud address needs a new decision (D-52) |
 | D-60 | Rights matrix (revises D-42 for the worker; replaces the single admin role of FR-110) | **Roles and rights are kept in the app's own database and assigned on a screen "Users and rights"; three roles: Administrator, Data manager (data updates and maintenance, no users or settings), User; an administrator invites people from the app** (user, 2026-12-08: data updates may only be run by the product's administrator; the user is the admin and can appoint admins). The worker gets a lasting scoped Keycloak client to create invited accounts; the API still gets no Keycloak rights. Keycloak only signs people in; its role `sonstellation-admin` remains for the break-glass account | Claude proposed app-side rights (the kit's rights matrix pattern) and two roles; the user chose three. The first administrator is whoever setup creates — no address in code or in the repository |
-| D-61 | 4.6 gate | **Approved** (user, 2026-12-08: "de setup test is klaar en ik ben hier tevreden mee") after the user's own clean install with the D-56 flow: Finish pressed while Wikimedia and Discogs still ran | Slices 4.1–4.6 done; 4.7–4.9 follow from D-57, D-58, D-60 |
+| D-61 | 4.6 gate | **Approved** (user, 2026-12-08) after the user's own clean install with the D-56 flow: Finish pressed while Wikimedia and Discogs still ran | Slices 4.1–4.6 done; 4.7–4.9 follow from D-57, D-58, D-60 |
 | D-62 | Repository and public site | **Code licence AGPL-3.0; repository renamed `sonstellation`** (was `MusicBrain`, the name rejected in D-04; the local folder keeps its name); README, CONTRIBUTING and the other community files; **release notes only, no GitHub Releases or version tags yet**; a **GitHub Pages site for end users and developers, rebuilt after every deployment** (user, 2026-12-08) | Claude recommended AGPL-3.0 and the rename, and a release workflow without a first version — the user chose release notes only. The data keeps its own licences (ADR on licensing, D-01) |
-| D-63 | Setup behind a cloud address (revises D-52 for hosted installations) | **A setup code kept in Key Vault** (user, 2026-12-08: "dit kan toch met een Key Vault?"): the deployment stores a generated code as a Key Vault secret, the app receives it through its managed identity as configuration, the administrator reads it from Key Vault and types it on the setup screen; never printed to a log. Self-hosted keeps localhost only (D-52) | Claude had proposed a code printed in the container log; the vault is better (access control and audit, nothing in 30 days of logs). The app stays provider-neutral: it only knows "a setup code from configuration" |
+| D-63 | Setup behind a cloud address (revises D-52 for hosted installations) | **A setup code kept in Key Vault** (the user's proposal, 2026-12-08): the deployment stores a generated code as a Key Vault secret, the app receives it through its managed identity as configuration, the administrator reads it from Key Vault and types it on the setup screen; never printed to a log. Self-hosted keeps localhost only (D-52) | Claude had proposed a code printed in the container log; the vault is better (access control and audit, nothing in 30 days of logs). The app stays provider-neutral: it only knows "a setup code from configuration" |
 | D-64 | Sign-in provider (revises D-03) | **In Azure: Microsoft Entra External ID instead of Keycloak; self-hosted and the tests keep Keycloak; one user list and rights matrix in the app for both** (user, 2026-12-08, after asking whether the kit's sign-in could replace Keycloak and wanting to invite people without an Entra organisation). Anyone with an e-mail address can be invited (one-time code or password, or Google / Microsoft sign-in); the app's user list is the gate — being able to sign in at the provider gives no access by itself. The web tier's OIDC port stays provider-neutral | Claude proposed it; the kit's own pattern (a multi-tenant Entra app: organisation and personal Microsoft accounts only) and Keycloak everywhere were the alternatives. The external tenant and the app registration are tenant changes: only with the user's confirmation at that moment |
 
 ## Requirements added after the brief
@@ -135,7 +135,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
    ADR 0013 gates, `quality/tiers.json`. Verified locally: 90 .NET tests (architecture rules mutation-checked), 39 JS tests, lint/typecheck/build,
    full Compose stack healthy with traces arriving in Tempo. Not verified: CI on GitHub (no remote yet), SonarQube/Sigrid (no tokens).
 5. 2026-12-04 — ⛔ Phase 0 gate report given to the user. Nothing committed (user commits on request; branch first, `main` has no commits).
-6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user ("fase 0 akkoord"). ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
+6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user. ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
    (CODEOWNERS). Committed on branch `phase-0-foundations`.
 7. 2026-12-04 — Phase 1, branch `phase-1-explore`. Slice 1.2 (MusicBrainz ingest) and 1.4 (search) committed: pipeline on the real fixture,
    idempotent, search tests on real data. Found RK-17 (membership dates often missing in MB). Slice 1.1 spike done: user chose three.js
@@ -184,8 +184,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     CI and the web image (#7; `engines` `>=22 <27` because this machine still has Node 22). Dependabot: #1–#3 superseded and closed,
     #4 (CodeQL action) and #8 (TypeScript 7.0, OpenTelemetry API 1.10, Tailwind 4.3.5) merged after green CI; workspaces use TS 7,
     `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
-16. 2026-12-05 — Node 26 locally via **fnm** (per user, winget; default `system` = Node 22 for other projects; PowerShell profile and
-    Git Bash `~/.bashrc` switch on `cd` from `.nvmrc`). `engines` tightened to `>=26 <27`.
+16. 2026-12-05 — Node 26 locally through a version manager that follows `.nvmrc`. `engines` tightened to `>=26 <27`.
 17. 2026-12-05 — Phase 2 plan `docs/plans/phase-2.md` (decisions D-25..D-28). Checked on the full dump: Bo Diddley → QOTSA shortest path
     4 hops (via The Louisiana Gator Boys and derived side-project edges; 7 hops over facts only); memberships fully dated for Yes, Deep
     Purple, Fleetwood Mac, Black Sabbath, Genesis (demo band for the time slider), King's X 0 of 3.
@@ -323,8 +322,8 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       surprise 355, paths 215 ms. Contract unchanged.
     - Routes get shorter: Bo Diddley → QOTSA is now 2 hops via a writer credit on a Dwarves cover. The e2e demo story pins the relation
       types without credits; a new test checks the shorter route names Discogs. Cost model for covers → BACKLOG, question for the gate.
-    - **Disk incident:** the second v2 run filled C: (Docker's VHDX, 458 GB), Postgres and Docker died; moving the disk image was cut off by a
-      hard power-off, which corrupted Docker's network db. The user discarded the Docker disk (now `D:\DockerDisk`); Claude rebuilt the
+    - **Disk incident:** the second v2 run filled the drive that holds Docker's disk image, Postgres and Docker died, and the
+      image was damaged while it was being moved. The user discarded the Docker disk and gave it another drive; Claude rebuilt the
       stack: compose up, migrate, MusicBrainz (8.3 min, same `mb-5b87831217831ed6`), Wikimedia top 10 k (7,801 influences, 14,482 texts),
       Discogs, Keycloak dev users. The admin settings and the encrypted Anthropic key are gone: re-enter the key on the admin screen.
       Lesson: check free space on the Docker disk's drive before an import; never run two big imports back to back.
@@ -625,7 +624,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     snapshots, console logs, screenshots of the local app, never signed in; checked: no personal data, gitleaks clean) and Prettier failed on
     its YAML. Untracked and git-ignored; history left as is (nothing sensitive, public repo). Lesson: after each push check `gh pr checks`,
     not only local tests; `npm run format:check` from the repo root is what CI runs.
-51. 2026-12-06 — **Slices 4.0h–4.0k in three parallel lanes (D-48; user: "met multiple agents").** Worktrees `MusicBrain-wt/lane-a|b|c`,
+51. 2026-12-06 — **Slices 4.0h–4.0k in three parallel lanes (D-48; the user asked for several agents).** Worktrees `MusicBrain-wt/lane-a|b|c`,
     merged `--no-ff` into `phase-4` (B, C, A); then an independent + security review of the merged diff.
     - 4.0h list view (06): modal `<dialog>` over the sky at `?view=list` (header icon or `L`), mini map, "Show" chips, key legend, gold focus
       ring; the table stays at `#connections` without JavaScript. 4.0i: one-row phone header with lens and menu popovers (`<details>`).
@@ -657,11 +656,11 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       link to another website (sources, licences, MusicBrainz, listen links, external-link chips, note Markdown; mailto stays); e2e guard
       `external-links.spec.ts` over landing, artist tabs and path page, incl. a popup click without `window.opener`.
     - Verified: .NET Domain 636, Application 319, Architecture 10, Integration 409; Vitest 328; Playwright + axe 93 passed twice in a row.
-53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check ("alles ok ga verder met 4.1"). Next: 4.1 worker and job
+53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check. Next: 4.1 worker and job
     queue (ADR 0018) in lane `lane-worker`, with 4.5 help system in parallel in lane `lane-help` (frontend only; the setup, update and
     maintenance guides follow once 4.2–4.4 exist).
-54. 2026-12-07 — **Slices 4.1 worker + job queue and 4.5 help (part 1), two lanes merged into `phase-4`** (user asleep, handed over to 4.6:
-    "neem nooit de keuze die voor jou makkelijk is").
+54. 2026-12-07 — **Slices 4.1 worker + job queue and 4.5 help (part 1), two lanes merged into `phase-4`** (handed over to Claude up to 4.6, with the
+    rule: never the choice that is merely easier to build).
     - 4.1 (ADR 0018): schema `ops` (job, job_log, installation; own EF context), rules `job-state-v1`, `job-chain-v1`, `disk-check-v2`,
       `checksum-file-v1`, `installation-v1`, `delete-guard-v1` (Critical, Stryker 100 %); lease on the database clock plus a session advisory
       lock per running job; download with allow-list, manual redirects, range resume, SHA-256; MusicBrainz extraction (SharpZipLib 1.4.2,
@@ -712,7 +711,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       (status always answers 200 with the phase; otherwise a 503 "starting" page), setup unusable under `next dev`.
     - **Start the web tier with `npm run dev` / `npm start`** (`frontend/scripts/next-with-peer.cjs` stamps the peer address); a bare
       `next dev` shows "Setup cannot tell who is asking". The API container's health check is `/health/startup`.
-    - After the merge (Claude): `new-env.ps1 -Developer` run on the local `.env` (one key added, backup `.env.backup-20261207-153438`,
+    - After the merge (Claude): `new-env.ps1 -Developer` run on the local `.env` (one key added, a timestamped backup kept,
       nothing else changed); `Ingest migrate` adopted the existing installation as `completed`. A `next dev` whose shell was stopped kept
       answering on port 3000 with no listener in `netstat` — find it by command line (`Win32_Process`) and stop that process tree.
     - Verified after the merge: .NET Domain 1049, Application 466, Architecture 10, Integration 651; Vitest 540; Playwright + axe 104
@@ -744,7 +743,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       redirect `localhost:3100` left the realm file — `provision-dev-users.sh` adds it for developers and no longer overwrites other
       addresses (an existing realm keeps its entries until re-imported); site icon; the Docker Desktop disk setting named as Docker
       names it. Unverified: the import meter on the full dumps (fixtures only), the WSL 2 wording of the disk setting.
-    - The Docker disk file on D: grew 35 GB and does not shrink by itself (compacting needs Docker and WSL stopped — left to the user).
+    - Docker's disk image grew 35 GB and does not shrink by itself (compacting needs Docker and WSL stopped — left to the user).
     - Verified after the merges: .NET Domain 1049, Application 487, Architecture 10, Integration 660; Vitest 566; Playwright + axe 105
       passed twice in a row; format, lint, typecheck, help sources clean; CI green on the rehearsal merge.
 58. 2026-12-08 — **The user's own 4.6 run (stopped by the user after MusicBrainz) and D-56, lane `finish-early` merged into `phase-4`.**
