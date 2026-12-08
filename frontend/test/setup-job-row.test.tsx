@@ -71,6 +71,7 @@ describe("setup JobRow", () => {
       ["import:project", "Matching artists and connections"],
       ["import:derive", "Deriving connections"],
       ["import:apply", "Writing the changes"],
+      ["import:analyse", "Updating the database statistics"],
       ["import:finalise", "Finishing"],
     ] as const) {
       const html = render(job({ kind: "import", source: "musicbrainz", step }));
@@ -104,6 +105,30 @@ describe("setup JobRow", () => {
     const imported = render(job({ kind: "import", state: "succeeded", step: "done", rows: 1234 }));
     expect(imported).toContain("1,234 rows");
     expect(imported).not.toContain("Step:");
+  });
+
+  it("shows where a Wikimedia fetch is: the phase in words, a percentage, and artists or pages instead of bytes", () => {
+    const wikimedia = (over: Partial<SetupJob>) => job({ source: "wikimedia", rows: 10000, ...over });
+    const links = render(wikimedia({ step: "wikimedia:sitelinks", bytesDone: 2500, bytesTotal: 10000 }), "en", 50);
+    expect(links).toContain("Download Wikimedia · Downloading");
+    expect(links).toContain("Step: Looking up the Wikipedia pages of the artists");
+    expect(links).toContain('value="25"');
+    expect(links).toContain(">2,500 of 10,000 artists<"); // no bytes, no speed, no time left
+    const texts = render(wikimedia({ step: "wikimedia:texts", bytesDone: 7508, bytesTotal: 15016 }));
+    expect(texts).toContain("Step: Fetching the texts from Wikipedia");
+    expect(texts).toContain('value="50"');
+    expect(texts).toContain(">7,508 of 15,016 pages<");
+    expect(texts).not.toMatch(/\d k?B\b/);
+    // One query without a counter: the moving band.
+    const influences = render(wikimedia({ step: "wikimedia:influences", bytesDone: 0, bytesTotal: null }));
+    expect(influences).toContain("Step: Asking Wikidata who influenced whom");
+    expect(influences).toContain('data-testid="setup-job-busy"');
+    expect(render(wikimedia({ step: "wikimedia:texts", bytesDone: 7508, bytesTotal: 15016 }), "nl")).toContain(
+      ">7.508 van 15.016 pagina’s<",
+    );
+    expect(render(wikimedia({ step: "wikimedia:sitelinks", bytesDone: 2500, bytesTotal: 10000 }), "nl")).toContain(
+      "Stap: De Wikipedia-pagina’s van de artiesten opzoeken",
+    );
   });
 
   it("reads the same in Dutch, with Dutch number notation", () => {

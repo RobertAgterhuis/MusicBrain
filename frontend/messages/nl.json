@@ -1170,12 +1170,16 @@
       "extractFile": "{name} uitpakken",
       "wikimediaArtists": "De artiesten kiezen om op te halen",
       "wikimediaFetch": "Ophalen bij Wikidata en Wikipedia",
+      "wikimediaInfluences": "Wikidata vragen wie wie heeft beïnvloed",
+      "wikimediaSitelinks": "De Wikipedia-pagina’s van de artiesten opzoeken",
+      "wikimediaTexts": "De teksten bij Wikipedia ophalen",
       "importStart": "Starten",
       "importStage": "De gedownloade bestanden lezen",
       "importPrepare": "Het gelezene voorbereiden",
       "importProject": "Artiesten en verbindingen koppelen",
       "importDerive": "Verbindingen afleiden",
       "importApply": "De wijzigingen wegschrijven",
+      "importAnalyse": "De databasestatistieken bijwerken",
       "importFinalise": "Afronden",
       "leftovers": "Onafgemaakte indexopbouw opruimen",
       "vacuumTable": "{name} opruimen",
@@ -1188,6 +1192,10 @@
       "downloading": "Downloaden",
       "checking": "Controleren",
       "unpacking": "Uitpakken"
+    },
+    "counted": {
+      "artists": "{done} van {total} artiesten",
+      "pages": "{done} van {total} pagina’s"
     }
   },
   "setup": {

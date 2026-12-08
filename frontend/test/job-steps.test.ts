@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import en from "../messages/en.json";
 import nl from "../messages/nl.json";
-import { jobPhase, progressMeasure, stepLabel, unpacks, type StepKey } from "@/lib/job-steps";
+import { countedUnit, jobPhase, progressMeasure, stepLabel, unpacks, type StepKey } from "@/lib/job-steps";
 
 describe("stepLabel", () => {
   it("names every stage of an import, the long file-reading one and the set-based ones", () => {
@@ -14,6 +14,7 @@ describe("stepLabel", () => {
       "import:project",
       "import:derive",
       "import:apply",
+      "import:analyse",
       "import:finalise",
       "done",
     ].map((step) => stepLabel("import", step)?.key);
@@ -24,9 +25,18 @@ describe("stepLabel", () => {
       "importProject",
       "importDerive",
       "importApply",
+      "importAnalyse",
       "importFinalise",
       "done",
     ]);
+  });
+
+  it("names the three phases of a Wikimedia fetch (the owner's install: 32 minutes under one step)", () => {
+    expect(stepLabel("download", "wikimedia:influences")).toEqual({ key: "wikimediaInfluences", name: "" });
+    expect(stepLabel("download", "wikimedia:sitelinks")).toEqual({ key: "wikimediaSitelinks", name: "" });
+    expect(stepLabel("download", "wikimedia:texts")).toEqual({ key: "wikimediaTexts", name: "" });
+    expect(stepLabel("download", "wikimedia:quantum")).toBeNull();
+    expect(stepLabel("import", "wikimedia:texts")).toBeNull();
   });
 
   it("names the steps of a download with the file they are about", () => {
@@ -73,12 +83,16 @@ describe("stepLabel", () => {
       "diskCheck",
       "wikimediaArtists",
       "wikimediaFetch",
+      "wikimediaInfluences",
+      "wikimediaSitelinks",
+      "wikimediaTexts",
       "importStart",
       "importStage",
       "importPrepare",
       "importProject",
       "importDerive",
       "importApply",
+      "importAnalyse",
       "importFinalise",
       "leftovers",
       "estimate",
@@ -101,6 +115,8 @@ describe("jobPhase", () => {
     expect(jobPhase(download("verify:mbdump.tar.bz2"))).toBe("checking");
     expect(jobPhase(download("extract:mbdump.tar.bz2"))).toBe("unpacking");
     expect(jobPhase({ kind: "download", source: "wikimedia", state: "running", step: "fetch" })).toBe("downloading");
+    for (const step of ["wikimedia:influences", "wikimedia:sitelinks", "wikimedia:texts"])
+      expect(jobPhase({ kind: "download", source: "wikimedia", state: "running", step })).toBe("downloading");
   });
 
   it("has no phase before the first file, when the job does not run, or for another kind", () => {
@@ -130,5 +146,23 @@ describe("unpacks and progressMeasure", () => {
     expect(progressMeasure({ kind: "import" })).toBe("bytes");
     expect(progressMeasure({ kind: "maintenance" })).toBe("items");
     expect(progressMeasure({ kind: "update-check" })).toBe("items");
+  });
+
+  it("counts artists and pages, not bytes, while Wikimedia is fetched", () => {
+    const wikimedia = (step: string | null) => ({ kind: "download", source: "wikimedia", step });
+    expect(progressMeasure(wikimedia("wikimedia:sitelinks"))).toBe("items");
+    expect(progressMeasure(wikimedia("wikimedia:texts"))).toBe("items");
+    expect(progressMeasure(wikimedia("wikimedia:influences"))).toBe("items");
+    expect(progressMeasure(wikimedia("artists"))).toBe("bytes");
+    expect(progressMeasure({ kind: "download", step: "fetch:mbdump.tar.bz2" })).toBe("bytes");
+    expect(countedUnit(wikimedia("wikimedia:sitelinks"))).toBe("artists");
+    expect(countedUnit(wikimedia("wikimedia:texts"))).toBe("pages");
+    expect(countedUnit(wikimedia("wikimedia:influences"))).toBeNull();
+    expect(countedUnit({ kind: "maintenance", step: "vacuum:catalog.relation" })).toBeNull();
+    expect(countedUnit({ kind: "import", step: "wikimedia:texts" })).toBeNull();
+    for (const messages of [en, nl]) {
+      expect(Object.keys(messages.jobs.counted).sort()).toEqual(["artists", "pages"]);
+      for (const text of Object.values(messages.jobs.counted)) expect(text).toMatch(/\{done\}.*\{total\}/);
+    }
   });
 });

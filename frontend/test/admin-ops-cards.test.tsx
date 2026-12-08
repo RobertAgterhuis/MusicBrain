@@ -244,6 +244,26 @@ describe("SourceDataCard", () => {
     expect(vacuum).toContain("Cleaning up catalog.relation");
     expect(vacuum).toContain('value="0.25"');
     expect(vacuum).not.toMatch(/\d B of/);
+    expect(vacuum).toContain(">3 of 12<");
+
+    // The Wikimedia fetch (the owner's install: 32 minutes without movement): the phase in words, a bar, and artists or pages.
+    const texts = chainWith([
+      { kind: "download", source: "wikimedia", step: "wikimedia:texts", bytesDone: 7508, bytesTotal: 15016, rows: 10000 },
+    ]);
+    expect(texts).toContain("Download · Wikimedia");
+    expect(texts).toContain("Fetching the texts from Wikipedia");
+    expect(texts).toContain('value="0.5"');
+    expect(texts).toContain(">7,508 of 15,016 pages<");
+    expect(texts).not.toMatch(/\d k?B of/);
+    const links = chainWith(
+      [{ kind: "download", source: "wikimedia", step: "wikimedia:sitelinks", bytesDone: 2500, bytesTotal: 10000 }],
+      "nl",
+    );
+    expect(links).toContain("De Wikipedia-pagina’s van de artiesten opzoeken");
+    expect(links).toContain(">2.500 van 10.000 artiesten<");
+    const influences = chainWith([{ kind: "download", source: "wikimedia", step: "wikimedia:influences" }]);
+    expect(influences).toContain("Asking Wikidata who influenced whom");
+    expect(influences).toContain('data-testid="job-busy"');
 
     // A step this version does not know shows as it came.
     expect(chainWith([{ step: "import:quantum" }])).toContain(">import:quantum<");

@@ -1170,12 +1170,16 @@
       "extractFile": "Unpacking {name}",
       "wikimediaArtists": "Choosing the artists to fetch",
       "wikimediaFetch": "Fetching from Wikidata and Wikipedia",
+      "wikimediaInfluences": "Asking Wikidata who influenced whom",
+      "wikimediaSitelinks": "Looking up the Wikipedia pages of the artists",
+      "wikimediaTexts": "Fetching the texts from Wikipedia",
       "importStart": "Starting",
       "importStage": "Reading the downloaded files",
       "importPrepare": "Preparing what was read",
       "importProject": "Matching artists and connections",
       "importDerive": "Deriving connections",
       "importApply": "Writing the changes",
+      "importAnalyse": "Updating the database statistics",
       "importFinalise": "Finishing",
       "leftovers": "Clearing up unfinished index rebuilds",
       "vacuumTable": "Cleaning up {name}",
@@ -1188,6 +1192,10 @@
       "downloading": "Downloading",
       "checking": "Checking",
       "unpacking": "Unpacking"
+    },
+    "counted": {
+      "artists": "{done} of {total} artists",
+      "pages": "{done} of {total} pages"
     }
   },
   "setup": {

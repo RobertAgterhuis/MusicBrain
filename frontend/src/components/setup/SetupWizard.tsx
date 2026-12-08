@@ -27,7 +27,7 @@ import {
   type Step,
 } from "@/lib/setup-view";
 import { formatBytes, formatInteger } from "@/lib/format";
-import { progressMeasure, unpacks } from "@/lib/job-steps";
+import { countedUnit, progressMeasure, unpacks } from "@/lib/job-steps";
 import { usePhaseText, useStepText } from "@/components/ops/useStepText";
 
 const POLL_MS = 2000;
@@ -635,6 +635,7 @@ function Import({
 /** One job of the import chain: name (with the phase of a download job), state, bar or moving band, sizes and the step in words. */
 export function JobRow({ job, label, locale, speed }: { job: SetupJob; label: string; locale: string; speed: number | null }) {
   const t = useTranslations("setup.import");
+  const tCounted = useTranslations("jobs.counted");
   const stepText = useStepText();
   const done = num(job.bytesDone) ?? 0;
   const total = num(job.bytesTotal);
@@ -642,6 +643,8 @@ export function JobRow({ job, label, locale, speed }: { job: SetupJob; label: st
   const percent = total && total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null;
   // Maintenance counts tables and indexes in the same pair of numbers: no bytes, no speed, no time left.
   const bytes = progressMeasure(job) === "bytes";
+  // The Wikimedia fetch counts artists and pages, and says so ("2,500 of 10,000 artists").
+  const unit = job.state === "running" ? countedUnit(job) : null;
   const eta = bytes && speed && total && job.state === "running" ? (total - done) / speed : null;
   const step = job.state === "running" ? stepText(job) : null;
   const bar =
@@ -671,10 +674,12 @@ export function JobRow({ job, label, locale, speed }: { job: SetupJob; label: st
           ) : null}
           <p className="mt-1 text-caption tabular text-text-secondary">
             {total
-              ? t("progress", {
-                  done: bytes ? formatBytes(locale, done, { unitOf: total }) : formatInteger(locale, done),
-                  total: bytes ? formatBytes(locale, total) : formatInteger(locale, total),
-                })
+              ? unit
+                ? tCounted(unit, { done: formatInteger(locale, done), total: formatInteger(locale, total) })
+                : t("progress", {
+                    done: bytes ? formatBytes(locale, done, { unitOf: total }) : formatInteger(locale, done),
+                    total: bytes ? formatBytes(locale, total) : formatInteger(locale, total),
+                  })
               : null}
             {!total && job.state === "running" ? t("noPercentage") : null}
             {!total && job.state !== "running" && rows > 0 ? t("rows", { rows }) : null}
