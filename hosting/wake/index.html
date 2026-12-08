@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-state="checking">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05070D" />
+    <title>Sonstellation</title>
+    <link rel="icon" href="/star.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/wake.css" />
+    <script src="/config.js"></script>
+    <script type="module" src="/wake.mjs"></script>
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true"></div>
+    <header class="bar">
+      <span class="brand">Sonstellation</span>
+      <div class="languages" role="group" aria-labelledby="language-label">
+        <span id="language-label" class="visually-hidden">Language</span>
+        <button type="button" data-locale="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" data-locale="nl" lang="nl" aria-pressed="false">Nederlands</button>
+      </div>
+    </header>
+    <main>
+      <noscript>
+        <section class="card">
+          <h1>Sonstellation</h1>
+          <p>Sonstellation sleeps when nobody is using it; the first page can take a minute to appear.</p>
+          <p lang="nl">Sonstellation slaapt als niemand het gebruikt; de eerste pagina kan een minuut op zich laten wachten.</p>
+          <p><a class="button" href="https://app.example.invalid/">Open Sonstellation</a></p>
+        </section>
+      </noscript>
+      <section id="wake" class="card" hidden>
+        <div class="star" aria-hidden="true"></div>
+        <h1 id="title" tabindex="-1">Sonstellation is waking up</h1>
+        <p id="lead"></p>
+        <div id="progress" hidden>
+          <p class="elapsed"><span id="elapsed-label"></span> <strong id="elapsed"></strong></p>
+          <div class="band" aria-hidden="true"></div>
+          <p id="forwarding" class="muted"></p>
+        </div>
+        <p id="actions" class="actions" hidden>
+          <button type="button" id="retry" class="button"></button>
+          <a id="open" class="link" href="https://app.example.invalid/"></a>
+        </p>
+        <p id="status" class="visually-hidden" role="status"></p>
+      </section>
+    </main>
+  </body>
+</html>
