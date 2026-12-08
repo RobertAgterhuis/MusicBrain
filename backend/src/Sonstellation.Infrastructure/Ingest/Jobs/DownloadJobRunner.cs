@@ -239,13 +239,14 @@ public sealed partial class DownloadJobRunner(
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false)) qids.Add(reader.GetString(0));
         }
 
-        await lease.ReportAsync(new JobProgress("fetch", Rows: qids.Count), cancellationToken).ConfigureAwait(false);
         await lease.LogAsync(JobLogLevel.Info, $"Fetching Wikidata influences and lead sections for {qids.Count} artists.", cancellationToken)
             .ConfigureAwait(false);
         // ADR 0018 §4 (review 4.1, L3): no automatic redirects; the fetcher checks every hop against the Wikimedia hosts and caps responses.
         using var http = new HttpClient(SourceDownloader.CreateHandler()) { Timeout = TimeSpan.FromSeconds(90) };
         var fetcher = new WikimediaFetcher(http, fetchOptions, time, loggers.CreateLogger<WikimediaFetcher>());
-        var snapshot = await fetcher.FetchAsync(qids, directory, cancellationToken).ConfigureAwait(false);
+        // Each phase is a step with its own counter (artists asked, pages asked) and a log line with what it found.
+        var progress = new WikimediaJobProgress(lease, qids.Count, time);
+        var snapshot = await fetcher.FetchAsync(qids, directory, cancellationToken, progress.ReportAsync).ConfigureAwait(false);
         await lease.SetResultAsync(new DownloadResult(snapshot, [], relative).ToJson(), cancellationToken).ConfigureAwait(false);
         await lease.ReportAsync(new JobProgress("done", Rows: qids.Count), cancellationToken).ConfigureAwait(false);
     }

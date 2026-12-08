@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Sonstellation.Application.Ports;
 using Sonstellation.Infrastructure.Ingest.Wikimedia;
 
 namespace Sonstellation.Integration.Tests;
@@ -158,6 +159,135 @@ public sealed class WikimediaFetcherTests : IDisposable
             () => _fetcher.FetchSummaryAsync("Q3", "en", "Huge", CancellationToken.None));
 
         Assert.Equal(Sonstellation.Domain.Ops.JobErrorCodes.FileTooLarge, refused.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_fetch_reports_each_phase_with_its_counter_and_its_count_without_asking_wikimedia_anything_more()
+    {
+        // The owner's install: 32 minutes on step "fetch" with nothing moving. 120 artists = 3 batches of 50 site links; 2 pages each for the
+        // first 3 artists; one of the 6 pages is gone (404).
+        var qids = Enumerable.Range(1, 120).Select(i => $"Q{i}").ToList();
+        _handler.Respond("query.wikidata.org", """{"results":{"bindings":[{"s":{"value":"http://www.wikidata.org/entity/Q1"},"o":{"value":"http://www.wikidata.org/entity/Q2"}},{"s":{"value":"http://www.wikidata.org/entity/Q2"},"o":{"value":"http://www.wikidata.org/entity/Q3"}}]}}""");
+        _handler.Respond("ids=Q1|", """{"entities":{"Q1":{"sitelinks":{"enwiki":{"title":"One"},"nlwiki":{"title":"Een"}}},"Q2":{"sitelinks":{"enwiki":{"title":"Two"},"nlwiki":{"title":"Twee"}}},"Q3":{"sitelinks":{"enwiki":{"title":"Three"},"nlwiki":{"title":"Gone"}}}}}""");
+        _handler.Respond("www.wikidata.org/w/api.php", """{"entities":{}}""");
+        foreach (var title in new[] { "One", "Een", "Two", "Twee", "Three" }) _handler.Respond($"/page/summary/{title}?", Summary(title));
+        var reports = new List<WikimediaFetchReport>();
+        var dir = Directory.CreateTempSubdirectory("wm-");
+        try
+        {
+            await _fetcher.FetchAsync(qids, dir.FullName, CancellationToken.None, (report, _) =>
+            {
+                reports.Add(report);
+                return Task.CompletedTask;
+            });
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+
+        Assert.Equal(
+        [
+            new(WikimediaFetchPhase.Influences, 0, null, null),
+            new(WikimediaFetchPhase.Influences, 0, null, 2),
+            new(WikimediaFetchPhase.SiteLinks, 0, 120, null),
+            new(WikimediaFetchPhase.SiteLinks, 50, 120, null),
+            new(WikimediaFetchPhase.SiteLinks, 100, 120, null),
+            new(WikimediaFetchPhase.SiteLinks, 120, 120, null),
+            new(WikimediaFetchPhase.SiteLinks, 120, 120, 6),
+            new(WikimediaFetchPhase.Texts, 0, 6, null),
+            new(WikimediaFetchPhase.Texts, 1, 6, null),
+            new(WikimediaFetchPhase.Texts, 2, 6, null),
+            new(WikimediaFetchPhase.Texts, 3, 6, null),
+            new(WikimediaFetchPhase.Texts, 4, 6, null),
+            new(WikimediaFetchPhase.Texts, 5, 6, null),
+            new(WikimediaFetchPhase.Texts, 6, 6, null),
+            new(WikimediaFetchPhase.Texts, 6, 6, 5),
+        ], reports);
+        // Politeness unchanged: one influence query, one site-link request per 50 artists, one request per page — and the same User-Agent on each.
+        Assert.Equal(1 + 3 + 6, _handler.Requests.Count);
+        Assert.All(_handler.Requests, r => Assert.Equal("Sonstellation-test/0.1 (https://example.org/contact)", r.UserAgent));
+    }
+
+    [Fact]
+    public async Task The_job_shows_each_phase_as_a_step_with_a_counter_and_logs_what_the_phase_found()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+        var lease = new ProgressLease();
+        var progress = new Sonstellation.Infrastructure.Ingest.Jobs.WikimediaJobProgress(lease, artists: 10_000, time);
+
+        await progress.ReportAsync(new(WikimediaFetchPhase.Influences, 0, null, null), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.Influences, 0, null, 8965), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.SiteLinks, 0, 10_000, null), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.SiteLinks, 50, 10_000, null), default); // within two seconds of the last: not written
+        time.Advance(TimeSpan.FromSeconds(2));
+        await progress.ReportAsync(new(WikimediaFetchPhase.SiteLinks, 100, 10_000, null), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.SiteLinks, 10_000, 10_000, null), default); // the last one always
+        await progress.ReportAsync(new(WikimediaFetchPhase.SiteLinks, 10_000, 10_000, 15_016), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.Texts, 0, 15_016, null), default);
+        for (var page = 1; page <= 30; page++)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(200)); // a page every 200 ms: one write per two seconds, not one per page
+            await progress.ReportAsync(new(WikimediaFetchPhase.Texts, page, 15_016, null), default);
+        }
+
+        await progress.ReportAsync(new(WikimediaFetchPhase.Texts, 15_016, 15_016, null), default);
+        await progress.ReportAsync(new(WikimediaFetchPhase.Texts, 15_016, 15_016, 14_482), default);
+
+        Assert.Equal(
+        [
+            new JobProgress("wikimedia:influences", 0, null, 10_000),
+            new JobProgress("wikimedia:sitelinks", 0, 10_000, 10_000),
+            new JobProgress("wikimedia:sitelinks", 100, 10_000, 10_000),
+            new JobProgress("wikimedia:sitelinks", 10_000, 10_000, 10_000),
+            new JobProgress("wikimedia:texts", 0, 15_016, 10_000),
+            new JobProgress("wikimedia:texts", 10, 15_016, 10_000),
+            new JobProgress("wikimedia:texts", 20, 15_016, 10_000),
+            new JobProgress("wikimedia:texts", 30, 15_016, 10_000),
+            new JobProgress("wikimedia:texts", 15_016, 15_016, 10_000),
+        ], lease.Reports);
+        Assert.Equal(
+        [
+            "Wikidata: 8965 influences between artists.",
+            "Wikidata: 15016 Wikipedia pages for 10000 artists.",
+            "Wikipedia: 14482 texts from 15016 pages.",
+        ], lease.Logs);
+    }
+
+    private sealed class ProgressLease : IJobLease
+    {
+        public List<JobProgress> Reports { get; } = [];
+
+        public List<string> Logs { get; } = [];
+
+        public JobRecord Job => throw new NotSupportedException();
+
+        public Task ReportAsync(JobProgress progress, CancellationToken cancellationToken)
+        {
+            Reports.Add(progress);
+            return Task.CompletedTask;
+        }
+
+        public Task LogAsync(JobLogLevel level, string message, CancellationToken cancellationToken)
+        {
+            Assert.Equal(JobLogLevel.Info, level);
+            Logs.Add(message);
+            return Task.CompletedTask;
+        }
+
+        public Task<LeaseStatus> HeartbeatAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task StepDoneAsync(string stepName, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SetResultAsync(string result, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<byte[]?> ReadEncryptedPayloadAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task CompleteAsync(JobOutcome outcome, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task ReleaseAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static string Summary(string title) =>

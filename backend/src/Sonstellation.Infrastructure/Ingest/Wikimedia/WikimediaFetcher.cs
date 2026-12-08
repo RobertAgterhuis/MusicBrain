@@ -42,6 +42,21 @@ public sealed record WikimediaFetchOptions(string UserAgent, IReadOnlyList<strin
     }
 }
 
+/// <summary>The three phases of a Wikimedia fetch, in order: one influence query, the site links per 50 artists, one text per Wikipedia page.</summary>
+public enum WikimediaFetchPhase
+{
+    Influences,
+    SiteLinks,
+    Texts,
+}
+
+/// <summary>
+/// Where a Wikimedia fetch is (the owner's install: 32 minutes on one step with nothing moving). <see cref="Done"/> of <see cref="Total"/>
+/// counts artists asked for their site links, or pages asked for their text; the influence query is one request and has no total.
+/// <see cref="Found"/> is set once, when the phase ends: the influences, pages or texts it found.
+/// </summary>
+public readonly record struct WikimediaFetchReport(WikimediaFetchPhase Phase, int Done, int? Total, int? Found);
+
 /// <summary>
 /// ADR 0014: the network half of the Wikimedia source. Writes a <see cref="WikimediaSnapshot"/>; it never touches the catalog. Read-only
 /// requests only, one at a time with a pause between them; a 429 or a transient 502/503/504 is retried once after its Retry-After or 30 s (the requests are idempotent).
@@ -65,21 +80,35 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
     private const int EntityBatch = 50;
     private static readonly Uri Sparql = new("https://query.wikidata.org/sparql");
 
-    /// <summary>Fetches influences between all artists with an MBID on Wikidata, and the lead sections of <paramref name="qids"/>.</summary>
-    public async Task<string> FetchAsync(IReadOnlyList<string> qids, string outputDirectory, CancellationToken cancellationToken)
+    /// <summary>
+    /// Fetches influences between all artists with an MBID on Wikidata, and the lead sections of <paramref name="qids"/>. With
+    /// <paramref name="report"/> every phase says where it is: at its start, after every request that moves its counter, and at its end with
+    /// what it found. Reporting asks Wikimedia nothing: the requests, their order and the pauses between them are the same with or without it.
+    /// </summary>
+    public async Task<string> FetchAsync(IReadOnlyList<string> qids, string outputDirectory, CancellationToken cancellationToken,
+        Func<WikimediaFetchReport, CancellationToken, Task>? report = null)
     {
         ArgumentNullException.ThrowIfNull(qids);
+        report ??= static (_, _) => Task.CompletedTask;
+        await report(new(WikimediaFetchPhase.Influences, 0, null, null), cancellationToken).ConfigureAwait(false);
         var influences = await FetchInfluencesAsync(cancellationToken).ConfigureAwait(false);
         LogStep(logger, "influences", influences.Count);
-        var titles = await FetchSitelinksAsync(qids, cancellationToken).ConfigureAwait(false);
+        await report(new(WikimediaFetchPhase.Influences, 0, null, influences.Count), cancellationToken).ConfigureAwait(false);
+
+        var titles = await FetchSitelinksAsync(qids, cancellationToken, report).ConfigureAwait(false);
         LogStep(logger, "sitelinks", titles.Count);
+
+        await report(new(WikimediaFetchPhase.Texts, 0, titles.Count, null), cancellationToken).ConfigureAwait(false);
         var summaries = new List<WikipediaSummary>();
+        var asked = 0;
         foreach (var (qid, lang, title) in titles)
         {
             if (await FetchSummaryAsync(qid, lang, title, cancellationToken).ConfigureAwait(false) is { } summary) summaries.Add(summary);
+            await report(new(WikimediaFetchPhase.Texts, ++asked, titles.Count, null), cancellationToken).ConfigureAwait(false);
         }
 
         LogStep(logger, "summaries", summaries.Count);
+        await report(new(WikimediaFetchPhase.Texts, asked, titles.Count, summaries.Count), cancellationToken).ConfigureAwait(false);
         return await WikimediaSnapshot.WriteAsync(outputDirectory, influences, summaries, cancellationToken).ConfigureAwait(false);
     }
 
@@ -101,26 +130,37 @@ public sealed partial class WikimediaFetcher(HttpClient http, WikimediaFetchOpti
         return [.. byPair.Select(p => new WikidataInfluence(p.Key.Item1, p.Key.Item2, p.Value))];
     }
 
-    internal async Task<IReadOnlyList<(string Qid, string Language, string Title)>> FetchSitelinksAsync(IReadOnlyList<string> qids, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<(string Qid, string Language, string Title)>> FetchSitelinksAsync(IReadOnlyList<string> qids,
+        CancellationToken cancellationToken, Func<WikimediaFetchReport, CancellationToken, Task>? report = null)
     {
+        report ??= static (_, _) => Task.CompletedTask;
         var result = new List<(string, string, string)>();
         var sites = string.Join('|', options.Languages.Select(l => l + "wiki"));
-        foreach (var batch in qids.Where(WikimediaSnapshot.IsQid).Distinct(StringComparer.Ordinal).Chunk(EntityBatch))
+        var artists = qids.Where(WikimediaSnapshot.IsQid).Distinct(StringComparer.Ordinal).ToList();
+        var asked = 0;
+        await report(new(WikimediaFetchPhase.SiteLinks, 0, artists.Count, null), cancellationToken).ConfigureAwait(false);
+        foreach (var batch in artists.Chunk(EntityBatch))
         {
+            asked += batch.Length;
             var uri = new Uri($"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=sitelinks&sitefilter={sites}&ids={string.Join('|', batch)}");
             using var doc = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, uri), "application/json", options.WikidataInterval, cancellationToken)
                 .ConfigureAwait(false);
-            if (!doc!.RootElement.TryGetProperty("entities", out var entities)) continue;
-            foreach (var qid in batch)
+            if (doc!.RootElement.TryGetProperty("entities", out var entities))
             {
-                if (!entities.TryGetProperty(qid, out var e) || !e.TryGetProperty("sitelinks", out var links)) continue;
-                foreach (var lang in options.Languages)
+                foreach (var qid in batch)
                 {
-                    if (links.TryGetProperty(lang + "wiki", out var link)) result.Add((qid, lang, link.GetProperty("title").GetString()!));
+                    if (!entities.TryGetProperty(qid, out var e) || !e.TryGetProperty("sitelinks", out var links)) continue;
+                    foreach (var lang in options.Languages)
+                    {
+                        if (links.TryGetProperty(lang + "wiki", out var link)) result.Add((qid, lang, link.GetProperty("title").GetString()!));
+                    }
                 }
             }
+
+            await report(new(WikimediaFetchPhase.SiteLinks, asked, artists.Count, null), cancellationToken).ConfigureAwait(false);
         }
 
+        await report(new(WikimediaFetchPhase.SiteLinks, asked, artists.Count, result.Count), cancellationToken).ConfigureAwait(false);
         return result;
     }
 
