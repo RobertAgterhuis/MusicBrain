@@ -3,6 +3,7 @@
 // goes through the site's link resolver, and the page works under the site's content security policy (no inline styles or scripts).
 import { marked } from "marked";
 import { attrs, createSlugger, esc } from "./html.mjs";
+import { decodeEntities } from "./text.mjs";
 
 /** Escapes text but keeps an entity the author wrote (`&amp;`, `&#39;`) as it is. */
 function escText(text) {
@@ -22,12 +23,7 @@ export function plainText(tokens) {
     else if (t.tokens) out += plainText(t.tokens);
     else out += t.text ?? "";
   }
-  return out
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+  return decodeEntities(out);
 }
 
 /**

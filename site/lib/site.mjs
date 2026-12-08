@@ -20,6 +20,7 @@ import { attrs, esc, fingerprint } from "./html.mjs";
 import { renderPage } from "./layout.mjs";
 import { renderMarkdown } from "./markdown.mjs";
 import { renderOpenApi } from "./openapi.mjs";
+import { trimSlashes, trimTrailingSlashes } from "./text.mjs";
 import { TOKEN_FILES, tokensCss } from "./tokens.mjs";
 
 /** The help guides that are for administrators and developers; every other Markdown guide is for end users. */
@@ -47,7 +48,7 @@ const stripDecisionMarks = (text) => text.replace(/\s*\[D-\d+(?:, D-\d+)*\]/g, "
 
 /** `/sonstellation/` from "sonstellation", "/sonstellation" or "/sonstellation/"; `/` from "" or "/". */
 export function normaliseBase(base) {
-  const trimmed = String(base ?? "").replace(/^\/+|\/+$/g, "");
+  const trimmed = trimSlashes(base ?? "");
   return trimmed ? `/${trimmed}/` : "/";
 }
 
@@ -67,8 +68,8 @@ export function formatDate(iso, locale) {
 export async function buildSite(options) {
   const root = options.root;
   const base = normaliseBase(options.base);
-  const origin = options.origin.replace(/\/+$/, "");
-  const repoUrl = options.repoUrl.replace(/\/+$/, "");
+  const origin = trimTrailingSlashes(options.origin);
+  const repoUrl = trimTrailingSlashes(options.repoUrl);
   const read = (path) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
   const exists = (path) => existsSync(join(root, path));
   const files = new Map(); // output path → string | Buffer

@@ -20,7 +20,17 @@ import { checkLinks, fileOf, idsOf, referencesOf } from "../lib/links.mjs";
 import { renderMarkdown } from "../lib/markdown.mjs";
 import { operations, renderOpenApi, typeHtml } from "../lib/openapi.mjs";
 import { formatDate, normaliseBase } from "../lib/site.mjs";
+import { decodeEntities, trimSlashes, trimTrailingSlashes } from "../lib/text.mjs";
 import { cssValue, flatten, TOKEN_FILES, tokensCss } from "../lib/tokens.mjs";
+
+test("entities are decoded once, and slashes are trimmed without a backtracking pattern", () => {
+  assert.equal(decodeEntities("a &amp;lt; b &lt;c&gt; &quot;d&quot; &#39;e&#39; &amp;amp;"), "a &lt; b <c> \"d\" 'e' &amp;");
+  assert.equal(trimSlashes("//sonstellation///"), "sonstellation");
+  assert.equal(trimSlashes("////"), "");
+  assert.equal(trimSlashes("a/b"), "a/b");
+  assert.equal(trimTrailingSlashes("https://example.org//"), "https://example.org");
+  assert.equal(trimTrailingSlashes(`${"/".repeat(200_000)}x`).length, 200_001);
+});
 
 test("esc and attrs escape everything that could leave an attribute or a text node", () => {
   assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
@@ -105,7 +115,7 @@ test("Markdown: title, heading anchors, sections, escaped HTML, tables and resol
       "## First part",
     ].join("\n"),
     {
-      resolveLink: (href) => (href.startsWith("javascript:") ? null : { href: `/base/${href}`, external: false }),
+      resolveLink: (href) => (/^(?:javascript|data|vbscript):/i.test(href) ? null : { href: `/base/${href}`, external: false }),
       diagramNote: "NOTE",
     },
   );

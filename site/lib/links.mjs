@@ -2,13 +2,9 @@
 // every `#anchor` to an id on the page it points at. Other websites are not fetched (a build must not depend on the network); a link
 // that is neither inside the base path, nor http(s), nor mailto is an error, so a stray relative link cannot slip through.
 
-const decode = (value) =>
-  value
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+import { decodeEntities } from "./text.mjs";
+
+const decode = decodeEntities;
 
 /** The ids of an HTML document. */
 export function idsOf(html) {
