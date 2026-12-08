@@ -14,7 +14,7 @@ public sealed record ApplyCount(string Target, string? Scope, long Inserted, lon
 
 /// <summary>
 /// ADR 0014: the MusicBrainz pipeline. Stages: stage (COPY into mb_raw) → prepare → project (desired state) → derive → apply (diff into
-/// catalog, one transaction) → finalise (data version). Desired-state and idempotent: the same dump twice gives the same catalog and an
+/// catalog, one transaction) → analyse (VACUUM ANALYZE of what was written, D-56) → finalise (data version). Desired-state and idempotent: the same dump twice gives the same catalog and an
 /// empty second diff (R-03). One run at a time, guarded by a PostgreSQL advisory lock that is always released explicitly.
 /// </summary>
 public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<MusicBrainzPipeline> logger)
@@ -35,6 +35,13 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
     /// </summary>
     internal static readonly IReadOnlyList<string> CoreTables =
         ["artist", "artist_credit", "artist_credit_name", "l_artist_artist", "l_artist_url", "link", "link_type", "release_group", "url"];
+
+    /// <summary>The catalogue tables the apply script writes (apply.sql); stage "analyse" vacuums and analyses exactly these (tested).</summary>
+    internal static readonly IReadOnlyList<string> CatalogTables =
+    [
+        "catalog.artist", "catalog.relation", "catalog.release_group", "catalog.artist_release_group", "catalog.artist_genre",
+        "catalog.artist_search_term", "catalog.external_link",
+    ];
 
     public Task<ImportResult> RunAsync(string dumpDirectory, CancellationToken cancellationToken) =>
         RunAsync(dumpDirectory, ImportOptions.Default, cancellationToken);
@@ -73,6 +80,10 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
             var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/apply.sql"), "ingest_stage.apply_count", options,
                 cancellationToken).ConfigureAwait(false);
+
+            // Before the run is recorded as completed: a completed MusicBrainz import means a catalogue that is ready to use (setup-finish-v2).
+            await log.Run.StageAsync(runId, "analyse", cancellationToken).ConfigureAwait(false);
+            await IngestSql.AnalyseAsync(connection, CatalogTables, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var catalogVersion = await CatalogVersions.SetAsync(connection, SourceName, dataVersion, cancellationToken).ConfigureAwait(false);

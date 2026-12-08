@@ -368,14 +368,14 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.Equal("probe", progress.GetProperty("probeJob").GetProperty("kind").GetString());
         Assert.True(progress.GetProperty("wikimediaContactSet").GetBoolean());
         Assert.True(progress.GetProperty("anthropicKeySet").GetBoolean());
-        Assert.Equal(["catalogue", "data_jobs_running", "admin"], progress.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
+        Assert.Equal(["catalogue", "admin"], progress.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
         Assert.DoesNotContain("robert", progressText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sk-ant", progressText, StringComparison.Ordinal);
 
         // Finish refuses while anything is missing.
         var early = await SendAsync("POST", "/api/v1/setup/finish");
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
-        Assert.Contains("data_jobs_running", await early.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("""{"missing":["catalogue","admin"]}""", await early.Content.ReadAsStringAsync());
 
         // The worker's part, done by hand: the jobs succeed (the first admin's payload is wiped as the job ends) and the catalogue is imported.
         await using (var admin = await Queue.ClaimInLaneAsync("w", TimeSpan.FromMinutes(1), JobLane.Control, CancellationToken.None))
@@ -391,7 +391,15 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         }
 
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job WHERE encrypted_payload IS NOT NULL"));
-        await factory.Database.ScalarAsync<int>("WITH u AS (UPDATE ops.job SET state = 'succeeded', finished_at = now() WHERE state = 'queued' RETURNING 1) SELECT count(*)::int FROM u");
+        // D-56: only the MusicBrainz jobs end here. The Wikimedia download is claimed (running); its import, Discogs and maintenance wait.
+        foreach (var kind in new[] { JobKind.Download, JobKind.Import, JobKind.Download })
+        {
+            await using var lease = await Queue.ClaimInLaneAsync("w", TimeSpan.FromMinutes(5), JobLane.Data, CancellationToken.None);
+            Assert.Equal(kind, lease!.Job.Kind);
+            if (lease.Job.Source == DataSource.MusicBrainz) await lease.CompleteAsync(JobOutcome.Succeeded, CancellationToken.None);
+        }
+
+        Assert.Equal("""{"sources":[]}""", await (await factory.CreateClient().GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative))).Content.ReadAsStringAsync());
         // A succeeded job alone is not an account (rule first-admin-run-v1): the worker's record is.
         Assert.False(JsonElement.Parse(await (await SendAsync("GET", "/api/v1/setup/progress")).Content.ReadAsStringAsync()).GetProperty("adminCreated").GetBoolean());
         await factory.Database.Services.GetRequiredService<IInstallationStore>().RecordAdminCreatedAsync(CancellationToken.None);
@@ -404,8 +412,24 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         var adminCreatedAgain = await SendAsync("POST", "/api/v1/setup/admin", Admin.Replace("Robert", "other", StringComparison.Ordinal));
         Assert.Contains("admin_exists", await adminCreatedAgain.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
+        // Rule setup-finish-v2: finished while Wikimedia runs and Discogs and maintenance wait; no job is touched by it.
+        const string ChainStates = "SELECT string_agg(coalesce(source, kind) || ':' || state, ',' ORDER BY chain_order) FROM ops.job WHERE kind NOT IN ('probe', 'first-admin')";
+        var chainBefore = await factory.Database.ScalarAsync<string>(ChainStates);
+        Assert.Equal("musicbrainz:succeeded,musicbrainz:succeeded,wikimedia:running,wikimedia:queued,discogs:queued,discogs:queued,maintenance:queued", chainBefore);
         Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("POST", "/api/v1/setup/finish")).StatusCode);
         Assert.Equal("completed", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
+        Assert.Equal(chainBefore, await factory.Database.ScalarAsync<string>(ChainStates));
+
+        // Rule data-additions-v1: anyone — no session, no local client — learns which sources are still being added, and nothing else.
+        var additions = await factory.CreateClient().GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, additions.StatusCode);
+        Assert.Equal("public, max-age=15", additions.Headers.CacheControl?.ToString());
+        Assert.Equal("""{"sources":["wikimedia","discogs"]}""", await additions.Content.ReadAsStringAsync());
+        // The update check waits for the chain (rule update-check-schedule-v1): the schedule moves on, nothing is enqueued beside it.
+        Assert.Equal(ScheduledEnqueue.Busy, await factory.Database.Services.GetRequiredService<IJobHistory>().EnqueueIfDueAsync(
+            UpdateSchedule.Name, new NewJob(JobChain.Alone(JobKind.UpdateCheck)[0], "{}"), "schedule", TimeSpan.FromDays(1), TimeSpan.FromMinutes(15), CancellationToken.None));
+        Assert.Equal(chainBefore, await factory.Database.ScalarAsync<string>(ChainStates));
+        Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job WHERE kind = 'update-check'"));
         Assert.Equal(1L, await factory.Database.ScalarAsync<long>(
             "SELECT count(*) FROM admin.audit WHERE actor_subject = 'setup' AND target = 'wikimediaContact'"));
         // S-L4: the request for the first administrator and the finish are on the audit trail as actor setup; the address is nowhere.

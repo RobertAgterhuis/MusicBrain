@@ -360,6 +360,38 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         Assert.Equal(new ImportReading(0, null), readings[^1]); // prepare, project, derive, apply, finalise: no percentage
     }
 
+    [Fact]
+    public async Task The_import_ends_by_vacuuming_and_analysing_every_catalogue_table_it_writes()
+    {
+        // D-56: setup may finish as soon as this import completed, long before the closing maintenance. Without statistics the planner
+        // guesses on three million new rows, and without a visibility map every index-only read fetches the row as well.
+        var before = await MaintenanceCountsAsync(db);
+
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        var after = await MaintenanceCountsAsync(db);
+        Assert.Equal(MusicBrainzPipeline.CatalogTables.Order(), ["catalog.artist", "catalog.artist_genre", "catalog.artist_release_group",
+            "catalog.artist_search_term", "catalog.external_link", "catalog.relation", "catalog.release_group"]);
+        Assert.All(MusicBrainzPipeline.CatalogTables, table => Assert.Equal((table, 1L, 1L),
+            (table, after[table].Vacuums - before[table].Vacuums, after[table].Analyses - before[table].Analyses)));
+        Assert.All(MusicBrainzPipeline.CatalogTables, table => Assert.True(after[table].Tuples >= 0, $"{table} has no planner statistics"));
+    }
+
+    /// <summary>Per catalogue table: the manual VACUUMs and ANALYZEs so far (autovacuum counts apart) and the planner's row estimate (−1: never analysed).</summary>
+    internal static async Task<Dictionary<string, (long Vacuums, long Analyses, float Tuples)>> MaintenanceCountsAsync(CatalogDatabase db)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT s.schemaname || '.' || s.relname, s.vacuum_count, s.analyze_count, c.reltuples
+            FROM pg_stat_user_tables s JOIN pg_class c ON c.oid = s.relid WHERE s.schemaname = 'catalog'
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var counts = new Dictionary<string, (long, long, float)>(StringComparer.Ordinal);
+        while (await reader.ReadAsync()) counts[reader.GetString(0)] = (reader.GetInt64(1), reader.GetInt64(2), reader.GetFloat(3));
+        return counts;
+    }
+
     private async Task<List<string>> TablesAsync(string schema)
     {
         await using var connection = new NpgsqlConnection(db.ConnectionString);

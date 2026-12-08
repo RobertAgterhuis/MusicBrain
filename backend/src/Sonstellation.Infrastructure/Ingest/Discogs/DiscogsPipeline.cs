@@ -11,7 +11,7 @@ namespace Sonstellation.Infrastructure.Ingest.Discogs;
 /// <summary>
 /// ADR 0017 (D-27): imports the musical credits of a Discogs monthly releases dump (CC0) as artist-level <c>credit</c> relations between
 /// artists the catalog already has. Stages: prepare (identifier map) → stage (stream the dump, keep resolvable credits) → project → apply →
-/// finalise. Desired-state and idempotent like the other pipelines; run it after a MusicBrainz import, because it resolves Discogs ids
+/// analyse → finalise. Desired-state and idempotent like the other pipelines; run it after a MusicBrainz import, because it resolves Discogs ids
 /// through the artists' MusicBrainz links (R-04). The source version is the dump's date and the SHA-256 of the file as read.
 /// </summary>
 public sealed partial class DiscogsPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<DiscogsPipeline> logger)
@@ -21,6 +21,9 @@ public sealed partial class DiscogsPipeline(NpgsqlDataSource dataSource, ImportR
     public const string SourceName = "Discogs";
 
     private const long LockKey = 0x5345_4E47_4443; // "SENGDC"
+
+    /// <summary>The catalogue table the apply script writes; stage "analyse" vacuums and analyses exactly this (tested).</summary>
+    internal static readonly IReadOnlyList<string> CatalogTables = ["catalog.relation"];
 
     public Task<ImportResult> RunAsync(string releasesDump, CancellationToken cancellationToken) =>
         RunAsync(releasesDump, ImportOptions.Default, cancellationToken);
@@ -54,6 +57,9 @@ public sealed partial class DiscogsPipeline(NpgsqlDataSource dataSource, ImportR
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
             var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Discogs/apply.sql"), "dc_stage.apply_count", options,
                 cancellationToken).ConfigureAwait(false);
+
+            await log.Run.StageAsync(runId, "analyse", cancellationToken).ConfigureAwait(false);
+            await IngestSql.AnalyseAsync(connection, CatalogTables, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var sourceVersion = $"dc-{dumpName}-{sha[..16]}.{Hash8(PipelineVersion)}";

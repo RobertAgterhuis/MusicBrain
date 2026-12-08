@@ -145,6 +145,8 @@ builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
 // D-49 / D-52: first-run setup, only while not completed and only to a local client (rule setup-access-v3).
 builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
 builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
+// D-56: which sources are still being added after setup was finished (names only, for every visitor).
+builder.Services.AddSingleton<Sonstellation.Application.Ops.DataAdditionsReader>();
 builder.Services.AddSingleton<SetupHostRefusals>();
 builder.Services.AddHealthChecks().AddCheck<Sonstellation.Api.InstallationHealthCheck>("installation", tags: ["startup"]);
 builder.Services.AddSingleton(SetupNetworks.FromConfiguration(builder.Configuration));

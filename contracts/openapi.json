@@ -434,6 +434,47 @@
         }
       }
     },
+    "/api/v1/catalog/additions": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Which sources are still being added to the catalogue after setup (names only), for the notice every visitor sees.",
+        "operationId": "getCatalogAdditions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogAdditionsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/paths": {
       "get": {
         "tags": [
@@ -4561,7 +4602,7 @@
         "tags": [
           "Setup"
         ],
-        "summary": "Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404.",
+        "summary": "Complete setup for good (rule setup-finish-v2: MusicBrainz imported and the administrator created; Wikimedia, Discogs and maintenance go on afterwards); 409 names what is missing. Afterwards every setup endpoint answers 404.",
         "operationId": "finishSetup",
         "responses": {
           "204": {
@@ -5068,6 +5109,21 @@
           }
         },
         "description": "FR-110 audit: who, when, what, old → new. Credential rows never carry values."
+      },
+      "CatalogAdditionsResponse": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "D-56 (rule data-additions-v1): the sources still being added after setup was finished, in chain order: musicbrainz | wikimedia | discogs. Names only; empty when nothing is being added, before setup completed, and while an installed source is only updated."
       },
       "CatalogStatsResponse": {
         "required": [
@@ -7308,7 +7364,7 @@
             }
           }
         },
-        "description": "What still keeps setup from finishing (rule setup-finish-v1): catalogue | data_jobs_running | admin."
+        "description": "What still keeps setup from finishing (rule setup-finish-v2): catalogue | admin."
       },
       "SetupProbeDto": {
         "required": [
@@ -7472,7 +7528,7 @@
             }
           }
         },
-        "description": "Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin)."
+        "description": "Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | admin; rule setup-finish-v2: the jobs of Wikimedia, Discogs and maintenance do not)."
       },
       "SetupStartRequest": {
         "required": [

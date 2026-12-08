@@ -152,7 +152,7 @@ internal static class SetupEndpoints
         setup.MapPost("/admin", CreateAdmin).WithName("createSetupAdmin")
             .WithSummary("Queue the first administrator's account in Keycloak (D-51); e-mail and password are encrypted until the job ends.");
         setup.MapPost("/finish", Finish).WithName("finishSetup")
-            .WithSummary("Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404.");
+            .WithSummary("Complete setup for good (rule setup-finish-v2: MusicBrainz imported and the administrator created; Wikimedia, Discogs and maintenance go on afterwards); 409 names what is missing. Afterwards every setup endpoint answers 404.");
         return api;
     }
 

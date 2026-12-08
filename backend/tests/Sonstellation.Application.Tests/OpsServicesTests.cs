@@ -415,8 +415,6 @@ public sealed class OpsServicesTests
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => throw new NotSupportedException();
 
-        public Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
         public Task<int> ApplyCancelRequestsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<CancelRequest> RequestCancelAsync(Guid jobId, AuditEntry audit, CancellationToken cancellationToken) => throw new NotSupportedException();

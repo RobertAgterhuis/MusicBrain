@@ -515,13 +515,6 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         (await QueryAsync($"SELECT {Columns} FROM ops.job j WHERE j.kind = @kind ORDER BY j.created_at DESC, j.id DESC LIMIT 1",
             p => p.AddWithValue("kind", kind.Name()), cancellationToken).ConfigureAwait(false)).SingleOrDefault();
 
-    public async Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = ANY(@kinds))");
-        command.Parameters.AddWithValue("kinds", LaneKinds(JobLane.Data));
-        return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
-    }
-
     public Task<IReadOnlyList<JobRecord>> GetChainAsync(Guid chainId, CancellationToken cancellationToken) =>
         QueryAsync($"SELECT {Columns} FROM ops.job j WHERE j.chain_id = @c ORDER BY j.chain_order", p => p.AddWithValue("c", chainId), cancellationToken);
 

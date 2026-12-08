@@ -74,6 +74,20 @@ public sealed class DiscogsPipelineTests(CatalogDatabase db) : IClassFixture<Cat
     }
 
     [Fact]
+    public async Task The_import_ends_by_vacuuming_and_analysing_the_catalogue_table_it_writes()
+    {
+        // D-56: twelve million credits land in catalog.relation while the app is in use; routes are planned on its statistics.
+        var before = await MusicBrainzPipelineTests.MaintenanceCountsAsync(db);
+
+        await db.Services.GetRequiredService<DiscogsPipeline>().RunAsync(FixturePath.Discogs, CancellationToken.None);
+
+        var after = await MusicBrainzPipelineTests.MaintenanceCountsAsync(db);
+        Assert.Equal(["catalog.relation"], DiscogsPipeline.CatalogTables);
+        Assert.Equal((1L, 1L), (after["catalog.relation"].Vacuums - before["catalog.relation"].Vacuums,
+            after["catalog.relation"].Analyses - before["catalog.relation"].Analyses));
+    }
+
+    [Fact]
     public async Task Musicbrainz_reimport_leaves_discogs_relations_alone()
     {
         await db.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(FixturePath.MusicBrainz, CancellationToken.None);
