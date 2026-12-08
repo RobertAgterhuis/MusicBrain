@@ -1,14 +1,91 @@
 ---
 title: Beheer
-summary: Voor beheerders — de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, daglimieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
+summary: Voor beheerders en databeheerders — gebruikers en rechten (mensen uitnodigen, rollen, de rechtenmatrix), de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, daglimieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
 ---
 
 ## Voor wie {#who}
 
-De instellingenpagina is voor mensen met de rol **beheerder** in de inlogdienst (Keycloak). Anderen zien *Geen toegang*. Voor verkennen
-is hij nooit nodig. Open hem met **Beheer** in het accountmenu.
+De beheerpagina's zijn voor mensen met de rol **Beheerder** of **Databeheerder** op de eigen gebruikerslijst van deze installatie — zie
+[Gebruikers en rechten](#users). De rol komt van die lijst, niet uit de inlogdienst. Een databeheerder ziet de kaarten **Brondata** en
+**Database** en verder niets; een beheerder ziet alles. Een **Gebruiker** heeft geen beheerpagina's. Voor verkennen zijn ze nooit
+nodig. Open ze met **Beheer** in het accountmenu.
 
 Elke wijziging wordt vastgelegd in het [wijzigingslog](#change-log), met wie hem deed en wanneer; waarden van sleutels worden nooit getoond.
+
+## Gebruikers en rechten {#users}
+
+**Gebruikers en rechten** toont iedereen die deze installatie mag gebruiken, met **status** en **rol**. Kunnen inloggen is niet genoeg:
+alleen wie een *actieve* regel op deze lijst heeft, komt binnen. Alle anderen zien de pagina
+[Geen toegang](/help/account#no-access). Alleen een beheerder kan dit scherm openen.
+
+### Rollen en wat ze mogen {#rights-matrix}
+
+Het scherm toont deze tabel; je kunt hem niet wijzigen.
+
+| | Gebruiker | Databeheerder | Beheerder |
+|---|:-:|:-:|:-:|
+| Sonstellation gebruiken: verkennen, eigen kaarten, notities, links, AI-sleutel, eigen gegevens | ja | ja | ja |
+| Brondata: controleren op nieuwe data, nu bijwerken, datataken zien en annuleren | – | ja | ja |
+| Database: de kaart zien, onderhoud nu uitvoeren | – | ja | ja |
+| Gebruikers en rechten | – | – | ja |
+| Instellingen en sleutels voor externe diensten | – | – | ja |
+| Wijzigingslog | – | – | ja |
+| Verwijderde accounts | – | – | ja |
+
+### Iemand uitnodigen {#inviting}
+
+1. Vul het **e-mailadres** van de persoon in, kies een **rol** en nodig uit.
+2. Het scherm toont een **tijdelijk wachtwoord — één keer**. Kopieer het nu: het wordt nergens bewaard en kan niet opnieuw worden
+   getoond.
+3. Geef de persoon **zelf** het adres van je Sonstellation en het tijdelijke wachtwoord — persoonlijk, telefonisch of via een kanaal
+   dat jullie allebei vertrouwen. Sonstellation verstuurt geen e-mail.
+4. De persoon logt in met het e-mailadres en het tijdelijke wachtwoord. De inlogdienst vraagt meteen om een eigen wachtwoord; pas dan
+   is de persoon binnen. De regel gaat van **Uitgenodigd** naar **Actief**.
+
+De worker maakt het inlogaccount aan, meestal binnen seconden. Tot die tijd meldt de regel dat het account wordt aangemaakt. Draaide
+de worker langer dan een uur niet, dan is het tijdelijke wachtwoord weggegooid en meldt de regel dat het account is mislukt: vraag een
+**nieuw tijdelijk wachtwoord** en geef dat door. Dezelfde knop helpt als het wachtwoord kwijtraakte voordat de persoon het gebruikte.
+
+- *Staat al op de lijst*: dat adres heeft al een regel; wijzig de rol daarvan.
+- *Er bestaat een account met dit adres dat deze installatie niet heeft aangemaakt* (`account_not_verified`): de inlogdienst heeft al
+  een account met dat adres waarvan het adres nooit is geverifieerd. Sonstellation blijft ervan af. Verwijder de uitnodiging en zoek het
+  account eerst uit in de inlogdienst.
+- Heeft de inlogdienst al een **geverifieerd** account met dat adres — bijvoorbeeld van iemand die eerder op de lijst stond — dan wordt
+  de uitnodiging aan dat account gekoppeld. Het wachtwoord verandert niet en er geldt geen tijdelijk wachtwoord: de persoon logt in met
+  het wachtwoord dat hij al heeft.
+- Een regel **zonder adres** is iemand die Sonstellation al gebruikte voordat dit scherm bestond. Toen de gebruikerslijst kwam, is
+  iedereen met een account er één keer op gezet, als actieve **Gebruiker**, zodat niemand werd buitengesloten. Van die persoon is nooit
+  iets anders bewaard dan de identificatie van de inlogdienst. Draait Sonstellation zijn eigen inlogdienst (Keycloak), dan zoekt de
+  worker het adres daar op, kort nadat hij start en daarna elk uur, en toont de regel het. Een regel blijft *adres onbekend* als de
+  inlogdienst dat account niet meer heeft of er geen adres bij bewaart, als de worker niet draait, of als de installatie inlogt via
+  Microsoft Entra External ID. Je kunt de rol wijzigen en zo'n regel uitschakelen of verwijderen, net als elke andere; wie daarna voor
+  het eerst inlogt, heeft een uitnodiging nodig.
+- Nodig je het adres uit van iemand die zonder adres op de lijst staat, dan verdwijnt de uitnodiging weer zodra de worker ziet dat het
+  dezelfde persoon is: de eigen regel van die persoon toont dan het adres en houdt de rol en status die hij had; het account en het
+  wachtwoord blijven ongemoeid. Het tijdelijke wachtwoord dat bij die uitnodiging werd getoond, werkt nooit. Wijzig de rol op de eigen
+  regel van die persoon.
+
+Hier kun je **geen wachtwoord opnieuw instellen** voor iemand die al actief is. Wie zijn wachtwoord vergat, wordt geholpen in de eigen
+console van de inlogdienst (Keycloak: **Users** → het account → **Credentials**).
+
+### Rol wijzigen, uitschakelen, verwijderen {#managing}
+
+- **Rol**: kies een andere rol voor een regel. Hij geldt vanaf de volgende handeling van de persoon.
+- **Uitschakelen**: de persoon houdt zijn regel, kaarten en notities, maar heeft geen toegang en ziet *Geen toegang*. **Inschakelen**
+  geeft de toegang terug. Een uitnodiging kun je niet uitschakelen — verwijder hem.
+- **Verwijderen**: de regel is weg en de persoon heeft geen toegang. Het inlogaccount en de eigen kaarten en notities worden **niet**
+  verwijderd; nodig je hetzelfde adres later opnieuw uit, dan vindt de persoon ze terug.
+
+Twee regels beschermen de installatie, en het scherm weigert wat ertegen ingaat:
+
+- **Niemand wijzigt zijn eigen rol of status.** Vraag een andere beheerder.
+- **De laatste actieve beheerder blijft**: die kan niet worden verwijderd, uitgeschakeld of een andere rol krijgen, en kan zijn eigen
+  account niet verwijderen. Maak eerst iemand anders beheerder. Een beheerder die is uitgenodigd maar nog nooit inlogde, telt niet mee.
+
+Elke uitnodiging, rolwijziging, uitschakeling, inschakeling, verwijdering, eerste keer inloggen en elk nieuw tijdelijk wachtwoord staat
+in het [wijzigingslog](#change-log) — ook de accounts die op de lijst zijn gezet toen die kwam, en de beheerder die de setup erop zette. Het log noemt de regel met een id, nooit met het e-mailadres, en toont nooit een wachtwoord.
+
+Kan geen enkele beheerder meer binnenkomen, dan is het [noodaccount](#break-glass) de weg terug.
 
 ## Inloggen {#signing-in}
 
@@ -122,7 +199,7 @@ De stappen:
 | **Bronnen** | Kies wat je importeert. MusicBrainz is verplicht. Wikimedia (invloeden, korte beschrijvingen) vraagt om je contact: een e-mailadres of een https-adres, dat Wikimedia bij elk verzoek vereist. Discogs voegt credits toe. Onder de lijst lees je hoeveel ruimte de selectie nodig heeft en of dat past. |
 | **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
 | **AI-sleutels** | Hier valt niets in te vullen: de installatie bewaart geen AI-sleutel. De stap legt uit dat elke gebruiker na het inloggen zijn eigen sleutel invoert, en dat een gebruiker zonder sleutel geen nieuw routeverhaal krijgt en geen vraag in gewone taal kan stellen; al het andere werkt. |
-| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
+| **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak), zet je als Beheerder op de [gebruikerslijst](#users) en geeft daarna het eigen recht van de installatie om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
 | **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. De stap toont wat eerst nodig is en, onder *Gaat op de achtergrond verder*, wat nog loopt, elk met de voortgang. Daarna: **Inloggen als beheerder**. |
 
 ![De importstap: een regel per taak met de voortgang, en de laatste logregels](shot:setup-import)
@@ -171,9 +248,11 @@ wijzigingslog staat *Bestaande installatie overgenomen*. Bronnen die je hebt weg
 
 ## Het noodaccount {#break-glass}
 
-De noodbeheerder is er voor het moment dat geen enkele beheerder kan inloggen: de enige beheerder is het wachtwoord kwijt, of het account
-is verwijderd. Het is het account `e2e-admin@example.invalid` met de rol *sonstellation-admin*; het wachtwoord is `E2E_ADMIN_PASSWORD` in
-het `.env`-bestand van de server, nooit in de app of de documentatie.
+De noodbeheerder is er voor het moment dat geen enkele beheerder binnen kan komen: de enige beheerder is het wachtwoord kwijt, het
+account is verwijderd, of een installatie van vóór de [gebruikerslijst](#users) heeft nog niemand met de rol Beheerder. Het is het
+account `e2e-admin@example.invalid` met de rol *sonstellation-admin* in de inlogdienst — het enige account waarvan de rechten niet van
+de gebruikerslijst komen: het telt als Beheerder, wat de lijst ook zegt. Het wachtwoord is `E2E_ADMIN_PASSWORD` in het `.env`-bestand
+van de server, nooit in de app of de documentatie.
 
 Een nieuwe installatie heeft dit account **niet** totdat je erom vraagt. Op de computer waarop Sonstellation draait, in de map van de
 repository:
@@ -185,9 +264,12 @@ Het script maakt het account aan, of zet wachtwoord en rol opnieuw als het al be
 stack moet draaien; het script toont geen geheimen. Daarna:
 
 1. Log in bij Sonstellation met `e2e-admin@example.invalid` en het wachtwoord uit `.env`.
-2. Herstel je eigen account in de Keycloak-console (`http://localhost:8081`, log in met `KEYCLOAK_ADMIN` en `KEYCLOAK_ADMIN_PASSWORD`
-   uit `.env`): **Users** → je account → **Credentials** voor een nieuw wachtwoord, **Role mapping** voor de rol *sonstellation-admin*.
-3. Zet het noodaccount weer uit: **Users** → `e2e-admin@example.invalid` → **Enabled** uit.
+2. Open [Gebruikers en rechten](#users) en geef de juiste persoon de rol **Beheerder**, of nodig een nieuwe beheerder uit. Geef
+   niemand de rol *sonstellation-admin* in Keycloak: die is alleen voor dit account.
+3. Een vergeten wachtwoord herstel je in de Keycloak-console (`http://localhost:8081`, log in met `KEYCLOAK_ADMIN` en
+   `KEYCLOAK_ADMIN_PASSWORD` uit `.env`): **Users** → het account → **Credentials**.
+4. Controleer dat de nieuwe beheerder kan inloggen en **Gebruikers en rechten** kan openen. Zet het noodaccount daarna weer uit:
+   **Users** → `e2e-admin@example.invalid` → **Enabled** uit.
 
 Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voorgoed verdwenen.
 
@@ -195,7 +277,7 @@ Het installatiescherm kun je hiervoor niet gebruiken: na het afronden is het voo
 
 ![De kaart Brondata: per bron wat er geïnstalleerd en wat er gepubliceerd is, de dagelijkse controle en Nu bijwerken](shot:admin-source-data)
 
-Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
+Voor beheerders en databeheerders. Sonstellation is gebouwd uit de openbare dumps van MusicBrainz (twee keer per week), Discogs (maandelijks) en teksten die van Wikimedia
 worden opgehaald. De kaart **Brondata** toont per bron wat er **Geïnstalleerd** is en wat er **Gepubliceerd** is, met de downloadgrootte.
 
 - **Nieuwe data beschikbaar** — er is een nieuwere uitgave gepubliceerd (voor Wikimedia: de teksten zijn meer dan 30 dagen geleden
@@ -233,7 +315,7 @@ gemeld, zegt de kaart dat: start de worker (`docker compose up -d worker`).
 
 ![De kaart Database: de grootte, de vrije schijfruimte en het laatste onderhoud](shot:admin-database)
 
-Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
+Voor beheerders en databeheerders. Na elke import onderhoudt de worker de database, en de kaart **Database** toont het resultaat:
 
 - **Opschonen en analyseren** van elke catalogustabel, zodat de database de nieuwe data kent en de ruimte van verwijderde rijen hergebruikt.
 - **Opnieuw opbouwen** van een index die minstens 30 % groter is geworden dan nodig en minstens 67 MB (64 MiB), zonder bezoekers te blokkeren. Voor

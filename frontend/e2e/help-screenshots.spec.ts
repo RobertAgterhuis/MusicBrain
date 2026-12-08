@@ -44,7 +44,9 @@ function recordedStory(): string {
 
 /** A signed-in visitor without a real account: the account endpoint and the personal reads are answered in the browser. */
 async function mockSignedIn(page: Page, note: string) {
-  await page.route("**/api/account", (r) => r.fulfill({ json: { signedIn: true, name: null, isAdmin: false } }));
+  await page.route("**/api/account", (r) =>
+    r.fulfill({ json: { signedIn: true, name: null, hasAccess: true, role: "user", rights: ["use-app"] } }),
+  );
   await page.route("**/api/me/notes/**", (r) =>
     r.request().method() === "GET" && !r.request().url().includes("history")
       ? r.fulfill({ json: { body: note, version: 3, updatedAt: "2026-12-01T20:15:00Z" } })

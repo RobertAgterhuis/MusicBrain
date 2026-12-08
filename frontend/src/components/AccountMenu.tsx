@@ -2,6 +2,7 @@
 // FR-090: sign in / signed in as … / admin / sign out, in the site header on every page. The status comes from GET /api/account after the
 // page has loaded, so static pages stay static; until it arrives the slot stays empty (no wrong state flashes).
 import { useLocale, useTranslations } from "next-intl";
+import { can, hasAdminRight } from "@/lib/access";
 import { useAccount } from "@/lib/use-account";
 import { headerReturnTo } from "@/lib/wall";
 
@@ -49,15 +50,25 @@ export function AccountMenu({ variant = "bar" }: { variant?: "bar" | "menu" }) {
       >
         {status.name ? t("signedInAs", { name: status.name }) : t("signedIn")}
       </span>
-      <a href={`/${locale}/me/maps`} className={item} data-testid="account-maps">
-        {t("myMaps")}
-      </a>
-      <a href={`/${locale}/me/account`} className={item} data-testid="account-data">
-        {t("myData")}
-      </a>
-      {status.isAdmin ? (
+      {/* D-60: the entries follow the user list. Without access (the open pages show the header too) only the name and sign-out. */}
+      {status.hasAccess ? (
+        <>
+          <a href={`/${locale}/me/maps`} className={item} data-testid="account-maps">
+            {t("myMaps")}
+          </a>
+          <a href={`/${locale}/me/account`} className={item} data-testid="account-data">
+            {t("myData")}
+          </a>
+        </>
+      ) : null}
+      {hasAdminRight(status.rights) ? (
         <a href={`/${locale}/admin`} className={item} data-testid="account-admin">
           {t("admin")}
+        </a>
+      ) : null}
+      {can(status.rights, "manage-users") ? (
+        <a href={`/${locale}/admin/users`} className={item} data-testid="account-users">
+          {t("users")}
         </a>
       ) : null}
       <form method="post" action="/api/auth/logout">

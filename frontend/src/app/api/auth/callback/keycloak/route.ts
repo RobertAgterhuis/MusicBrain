@@ -62,7 +62,8 @@ async function ensureAccount(token: string, headers: Headers): Promise<void> {
     const { response } = await apiClient({ ...clientIpHeader(headers), Authorization: `Bearer ${token}` }).GET("/api/v1/me", {
       signal: AbortSignal.timeout(3000),
     });
-    if (!response.ok) console.warn(`Account check after sign-in answered ${response.status}.`);
+    // 403: the user list gives this person nothing (D-60) — no account is made, and the proxy shows them the no-access page.
+    if (!response.ok && response.status !== 403) console.warn(`Account check after sign-in answered ${response.status}.`);
   } catch {
     console.warn("Account check after sign-in failed; the first personal call will create the account.");
   }

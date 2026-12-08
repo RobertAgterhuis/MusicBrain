@@ -66,6 +66,31 @@ only the first word of a title capitalised.
 | Listening list | Listen along | Meeluisteren | `playlist` | A map as a list per streaming service of links to each artist's page, in map order (FR-095). |
 | Vault | Obsidian vault | Obsidian-vault | `vault` | A ZIP of Markdown notes, one per artist of a map, that opens as an Obsidian vault and can bring edited notes back (FR-096, FR-097). |
 
+## Access and administration
+
+Slice 4.9 (D-60, D-64, ADR 0021). Not yet in the help's glossary: that reads the two sections above, and each of its terms needs an
+entry in `frontend/src/lib/help/glossary-meta.ts`. The Dutch definitions are in the section *Toegang en beheer* of `Terminology.nl.md`.
+
+| Concept | UI (en-GB) | UI (nl) | API / code (en-US) | Definition |
+|---|---|---|---|---|
+| User list | Users and rights | Gebruikers en rechten | `userList` / `access.user_entry` | The installation's own list of who may use it, with a status and a role each. Signing in gives no access without an active entry (D-64). |
+| Entry | Entry | Regel | `userEntry` | One person on the user list: the invited e-mail address, status, role and, once they signed in, the sign-in service's identifier. |
+| Role | Role | Rol | `role` | What a person may do: `user`, `data-manager` or `administrator` (D-60). |
+| Administrator | Administrator | Beheerder | `administrator` | May do everything, including users and rights, settings, the change log and deleted accounts. |
+| Data manager | Data manager | Databeheerder | `data-manager` | May use Sonstellation, update the source data and run database maintenance; no users, no settings. |
+| User | User | Gebruiker | `user` | May use Sonstellation: explore and keep their own maps, notes, links and AI key. |
+| Right | Right | Recht | `right` | One named thing a role may do (`use-app`, `manage-users`, `change-settings`, `run-data-updates`, `run-maintenance`, `see-audit`, `handle-deleted-accounts`). |
+| Rights matrix | What each role may do | Wat elke rol mag | `rights-matrix-v1` | The table role × right; what it does not name is refused. Shown read-only on the screen. |
+| Status | Status | Status | `status` | Where an entry stands: `invited`, `active` or `disabled`. |
+| Invited | Invited | Uitgenodigd | `invited` | On the list, never signed in yet. |
+| Active | Active | Actief | `active` | Signed in at least once and allowed in. |
+| Disabled | Disabled | Uitgeschakeld | `disabled` | No access; the entry and the person's own data are kept. |
+| Invitation | Invitation | Uitnodiging | `invite` | An entry made by an administrator for an e-mail address with a role; it becomes the person's own at their first sign-in. |
+| Temporary password | Temporary password | Tijdelijk wachtwoord | `temporaryPassword` | The one-time password shown once to the inviting administrator; the sign-in service makes the person replace it at the first sign-in (`temporary-password-v1`). |
+| No access | No access | Geen toegang | `no_access` | The page a signed-in person sees when the user list gives them nothing: not on it, or disabled — the page does not say which. |
+| Break-glass account | Break-glass account | Noodaccount | `sonstellation-admin` (token role) | The one account whose administrator rights come from the sign-in service instead of the user list: the way back in when no administrator is left. |
+| Last administrator | Last administrator | Laatste beheerder | `last_administrator` | The only active administrator: cannot be removed, disabled, given another role or delete their own account (`access-guard-v1`). |
+
 ## General screens
 
 | UI (en-GB) | UI (nl) |

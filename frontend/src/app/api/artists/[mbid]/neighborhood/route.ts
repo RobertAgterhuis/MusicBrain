@@ -1,5 +1,6 @@
 // BFF: neighbourhood of an artist (FR-002, FR-013) with conditional requests passed through (If-None-Match → ETag / 304).
 import { apiClient } from "@/lib/api-server";
+import { optionalBearer } from "@/lib/auth/bearer";
 import { forwardHeaders, intParam, mapUpstreamStatus, problem } from "@/lib/bff";
 import { LENSES, normaliseMbid, type Lens } from "@/state/url-state";
 
@@ -18,7 +19,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ mbid: strin
 
   const { data, response } = await apiClient().GET("/api/v1/artists/{mbid}/neighborhood", {
     params: { path: { mbid }, query: { depth, lens: rawLens as Lens, limit } },
-    headers: forwardHeaders(request),
+    // D-60: the catalogue answers only somebody on the user list — the caller's own token goes along.
+    headers: { ...forwardHeaders(request), ...(await optionalBearer()) },
     signal: request.signal,
   });
   const etag = response.headers.get("etag");

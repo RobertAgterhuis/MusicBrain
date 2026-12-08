@@ -11,7 +11,7 @@ public sealed class RateLimitTests(ApiFactory api) : IClassFixture<ApiFactory>
     public async Task Spoofed_forwarded_for_from_an_untrusted_peer_does_not_open_a_new_partition()
     {
         await using var factory = api.WithWebHostBuilder(b => b.UseSetting("RateLimiting:PermitPerMinutePerIp", "2"));
-        using var client = factory.CreateClient();
+        using var client = factory.CreateReader();
 
         var statuses = new List<HttpStatusCode>();
         for (var i = 1; i <= 3; i++)
@@ -38,7 +38,8 @@ public sealed class RateLimitTests(ApiFactory api) : IClassFixture<ApiFactory>
         }
 
         Assert.Equal([HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.TooManyRequests], statuses);
-        using var other = await client.GetAsync(new Uri("/api/v1/search?q=Kings", UriKind.Relative));
+        using var reader = factory.CreateReader();
+        using var other = await reader.GetAsync(new Uri("/api/v1/search?q=Kings", UriKind.Relative));
         Assert.Equal(HttpStatusCode.OK, other.StatusCode);
     }
 }

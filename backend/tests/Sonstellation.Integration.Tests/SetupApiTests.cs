@@ -48,7 +48,29 @@ public sealed class SetupApiFactory : WebApplicationFactory<Program>, IAsyncLife
         builder.UseSetting("Setup:AllowedHosts:0", "api");
         builder.UseSetting("Site:PublicUrl", "https://music.example.org");
         builder.UseSetting("RateLimiting:PermitPerMinutePerIp", "100000");
-        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, TestPeer>());
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IStartupFilter, TestPeer>();
+            // Slice 4.9: reading the catalogue takes a token of somebody on the user list; tokens are TestTokens', as in ApiFactory.
+            services.PostConfigure<Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerOptions>(
+                Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme, o =>
+                {
+                    var configuration = new Microsoft.IdentityModel.Protocols.OpenIdConnect.OpenIdConnectConfiguration { Issuer = TestTokens.Issuer };
+                    configuration.SigningKeys.Add(TestTokens.Key);
+                    o.Configuration = configuration;
+                    o.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
+                    o.TokenValidationParameters.IssuerSigningKey = TestTokens.Key;
+                });
+        });
+    }
+
+    /// <summary>A client of somebody this installation's user list holds as User — listed here, as an administrator would.</summary>
+    public async Task<HttpClient> CreateListedReaderAsync()
+    {
+        const string Subject = "setup-flow-reader";
+        await Database.Services.GetRequiredService<IAccessStore>().EnsureListedAsync(
+            null, Subject, Sonstellation.Domain.Access.AccessRole.User, "test", Guid.NewGuid(), DateTimeOffset.UtcNow, CancellationToken.None);
+        return this.CreateReader(Subject);
     }
 
     async Task IAsyncLifetime.DisposeAsync()
@@ -330,14 +352,15 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         var noContact = await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz","wikimedia"]}""");
         Assert.Contains("wikimedia_contact_missing", await noContact.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"http://example.org"}""")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"robert@example.org"}""")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"maintainer@example.org"}""")).StatusCode);
         var started = await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz","wikimedia","discogs"]}""");
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz"]}""")).StatusCode);
         Assert.Equal("in_progress", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
 
-        // D-57: setup takes no AI key — every user enters their own. The old route is gone and nothing is stored.
-        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-setup-test-0123456789"}""")).StatusCode);
+        // D-57: setup takes no AI key — every user enters their own. The old route is gone (since slice 4.9 a path without a route
+        // answers a caller without a token 401, as any closed one) and nothing is stored.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-setup-test-0123456789"}""")).StatusCode);
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM admin.credential"));
 
         // The first administrator: field errors by code; then queued, encrypted, and refused while it runs.
@@ -346,13 +369,13 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         var errors = JsonElement.Parse(await invalid.Content.ReadAsStringAsync()).GetProperty("errors");
         Assert.Equal("invalid", errors.GetProperty("email")[0].GetString());
         Assert.Equal("too_short", errors.GetProperty("password")[0].GetString());
-        const string Admin = """{"email":"Robert@Example.org","password":"correct horse battery","passwordConfirmation":"correct horse battery"}""";
+        const string Admin = """{"email":"Maintainer@Example.org","password":"correct horse battery","passwordConfirmation":"correct horse battery"}""";
         Assert.Equal(HttpStatusCode.Accepted, (await SendAsync("POST", "/api/v1/setup/admin", Admin)).StatusCode);
         var busy = await SendAsync("POST", "/api/v1/setup/admin", Admin);
         Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
         Assert.Contains("admin_busy", await busy.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>(
-            "SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND (payload::text LIKE '%horse%' OR payload::text LIKE '%robert%' OR position('horse'::bytea in encrypted_payload) > 0)"));
+            "SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND (payload::text LIKE '%horse%' OR payload::text LIKE '%maintainer%' OR position('horse'::bytea in encrypted_payload) > 0)"));
         Assert.Equal(1L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND encrypted_payload IS NOT NULL"));
 
         // Progress: everything the screen needs, never the e-mail address or the key.
@@ -366,7 +389,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.True(progress.GetProperty("wikimediaContactSet").GetBoolean());
         Assert.False(progress.TryGetProperty("anthropicKeySet", out _));
         Assert.Equal(["catalogue", "admin"], progress.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
-        Assert.DoesNotContain("robert", progressText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("maintainer", progressText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sk-ant", progressText, StringComparison.Ordinal);
 
         // Finish refuses while anything is missing.
@@ -396,7 +419,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
             if (lease.Job.Source == DataSource.MusicBrainz) await lease.CompleteAsync(JobOutcome.Succeeded, CancellationToken.None);
         }
 
-        Assert.Equal("""{"sources":[]}""", await (await factory.CreateClient().GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative))).Content.ReadAsStringAsync());
+        Assert.Equal("""{"sources":[]}""", await (await (await factory.CreateListedReaderAsync()).GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative))).Content.ReadAsStringAsync());
         // A succeeded job alone is not an account (rule first-admin-run-v1): the worker's record is.
         Assert.False(JsonElement.Parse(await (await SendAsync("GET", "/api/v1/setup/progress")).Content.ReadAsStringAsync()).GetProperty("adminCreated").GetBoolean());
         await factory.Database.Services.GetRequiredService<IInstallationStore>().RecordAdminCreatedAsync(CancellationToken.None);
@@ -406,7 +429,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
                        VALUES (gen_random_uuid(), 'MusicBrainz', 'v', 'p', 'Completed', now()) RETURNING 1)
             SELECT count(*)::int FROM i
             """);
-        var adminCreatedAgain = await SendAsync("POST", "/api/v1/setup/admin", Admin.Replace("Robert", "other", StringComparison.Ordinal));
+        var adminCreatedAgain = await SendAsync("POST", "/api/v1/setup/admin", Admin.Replace("Maintainer", "other", StringComparison.Ordinal));
         Assert.Contains("admin_exists", await adminCreatedAgain.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         // Rule setup-finish-v2: finished while Wikimedia runs and Discogs and maintenance wait; no job is touched by it.
@@ -417,8 +440,9 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.Equal("completed", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
         Assert.Equal(chainBefore, await factory.Database.ScalarAsync<string>(ChainStates));
 
-        // Rule data-additions-v1: anyone — no session, no local client — learns which sources are still being added, and nothing else.
-        var additions = await factory.CreateClient().GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative));
+        // Rule data-additions-v1: anyone who may use the app — no local client needed — learns which sources are still being added, and
+        // nothing else. (Since slice 4.9 the catalogue, this read included, is for people on the user list.)
+        var additions = await (await factory.CreateListedReaderAsync()).GetAsync(new Uri("/api/v1/catalog/additions", UriKind.Relative));
         Assert.Equal(HttpStatusCode.OK, additions.StatusCode);
         Assert.Equal("public, max-age=15", additions.Headers.CacheControl?.ToString());
         Assert.Equal("""{"sources":["wikimedia","discogs"]}""", await additions.Content.ReadAsStringAsync());

@@ -1,5 +1,6 @@
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
@@ -18,11 +19,11 @@ public sealed record DatabaseStatus(
 /// Slice 4.4 (D-54: automatic after every import, plus an admin card): the database's size, the worker's disks, the last maintenance run and
 /// what it did, and "Run maintenance now" — a chain of one maintenance job, refused while another chain runs, audited in the same transaction.
 /// </summary>
-public sealed class DatabaseStatusService(IJobQueue queue, IJobHistory history, IOpsStatusStore status, ICurrentUser user, IIdGenerator ids, TimeProvider time)
+public sealed class DatabaseStatusService(IJobQueue queue, IJobHistory history, IOpsStatusStore status, ICallerAccess access, IIdGenerator ids, TimeProvider time)
 {
     public async Task<DatabaseStatus> GetAsync(CancellationToken cancellationToken)
     {
-        RequireAdmin();
+        await access.RequireAsync(AccessRight.RunMaintenance, cancellationToken).ConfigureAwait(false);
         var size = await status.GetDatabaseBytesAsync(cancellationToken).ConfigureAwait(false);
         var disk = await status.GetDiskProbeAsync(cancellationToken).ConfigureAwait(false);
         var last = (await history.LatestFinishedAsync(succeededOnly: false, cancellationToken).ConfigureAwait(false))
@@ -34,16 +35,10 @@ public sealed class DatabaseStatusService(IJobQueue queue, IJobHistory history, 
     }
 
     /// <summary>Enqueues maintenance now; null while another chain is unfinished.</summary>
-    public Task<Guid?> RunNowAsync(CancellationToken cancellationToken)
+    public async Task<Guid?> RunNowAsync(CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
-        return history.EnqueueAuditedChainAsync([new NewJob(JobChain.Alone(JobKind.Maintenance)[0], "{}")], actor.Display,
-            AuditEntry.MaintenanceRequested(ids.NewId(), time.GetUtcNow(), actor), cancellationToken);
-    }
-
-    private Actor RequireAdmin()
-    {
-        if (!user.IsAuthenticated || !user.IsAdministrator || string.IsNullOrEmpty(user.Subject)) throw new AdminAccessDeniedException();
-        return new Actor(user.Subject, user.Name);
+        var actor = await access.RequireAsync(AccessRight.RunMaintenance, cancellationToken).ConfigureAwait(false);
+        return await history.EnqueueAuditedChainAsync([new NewJob(JobChain.Alone(JobKind.Maintenance)[0], "{}")], actor.Display,
+            AuditEntry.MaintenanceRequested(ids.NewId(), time.GetUtcNow(), actor), cancellationToken).ConfigureAwait(false);
     }
 }

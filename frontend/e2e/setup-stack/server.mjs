@@ -10,7 +10,7 @@ import { createServer } from "node:http";
 import { join, normalize } from "node:path";
 
 const root = process.argv[2] ?? "/out";
-const port = Number(process.env.PORT ?? 8080);
+const port = Number(process.env.PORT || 8080);
 
 function file(relative) {
   const path = normalize(join(root, relative));

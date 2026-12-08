@@ -14,10 +14,11 @@ export function exportOutcome(value: string | undefined): ExportOutcome | null {
 }
 
 /** NFR-06: what the account page says after a download or deletion came back. */
-export type AccountOutcome = "signedOut" | "failed" | "unconfirmed";
+export type AccountOutcome = "signedOut" | "failed" | "unconfirmed" | "lastAdministrator";
 
+/** `lastAdministrator` (D-60): the only administrator asked to delete their account; nothing was deleted. */
 export function accountOutcome(value: string | undefined): AccountOutcome | null {
-  return value === "signedOut" || value === "failed" || value === "unconfirmed" ? value : null;
+  return value === "signedOut" || value === "failed" || value === "unconfirmed" || value === "lastAdministrator" ? value : null;
 }
 
 // FR-097: the re-import report as the API sends it, checked before the page shows it.

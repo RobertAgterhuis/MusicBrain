@@ -72,14 +72,14 @@ public sealed class PersonalNoteServiceTests
     }
 
     private PersonalNoteService Service(bool signedIn = true) =>
-        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids()), _store, _catalog, new FixedTime(Now), new Ids());
+        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), TestAccess.Of(new Caller(signedIn)), new FixedTime(Now), new Ids()), _store,
+            _catalog, new FixedTime(Now), new Ids());
 
     private sealed record Caller(bool IsAuthenticated) : ICurrentUser
     {
         public string? Subject => "sub";
         public string? Issuer => "https://kc.test";
         public string? Name => null;
-        public bool IsAdministrator => false;
     }
 
     private sealed class Accounts : IPersonalAccountStore

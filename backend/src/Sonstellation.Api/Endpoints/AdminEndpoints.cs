@@ -5,49 +5,48 @@ using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Admin;
 using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Api.Endpoints;
 
 /// <summary>
-/// FR-110 admin settings (ADR 0004 §4, ADR 0009). Every operation requires <see cref="AdminPolicy"/>; the application layer checks the role again.
+/// FR-110 admin settings (ADR 0004 §4, ADR 0009, ADR 0021). Every operation names the right it needs; the application layer checks it again.
 /// Responses are never cached.
 /// </summary>
 internal static class AdminEndpoints
 {
     public static RouteGroupBuilder MapAdmin(this RouteGroupBuilder api)
     {
-        var admin = api.MapGroup("/admin").WithTags("Admin").RequireAuthorization(AdminPolicy.Name)
+        // D-60: no single admin role any more — every part of the group names its own right (rights-matrix-v1).
+        var admin = api.MapGroup("/admin").WithTags("Admin")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .AddEndpointFilter(async (ctx, next) =>
             {
                 ctx.HttpContext.Response.Headers.CacheControl = "no-store";
-                try
-                {
-                    return await next(ctx);
-                }
-                catch (AdminAccessDeniedException)
-                {
-                    return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Administrator role required.");
-                }
+                return await next(ctx);
             });
-        admin.MapGet("/settings", GetSettings).WithName("getAdminSettings").WithSummary("Current AI settings (FR-110).");
-        admin.MapPut("/settings", UpdateSettings).WithName("updateAdminSettings")
+        var settings = admin.MapGroup("").RequireRight(AccessRight.ChangeSettings);
+        settings.MapGet("/settings", GetSettings).WithName("getAdminSettings").WithSummary("Current AI settings (FR-110).");
+        settings.MapPut("/settings", UpdateSettings).WithName("updateAdminSettings")
             .WithSummary("Change the AI settings (FR-110); every changed field is audited. A stale version answers 409.");
-        admin.MapGet("/credentials", GetCredentials).WithName("listCredentials")
+        settings.MapGet("/credentials", GetCredentials).WithName("listCredentials")
             .WithSummary("External-service credentials: set or not, hint, who and when. Never the value (ADR 0009).");
-        admin.MapPut("/credentials/{kind}", SetCredential).WithName("setCredential")
+        settings.MapPut("/credentials/{kind}", SetCredential).WithName("setCredential")
             .WithSummary("Set a credential (write-only). An empty value keeps the stored one.");
-        admin.MapDelete("/credentials/{kind}", ClearCredential).WithName("clearCredential").WithSummary("Remove a credential.");
-        admin.MapGet("/audit", GetAudit).WithName("listAdminAudit").WithSummary("Audit trail of admin changes, newest first (FR-110).");
-        admin.MapGet("/account-deletions", ListAccountDeletions).WithName("listAccountDeletions")
+        settings.MapDelete("/credentials/{kind}", ClearCredential).WithName("clearCredential").WithSummary("Remove a credential.");
+        admin.MapGet("/audit", GetAudit).WithName("listAdminAudit").WithSummary("Audit trail of admin changes, newest first (FR-110).")
+            .RequireRight(AccessRight.SeeAudit);
+        var deletions = admin.MapGroup("").RequireRight(AccessRight.HandleDeletedAccounts);
+        deletions.MapGet("/account-deletions", ListAccountDeletions).WithName("listAccountDeletions")
             .WithSummary("Deleted users whose sign-in account is still to be removed in the identity provider, oldest first (NFR-06, D-42).");
-        admin.MapDelete("/account-deletions/{deletionId:guid}", ResolveAccountDeletion).WithName("resolveAccountDeletion")
+        deletions.MapDelete("/account-deletions/{deletionId:guid}", ResolveAccountDeletion).WithName("resolveAccountDeletion")
             .WithSummary("Confirm the sign-in account is removed; the entry goes and the audit names no user (D-42).");
-        admin.MapJobs();
+        admin.MapGroup("").RequireRight(AccessRight.RunDataUpdates).MapJobs();
         admin.MapDataOps();
+        admin.MapUsers();
         return api;
     }
 
@@ -132,6 +131,15 @@ internal static class AdminEndpoints
         AuditAction.FirstAdminRequested => "first_admin_requested",
         AuditAction.SetupFinished => "setup_finished",
         AuditAction.InstallationAdopted => "installation_adopted",
+        AuditAction.UserInvited => "user_invited",
+        AuditAction.UserRoleChanged => "user_role_changed",
+        AuditAction.UserDisabled => "user_disabled",
+        AuditAction.UserEnabled => "user_enabled",
+        AuditAction.UserRemoved => "user_removed",
+        AuditAction.UserFirstSignIn => "user_first_sign_in",
+        AuditAction.UserPasswordReissued => "user_password_reissued",
+        AuditAction.UserAdopted => "user_adopted",
+        AuditAction.UserAddressRecorded => "user_address_recorded",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

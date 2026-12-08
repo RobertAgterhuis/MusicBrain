@@ -142,6 +142,8 @@ builder.Services.AddScoped<Sonstellation.Application.Admin.AdminService>();
 // D-50 / ADR 0018: the worker's job queue; the API enqueues and reads, only the worker moves a job.
 builder.Services.AddSonstellationOps();
 builder.Services.AddScoped<Sonstellation.Application.Ops.JobService>();
+// D-60: the screen "Users and rights".
+builder.Services.AddScoped<Sonstellation.Application.Access.UserAdministrationService>();
 // D-49 / D-52: first-run setup, only while not completed and only to a local client (rule setup-access-v3).
 builder.Services.AddScoped<Sonstellation.Application.Ops.SetupService>();
 builder.Services.AddSingleton<Sonstellation.Application.Ops.InstallationPhaseCache>();
@@ -215,24 +217,36 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") || c.Tags.Contains("live") });
+// D-60 / D-64 (ADR 0021): the user list is the gate, also for the catalogue. Open is only what says so, with its reason; an endpoint that
+// names neither a right nor a reason is refused by the fallback policy.
+const string healthIsOpen = "Health: container probes and the web tier's start-up wait carry no token; the answer names no data.";
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = c => c.Tags.Contains("live") }).Open(healthIsOpen);
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") || c.Tags.Contains("live") }).Open(healthIsOpen);
 // Startup = the process runs and the installation can be read (the ops schema is migrated): what the container's health check asks, and
 // what the web container waits for (C-L3).
-app.MapHealthChecks("/health/startup", new HealthCheckOptions { Predicate = c => c.Tags.Contains("startup") || c.Tags.Contains("live") });
+app.MapHealthChecks("/health/startup", new HealthCheckOptions { Predicate = c => c.Tags.Contains("startup") || c.Tags.Contains("live") })
+    .Open(healthIsOpen);
 
-app.MapOpenApi("/openapi/{documentName}.json");
 if (app.Environment.IsDevelopment())
 {
-    app.MapScalarApiReference("/scalar", o => o.WithTitle("Sonstellation API"));
+    const string developmentOnly = "Development only: the contract browser on a developer's own computer.";
+    app.MapOpenApi("/openapi/{documentName}.json").Open(developmentOnly);
+    app.MapScalarApiReference("/scalar", o => o.WithTitle("Sonstellation API")).Open(developmentOnly);
 }
+
+// Outside Development the contract is not served at all: it is the committed contracts/openapi.json, generated at build time.
 
 var api = app.MapGroup("/api/v1")
     .RequireRateLimiting("public")
     .ProducesProblem(StatusCodes.Status429TooManyRequests)
-    .ProducesProblem(StatusCodes.Status501NotImplemented);
-api.MapCatalog();
-api.MapDiscovery();
+    .ProducesProblem(StatusCodes.Status501NotImplemented)
+    .MapAccessDenied();
+var catalogue = api.MapGroup("").RequireRight(Sonstellation.Domain.Access.AccessRight.UseApp)
+    .ProducesProblem(StatusCodes.Status401Unauthorized)
+    .ProducesProblem(StatusCodes.Status403Forbidden);
+catalogue.MapCatalog();
+catalogue.MapDiscovery();
+api.MapAccess();
 api.MapPersonal();
 api.MapShared();
 api.MapAdmin();

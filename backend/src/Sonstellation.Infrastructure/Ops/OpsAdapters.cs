@@ -129,6 +129,8 @@ public static class OpsServiceCollectionExtensions
         services.AddSingleton<IJobHistory>(sp => sp.GetRequiredService<PostgresJobQueue>());
         services.AddSingleton<IOpsStatusStore, PostgresOpsStatusStore>();
         services.AddSingleton<IInstallationStore, PostgresInstallationStore>();
+        // Slice 4.9: the user list (schema access) — the API reads it for every request, the worker records invited accounts on it.
+        services.AddSingleton<IAccessStore, Sonstellation.Infrastructure.Access.PostgresAccessStore>();
         return services;
     }
 }

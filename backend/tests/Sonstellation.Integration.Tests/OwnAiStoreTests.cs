@@ -292,7 +292,5 @@ public sealed class OwnAiStoreTests(PersonalDatabase database) : IClassFixture<P
         public string? Issuer => Identity?.Issuer;
 
         public string? Name => null;
-
-        public bool IsAdministrator => false;
     }
 }

@@ -14,7 +14,9 @@ Show this list at the start of every session. Only remove an item when it is don
 1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, D-48: slices 4.0h–4.0k in lanes),
    then the **self-hosted Docker variant** (D-49): docs/how-to, first-run setup with data download, data updates, maintenance, first admin.
    Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46). Slices 4.1–4.6 approved (D-61).
-   **Open in Phase 4:** 4.7 AI keys per user (D-57), 4.8 sign-in wall (D-58), 4.9 rights matrix and invitations (D-60), and the
+   Slices 4.7 (D-57), 4.8 (D-58) and 4.9 (D-60, D-64) are built and merged into `phase-4`; 4.0–4.8 are on `main` (note 64).
+   **Open in Phase 4:** a clean install with the whole of 4.7–4.9 (the `setup.spec.ts` journey and a 4.6-style run), the outdated
+   help screenshots, the owner's questions of note 65, and the
    Azure hosting on a budget (D-59: the user named the subscription, tenant and resource group `rg-sonstellation`; every deployment
    still needs the user's confirmation at that moment; the ids are never written into the repository).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
@@ -861,3 +863,46 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       modified version's own source; anything but a plain https address without credentials falls back to the project's repository.
       The static landing reads the setting when it is regenerated (at most hourly), not per request.
     - Verified: Vitest 838; Playwright + axe 118 passed (the wall journey checks the link en/nl); site build clean.
+65. 2026-12-08 — **Slice 4.9 user list, rights matrix and invitations (D-60, D-64), lane `lane-rights` merged into `phase-4`**
+    (ADR 0021, ADR 0004 amendment).
+    - Domain `Access/` (Critical, Stryker 100 %): rules `rights-matrix-v1` (Administrator, Data manager, User), `user-list-v1`,
+      `access-v1`, `access-guard-v1` (nobody changes their own access; the last active administrator stays), `invitation-binding-v1`,
+      `temporary-password-v1`, `list-address-v1`. Schema `access` (migrations `UserList`, `InviteAccountKind`; additive).
+    - **The whole API is closed**: every endpoint names a right (`RequireRight`) or says why it is open (`Open(why)`); the fallback
+      refuses. 401 `sign_in_required`, 403 `no_access` (not listed or disabled: the same answer) or `right_required`; an unknown
+      route is 404 only for a listed caller. Services check the right again. The break-glass account is administrator through the
+      Keycloak role, not a list row. This closes the 4.8 limitation (catalogue readable on the Compose network).
+    - **Nobody is locked out by the list arriving** (Claude's decision as coordinator; the alternative was re-inviting everyone):
+      migration `UserList` puts every existing `personal.user_account` on the list once, as an active User without an address;
+      setup's administrator becomes Administrator while the `first-admin` job result exists (otherwise they keep the realm role).
+      One-off — the marker is the migration itself; a sign-in by somebody who is not listed leaves no account behind. Audit
+      `user_adopted` per entry.
+    - Binding at first sign-in: Keycloak by subject (the worker made the account), never by an address claim; External ID only on a
+      verified address — whether External ID issues such a claim could not be confirmed on Learn, so the default refuses
+      (`Access__ProviderVerifiesAddress`, `Access__AddressVerifiedClaim`). No Entra tenant or app registration was made.
+    - Invitations: worker job `invite-account` with the lasting client `sonstellation-invitations` (realm-management `manage-users`
+      only; broader than needed, see ADR 0021); the temporary password is shown once to the inviting administrator, encrypted in the
+      job and cleared afterwards, never in a log, audit, URL or stored payload; nothing is mailed. The API has no Keycloak rights.
+    - Web: rule `access-gate-v1` in `proxy.ts` after the wall (10 s memo per token; no-access page by rewrite with 403, 503 while
+      the API cannot say), `/[locale]/admin/users`, `/api/account` carries `hasAccess`, `role`, `rights`; menus and pages follow the
+      rights; the no-access page offers the source code; en/nl.
+    - **Found when the first merge met the long-lived development stack (merge aborted, fixed in the lane):** an adopted entry has
+      no address, so the list could not refuse an invitation for that person — a second entry and a queued job. Now the worker reads
+      the address from Keycloak by the account's id (`EntryAddressResolver` in the control loop: at start, hourly; no job kind), the
+      invitation job folds an invitation whose account already has an entry into that entry (no account made, no password set), and
+      `list-user` records a missing address. Typing an address by hand → BACKLOG. Also: an empty value in `.env` (`KEYCLOAK_PORT=`)
+      beat every `??` default in the e2e suite — all such reads use `||` now, `SONSTELLATION_API_URL` included (note 44's export is
+      no longer needed); a 404 on Keycloak's token endpoint is reported as "no realm at this address". Journeys that write to the
+      list clean up after themselves or are opt-in (`RIGHTS_E2E=1`); each one's effect is stated at the top of `rights.spec.ts`.
+    - The upgrade was rehearsed in the lane on an isolated stack: phase-4 code and realm first (six accounts through real tokens,
+      two then removed from Keycloak), then the branch as `docs/install.md` says; an invitation sent before the address was resolved
+      ended as one entry.
+    - On the development stack after the merge: `new-env -Developer` (new key `SONSTELLATION_INVITATIONS_CLIENT_SECRET`, backup
+      kept), `Ingest migrate` (three accounts adopted), `provision-dev-users.sh` (addresses recorded, the invitations client added).
+      k6 needs `API_TOKEN` now (`perf/k6/token.sh`).
+    - Verified after the merge on the full dump: .NET Domain 1204, Application 647, Architecture 12 (Integration 772, coverage gate
+      and Stryker 100 % ran in the lane on the same tree); Playwright + axe 132 passed twice in a row (45 opt-in skipped), nothing
+      left on the list or in the queue; format, notices and site build clean. Not verified: the External ID path beyond tests,
+      `setup.spec.ts`, the import/worker path with the closed API on a fresh install (the 4.6-style clean install is due again).
+    - Open for the owner: `manage-users` is wider than needed; a forgotten password can only be reset in the Keycloak console;
+      somebody disabled or removed can no longer export or delete their own data; the Dutch terms "Databeheerder" and "Regel".

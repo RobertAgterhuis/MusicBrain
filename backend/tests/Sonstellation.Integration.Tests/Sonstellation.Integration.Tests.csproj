@@ -16,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- The in-memory user list of the application tests, for runners that are tested here against a real Keycloak. -->
+    <Compile Include="..\Sonstellation.Application.Tests\FakeAccessStore.cs" Link="Shared\FakeAccessStore.cs" />
   </ItemGroup>
 </Project>

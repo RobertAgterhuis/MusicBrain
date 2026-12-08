@@ -38,7 +38,7 @@ account.
 | api | ASP.NET Core op .NET 11 | Elk endpoint, de regels, budgetten en beleid; OpenAPI-contract gegenereerd uit de code. |
 | ingest | .NET | Importeert en leidt de catalogus af; wordt een worker met een takenwachtrij voor installatie en updates. |
 | PostgreSQL 19 | Database | De catalogus, verhalen, persoonlijke gegevens en beheer, elk in een eigen schema. |
-| Keycloak | Inloggen (OpenID Connect) | Accounts, wachtwoorden en de beheerdersrol. |
+| Keycloak | Inloggen (OpenID Connect) | Accounts en wachtwoorden. Wie wat mag, bepaalt de eigen gebruikerslijst van Sonstellation, niet Keycloak. |
 | OpenTelemetry, Grafana | Observability | Traces, metrics en logs van web en API. |
 
 ## Modules {#modules}
@@ -62,8 +62,10 @@ catalogusadapters uit elkaar.
 - **Je gegevens blijven van jou**: het schema `personal` gebruikt afgedwongen beveiliging op rijniveau. De API komt er alleen bij binnen
   een werkeenheid die de ingelogde eigenaar noemt en overschakelt naar een rol die die regels niet kan omzeilen (`owner-access-v1`). Een
   deellink opent één kaart alleen-lezen.
-- **Inloggen**: de webserver bewaart de sessie in een versleutelde cookie; de API accepteert alleen tokens van de inlogdienst en controleert
-  de beheerdersrol voor de instellingen.
+- **Inloggen**: de webserver bewaart de sessie in een versleutelde cookie; de API accepteert alleen tokens van de inlogdienst en zoekt
+  bij elk verzoek de aanvrager op de eigen gebruikerslijst van de installatie: geen actieve regel, geen toegang, en elke functie vraagt
+  een recht van de rol van de aanvrager ([Gebruikers en rechten](/help/administration#rights-matrix)). De API heeft geen rechten in de
+  inlogdienst; de worker maakt de accounts van uitgenodigde mensen aan.
 - **Alleen-schrijven-geheimen**: sleutels die op de instellingenpagina worden ingevuld, worden versleuteld en nooit teruggegeven; geheimen
   van de infrastructuur staan in de omgeving van de server, nooit in de code of de database.
 - **Veilige pagina's**: een strikt content security policy, links naar andere websites in een eigen tabblad zonder toegang tot deze pagina,

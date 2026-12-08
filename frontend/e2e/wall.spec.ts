@@ -384,7 +384,14 @@ test.describe("with a session", () => {
     const search = await request.get("/api/search?q=king");
     expect(search.status()).toBe(200);
     expect(search.headers()["x-robots-tag"]).toContain("noindex");
-    expect(await (await request.get("/api/account")).json()).toMatchObject({ signedIn: true, isAdmin: false });
+    expect(await (await request.get("/api/account")).json()).toEqual({
+      signedIn: true,
+      name: accountOf("user").username,
+      // D-60: what the user list gives e2e-user — the role User, which only uses the app.
+      hasAccess: true,
+      role: "user",
+      rights: ["use-app"],
+    });
   });
 });
 

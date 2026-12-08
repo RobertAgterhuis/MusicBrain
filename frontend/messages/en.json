@@ -331,7 +331,12 @@
     "signOut": "Sign out",
     "signedInAs": "Signed in as {name}",
     "forbiddenTitle": "No access",
-    "forbiddenIntro": "Your account does not have the administrator role.",
+    "forbiddenIntro": "Your role in this Sonstellation does not include administration. An administrator can change your role on the screen “Users and rights”.",
+    "users": {
+      "title": "Users and rights",
+      "intro": "Who may use this Sonstellation and in which role. Invite people, change a role, or switch access off.",
+      "open": "Open Users and rights"
+    },
     "unavailable": "The settings could not be loaded. Try again later.",
     "timeZoneNote": "Times in UTC.",
     "settings": {
@@ -418,7 +423,16 @@
         "maintenance_requested": "Maintenance started",
         "first_admin_requested": "First administrator requested in setup",
         "setup_finished": "Setup finished",
-        "installation_adopted": "Existing installation adopted, setup skipped"
+        "installation_adopted": "Existing installation adopted, setup skipped",
+        "user_invited": "Person invited",
+        "user_role_changed": "Role changed",
+        "user_disabled": "Access switched off",
+        "user_enabled": "Access switched on",
+        "user_removed": "Person removed from the user list",
+        "user_first_sign_in": "First sign-in after an invitation",
+        "user_password_reissued": "New temporary password issued",
+        "user_adopted": "Existing account put on the user list",
+        "user_address_recorded": "Address of an entry without one recorded from its sign-in account"
       },
       "hidden": "value not shown"
     },
@@ -634,7 +648,8 @@
     "signIn": "Sign in",
     "signedIn": "Signed in",
     "signedInAs": "Signed in as {name}",
-    "admin": "Admin",
+    "admin": "Administration",
+    "users": "Users and rights",
     "signOut": "Sign out",
     "myMaps": "My maps",
     "myData": "Your data",
@@ -654,7 +669,8 @@
     "outcome": {
       "signedOut": "Your session ended. Sign in again and retry.",
       "failed": "That did not work. Try again.",
-      "unconfirmed": "Tick the box to confirm first."
+      "unconfirmed": "Tick the box to confirm first.",
+      "lastAdministrator": "Nothing was deleted: you are the only administrator of this Sonstellation. Make somebody else an administrator first (Users and rights), then delete your account."
     },
     "goodbyeTitle": "Your account is deleted",
     "goodbyeText": "Everything you kept in Sonstellation is gone and you are signed out. An administrator removes your sign-in shortly; if you sign in again before that, you start an empty account that is deleted with it.",
@@ -1175,6 +1191,146 @@
     "action": "Sign in",
     "invite": "Accounts are by invitation. Ask the administrator of this Sonstellation for one.",
     "help": "How Sonstellation works"
+  },
+  "noAccess": {
+    "metaTitle": "No access · Sonstellation",
+    "eyebrow": "Signed in",
+    "title": "You have no access to this Sonstellation",
+    "signedInAs": "You are signed in as {name}.",
+    "signedIn": "You are signed in.",
+    "why": "Signing in is not enough here: an administrator decides who may use this Sonstellation, and this account is not allowed in at the moment.",
+    "what": "Ask an administrator of this Sonstellation to give you access. Once that is done, open the page again.",
+    "signOut": "Sign out",
+    "otherAccount": "Sign out to sign in with another account.",
+    "help": "How Sonstellation works"
+  },
+  "users": {
+    "metaTitle": "Users and rights · Sonstellation",
+    "eyebrow": "Administration",
+    "title": "Users and rights",
+    "intro": "Only the people on this list can use this Sonstellation; being able to sign in gives no access by itself. Each person has one role, and the role decides what they may do.",
+    "forbiddenTitle": "No access",
+    "forbiddenIntro": "Your role does not include managing users. An administrator can change that.",
+    "unavailable": "The user list could not be loaded. Try again later.",
+    "signedOut": "Your session ended. Sign in again.",
+    "roles": {
+      "user": "User",
+      "data-manager": "Data manager",
+      "administrator": "Administrator"
+    },
+    "rights": {
+      "use-app": "Use the app: explore, routes, maps, notes and their own AI key",
+      "manage-users": "Manage users: invite, change roles, switch access off, remove",
+      "change-settings": "Change the settings and the keys of external services",
+      "run-data-updates": "Check for new source data and run data updates",
+      "run-maintenance": "Run database maintenance",
+      "see-audit": "See the change log",
+      "handle-deleted-accounts": "Handle deleted accounts"
+    },
+    "status": {
+      "invited": "Invited — not signed in yet",
+      "active": "Active",
+      "disabled": "Switched off"
+    },
+    "account": {
+      "none": "No sign-in account made by Sonstellation",
+      "pending": "Sign-in account is being made",
+      "created": "Sign-in account made",
+      "linked": "Linked to a sign-in account that already existed",
+      "unknown": "Unknown",
+      "failed": {
+        "account_not_verified": "Not made: a sign-in account with this address exists, but its address was never confirmed. Confirm or remove it at the sign-in service, then issue a new temporary password.",
+        "already_listed": "Not made: the sign-in account for this address already belongs to somebody else on this list.",
+        "password_policy": "Not made: the sign-in service refused the temporary password. Issue a new one.",
+        "identity_refused": "Not made: the sign-in service refused the request. Check the worker's rights there.",
+        "identity_unavailable": "Not made: the sign-in service did not answer. Issue a new temporary password to try again.",
+        "payload_expired": "Not made: the invitation waited too long for the worker. Issue a new temporary password.",
+        "configuration_missing": "Not made: the worker is not set up to make sign-in accounts.",
+        "other": "Not made. Issue a new temporary password to try again."
+      }
+    },
+    "invite": {
+      "title": "Invite somebody",
+      "intro": "Sonstellation makes a sign-in account for the address and shows you a temporary password once. Nothing is sent by e-mail: you hand the password over yourself.",
+      "introProvider": "The person signs in with this address at the sign-in service; Sonstellation makes no account and no password.",
+      "email": "E-mail address",
+      "emailHint": "The address the person signs in with.",
+      "emailHintProvider": "The address the person signs in with at the sign-in service.",
+      "emailInvalid": "Enter a complete e-mail address.",
+      "role": "Role",
+      "roleInvalid": "Choose one of the roles.",
+      "submit": "Invite",
+      "done": "{email} is on the list.",
+      "linked": "No temporary password: this address already had a sign-in account, and its owner keeps their own password.",
+      "providerInvites": "No temporary password: the person signs in at the sign-in service with this address."
+    },
+    "password": {
+      "label": "Temporary password",
+      "for": "Temporary password for {email}:",
+      "forUnknown": "Temporary password:",
+      "handOver": "Hand it over in person or through a channel you trust — not together with the address in one message.",
+      "mustChange": "At the first sign-in the person has to choose a new password.",
+      "whenWorks": "It works once the list says “Sign-in account made” for this person — usually within seconds; reload the page to see it.",
+      "once": "It is shown only now. After leaving or reloading this page nobody can show it again; “New temporary password” makes another and ends this one."
+    },
+    "list": {
+      "title": "People",
+      "caption": "{count, plural, one {# person on the user list} other {# people on the user list}}, with status, role, sign-in account and controls",
+      "columns": {
+        "address": "Address",
+        "status": "Status",
+        "role": "Role",
+        "account": "Sign-in account",
+        "invited": "Invited",
+        "actions": "Actions"
+      },
+      "addressUnknown": "Address unknown — was here before the user list",
+      "addressUnknownShort": "the person without a known address",
+      "you": "you",
+      "invitedByAt": "By {who}, {when}",
+      "addedAt": "Added {when}",
+      "timeZoneNote": "Times in UTC."
+    },
+    "row": {
+      "roleOf": "Role of {who}",
+      "forWho": "for {who}",
+      "saveRole": "Save role",
+      "disable": "Switch access off",
+      "enable": "Switch access on",
+      "newPassword": "New temporary password",
+      "remove": "Remove…",
+      "removeConfirm": "I understand that {who} loses access to this Sonstellation.",
+      "removeSubmit": "Yes, remove from the list",
+      "done": {
+        "role": "Role saved.",
+        "disabled": "Access switched off.",
+        "enabled": "Access switched on.",
+        "removed": "Removed from the list."
+      }
+    },
+    "locked": {
+      "own_access": "This is you: you cannot change your own role or access. Another administrator can.",
+      "last_administrator": "The only administrator: make somebody else an administrator first."
+    },
+    "refusal": {
+      "already_listed": "This address is already on the list.",
+      "own_access": "Not changed: you cannot change your own role or access. Another administrator can.",
+      "last_administrator": "Not changed: this is the only administrator. Make somebody else an administrator first.",
+      "not_applicable": "Not possible for this entry any more — it changed in the meantime. Reload the page.",
+      "invalid": "Not accepted. Check what you entered.",
+      "gone": "This entry is no longer on the list. Reload the page.",
+      "signedOut": "Your session ended. Sign in again.",
+      "forbidden": "Your role no longer includes managing users.",
+      "error": "That did not work. Try again."
+    },
+    "matrix": {
+      "title": "What each role may do",
+      "intro": "The rights of the three roles. They are fixed: to give somebody other rights, give them another role.",
+      "caption": "Rights per role: a row per right, a column per role",
+      "right": "Right",
+      "yes": "Yes",
+      "no": "No"
+    }
   },
   "additions": {
     "adding": "Still adding data: {list}.",

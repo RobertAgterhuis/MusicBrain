@@ -2,6 +2,7 @@
 import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCatalogStats } from "@/lib/api-server";
+import { parseCatalogStats } from "@/lib/catalog-stats";
 import en from "../messages/en.json";
 import nl from "../messages/nl.json";
 
@@ -44,23 +45,62 @@ describe("getCatalogStats", () => {
       vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })),
     );
 
+  const caller = { Authorization: "Bearer token-a" };
+
   it("reads the counts, int64 strings included", async () => {
     answer(200, { artists: "3058617", connections: 13507047, dataVersion: "mb-1" });
-    await expect(getCatalogStats()).resolves.toEqual({ artists: 3_058_617, connections: 13_507_047, dataVersion: "mb-1" });
+    await expect(getCatalogStats(caller)).resolves.toEqual({ artists: 3_058_617, connections: 13_507_047, dataVersion: "mb-1" });
   });
 
-  it("leaves the counts out when the API is unset, down, failing or answers nonsense", async () => {
+  it("asks with the caller's own token and keeps the answer in no cache shared between callers (D-60)", async () => {
+    const fetched = vi.fn<(input: Request | string | URL, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(JSON.stringify({ artists: 1, connections: 2, dataVersion: "mb-1" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetched);
+    await getCatalogStats(caller);
+    await getCatalogStats({ Authorization: "Bearer token-b" });
+    expect(fetched).toHaveBeenCalledTimes(2);
+    const requests = fetched.mock.calls.map(([input, init]) => (input instanceof Request ? input : new Request(String(input), init)));
+    expect(requests.map((request) => request.headers.get("authorization"))).toEqual(["Bearer token-a", "Bearer token-b"]);
+    for (const [index, request] of requests.entries()) {
+      expect(request.cache).toBe("no-store");
+      expect((fetched.mock.calls[index]![1] as { next?: unknown } | undefined)?.next).toBeUndefined();
+    }
+  });
+
+  it("leaves the counts out when the API is unset, down, failing, refuses the caller or answers nonsense", async () => {
     delete process.env.SONSTELLATION_API_URL;
-    await expect(getCatalogStats()).resolves.toBeNull();
+    await expect(getCatalogStats(caller)).resolves.toBeNull();
     process.env.SONSTELLATION_API_URL = "http://api.test";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Promise.reject(new TypeError("fetch failed"))),
     );
-    await expect(getCatalogStats()).resolves.toBeNull();
+    await expect(getCatalogStats(caller)).resolves.toBeNull();
     answer(503, { title: "Unavailable" });
-    await expect(getCatalogStats()).resolves.toBeNull();
+    await expect(getCatalogStats(caller)).resolves.toBeNull();
+    answer(403, { title: "Forbidden", code: "no_access" });
+    await expect(getCatalogStats(caller)).resolves.toBeNull();
+    answer(401, { title: "Unauthorized" });
+    await expect(getCatalogStats({})).resolves.toBeNull();
     answer(200, { artists: -1, connections: "many", dataVersion: "mb-1" });
-    await expect(getCatalogStats()).resolves.toBeNull();
+    await expect(getCatalogStats(caller)).resolves.toBeNull();
+  });
+});
+
+describe("parseCatalogStats", () => {
+  it.each([
+    null,
+    "x",
+    {},
+    { artists: 1, connections: 2 },
+    { artists: 1.5, connections: 2, dataVersion: "v" },
+    { artists: "1e3", connections: 2, dataVersion: "v" },
+  ])("is null for %j", (value) => {
+    expect(parseCatalogStats(value)).toBeNull();
   });
 });

@@ -33,24 +33,101 @@ public sealed class AdminPolicyTests
     {
         var context = new DefaultHttpContext
         {
-            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "maintainer"),
                 new Claim("roles", "sonstellation-admin")),
         };
-        var user = new ClaimsCurrentUser(new Accessor(context));
-        Assert.Equal((true, "s-1", "https://kc.test/realms/s", "robert", true), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
+        var user = new ClaimsCurrentUser(new Accessor(context), new AccessClaims("email", null));
+        Assert.Equal((true, "s-1", "https://kc.test/realms/s", "maintainer", true), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
 
-        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "maintainer"),
             new Claim("roles", "sonstellation-admin"));
-        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
+        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
 
         context.User = TestTokens.Principal(true, new Claim("roles", "offline_access"));
-        Assert.Equal((true, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.IsAdministrator));
+        Assert.Equal((true, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
 
         context.User = new ClaimsPrincipal();
         Assert.False(user.IsAuthenticated);
 
-        var none = new ClaimsCurrentUser(new Accessor(null));
-        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (none.IsAuthenticated, none.Subject, none.Issuer, none.Name, none.IsAdministrator));
+        var none = new ClaimsCurrentUser(new Accessor(null), new AccessClaims("email", null));
+        Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (none.IsAuthenticated, none.Subject, none.Issuer, none.Name, none.HasBreakGlassRole));
+    }
+
+    /// <summary>Rule invitation-binding-v1's inputs: the configured claims as they are, one value or nothing, and only of a validated token.</summary>
+    [Fact]
+    public void The_address_and_its_proof_come_from_the_configured_claims_of_a_validated_token_only()
+    {
+        var context = new DefaultHttpContext { User = TestTokens.Principal(true, new Claim("email", "ann@example.org"), new Claim("email_verified", "true")) };
+
+        var named = new ClaimsCurrentUser(new Accessor(context), new AccessClaims("email", "email_verified"));
+        Assert.Equal(("ann@example.org", "true"), (named.Address, named.AddressProof));
+
+        // No verified-claim name configured: there is no proof, whatever the token says.
+        var unnamed = new ClaimsCurrentUser(new Accessor(context), new AccessClaims("email", null));
+        Assert.Equal(("ann@example.org", (string?)null), (unnamed.Address, unnamed.AddressProof));
+
+        // Another claim name: the default one is not read.
+        Assert.Null(new ClaimsCurrentUser(new Accessor(context), new AccessClaims("emails", "email_verified")).Address);
+
+        // A claim that is there twice proves nothing.
+        context.User = TestTokens.Principal(true, new Claim("email", "ann@example.org"), new Claim("email", "bob@example.org"),
+            new Claim("email_verified", "true"), new Claim("email_verified", "false"));
+        Assert.Equal(((string?)null, (string?)null), (named.Address, named.AddressProof));
+
+        // Not validated: nothing.
+        context.User = TestTokens.Principal(false, new Claim("email", "ann@example.org"), new Claim("email_verified", "true"));
+        Assert.Equal(((string?)null, (string?)null), (named.Address, named.AddressProof));
+    }
+
+    [Theory]
+    [InlineData(null, null, "email", null)]
+    [InlineData(" ", " ", "email", null)]
+    [InlineData(" emails ", " email_verified ", "emails", "email_verified")]
+    public void The_claim_names_are_configuration_with_no_proof_claim_by_default(string? address, string? verified, string expectedAddress, string? expectedVerified)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Access:AddressClaim"] = address,
+            ["Access:AddressVerifiedClaim"] = verified,
+        }).Build();
+
+        Assert.Equal(new AccessClaims(expectedAddress, expectedVerified), AccessClaims.FromConfiguration(configuration));
+    }
+
+    [Theory]
+    [InlineData(null, null, Sonstellation.Domain.Access.IdentityProviderKind.Keycloak, false)]
+    [InlineData("keycloak", "true", Sonstellation.Domain.Access.IdentityProviderKind.Keycloak, true)]
+    [InlineData(" entra-external-id ", null, Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, false)]
+    [InlineData("entra-external-id", "true", Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, true)]
+    // The keys present in .env with nothing after them: not set.
+    [InlineData("", "", Sonstellation.Domain.Access.IdentityProviderKind.Keycloak, false)]
+    [InlineData("entra-external-id", " False ", Sonstellation.Domain.Access.IdentityProviderKind.EntraExternalId, false)]
+    public void The_provider_kind_is_configuration_and_never_trusts_the_address_claim_by_default(
+        string? provider, string? verifies, Sonstellation.Domain.Access.IdentityProviderKind expected, bool expectedVerifies)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Access:Provider"] = provider,
+            ["Access:ProviderVerifiesAddress"] = verifies,
+        }).Build();
+
+        Assert.Equal(new Sonstellation.Application.Access.AccessSettings(expected, expectedVerifies), AuthenticationSetup.AccessSettingsFrom(configuration));
+    }
+
+    [Fact]
+    public void An_unknown_provider_kind_stops_the_start_instead_of_picking_a_binding_rule()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Access:Provider"] = "entra" }).Build();
+
+        Assert.Throws<InvalidOperationException>(() => AuthenticationSetup.AccessSettingsFrom(configuration));
+    }
+
+    [Fact]
+    public void A_statement_about_verified_addresses_that_is_not_true_or_false_stops_the_start()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Access:ProviderVerifiesAddress"] = "yes" }).Build();
+
+        Assert.Throws<InvalidOperationException>(() => AuthenticationSetup.AccessSettingsFrom(configuration));
     }
 
     [Theory]

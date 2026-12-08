@@ -20,6 +20,9 @@ public enum JobKind
 
     /// <summary>Setup (slice 4.2, D-51): create the first administrator in Keycloak from an encrypted payload.</summary>
     FirstAdmin,
+
+    /// <summary>Slice 4.9 (D-60): create the sign-in account of an invited person in Keycloak with a temporary password from an encrypted payload.</summary>
+    InviteAccount,
 }
 
 /// <summary>Which worker loop runs a job: the long data chain, or the short control jobs that must not wait hours behind it.</summary>
@@ -41,10 +44,16 @@ public static class JobLanes
     public static JobLane Of(JobKind kind) => kind switch
     {
         JobKind.Download or JobKind.Import or JobKind.Maintenance or JobKind.UpdateCheck => JobLane.Data,
-        JobKind.Probe or JobKind.FirstAdmin => JobLane.Control,
+        JobKind.Probe or JobKind.FirstAdmin or JobKind.InviteAccount => JobLane.Control,
         // Stryker disable once String : the message is for the developer; the exception type is the behaviour.
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown job kind."),
     };
+
+    /// <summary>
+    /// Whether a second job of this kind is refused while one is queued or running. The setup's probe and first administrator are; invitations
+    /// are not — an administrator invites several people in a row, and each invitation is a job of its own (slice 4.9).
+    /// </summary>
+    public static bool OneAtATime(JobKind kind) => kind is JobKind.Probe or JobKind.FirstAdmin;
 
     /// <summary>The kinds of a lane, in declaration order.</summary>
     public static IReadOnlyList<JobKind> Kinds(JobLane lane) => [.. Enum.GetValues<JobKind>().Where(k => Of(k) == lane)];
@@ -186,4 +195,13 @@ public static class JobErrorCodes
 
     /// <summary>First admin: the job waited longer for a worker than rule first-admin-run-v1 keeps its password; enter the account again.</summary>
     public const string PayloadExpired = "payload_expired";
+
+    /// <summary>Invitation (slice 4.9): the entry was removed, or the person signed in already; nothing is created.</summary>
+    public const string InvitationGone = "invitation_gone";
+
+    /// <summary>
+    /// Invitation: a sign-in account with this address exists that the installation did not create and whose address the provider has not
+    /// verified; it is never linked to the invitation (it could be anybody's).
+    /// </summary>
+    public const string AccountNotVerified = "account_not_verified";
 }

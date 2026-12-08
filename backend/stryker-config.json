@@ -13,7 +13,8 @@
       "**/Query/QueryReader.cs",
       "**/Query/QueryRules.cs",
       "**/Paths/PathAlternatives.cs",
-      "**/Ops/**/*.cs"
+      "**/Ops/**/*.cs",
+      "**/Access/**/*.cs"
     ],
     "reporters": [
       "progress",

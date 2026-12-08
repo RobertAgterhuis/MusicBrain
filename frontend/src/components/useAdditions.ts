@@ -17,6 +17,8 @@ const never = () => () => {};
 const none = () => SERVER;
 
 export function useAdditions(): AdditionSource[] {
-  const signedIn = useAccount()?.signedIn === true;
+  // D-60: and only for somebody the user list gives access — anybody else would be refused, so nothing is asked.
+  const account = useAccount();
+  const signedIn = account?.signedIn === true && account.hasAccess;
   return useSyncExternalStore(signedIn ? subscribe : never, signedIn ? current : none, none);
 }

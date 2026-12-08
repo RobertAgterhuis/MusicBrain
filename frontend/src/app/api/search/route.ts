@@ -1,5 +1,6 @@
 // BFF: artist typeahead (FR-001). The browser calls this same-origin route (CSP connect-src 'self'); the API stays private.
 import { apiClient } from "@/lib/api-server";
+import { optionalBearer } from "@/lib/auth/bearer";
 import { forwardHeaders, intParam, mapUpstreamStatus, problem, searchText } from "@/lib/bff";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,8 @@ export async function GET(request: Request): Promise<Response> {
 
   const { data, response } = await apiClient().GET("/api/v1/search", {
     params: { query: { q, limit } },
-    headers: forwardHeaders(request),
+    // D-60: the catalogue answers only somebody on the user list — the caller's own token goes along.
+    headers: { ...forwardHeaders(request), ...(await optionalBearer()) },
     signal: request.signal,
   });
   if (!data) {

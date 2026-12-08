@@ -47,6 +47,12 @@ internal sealed class SourceStub : IAsyncDisposable
         await ctx.Response.WriteAsync(text);
     };
 
+    public void Json(string key, string json) => _routes[key] = async ctx =>
+    {
+        ctx.Response.ContentType = "application/json";
+        await ctx.Response.WriteAsync(json);
+    };
+
     public void Redirect(string key, string location) => _routes[key] = ctx =>
     {
         ctx.Response.StatusCode = StatusCodes.Status302Found;

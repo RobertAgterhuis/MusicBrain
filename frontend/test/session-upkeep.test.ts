@@ -10,7 +10,7 @@ const T0 = 1_000_000_000_000;
 const seconds = (n: number) => T0 + n * 1000;
 const session = (over: Partial<Session> = {}): Session => ({
   sub: "s-1",
-  name: "robert",
+  name: "maintainer",
   roles: [],
   accessToken: "at-0",
   accessExpiresAt: T0 / 1000 + 300,

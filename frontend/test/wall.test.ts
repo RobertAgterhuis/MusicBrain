@@ -285,6 +285,7 @@ describe("classify (sign-in-wall-v1)", () => {
     const expected: Record<string, "open" | "entry" | "session"> = {
       "/[locale]": "entry",
       "/[locale]/admin": "session",
+      "/[locale]/admin/users": "session",
       "/[locale]/artist/[mbid]": "session",
       "/[locale]/ask": "session",
       "/[locale]/bench/sky": "session",
@@ -298,6 +299,8 @@ describe("classify (sign-in-wall-v1)", () => {
       "/[locale]/me/account": "session",
       "/[locale]/me/ai": "session",
       "/[locale]/me/maps": "session",
+      // D-60: for a session the user list gives nothing — never for a visitor without one (rule access-gate-v1 serves it).
+      "/[locale]/no-access": "session",
       "/[locale]/path": "session",
       "/[locale]/setup": "open",
       "/[locale]/shared/[token]": "open",
@@ -307,6 +310,7 @@ describe("classify (sign-in-wall-v1)", () => {
       "/api/additions": "session",
       "/api/artists/[mbid]/neighborhood": "session",
       "/api/auth/callback/keycloak": "open",
+      "/api/catalog/stats": "session",
       "/api/auth/login": "open",
       "/api/auth/logout": "open",
       "/api/health": "open",

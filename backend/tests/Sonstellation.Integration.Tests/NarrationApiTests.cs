@@ -34,8 +34,13 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
     public NarrationApiTests(ApiFactory factory)
     {
         _factory = factory;
-        _client = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddScoped<ILanguageModel>(_ => _model))).CreateClient();
+        // Slice 4.9: a request without its own token is a listed user without an AI key; nobody reads the catalogue unlisted.
+        var host = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddScoped<ILanguageModel>(_ => _model)));
+        _client = host.CreateReader("narration-reader");
+        _anonymous = host.CreateClient();
     }
+
+    private readonly HttpClient _anonymous;
 
     private sealed record Sse(string Event, JsonElement Data);
 
@@ -110,7 +115,7 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         Assert.Equal((hopIds.Count, 1, 1.0), (end.GetProperty("segmentsEmitted").GetInt32(), end.GetProperty("segmentsDropped").GetInt32(),
             end.GetProperty("evidenceCoverage").GetDouble()));
 
-        // D-57: the stored story is shown to anyone — a visitor who is not signed in, and a user without a key — with no model call.
+        // D-57: the stored story is shown to anyone on the user list — users without a key — with no model call.
         var calls = _model.Calls;
         foreach (var listener in new[] { null, TestTokens.User("keyless-" + Guid.NewGuid()) })
         {
@@ -129,10 +134,10 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         await Narrate($"from={KingsX}&to={target}&maxHops=5", await UserWithKeyAsync("ledger-user"));
         var calls = _model.Calls;
 
-        // The API refuses by itself: no sign-in wall is assumed in front of it.
-        var (response, events) = await Narrate($"from={KingsX}&to={target}&maxHops=4");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(("error", "sign_in_required"), (Assert.Single(events).Event, events[0].Data.GetProperty("code").GetString()));
+        // The API refuses by itself: no sign-in wall is assumed in front of it. Since slice 4.9 before any stream, as every catalogue read.
+        using var response = await _anonymous.GetAsync(new Uri($"/api/v1/narration/path?from={KingsX}&to={target}&maxHops=4", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("sign_in_required", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(calls, _model.Calls);
 
         await using var scope = _factory.Services.CreateAsyncScope();

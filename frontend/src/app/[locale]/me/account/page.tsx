@@ -99,7 +99,12 @@ export default async function AccountPage({ params, searchParams }: { params: Pa
                 </form>
               </details>
               {deleteOutcome ? (
-                <p role="status" className="mt-2 text-caption text-text-secondary" data-testid="account-delete-status">
+                <p
+                  role="status"
+                  className="mt-2 text-caption text-text-secondary"
+                  data-testid="account-delete-status"
+                  data-outcome={deleteOutcome}
+                >
                   {t(`outcome.${deleteOutcome}`)}
                 </p>
               ) : null}

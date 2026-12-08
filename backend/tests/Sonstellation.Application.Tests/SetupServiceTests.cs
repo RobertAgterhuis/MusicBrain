@@ -35,8 +35,8 @@ public sealed class SetupServiceTests
         await Assert.ThrowsAsync<SetupClosedException>(() => s.GetProgressAsync(default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.RequestProbeAsync(default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.StartAsync([DataSource.MusicBrainz], default));
-        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetWikimediaContactAsync("robert@example.org", default));
-        await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetWikimediaContactAsync("maintainer@example.org", default));
+        await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.FinishAsync(default));
         Assert.Empty(_queue.Jobs);
         Assert.Equal(InstallationPhase.Completed, await s.GetPhaseAsync(default));
@@ -63,7 +63,7 @@ public sealed class SetupServiceTests
         Assert.Empty(_queue.Jobs);
         Assert.Equal(InstallationPhase.NotStarted, _installation.Phase);
 
-        Assert.True(await Service().SetWikimediaContactAsync("robert@example.org", default));
+        Assert.True(await Service().SetWikimediaContactAsync("maintainer@example.org", default));
         Assert.IsType<SetupStart.Started>(await Service().StartAsync([DataSource.MusicBrainz, DataSource.Wikimedia], default));
     }
 
@@ -82,13 +82,13 @@ public sealed class SetupServiceTests
         Assert.False(await Service().SetWikimediaContactAsync(null, default));
         Assert.Equal(0, _settings.Saves);
 
-        Assert.True(await Service().SetWikimediaContactAsync("  robert@example.org ", default));
-        Assert.Equal("robert@example.org", _settings.Current!.Settings.WikimediaContact);
+        Assert.True(await Service().SetWikimediaContactAsync("  maintainer@example.org ", default));
+        Assert.Equal("maintainer@example.org", _settings.Current!.Settings.WikimediaContact);
         var audit = Assert.Single(_settings.Audit);
-        Assert.Equal(("setup", AuditAction.SettingChanged, "wikimediaContact", "robert@example.org"), (audit.Actor.Subject, audit.Action, audit.Target, audit.NewValue));
+        Assert.Equal(("setup", AuditAction.SettingChanged, "wikimediaContact", "maintainer@example.org"), (audit.Actor.Subject, audit.Action, audit.Target, audit.NewValue));
 
         // The same value again writes nothing.
-        Assert.True(await Service().SetWikimediaContactAsync("robert@example.org", default));
+        Assert.True(await Service().SetWikimediaContactAsync("maintainer@example.org", default));
         Assert.Equal(1, _settings.Saves);
     }
 
@@ -124,7 +124,7 @@ public sealed class SetupServiceTests
     [Fact]
     public async Task The_first_admin_is_queued_encrypted_under_its_purpose_with_the_normalised_address()
     {
-        var result = await Service().CreateAdminAsync(" Robert@Example.org ", "correct horse battery", "correct horse battery", default);
+        var result = await Service().CreateAdminAsync(" Maintainer@Example.org ", "correct horse battery", "correct horse battery", default);
 
         var queued = Assert.IsType<SetupAdminRequest.Queued>(result);
         var job = Assert.Single(_queue.Jobs);
@@ -132,7 +132,7 @@ public sealed class SetupServiceTests
         var secret = _queue.Secrets[job.Id]!;
         Assert.DoesNotContain("horse", Encoding.UTF8.GetString(secret), StringComparison.Ordinal);
         var plain = _protector.Unprotect(SetupService.FirstAdminPurpose, secret);
-        Assert.Equal(new FirstAdminPayload("robert@example.org", "correct horse battery"), FirstAdminPayload.FromJson(plain));
+        Assert.Equal(new FirstAdminPayload("maintainer@example.org", "correct horse battery"), FirstAdminPayload.FromJson(plain));
     }
 
     [Fact]
@@ -150,8 +150,8 @@ public sealed class SetupServiceTests
     public async Task A_first_admin_is_busy_while_one_runs_and_refused_once_one_succeeded_but_may_be_retried_after_a_failure()
     {
         var s = Service();
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
-        Assert.IsType<SetupAdminRequest.Busy>(await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
+        Assert.IsType<SetupAdminRequest.Busy>(await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default));
 
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Failed, JobErrorCodes.UserExists);
         Assert.IsType<SetupAdminRequest.Queued>(await s.CreateAdminAsync("other@example.org", "correct horse battery", "correct horse battery", default));
@@ -167,12 +167,12 @@ public sealed class SetupServiceTests
         // C-M1: the account was created and recorded, then giving up the access failed (or the job was cut off): no second account, and
         // setup can be finished.
         var s = Service();
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Failed, JobErrorCodes.SetupAccessNotRevoked);
         _installation.AdminRecorded = true;
         _installation.Imported = true;
 
-        Assert.IsType<SetupAdminRequest.AlreadyCreated>(await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
+        Assert.IsType<SetupAdminRequest.AlreadyCreated>(await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default));
         Assert.True((await s.GetProgressAsync(default)).AdminCreated);
         Assert.Empty((await s.GetProgressAsync(default)).Missing);
         Assert.Empty(await s.FinishAsync(default));
@@ -183,7 +183,7 @@ public sealed class SetupServiceTests
     public async Task A_succeeded_job_without_the_record_does_not_count_as_an_account()
     {
         var s = Service();
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
         _installation.Imported = true;
 
@@ -195,7 +195,7 @@ public sealed class SetupServiceTests
     public async Task The_first_admin_request_and_the_finish_are_audited_as_setup_without_the_address()
     {
         var s = Service();
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
         await s.RequestProbeAsync(default);
 
         var requested = Assert.Single(_queue.Audit);
@@ -224,9 +224,9 @@ public sealed class SetupServiceTests
         // S-L3: the phase is checked again under the lock a finish needs, so no write lands after completion.
         var s = Service();
         await s.RequestProbeAsync(default);
-        await s.SetWikimediaContactAsync("robert@example.org", default);
+        await s.SetWikimediaContactAsync("maintainer@example.org", default);
         await s.StartAsync([DataSource.MusicBrainz], default);
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
         Assert.Equal(4, _installation.Guarded);
 
         var jobs = _queue.Jobs.Count;
@@ -237,7 +237,7 @@ public sealed class SetupServiceTests
         await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("other@example.org", "correct horse battery", "correct horse battery", default));
 
         Assert.Equal(jobs, _queue.Jobs.Count);
-        Assert.Equal("robert@example.org", _settings.Current!.Settings.WikimediaContact);
+        Assert.Equal("maintainer@example.org", _settings.Current!.Settings.WikimediaContact);
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class SetupServiceTests
     {
         _queue.RefuseControl = true;
 
-        Assert.IsType<SetupAdminRequest.Busy>(await Service().CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
+        Assert.IsType<SetupAdminRequest.Busy>(await Service().CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default));
     }
 
     [Fact]
@@ -367,10 +367,10 @@ public sealed class SetupServiceTests
         Assert.Equal(InstallationPhase.NotStarted, _installation.Phase);
 
         _installation.Imported = true;
-        await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
+        await s.CreateAdminAsync("maintainer@example.org", "correct horse battery", "correct horse battery", default);
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
         _installation.AdminRecorded = true;
-        Assert.True(await s.SetWikimediaContactAsync("robert@example.org", default));
+        Assert.True(await s.SetWikimediaContactAsync("maintainer@example.org", default));
         Assert.IsType<SetupStart.Started>(await s.StartAsync([DataSource.Discogs, DataSource.MusicBrainz, DataSource.Wikimedia], default));
         // A MusicBrainz job that waits or runs is the catalogue being written: it holds the finish, also when an earlier import completed.
         Assert.Equal(["catalogue"], await s.FinishAsync(default));
@@ -437,10 +437,10 @@ public sealed class SetupServiceTests
     [Fact]
     public void The_payload_never_prints_its_password()
     {
-        var payload = new FirstAdminPayload("robert@example.org", "correct horse battery");
+        var payload = new FirstAdminPayload("maintainer@example.org", "correct horse battery");
 
         Assert.DoesNotContain("horse", payload.ToString(), StringComparison.Ordinal);
-        Assert.Throws<JobFailedException>(() => FirstAdminPayload.FromJson("""{"email":"robert@example.org"}"""));
+        Assert.Throws<JobFailedException>(() => FirstAdminPayload.FromJson("""{"email":"maintainer@example.org"}"""));
         Assert.Throws<JobFailedException>(() => FirstAdminPayload.FromJson("""{"email":"","password":"x"}"""));
     }
 

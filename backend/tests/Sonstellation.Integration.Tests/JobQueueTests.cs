@@ -29,21 +29,21 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_chain_is_stored_queued_in_order_and_a_second_waits_until_it_is_finished()
     {
-        var chain = await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        var chain = await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
 
         var jobs = await Queue.GetChainAsync(chain!.Value, CancellationToken.None);
         Assert.Equal([JobKind.Download, JobKind.Import, JobKind.Maintenance], jobs.Select(j => j.Kind));
-        Assert.All(jobs, j => Assert.Equal((JobState.Queued, "robert", 0), (j.State, j.RequestedBy, j.Attempt)));
-        Assert.Null(await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None));
+        Assert.All(jobs, j => Assert.Equal((JobState.Queued, "maintainer", 0), (j.State, j.RequestedBy, j.Attempt)));
+        Assert.Null(await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None));
 
         await ExecuteAsync("UPDATE ops.job SET state = 'succeeded'");
-        Assert.NotNull(await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None));
+        Assert.NotNull(await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None));
     }
 
     [Fact]
     public async Task Only_the_first_unfinished_job_of_a_chain_can_be_claimed()
     {
-        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "robert", CancellationToken.None))!.Value;
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "maintainer", CancellationToken.None))!.Value;
 
         await using (var first = await Queue.ClaimAsync("w1", Lease, CancellationToken.None))
         {
@@ -80,7 +80,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task An_expired_lease_is_taken_over_only_once_its_holder_is_gone_and_the_old_holder_is_fenced_out()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         var old = (await Queue.ClaimAsync("w1", Lease, CancellationToken.None))!;
         await old.StepDoneAsync("resolve", CancellationToken.None);
         await old.ReportAsync(new JobProgress("fetch:x", 10, 100), CancellationToken.None);
@@ -110,7 +110,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_released_job_resumes_at_its_last_finished_step()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         await using (var first = await Queue.ClaimAsync("w1", Lease, CancellationToken.None))
         {
             await first!.StepDoneAsync("resolve", CancellationToken.None);
@@ -131,7 +131,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     public async Task A_failure_cancels_the_rest_of_the_chain_and_wipes_the_encrypted_payload()
     {
         var chain = (await Queue.EnqueueChainAsync(
-            [.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}", [1, 2, 3]))], "robert", CancellationToken.None))!.Value;
+            [.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}", [1, 2, 3]))], "maintainer", CancellationToken.None))!.Value;
         await using (var lease = await Queue.ClaimAsync("w1", Lease, CancellationToken.None))
         {
             await lease!.CompleteAsync(JobOutcome.Failed(JobErrorCodes.ChecksumMismatch), CancellationToken.None);
@@ -147,7 +147,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_run_cannot_end_queued_or_running()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         await using var lease = await Queue.ClaimAsync("w1", Lease, CancellationToken.None);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => lease!.CompleteAsync(new JobOutcome(JobState.Queued, null), CancellationToken.None));
@@ -157,7 +157,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task Cancel_requests_are_applied_by_the_worker_to_queued_jobs_and_seen_by_a_running_one()
     {
-        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "robert", CancellationToken.None))!.Value;
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "maintainer", CancellationToken.None))!.Value;
         var jobs = await Queue.GetChainAsync(chain, CancellationToken.None);
 
         Assert.Equal(CancelRequest.NotFound, await Queue.RequestCancelAsync(Guid.NewGuid(), CancellationToken.None));
@@ -181,7 +181,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task The_sweep_cancels_requested_and_blocked_queued_jobs_with_a_logged_transition()
     {
-        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "robert", CancellationToken.None))!.Value;
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.MusicBrainz), "maintainer", CancellationToken.None))!.Value;
         var jobs = await Queue.GetChainAsync(chain, CancellationToken.None);
         await Queue.RequestCancelAsync(jobs[0].Id, CancellationToken.None);
 
@@ -197,7 +197,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_running_job_with_a_cancel_request_whose_worker_is_gone_is_cancelled_not_resumed()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         var lease = (await Queue.ClaimAsync("w1", Lease, CancellationToken.None))!;
         await Queue.RequestCancelAsync(lease.Job.Id, CancellationToken.None);
         await ExecuteAsync("UPDATE ops.job SET lease_until = now() - interval '1 second' WHERE state = 'running'");
@@ -215,7 +215,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task The_log_keeps_the_last_500_lines_and_cleans_control_characters()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         await using var lease = await Queue.ClaimAsync("w1", Lease, CancellationToken.None);
         for (var i = 0; i < 520; i++) await lease!.LogAsync(JobLogLevel.Info, $"line {i}", CancellationToken.None);
         await lease!.LogAsync(JobLogLevel.Error, "bad\u001b[31m\nline" + new string('x', 600), CancellationToken.None);
@@ -264,7 +264,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task The_api_role_may_enqueue_read_and_request_a_cancel_but_only_the_worker_role_moves_a_job()
     {
-        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None))!.Value;
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None))!.Value;
 
         await AsRoleAsync("sonstellation_ops_api", $"SELECT count(*) FROM ops.job; SELECT count(*) FROM ops.job_log; SELECT phase FROM ops.installation");
         await AsRoleAsync("sonstellation_ops_api", $"UPDATE ops.job SET cancel_requested_at = now() WHERE chain_id = '{chain}'");
@@ -333,7 +333,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_cancel_request_writes_its_audit_row_in_the_same_statement_and_an_unknown_job_writes_none()
     {
-        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None))!.Value;
+        var chain = (await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None))!.Value;
         var job = (await Queue.GetChainAsync(chain, CancellationToken.None))[0];
         var audit = AuditEntry.JobCancelRequested(Guid.NewGuid(), DateTimeOffset.UtcNow, new Actor("subject-9", "admin"), job.Id);
         await ExecuteAsync("DELETE FROM admin.audit WHERE action = 'JobCancelRequested'");
@@ -371,7 +371,7 @@ public sealed class JobQueueTests(CatalogDatabase db) : IClassFixture<CatalogDat
     [Fact]
     public async Task A_claim_that_fails_after_taking_the_job_lock_releases_it_so_another_worker_can_claim()
     {
-        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "robert", CancellationToken.None);
+        await Queue.EnqueueChainAsync(Chain(DataSource.Discogs), "maintainer", CancellationToken.None);
         await ExecuteAsync("""
             CREATE OR REPLACE FUNCTION ops.test_refuse_boom() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN IF NEW.lease_owner = 'boom' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$;

@@ -1,11 +1,10 @@
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Common;
 
 namespace Sonstellation.Application.Admin;
-
-/// <summary>Raised when a non-admin reaches an admin use case: the domain check behind the UI and the endpoint policy (ADR 0004 §5).</summary>
-public sealed class AdminAccessDeniedException() : Exception("Administrator role required.");
 
 public abstract record SettingsUpdate
 {
@@ -24,21 +23,22 @@ public abstract record SettingsUpdate
 
 /// <summary>
 /// FR-110: admin settings and external-service credentials, every change audited (who, when, old → new; secrets never). No AI key is among
-/// the credentials (D-57): those belong to each user.
+/// the credentials (D-57): those belong to each user. Settings and credentials need the right <see cref="AccessRight.ChangeSettings"/>, the
+/// change log <see cref="AccessRight.SeeAudit"/> (rule rights-matrix-v1, D-60), checked here behind the endpoint.
 /// </summary>
-public sealed class AdminService(IAdminStore store, ICredentialStore credentials, ICurrentUser user, TimeProvider time, IIdGenerator ids)
+public sealed class AdminService(IAdminStore store, ICredentialStore credentials, ICallerAccess access, TimeProvider time, IIdGenerator ids)
 {
     public const int MaxAuditPage = 200;
 
     public async Task<StoredSettings> GetSettingsAsync(CancellationToken cancellationToken)
     {
-        RequireAdmin();
+        await access.RequireAsync(AccessRight.ChangeSettings, cancellationToken).ConfigureAwait(false);
         return await CurrentAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<SettingsUpdate> UpdateSettingsAsync(AdminSettings proposed, int expectedVersion, CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
+        var actor = await access.RequireAsync(AccessRight.ChangeSettings, cancellationToken).ConfigureAwait(false);
         ArgumentNullException.ThrowIfNull(proposed);
         var errors = proposed.Validate();
         if (errors.Count > 0) return new SettingsUpdate.Invalid(errors);
@@ -68,10 +68,10 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
         return new SettingsUpdate.Saved(new StoredSettings(proposed, v, actor, at), changes);
     }
 
-    public Task<IReadOnlyList<CredentialStatus>> GetCredentialsAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CredentialStatus>> GetCredentialsAsync(CancellationToken cancellationToken)
     {
-        RequireAdmin();
-        return credentials.GetStatusAsync(cancellationToken);
+        await access.RequireAsync(AccessRight.ChangeSettings, cancellationToken).ConfigureAwait(false);
+        return await credentials.GetStatusAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
     /// </summary>
     public async Task<bool> SetCredentialAsync(CredentialKind kind, string? value, CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
+        var actor = await access.RequireAsync(AccessRight.ChangeSettings, cancellationToken).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(value)) return false;
         var secret = Secret.Create(value);
         var stored = await credentials.GetAsync(kind, cancellationToken).ConfigureAwait(false);
@@ -92,25 +92,19 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
 
     public async Task<bool> ClearCredentialAsync(CredentialKind kind, CancellationToken cancellationToken)
     {
-        var actor = RequireAdmin();
+        var actor = await access.RequireAsync(AccessRight.ChangeSettings, cancellationToken).ConfigureAwait(false);
         if (await credentials.GetAsync(kind, cancellationToken).ConfigureAwait(false) is null) return false;
         await credentials.ClearAsync(kind, AuditEntry.Credential(ids.NewId(), time.GetUtcNow(), actor, kind, cleared: true), cancellationToken)
             .ConfigureAwait(false);
         return true;
     }
 
-    public Task<IReadOnlyList<AuditEntry>> GetAuditAsync(int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AuditEntry>> GetAuditAsync(int limit, CancellationToken cancellationToken)
     {
-        RequireAdmin();
-        return store.GetAuditAsync(Math.Clamp(limit, 1, MaxAuditPage), cancellationToken);
+        await access.RequireAsync(AccessRight.SeeAudit, cancellationToken).ConfigureAwait(false);
+        return await store.GetAuditAsync(Math.Clamp(limit, 1, MaxAuditPage), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<StoredSettings> CurrentAsync(CancellationToken cancellationToken) =>
         await store.GetSettingsAsync(cancellationToken).ConfigureAwait(false) ?? new StoredSettings(AdminSettings.Defaults, 0, null, null);
-
-    private Actor RequireAdmin()
-    {
-        if (!user.IsAuthenticated || !user.IsAdministrator || string.IsNullOrEmpty(user.Subject)) throw new AdminAccessDeniedException();
-        return new Actor(user.Subject, user.Name);
-    }
 }

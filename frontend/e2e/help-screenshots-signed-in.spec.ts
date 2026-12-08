@@ -8,9 +8,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { artistUrl } from "./fixtures";
 import { hydrated, SHOT_USE, shot, skyReady } from "./help-shots";
 
-const LEAVER = { username: process.env.E2E_LEAVER_USERNAME ?? "e2e-leaver@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const ADMIN = { username: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
+const LEAVER = { username: process.env.E2E_LEAVER_USERNAME || "e2e-leaver@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
 
 const MELVINS = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
 const NIRVANA = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";

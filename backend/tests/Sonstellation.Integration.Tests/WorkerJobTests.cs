@@ -339,11 +339,11 @@ public sealed class WorkerJobTests(CatalogDatabase db) : IClassFixture<CatalogDa
         await using (var scope = db.Services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<IAdminStore>().SaveSettingsAsync(
-                AdminSettings.Defaults with { WikimediaContact = "robert@example.org" }, 0, SetupService.Actor, _time.GetUtcNow(), [], CancellationToken.None);
+                AdminSettings.Defaults with { WikimediaContact = "maintainer@example.org" }, 0, SetupService.Actor, _time.GetUtcNow(), [], CancellationToken.None);
         }
 
-        Assert.Equal(WikimediaContact.UserAgent("robert@example.org"), await source.GetAsync(CancellationToken.None));
-        Assert.Equal(WikimediaContact.UserAgent("robert@example.org"),
+        Assert.Equal(WikimediaContact.UserAgent("maintainer@example.org"), await source.GetAsync(CancellationToken.None));
+        Assert.Equal(WikimediaContact.UserAgent("maintainer@example.org"),
             await new WikimediaUserAgentSource(db.Services.GetRequiredService<IServiceScopeFactory>(), options with { WikimediaUserAgent = null })
                 .GetAsync(CancellationToken.None));
     }

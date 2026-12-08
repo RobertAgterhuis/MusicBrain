@@ -20,7 +20,7 @@ public sealed class QueryApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task An_edited_query_runs_and_comes_back_canonical_with_its_rules()
     {
-        var body = await Post(factory.CreateClient(), new { interpretedQuery = JsonElement.Parse(ByName) });
+        var body = await Post(factory.CreateReader(), new { interpretedQuery = JsonElement.Parse(ByName) });
         Assert.Equal("found", body.GetProperty("outcome").GetString());
         Assert.Equal(KingsX, body.GetProperty("results")[0].GetProperty("mbid").GetString());
         Assert.Equal(25, body.GetProperty("interpretedQuery").GetProperty("limit").GetInt32());
@@ -32,7 +32,7 @@ public sealed class QueryApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task A_bad_edited_query_says_why_and_runs_nothing()
     {
-        var body = await Post(factory.CreateClient(), new { interpretedQuery = JsonElement.Parse("""{"schemaVersion":"1.0","find":"artist","where":{"field":"label","op":"eq","value":"x"},"limit":5}""") });
+        var body = await Post(factory.CreateReader(), new { interpretedQuery = JsonElement.Parse("""{"schemaVersion":"1.0","find":"artist","where":{"field":"label","op":"eq","value":"x"},"limit":5}""") });
         Assert.Equal("invalid", body.GetProperty("outcome").GetString());
         Assert.Equal(["where: label has no data yet"], body.GetProperty("errors").EnumerateArray().Select(e => e.GetString()));
         Assert.Empty(body.GetProperty("results").EnumerateArray());
@@ -45,7 +45,7 @@ public sealed class QueryApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     public async Task Exactly_one_of_question_and_query(string json)
     {
         using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
-        Assert.Equal(HttpStatusCode.BadRequest, (await factory.CreateClient().PostAsync(new Uri("/api/v1/query", UriKind.Relative), content)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await factory.CreateReader().PostAsync(new Uri("/api/v1/query", UriKind.Relative), content)).StatusCode);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class QueryApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task Queries_have_their_own_tighter_rate_limit()
     {
-        var client = factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:QueryPermitPerMinutePerIp", "2")).CreateClient();
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:QueryPermitPerMinutePerIp", "2")).CreateReader();
         var statuses = new List<HttpStatusCode>();
         for (var i = 0; i < 3; i++)
         {

@@ -14,6 +14,7 @@ import {
   signInUnavailable,
   test,
 } from "./fixtures";
+import { listUser, userListUnavailable } from "./user-list";
 import { bytes, unzip } from "./zip";
 
 const LEAVER = "leaver";
@@ -28,10 +29,17 @@ async function signIn(page: Page, url: string, role: "leaver" | "admin") {
 test.describe("the leaver", () => {
   test.use({ role: "anonymous" });
   test.skip(signInUnavailable() !== null, signInUnavailable() ?? "");
+  // What this journey writes on the stack it runs on, by design, to its own account only (e2e-leaver): a note, then "delete my account"
+  // — which removes that account's data and its entry of the user list and leaves one row for the administrator ("Deleted accounts to
+  // remove in Keycloak", D-42; nothing in the job queue, no worker needed). The entry is put back with the developer command before the
+  // journey (an aborted run), in the middle, and in afterAll — so also when an assertion fails the leaver is on the list again.
+  test.skip(userListUnavailable() !== null, userListUnavailable() ?? "");
+  test.beforeAll(() => listUser(accountOf(LEAVER).username, "user"));
+  test.afterAll(() => listUser(accountOf(LEAVER).username, "user"));
 
   test("my data downloads, my account deletes after confirmation and nothing comes back (NFR-06, D-42)", async ({ page, browser }) => {
     // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.
-    test.setTimeout(60_000);
+    test.setTimeout(120_000);
     await signIn(page, artistUrl(KINGS_X), LEAVER);
     const note = `Gretchen goes to Nebraska ${Date.now()}`;
     const editor = page.locator('[data-testid="note-editor"][data-kind="artist"]');
@@ -66,8 +74,19 @@ test.describe("the leaver", () => {
     await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedOut");
     await expectNoSeriousA11yViolations(page);
 
-    // Signing in again (the Keycloak user stays until an administrator removes it) starts empty: the note is gone.
-    await signIn(page, artistUrl(KINGS_X), LEAVER);
+    // Signing in again (the Keycloak user stays until an administrator removes it) gives nothing: leaving also took the person off
+    // the user list (slice 4.9), so the account that still exists in Keycloak has no access.
+    await signInThroughKeycloak(page, artistUrl(KINGS_X), accountOf(LEAVER));
+    await expect(page.getByTestId("no-access")).toBeVisible({ timeout: 15_000 });
+
+    // Listed again, as an administrator would: the account starts empty — the note is gone. (The web tier remembers "no access" for
+    // a few seconds, so the page is asked again until it is the artist page.)
+    listUser(accountOf(LEAVER).username, "user");
+    await expect(async () => {
+      await page.goto(artistUrl(KINGS_X));
+      await expect(page.locator('[data-testid="note-editor"][data-kind="artist"] summary')).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 40_000 });
+    await signedInHeader(page);
     await page.locator('[data-testid="note-editor"][data-kind="artist"] summary').click();
     await expect(page.locator('[data-testid="note-editor"][data-kind="artist"]').getByRole("textbox")).toHaveValue("");
 

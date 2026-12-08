@@ -14,16 +14,16 @@ public static class TestTokens
     public static readonly RsaSecurityKey Key = new(RSA.Create(2048)) { KeyId = "test-key" };
     private static readonly RsaSecurityKey OtherKey = new(RSA.Create(2048)) { KeyId = "test-key" };
 
-    public static string Admin(string subject = "admin-sub", string name = "robert") => Create(subject, name, ["sonstellation-admin"]);
+    public static string Admin(string subject = "admin-sub", string name = "maintainer") => Create(subject, name, ["sonstellation-admin"]);
 
     public static string User(string subject = "user-sub") => Create(subject, "someone", ["offline_access"]);
 
     public static string Create(
         string subject, string? name, IReadOnlyList<string> roles, string issuer = Issuer, string audience = Audience,
-        TimeSpan? lifetime = null, bool otherKey = false, string rolesClaim = "roles")
+        TimeSpan? lifetime = null, bool otherKey = false, string rolesClaim = "roles", Dictionary<string, object>? claims = null)
     {
         var now = DateTime.UtcNow;
-        var claims = new Dictionary<string, object> { ["sub"] = subject, [rolesClaim] = roles.ToArray() };
+        claims = new Dictionary<string, object>(claims ?? []) { ["sub"] = subject, [rolesClaim] = roles.ToArray() };
         if (name is not null) claims["preferred_username"] = name;
         var expires = now + (lifetime ?? TimeSpan.FromMinutes(5));
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
