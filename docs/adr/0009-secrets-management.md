@@ -123,3 +123,40 @@ Secrets in `appsettings.json`, committed to git.
   - The audit list shows the user name, not the subject; the subject is stored.
   - Request bodies on `/admin` keep the Kestrel default limit.
 
+## Amendment (2026-12-08, slice 4.7): AI keys belong to users, not to the installation (D-57)
+
+D-57 revises D-08 for AI: the "external-service secret entered in the admin UI" no longer includes an AI key. Every user enters their
+own; the installation has none, also when self-hosted (ADR 0007, amendment 4.7).
+
+- **Removed.** The credential kinds `anthropic` and `openai-compatible`; migration `RemoveInstallationAiKey` deletes their rows from
+  `admin.credential` (irreversible: the ciphertext is gone) and strips `monthlyCapEur` and `providerDpaConfirmed` from the stored
+  settings. The setup wizard's key step asks for nothing. `Narration__ClientBucketKey` left `.env.example`, Compose and the `new-env`
+  scripts. No bootstrap AI key exists in any configuration file.
+- **Stored.** `personal.ai_key` (one row per owner: provider, endpoint, ciphertext, hint, set time) and `personal.ai_budget`, both under
+  forced row-level security on the owner, reachable only through `PersonalSession` as role `sonstellation_personal`, removed with the
+  account (cascade).
+- **Encrypted** with Data Protection, the same key ring, purpose `Sonstellation.OwnAiKey.v1` + owner id + provider + endpoint
+  (`OwnAiKeyCipher`). Three independent guards stand between a key and the wrong caller: the query's owner filter, the RLS policy, and
+  the purpose — a row copied or relabelled to another owner, provider or address does not decrypt and reads as "no key".
+- **Bound to its endpoint** (rule `own-ai-key-v1`): provider, and for `openai-compatible` the base URL. After an administrator changes
+  either, the stored key is *kept but unusable* (`other_endpoint`): it is never sent to the new host, the user is told so and enters a
+  key again. (The installation key used to be cleared on such a change; a user's key is not the administrator's to delete.) The
+  outbound allow-list of slice 2.3a still applies to every call.
+- **Write-only.** Set, replace, remove; the API returns state, hint (the last 4 characters of a key of 20 or more, stored unencrypted as for admin
+  credentials) and date. A key is 1 to 500 visible ASCII characters. The web form posts to a BFF route that requires the site's own `Origin`, caps
+  the body at 4 KB, never echoes the key and redirects with an outcome code only.
+- **Not audited in `admin.audit`** (Claude): setting or removing one's own key is not an administrative act, and the admin audit must
+  not name users (NFR-06). The row's own `set_at` is the record.
+- **Export and erasure.** The data export lists `ai_key` without ciphertext and hint (state, provider, endpoint, date) and
+  `ai_budget`; deleting the account deletes both.
+- **Never in logs, traces, exceptions or eval output.** `Secret` still renders as `***`; a provider's 401/403 body is not read; the
+  integration test greps responses, captured logs, spans, the database and the export for the key.
+- **A database dump** holds the ciphertext and the key ring; without the certificate that protects the key ring (required outside
+  Development) the keys do not decrypt. With both, an attacker has every user's key — the same exposure the single installation key
+  had, now per user. Users can revoke a key at their provider at any time.
+
+**Found while removing the AI kinds (not changed, for the owner to decide):** nothing in the code reads the remaining admin
+credentials (`spotify`, `youtube`, `discogs`, `lastfm`) — `ICredentialStore.GetAsync` has no caller besides the admin screen. They are
+kept as the place for keys of later features. The user's remark that "other API keys the user must create" should also be per user
+has nothing to apply to today; when a feature first needs such a key, it follows the own-key pattern above (BACKLOG).
+

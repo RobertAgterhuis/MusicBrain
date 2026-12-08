@@ -108,7 +108,9 @@ Every page leads to the setup screen until you press **Finish setup**:
 2. **Sources** — MusicBrainz (required), Wikimedia (asks for a contact address, which Wikimedia requires) and Discogs.
 3. **Import** — download, checksum, import, then database maintenance; progress, speed, time left and log lines per job. You can close
    the page; the worker goes on, and continues after a restart at its last finished step.
-4. **Keys** — the Anthropic key for route stories and plain-language questions; skippable, can be entered later on the admin screen.
+4. **AI keys** — nothing to enter (D-57): the installation keeps no AI key. Every user enters their own after signing in, under
+   **AI and your key**, and only their own stories and questions use it. Without one a user gets no new route story and no
+   plain-language question; everything else works.
 5. **Administrator** — your e-mail address and a password (12+ characters). The worker creates the account in Keycloak through the
    client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights.
 6. **Finish** — locks setup for good. Sign in as the administrator.

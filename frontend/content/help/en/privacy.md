@@ -10,7 +10,9 @@ Exploring needs no account and keeps nothing about you. With an account, Sonstel
 - Your **account**: only the sign-in service's identifier — no name and no e-mail address.
 - What you make: **maps**, **trails**, **notes** and their history, **personal links**, **tags** and **favourites**.
 - Your choices on [AI use of your notes](/help/ai#consent), with the date.
-- Your **AI usage**: how many stories and questions you asked and what they cost, for the daily limits and the budget.
+- Your **AI usage**: how many stories and questions you asked and what they are estimated to cost, for the daily limits and your own cap.
+- Your **AI key**, if you entered one: encrypted for your account alone, never shown again, and used only for your own stories and
+  questions. See [AI and your key](/help/ai#key).
 
 Your data is stored so that only you can read it: the database itself refuses anyone else's rows (row-level security per owner). Trails you
 do not keep are deleted after 90 days.
@@ -24,16 +26,17 @@ Open **Your data** in the account menu and press **Download my data (.zip)**. Th
 - a README that explains the files;
 - every table Sonstellation keeps for you, as JSON;
 - your notes as Markdown files;
-- your AI usage.
+- your AI usage;
+- whether an AI key is set, for which service and since when — never the key itself.
 
 ## Delete your account {#delete}
 
 On **Your data**, press **Delete my account…**, tick *I understand that my maps, notes and everything else I keep here are deleted for good*
 and press **Yes, delete my account**.
 
-- Your maps, trails, notes, links, tags and favourites are deleted at once, and you are signed out.
+- Your maps, trails, notes, links, tags, favourites and your AI key are deleted at once, and you are signed out.
 - Links you shared stop working.
-- Your AI usage stays only as anonymous costs (it counts towards the month's budget).
+- Your AI usage stays only as anonymous costs, no longer tied to anyone.
 - An administrator then removes your sign-in from the sign-in service. If you sign in again before that, you start an empty account that is
   deleted with it.
 

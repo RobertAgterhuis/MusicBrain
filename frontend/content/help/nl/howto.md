@@ -246,10 +246,22 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 
 **Wie:** ingelogde gebruikers.
 
-1. Open **Je gegevens** en kies **AI en je notities**.
-2. Druk per soort inhoud (**Je notities**, **Je eigen links**) op **Toestaan** of **Uitzetten**.
+1. Open **Je gegevens** en kies **AI en je sleutel**.
+2. Druk onder **AI en je notities** per soort inhoud (**Je notities**, **Je eigen links**) op **Toestaan** of **Uitzetten**.
 
-**Meer:** [AI en je notities](/help/ai#consent).
+**Meer:** [AI en je sleutel](/help/ai#consent).
+
+### Je eigen AI-sleutel invoeren {#ai-key}
+
+**Wie:** ingelogde gebruikers. Nodig voor een nieuw routeverhaal en voor een vraag in gewone taal.
+
+1. Maak een sleutel aan in je eigen account bij de AI-dienst die de pagina noemt.
+2. Open **Je gegevens** en kies **AI en je sleutel**.
+3. Plak de sleutel onder **Je sleutel** en druk op **Sleutel opslaan**. Hij wordt nooit meer getoond; met **Sleutel vervangen** en
+   **Sleutel verwijderen** wijzig je hem.
+4. Stel onder **Je maandlimiet** in wat je hoogstens per maand wilt uitgeven en druk op **Limiet opslaan**.
+
+**Meer:** [AI en je sleutel](/help/ai#key).
 
 ## Beheer {#administration-tasks}
 
@@ -258,7 +270,8 @@ Bij elke taak staat wie hem kan doen, de stappen en waar je meer leest. Knoppen 
 **Wie:** beheerders.
 
 1. Kies **Beheer** in het accountmenu, of open de instellingenpagina.
-2. Kies onder **AI-instellingen** de **Aanbieder**, de modellen, het **AI-budget per maand (€)** en de daglimieten per gebruiker.
+2. Kies onder **AI-instellingen** de **Aanbieder**, de modellen, de daglimieten per gebruiker en de prijzen. Een AI-sleutel of budget
+   voer je hier niet in: elke gebruiker brengt zijn eigen mee.
 3. Druk op **Instellingen opslaan**. Heeft iemand anders intussen opgeslagen, dan toont het formulier diens waarden; voer je wijziging
    opnieuw in.
 

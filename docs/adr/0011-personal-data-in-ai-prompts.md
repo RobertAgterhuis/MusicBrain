@@ -143,6 +143,26 @@ request, with exceptions ([API and data retention](https://platform.claude.com/d
 - **Record of consent:** one row per grant; the personal role may only stamp `revoked_at` once (column grant + trigger) and cannot delete
   rows (security review 3.8).
 
+## Amendment 4.7 (2026-12-08): the user's own key replaces the installation's agreement (D-57)
+
+- **Rule `personal-data-consent-v2`** (same place, Critical, MC/DC + Stryker): signed in ∧ own content ∧ an active consent for the scope
+  ∧ **the caller has a usable AI key of their own** (state `usable` under rule `own-ai-key-v1`). `providerDpaConfirmed` is gone from the
+  rule, the admin settings, the contract and the admin screen.
+- **Why.** With D-57 the installation holds no AI key and makes no call of its own: a narration runs on the asker's key, under the
+  terms the asker agreed with the provider for their own account. An administrator cannot confirm an agreement the installation is
+  not party to, and a checkbox that says otherwise would be a false assurance. What the rule now requires is what is true: without the
+  user's own usable key nothing leaves at all. Alternative not taken: keeping the checkbox as a second condition.
+- **Shown to the user.** The consent section sits on "AI and your key"; it names the recipient "with your own key and under the terms
+  of your own account there", and says *Not active yet* while there is no usable key (`ownKeyUsable` in `GET /me/consents`). The help
+  guide tells the user to read the provider's terms before allowing their notes.
+- **Unchanged:** the scopes, what they send, the owner-only store, deletion on withdrawal, note or link change and account deletion,
+  and the immutable consent record. After an administrator changes the provider or address the user's key is `other_endpoint`, so
+  personal content stops at once until the user enters a key for the new service — the same fail-closed effect §6's clearing had.
+- **§7** (zero data retention, refusing 30-day-retention models for personal requests) is now a matter of each user's own account at
+  the provider; the installation cannot check it. It stays a point for the consent text and the review before any public launch.
+- **Role of the installation's operator** under the GDPR for personal content sent on a user's own key is not settled by this ADR; it
+  is listed in the processing register (§5) as an open point for the review before a public launch (D-20).
+
 ## Known limitations
 
 - Consent cannot stop a user from typing personal data of third parties into a note. Notes are the user's own responsibility. The consent

@@ -1,6 +1,6 @@
 ---
 title: Beheer
-summary: Voor beheerders — de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, budget en limieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
+summary: Voor beheerders — de installatie bij de eerste start, de instellingenpagina (AI-aanbieder, modellen, daglimieten, prijzen, alleen-schrijven-sleutels, wijzigingslog, verwijderde accounts), het noodaccount, data-updates, onderhoud en taken.
 ---
 
 ## Voor wie {#who}
@@ -17,26 +17,36 @@ en een knop **Uitloggen**. Verloopt je sessie terwijl je bezig bent, dan meldt o
 
 ## AI-instellingen {#ai-settings}
 
-![Het instellingenscherm: aanbieder, modellen, het maandbudget en de daglimieten per gebruiker](shot:admin-settings)
+![Het instellingenscherm: aanbieder, modellen, de daglimieten per gebruiker en de prijzen](shot:admin-settings)
+
+**De installatie heeft geen eigen AI-sleutel en geen eigen AI-budget.** Elke gebruiker voert zijn eigen sleutel in onder
+[AI en je sleutel](/help/ai#key) en stelt zijn eigen maandlimiet in; een sleutel wordt alleen gebruikt voor de verhalen en vragen van wie
+hem invoerde — nooit voor een andere gebruiker, voor jou of voor een achtergrondtaak. Jij kiest voor welke AI-dienst die sleutels zijn.
 
 | Veld | Wat het doet |
 |---|---|
 | **Aanbieder** | **Anthropic**, of **OpenAI-compatibel** voor Ollama, Azure OpenAI of een andere compatibele dienst. |
 | **Model voor vertellingen** | Het model dat het verhaal van een route vertelt. |
 | **Model voor vragen** | Het model dat een vraag omzet in een zoekopdracht. |
-| **Adres van de OpenAI-compatibele dienst** | Alleen voor die aanbieder: een https-adres (http alleen op deze computer). Wijzig je het, dan wordt de opgeslagen sleutel voor die dienst verwijderd. |
-| **AI-budget per maand (€)** | Het plafond voor alle AI-aanroepen in een maand; is het bereikt, dan pauzeren verhalen en vragen. |
-| **Vertellingen per gebruiker per dag** | Het aantal verhalen per persoon per dag. |
+| **Adres van de OpenAI-compatibele dienst** | Alleen voor die aanbieder: een https-adres (http alleen op deze computer). De eigen sleutel van elke gebruiker gaat naar dit adres. |
+| **Vertellingen per gebruiker per dag** | Het aantal nieuwe verhalen per persoon per dag. |
 | **Vragen per gebruiker per dag** | Het aantal vragen per persoon per dag. |
-| **Er is een verwerkersovereenkomst met deze aanbieder bevestigd** | Verplicht voordat notities of linklabels van een luisteraar mogen worden verstuurd; zie [AI en je notities](/help/ai#provider). Wijzig je de aanbieder of het adres, dan wordt dit gewist. |
 
-De standaardwaarden zijn een budget van € 25 per maand, 50 verhalen en 20 vragen per persoon per dag. **Instellingen opslaan** slaat op;
+**Wijzig je de aanbieder of het adres, dan wordt de sleutel van elke gebruiker onbruikbaar**: een sleutel hoort bij de dienst waarvoor
+hij is ingevoerd (regel `own-ai-key-v1`) en wordt nooit naar een andere gestuurd. Het opslaan meldt dit; elke gebruiker ziet daarna *Je
+sleutel is ingevoerd voor een andere AI-dienst* en moet opnieuw een sleutel invoeren. Vertel het je gebruikers voordat je dit wijzigt.
+
+Er valt hier geen overeenkomst meer te bevestigen: de sleutel van elke gebruiker valt onder de voorwaarden van het eigen account van die
+gebruiker bij de AI-dienst, en notities worden alleen met toestemming en met de eigen sleutel verstuurd
+([AI en je sleutel](/help/ai#provider)).
+
+De standaardwaarden zijn 50 verhalen en 20 vragen per persoon per dag. **Instellingen opslaan** slaat op;
 *Er is niets gewijzigd* betekent dat de waarden gelijk waren. Heeft iemand anders intussen opgeslagen, dan toont het formulier diens waarden:
 breng je wijziging opnieuw aan.
 
 ## Prijzen {#prices}
 
-**Prijzen (euro per miljoen tokens)** toont elk model met de prijs voor **Invoer** en **Uitvoer**. Het maandbudget wordt met deze prijzen
+**Prijzen (euro per miljoen tokens)** toont elk model met de prijs voor **Invoer** en **Uitvoer**. De geschatte kosten en de maandlimiet van elke gebruiker worden met deze prijzen
 berekend, en **een model zonder prijs wordt nooit aangeroepen**. Er staan twee lege rijen klaar voor nieuwe modellen; maak een rij leeg om
 hem te verwijderen. Maximaal 20 modellen, elk één keer; prijzen van 0 tot 1.000 met maximaal vier decimalen.
 
@@ -47,7 +57,9 @@ laatste tekens (*eindigt op …*) en wie hem wanneer heeft ingesteld.
 
 - Plak een sleutel in **Nieuwe sleutel voor …** en druk op **Sleutel opslaan**. Laat je het veld leeg, dan blijft de opgeslagen sleutel.
 - **Sleutel verwijderen** verwijdert hem.
-- Diensten: Anthropic, de OpenAI-compatibele dienst, Spotify, YouTube, Discogs en Last.fm (de laatste voor latere functies).
+- Diensten: Spotify, YouTube, Discogs en Last.fm, bewaard voor latere functies: nog niets gebruikt deze sleutels.
+- Een **AI-sleutel** staat hier niet. Wie verhalen of vragen wil, voert zijn eigen sleutel in; je kunt er geen invoeren voor iemand anders
+  of voor iedereen.
 
 Geheimen van de infrastructuur (database, inlogdienst) vul je hier niet in: die staan in de omgeving van de server.
 
@@ -109,7 +121,7 @@ De stappen:
 | **Schijfruimte** | De worker meet hoe groot de nieuwste releases van de bronnen zijn en hoeveel ruimte er vrij is. **Opnieuw meten** herhaalt dat. |
 | **Bronnen** | Kies wat je importeert. MusicBrainz is verplicht. Wikimedia (invloeden, korte beschrijvingen) vraagt om je contact: een e-mailadres of een https-adres, dat Wikimedia bij elk verzoek vereist. Discogs voegt credits toe. Onder de lijst lees je hoeveel ruimte de selectie nodig heeft en of dat past. |
 | **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
-| **Sleutels** | De Anthropic-sleutel voor routeverhalen en vragen in gewone taal. Zonder sleutel werken die twee niet; al het andere wel. Je kunt dit overslaan en de sleutel later op de instellingenpagina invoeren. |
+| **AI-sleutels** | Hier valt niets in te vullen: de installatie bewaart geen AI-sleutel. De stap legt uit dat elke gebruiker na het inloggen zijn eigen sleutel invoert, en dat een gebruiker zonder sleutel geen nieuw routeverhaal krijgt en geen vraag in gewone taal kan stellen; al het andere werkt. |
 | **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
 | **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. De stap toont wat eerst nodig is en, onder *Gaat op de achtergrond verder*, wat nog loopt, elk met de voortgang. Daarna: **Inloggen als beheerder**. |
 

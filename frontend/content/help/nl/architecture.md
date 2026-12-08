@@ -75,9 +75,13 @@ catalogusadapters uit elkaar.
   valt weg.
 - Een vraag wordt een zoekopdracht die tegen een vast schema en vaste regels wordt gecontroleerd voordat hij draait; het antwoord komt uit de
   catalogus.
-- Een grootboek reserveert de kosten vóór elke aanroep en verrekent ze erna, zodat het maandbudget en de daglimieten ook onder belasting
-  standhouden.
-- Persoonlijke notities komen alleen met toestemming in een prompt; zie [AI en je notities](/help/ai#consent).
+- Elke modelaanroep draait op de eigen sleutel van de vrager: de sleutel wordt gelezen binnen de eigen databasesessie van die gebruiker,
+  waarin de rij van een andere gebruiker niet zichtbaar is, en ontsleuteld met een doel dat aan die gebruiker is gebonden. Er is geen
+  sleutel van de installatie om op terug te vallen.
+- Een grootboek reserveert de kosten vóór elke aanroep en verrekent ze erna, zodat de maandlimiet van elke gebruiker en de daglimieten ook
+  onder belasting standhouden.
+- Persoonlijke notities komen alleen met toestemming en met de eigen sleutel van de gebruiker in een prompt; zie
+  [AI en je sleutel](/help/ai#consent).
 
 ## Zelfde vraag, zelfde antwoord {#determinism}
 

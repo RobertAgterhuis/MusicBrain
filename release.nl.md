@@ -35,13 +35,16 @@ en de AI legt alleen uit, verzint nooit iets.
 - **Obsidian**: **Exporteer naar Obsidian** als vault, en **Notities terughalen uit Obsidian**.
 - **Meeluisteren**: een kaart als luisterlijst per streamingdienst.
 - **Je gegevens**: download alles wat voor je bewaard wordt, of verwijder je account.
-- **AI en je notities**: kies of verhalen over routes je eigen notities en verbindingen mogen gebruiken.
-- **Instellingen voor beheerders**: AI-aanbieder en modellen, budget en daglimieten, prijzen, sleutels die je alleen kunt schrijven, een
+- **AI en je sleutel**: elke gebruiker voert zijn **eigen AI-sleutel** in voor nieuwe verhalen en vragen, ziet het gebruik en de
+  geschatte kosten van deze maand en stelt zijn eigen maandlimiet in. De installatie heeft geen eigen AI-sleutel en een sleutel wordt
+  nooit voor iemand anders gebruikt; een verhaal dat al is verteld ziet iedereen. Op dezelfde pagina kies je of verhalen je eigen
+  notities en eigen links mogen gebruiken.
+- **Instellingen voor beheerders**: AI-aanbieder en modellen, daglimieten, prijzen, sleutels die je alleen kunt schrijven, een
   wijzigingslog en de lijst met verwijderde accounts die nog uit de aanmeldservice moeten.
 - **Help**: deze handleidingen, stap-voor-stapinstructies met schermafbeeldingen, een woordenlijst, zoeken en afdrukken, in het Engels
   en het Nederlands.
 - **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de
-  muziekdata met zichtbare voortgang, legt de optionele sleutels uit en maakt je beheerdersaccount aan.
+  muziekdata met zichtbare voortgang, legt uit dat elke gebruiker zijn eigen AI-sleutel meebrengt en maakt je beheerdersaccount aan.
 - **Eerder beginnen met verkennen**: **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat.
   Wikimedia en Discogs gaan op de achtergrond verder, de stap **Afronden** toont hun voortgang, en elke bezoeker ziet de melding *Er
   worden nog gegevens toegevoegd* tot ze binnen zijn.
@@ -59,4 +62,6 @@ en de AI legt alleen uit, verzint nooit iets.
   van een half uur zonder beweging.
 
 ### Opgelost
+- **De instellingenpagina toonde na het opslaan de vorige aanbieder** — het formulier toont nu wat is opgeslagen, zodat de volgende
+  keer opslaan de AI-dienst niet per ongeluk terugzet.
 - **Pagina's die op telefoons zijwaarts scrolden** — ze passen nu op het scherm.

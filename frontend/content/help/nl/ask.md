@@ -39,13 +39,18 @@ model komt nooit bij de database.
 
 ## Grenzen {#limits}
 
-- Elke vraag telt mee voor je AI-vragen per dag (standaard 20 per dag); een aangepaste zoekopdracht is gratis.
+- Een vraag wordt met **je eigen AI-sleutel** uitgewerkt, op je eigen kosten; voer hem in onder [AI en je sleutel](/help/ai#key). De
+  sleutel van iemand anders wordt nooit gebruikt. Een aangepaste zoekopdracht, en een zoekopdracht uit een gedeelde link, hebben geen
+  sleutel nodig.
+- Elke vraag telt mee voor je AI-vragen per dag (standaard 20 per dag) en voor je eigen maandlimiet; een aangepaste zoekopdracht is gratis.
 - Een zoekopdracht mag hoogstens een paar seconden duren; een bredere zoekopdracht kan worden gestopt: *maak hem smaller en draai hem
   opnieuw*.
 - Er worden hoogstens 50 artiesten getoond; *De eerste 50 worden getoond* betekent dat er meer zijn.
 
 ## Problemen oplossen {#troubleshooting}
 
+- **Voeg je eigen AI-sleutel toe** verschijnt in plaats van een antwoord: je hebt nog geen AI-sleutel; zie
+  [AI en je sleutel](/help/ai#key).
 - **Je AI-vragen van vandaag zijn op**: je kunt de laatste zoekopdracht nog wel aanpassen en draaien.
 - **De zoekopdracht kon niet worden uitgevoerd**: een waarde is niet toegestaan; het bericht noemt hem.
 - **Er lopen nu veel vragen tegelijk**: wacht even en probeer het opnieuw.

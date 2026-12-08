@@ -55,7 +55,7 @@ verschijnt terwijl hij geschreven wordt.
 - **Elk deel is aan een stap gekoppeld** bevestigt dat er niets is weggelaten; anders zegt het paneel hoeveel delen zijn weggelaten.
 - **Stop** breekt het verhaal af. **Eerder verteld** markeert een verhaal dat al eerder is bewaard en meteen terugkomt.
 - Het verhaal wordt in het Engels verteld, wat de taal van de pagina ook is.
-- Ben je ingelogd en heb je [AI-gebruik van je notities](/help/ai#consent) toegestaan, dan mag het verhaal je eigen notities en links
+- Ben je ingelogd, heb je [AI-gebruik van je notities](/help/ai#consent) toegestaan en een eigen AI-sleutel ingesteld, dan mag het verhaal je eigen notities en links
   gebruiken; het is dan gemarkeerd met **Met je eigen notities — alleen voor jou bewaard**.
 
 ## Hoe verhalen waar blijven {#grounding}
@@ -67,13 +67,19 @@ zijn de bron: het verhaal kan nog steeds fout zijn, de stappen niet.
 
 ## Grenzen {#limits}
 
-Verhalen kosten geld, dus een beheerder stelt een maandbudget in en een aantal verhalen per persoon per dag (standaard 50). Een verhaal dat
-al eerder verteld is, telt niet opnieuw.
+Een nieuw verhaal wordt met **je eigen AI-sleutel** verteld, op je eigen kosten: Sonstellation heeft geen eigen sleutel en gebruikt nooit
+die van een andere gebruiker. Voer de jouwe in onder [AI en je sleutel](/help/ai#key). Een verhaal dat al eerder verteld is, ziet
+iedereen, met of zonder sleutel, en telt niet opnieuw. Een beheerder stelt een aantal nieuwe verhalen per persoon per dag in (standaard
+50); je eigen maandlimiet stel je zelf in.
 
 | Bericht | Wat het betekent |
 |---|---|
+| *…je hebt er nog geen toegevoegd.* met **Voeg je eigen AI-sleutel toe** | Je hebt geen AI-sleutel. De knop opent de pagina waar je hem invoert. |
+| *Je AI-sleutel is ingevoerd voor een andere AI-dienst…* | De beheerder heeft de AI-dienst gewijzigd; voer een sleutel voor de huidige in. |
+| *De AI-dienst weigerde je sleutel.* | De sleutel is onjuist, ingetrokken of zonder tegoed bij de dienst. |
 | *Het aantal verhalen voor vandaag is op.* | Je daglimiet is bereikt; eerder vertelde verhalen werken nog. |
-| *Verhalen vertellen staat stil: het AI-budget van deze maand is op.* | Het maandbudget is besteed. |
+| *Je eigen maandlimiet voor AI is bereikt…* | De geschatte kosten van deze maand bereikten [je limiet](/help/ai#usage); verhoog hem of wacht tot de volgende maand. |
+| *De beheerder heeft voor dit AI-model geen prijs ingesteld…* | Een model zonder prijs wordt nooit aangeroepen. |
 | *Het AI-model was niet bereikbaar.* | De aanbieder antwoordde niet; probeer het zo opnieuw. |
 | *Het AI-antwoord was niet aan de bronnen van de route te koppelen.* | Niets kwam door de controle, dus er wordt niets getoond. |
 

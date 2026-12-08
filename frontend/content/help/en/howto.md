@@ -242,10 +242,21 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 
 **Who:** signed-in users.
 
-1. Open **Your data** and choose **AI and your notes**.
-2. Per kind of content (**Your notes**, **Your personal links**) press **Allow** or **Turn off**.
+1. Open **Your data** and choose **AI and your key**.
+2. Under **AI and your notes**, per kind of content (**Your notes**, **Your personal links**) press **Allow** or **Turn off**.
 
-**More:** [AI and your notes](/help/ai#consent).
+**More:** [AI and your key](/help/ai#consent).
+
+### Enter your own AI key {#ai-key}
+
+**Who:** signed-in users. Needed for a new route story and for a question in plain language.
+
+1. Create a key in your own account at the AI service the page names.
+2. Open **Your data** and choose **AI and your key**.
+3. Paste the key under **Your key** and press **Save key**. It is never shown again; **Replace key** and **Remove key** change it.
+4. Under **Your monthly cap**, set the most you want to spend in a month and press **Save cap**.
+
+**More:** [AI and your key](/help/ai#key).
 
 ## Administration {#administration-tasks}
 
@@ -254,7 +265,8 @@ Each task says who can do it, the steps, and where to read more. Buttons and men
 **Who:** administrators.
 
 1. Choose **Admin** in the account menu, or open the settings page.
-2. Under **AI settings** choose the **Provider**, the models, the **Monthly AI budget (€)** and the daily limits per user.
+2. Under **AI settings** choose the **Provider**, the models, the daily limits per user and the prices. There is no AI key or budget
+   to enter: every user brings their own.
 3. Press **Save settings**. If someone else saved in the meantime, the form shows their values; apply your change again.
 
 **More:** [Administration › AI settings](/help/administration#ai-settings).

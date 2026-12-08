@@ -32,8 +32,12 @@ dotnet run --project tools/Sonstellation.Evals -- capture <id> <from-mbid> <to-m
 dotnet run --project tools/Sonstellation.Evals -- record --model claude-sonnet-5-5 [--scenario <id>]   # live: costs money
 ```
 
-`capture` reads the full local dump; `record` uses the key entered on the admin screen (ConnectionStrings__Sonstellation from `.env`).
-**Never** stored here: API keys (ADR 0009) or real user notes.
+`capture` reads the full local dump (ConnectionStrings__Sonstellation from `.env`). `record` and `query-record` call the real model with
+**your own key, given at run time in the environment variable `SONSTELLATION_EVAL_AI_KEY`** (D-57: the installation stores no AI key, and
+the runner reads no user's key from the database). For an OpenAI-compatible service also set `SONSTELLATION_EVAL_AI_BASE_URL`. Set the
+variable in the shell for that one command — never in a file, never on the command line — and unset it afterwards; without it the
+command stops before any call. `check` and `query-check` (what CI runs) need no key and make no call.
+**Never** stored here: API keys (ADR 0009) or real user notes. The reports name the model and the scores, never the key.
 
 ## NL questions (FR-080, slice 3.7)
 
