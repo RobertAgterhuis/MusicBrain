@@ -1,5 +1,12 @@
-# Default owner for everything (ADR 0013). Contracts and security-relevant code need the owner's review explicitly.
+# Default owner for everything (ADR 0013): every pull request asks for the maintainer's review.
 *                    @RobertAgterhuis
+
+# The lines below change nothing while there is one owner. They name what must keep an explicit owner when more people get write
+# access: the contract, what an installation runs, what CI and the site are allowed to do, and the licence and notice files.
 /contracts/          @RobertAgterhuis
 /infra/              @RobertAgterhuis
 /.github/            @RobertAgterhuis
+/quality/            @RobertAgterhuis
+/LICENSE             @RobertAgterhuis
+/NOTICE.md           @RobertAgterhuis
+/SECURITY.md         @RobertAgterhuis

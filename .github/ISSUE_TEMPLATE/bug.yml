@@ -1,0 +1,87 @@
+name: Bug
+description: Something in Sonstellation does not work as the help or the docs say it should.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. **A security problem does not belong here**: report it in private, see SECURITY.md.
+        Issues are public: leave out keys, passwords, e-mail addresses and other people's personal details.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw. Name buttons and pages as they are on screen.
+      placeholder: |
+        1. Opened the artist page of …
+        2. Chose the lens …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - The sky, lenses, filters, time
+        - Routes and stories
+        - Ask a question
+        - Maps, trails, notes, links, tags
+        - Obsidian export or import
+        - Sign-in, account, your data
+        - Administration (settings, source data, database)
+        - Installation and first-run setup
+        - Help or the website
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit your installation runs (`git rev-parse --short HEAD` in its folder). There are no numbered releases yet.
+      placeholder: e.g. 112ff7c
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and system
+      description: Browser with version; for installation problems also the operating system and the Docker version.
+      placeholder: e.g. Firefox 147 on Windows 11; Docker Desktop 4.59 (WSL 2)
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language of the app
+      options:
+        - English
+        - Nederlands
+        - Both
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages and log lines
+      description: The message on screen, in its own words, and log lines if you have them. Check them for secrets and personal details first.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the existing issues and this is not a duplicate.
+          required: true
+        - label: This is not a security problem, and the report contains no secrets or personal details.
+          required: true
