@@ -95,7 +95,7 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = sharedPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // FR-080: questions and edited queries run real database work; per address, and per /64 for IPv6 (security review 3.7, H1).
     o.AddPolicy(QueryRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
-        NarrationCallers.Network(ctx.Connection.RemoteIpAddress),
+        ClientNetwork.Of(ctx.Connection.RemoteIpAddress),
         _ => new FixedWindowRateLimiterOptions { PermitLimit = queryPermitPerMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     // FR-097: a vault import unpacks and compares up to 250 notes; per signed-in user (security review 3.10, M1).
     o.AddPolicy(VaultImportRateLimit.Policy, ctx => RateLimitPartition.GetFixedWindowLimiter(
@@ -163,6 +163,8 @@ builder.Services.AddScoped<Sonstellation.Application.Personal.VaultImportService
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalNoteService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalMarkService>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalConsentService>();
+// D-57: a user's own AI key, cap and usage.
+builder.Services.AddScoped<Sonstellation.Application.Personal.OwnAiService>();
 builder.Services.AddScoped<Sonstellation.Application.Narration.IPersonalNarrationSource, Sonstellation.Application.Personal.PersonalNarrationSource>();
 builder.Services.AddScoped<Sonstellation.Application.Personal.PersonalDataService>();
 builder.Services.AddScoped<Sonstellation.Application.Query.QueryService>();
@@ -171,11 +173,9 @@ builder.Services.AddSingleton<Sonstellation.Application.Ports.ISecretGenerator, 
 // NFR-06 / D-38: daily trail retention (not while the build-time OpenAPI generator starts the host).
 if (!isOpenApiGeneration) builder.Services.AddHostedService<Sonstellation.Api.Endpoints.TrailRetentionWorker>();
 
-// FR-052 / ADR 0007: narration (model adapters, cache, ledger) and the anonymous quota bucket key.
+// FR-052 / ADR 0007: narration (model adapters, cache, ledger). D-57: every model call runs on the asker's own key and is charged to
+// the asker; there is no anonymous AI bucket (and no Narration__ClientBucketKey) any more.
 builder.Services.AddSonstellationNarration(builder.Configuration);
-var narrationCallers = NarrationCallers.FromConfiguration(builder.Configuration["Narration:ClientBucketKey"],
-    allowEphemeral: builder.Environment.IsDevelopment() || isOpenApiGeneration, () => EphemeralKey.Generate());
-builder.Services.AddSingleton(narrationCallers);
 
 var app = builder.Build();
 
@@ -184,7 +184,6 @@ if (!isOpenApiGeneration)
     var startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Sonstellation.Api.Startup");
     if (!authorityConfigured) StartupLog.NoAuthority(startup);
     if (!keyRingProtected) StartupLog.UnprotectedKeyRing(startup);
-    if (narrationCallers.KeyIsEphemeral) StartupLog.EphemeralBucketKey(startup);
 }
 
 app.Use((ctx, next) =>
@@ -253,8 +252,4 @@ internal static partial class StartupLog
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Data Protection key ring is not protected at rest (no DataProtection__CertificatePath); development only (ADR 0009 §4).")]
     public static partial void UnprotectedKeyRing(ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Warning,
-        Message = "Narration__ClientBucketKey is not set: anonymous AI quotas use a key generated at start-up and reset on every restart (Development only).")]
-    public static partial void EphemeralBucketKey(ILogger logger);
 }

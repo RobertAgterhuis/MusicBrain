@@ -1,9 +1,10 @@
 // D-21 (revised 2026-12-05) / FR-052: live measurement of the narration's first segment, median < 3 s and p95 < 6 s. Calls the real model, so it costs money: it runs only with
-// NARRATION_BENCH=1, after a key has been entered on the admin screen. Each route is narrated once cold (a cache miss, paid) and once again
+// NARRATION_BENCH=1, signed in as a user who entered their own key under "AI and your key" (D-57: the tester's own key and cost; the
+// installation has none). Each route is narrated once cold (a cache miss, paid) and once again
 // (a cache hit, free); the times are read from the panel's data-first-segment-ms (fetch start → first grounded part on screen).
 import { expect, test } from "./fixtures";
 
-test.skip(!process.env.NARRATION_BENCH, "live model call; set NARRATION_BENCH=1 after entering a key on the admin screen");
+test.skip(!process.env.NARRATION_BENCH, "live model call; set NARRATION_BENCH=1 as a signed-in user with their own AI key");
 test.describe.configure({ mode: "serial" });
 
 const ARTISTS = [

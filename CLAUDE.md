@@ -822,3 +822,31 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       Mermaid on the site. Owner settings still to apply: Pages source = GitHub Actions, Discussions, private vulnerability reporting.
     - Verified after the merge: site tests and build exit 0, site Playwright + axe 35 passed (1440 and 390), notices up to date,
       format clean. `dotnet build` ran in the lane only (the merge adds licence metadata; no backend change came in with the wall).
+    - First run on GitHub: CodeQL flagged the generator (entities decoded in two passes, slash-trimming regexes, a scheme check in
+      a test) → `site/lib/text.mjs` (one-pass decode, loop trims) with a test; `pages` check green, deploy waits for `main`.
+63. 2026-12-08 — **Slice 4.7 AI keys per user (D-57), lane `lane-keys` merged into `phase-4`** (ADR 0007, 0009, 0011 amendments 4.7;
+    ADR 0010 amendment).
+    - Rule `own-ai-key-v1` (states not_set / usable / other_endpoint; default monthly cap €5, max €1,000) and
+      `personal-data-consent-v2` (an own usable key replaces `providerDpaConfirmed`). `personal.ai_key` + `personal.ai_budget` under
+      forced RLS; the ciphertext is bound to owner, provider and endpoint (`OwnAiKeyCipher`). Port `ICallerAiKey` has no user
+      parameter; only `PathNarrator` and `QueryService` may use it (architecture rules 9, 9b).
+    - Removed: the installation AI key (migration `RemoveInstallationAiKey` deletes the `anthropic` / `openai-compatible` rows of
+      `admin.credential` — irreversible; applied to the local database), the global monthly cap, the anonymous bucket and
+      `Narration__ClientBucketKey`. Refusals: `sign_in_required`, `no_key`, `key_other_endpoint`, `key_refused`, `cap_reached`,
+      `price_unknown`. The shared cache is looked up before the key.
+    - Web: `/[locale]/me/ai` "AI and your key" (key, usage, cap, consent), BFF `POST /api/me/ai` (own Origin required), admin
+      without AI kinds, the setup keys step is explanation only. Evals `record` take the key from `SONSTELLATION_EVAL_AI_KEY`.
+    - Claude's choices (lane): a key is always required, also for a key-less local model; no "test this key" button; daily quotas
+      stay installation settings; a user's key is kept but unusable after the admin changes the service; own-key changes are not in
+      the admin audit; the export lists the key without ciphertext or hint. Found: nothing reads the remaining admin credential
+      kinds (`spotify`, `youtube`, `discogs`, `lastfm`) → BACKLOG. Open for the owner: controller or processor for personal content
+      sent on a user's own key (register §5).
+    - Fixed in the lane: the admin provider select showed the previous provider after a save. A `const decimal` never counts as
+      covered (inlined) — use a static property in Critical code.
+    - At the merge: `sign-in-wall-v1`'s route inventory test refused the new `/api/me/ai` until listed (closed by default, as
+      meant); `SetupRules.ProjectUrl` now names the renamed repository.
+    - Verified after the merge on the full dump: .NET Domain 1095, Application 540, Architecture 12, Integration 690; Vitest 835;
+      Playwright + axe 118 passed twice in a row (29 opt-in skipped); format, lint, typecheck, help sources, notices, site build
+      clean. In the lane: coverage gate, Stryker 100 %, oasdiff no errors (the breaking removals ignored per D-57), eval checks,
+      `own-key.spec.ts` 7/7 twice on a throwaway stack (opt-in `OWN_KEY_E2E=1`: it replaces the price table).
+    - Not run: `setup.spec.ts` (adapted in 4.7 and 4.8); help screenshots `ai-consent` and `admin-settings` are outdated.

@@ -157,8 +157,6 @@ services:
       # Rule setup-host-v2: the web container calls the API by this name. The public host (Site__PublicUrl) is deliberately not accepted
       # while setup is open: only this computer's own names are.
       Setup__AllowedHosts__0: api
-      # FR-052 (ADR 0007 amendment): anonymous quota buckets survive restarts only with a fixed key; empty = per-process key (Development).
-      Narration__ClientBucketKey: ${Narration__ClientBucketKey:-}
       Site__PublicUrl: ${Site__PublicUrl:-http://localhost:3000}
       Ai__OpenAiCompatibleAllowedHosts: ${Ai__OpenAiCompatibleAllowedHosts:-}
     volumes:

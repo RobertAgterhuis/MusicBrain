@@ -225,7 +225,7 @@ public static class WikimediaContact
     public const int MaxLength = 200;
 
     /// <summary>The software's own address, so Wikimedia can tell every installation's requests apart from other tools.</summary>
-    public const string ProjectUrl = "https://github.com/RobertAgterhuis/MusicBrain";
+    public const string ProjectUrl = "https://github.com/RobertAgterhuis/sonstellation";
 
     public const string ProductVersion = "0.1";
 

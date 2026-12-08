@@ -68,6 +68,35 @@ export function queryFromParam(raw: string | null): InterpretedQuery | null {
   }
 }
 
+/** The refusals of a question the page can explain. D-57: a question runs on the asker's own AI key and cap, never on another's. */
+export const QUERY_REFUSALS = [
+  "sign_in_required",
+  "no_key",
+  "key_other_endpoint",
+  "key_refused",
+  "quota_exceeded",
+  "cap_reached",
+  "price_unknown",
+  "provider_unavailable",
+  "rate_limited",
+  "busy",
+] as const;
+export type QueryRefusal = (typeof QUERY_REFUSALS)[number];
+
+const REFUSALS_BY_STATUS: Record<number, { known: readonly QueryRefusal[]; fallback: QueryRefusal | null }> = {
+  401: { known: [], fallback: "sign_in_required" },
+  409: { known: ["no_key", "key_other_endpoint", "key_refused"], fallback: null },
+  429: { known: ["quota_exceeded", "cap_reached"], fallback: "rate_limited" },
+  503: { known: ["price_unknown", "provider_unavailable", "busy"], fallback: "provider_unavailable" },
+};
+
+/** The code the BFF passes on for an upstream refusal: only a code that belongs to that status; null when the status is not a refusal. */
+export function queryRefusal(status: number, code: unknown): QueryRefusal | null {
+  const row = REFUSALS_BY_STATUS[status];
+  if (!row) return null;
+  return row.known.find((k) => k === code) ?? row.fallback;
+}
+
 /** A position in the condition tree: indexes into all/any lists, "not" into a negation, "target" into a relation's target. */
 export type ConditionPath = (number | "not" | "target")[];
 

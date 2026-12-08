@@ -310,6 +310,7 @@ describe("classify (sign-in-wall-v1)", () => {
       "/api/auth/login": "open",
       "/api/auth/logout": "open",
       "/api/health": "open",
+      "/api/me/ai": "session",
       "/api/me/artists/[mbid]/marks": "session",
       "/api/me/consents": "session",
       "/api/me/delete": "session",

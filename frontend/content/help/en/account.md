@@ -29,7 +29,8 @@ address. See [Your data and privacy](/help/privacy#what-is-kept).
 Signed in, the header shows **Signed in** with a menu:
 
 - **My maps**: your maps and recent trails. See [Maps, trails and sharing](/help/maps#maps).
-- **Your data**: download your data, delete your account, and **AI and your notes**.
+- **Your data**: download your data, delete your account, and **AI and your key** (your own AI key, usage and cap, and AI use of
+  your notes).
 - **Admin**: for administrators only, the settings page.
 - **Sign out**.
 

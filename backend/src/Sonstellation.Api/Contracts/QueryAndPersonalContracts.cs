@@ -94,12 +94,41 @@ public sealed record ShareResponse(string Token);
 public sealed record NoteDto(Guid Id, string TargetKind, Guid TargetId, string Markdown, int Version, DateTimeOffset UpdatedAt);
 
 
-/// <summary>FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement).</summary>
+/// <summary>FR-111 / D-57: your AI consent per scope, the provider your content would go to, and whether you have a usable key of your own (without one nothing personal is sent).</summary>
 public sealed record ConsentOverviewResponse(
     [property: Description("One entry per scope: notes, personalLinks.")] IReadOnlyList<ConsentStateDto> Scopes,
     [property: Description("The configured AI provider: anthropic or openai-compatible.")] string Provider,
-    [property: Description("False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent.")] bool ProviderDpaConfirmed,
-    [property: Description("The rule that decides: personal-data-consent-v1.")] string Rule);
+    [property: Description("True when you have your own AI key for the provider and address in use; personal content only ever travels on your own key.")] bool OwnKeyUsable,
+    [property: Description("The rule that decides: personal-data-consent-v2.")] string Rule);
+
+/// <summary>D-57: your own AI use: where your key goes, its state (never the key), your cap, this month's usage, and the installation's limits and prices.</summary>
+public sealed record OwnAiResponse(
+    [property: Description("The AI provider this installation uses: anthropic or openai-compatible. Set by an administrator.")] string Provider,
+    [property: Description("For openai-compatible: the address your key is sent to; null for anthropic.")] string? BaseUrl,
+    string NarrationModel,
+    string QueryModel,
+    OwnAiKeyDto Key,
+    [property: Description("Your own monthly cap in euro; model calls stop when this month's estimated cost would pass it.")] decimal MonthlyCapEur,
+    [property: Description("True while you have not chosen a cap yourself (the default of 5 euro applies).")] bool CapIsDefault,
+    [property: Description("The month the usage is for, yyyy-MM (UTC).")] string Month,
+    [property: Description("This month's estimated cost in euro, from the installation's price table; your provider's invoice decides.")] decimal SpentEur,
+    IReadOnlyList<OwnAiUsageDto> Usage,
+    int NarrationsPerDay,
+    int QueriesPerDay,
+    IReadOnlyList<ModelPriceDto> Prices,
+    [property: Description("The rule that binds a key to a provider and address: own-ai-key-v1.")] string Rule);
+
+/// <summary>D-57: write-only. state = not_set, usable, or other_endpoint (entered for another provider or address than the one in use now: enter a key again). hint = the last 4 characters of a key of 20 or more.</summary>
+public sealed record OwnAiKeyDto(string State, string? Hint, DateTimeOffset? SetAt);
+
+/// <summary>D-57: your model calls of one kind (narration, query): today (UTC) against the daily limit, and this month with tokens and estimated cost.</summary>
+public sealed record OwnAiUsageDto(string Kind, int CallsToday, int CallsThisMonth, long InputTokens, long OutputTokens, decimal CostEur);
+
+/// <summary>D-57: your own AI key. It is stored encrypted for your account only and never returned.</summary>
+public sealed record OwnAiKeyRequest(string? Key);
+
+/// <summary>D-57: your own monthly cap in euro, 0 to 1000 in whole cents.</summary>
+public sealed record OwnAiCapRequest(decimal MonthlyCapEur);
 
 /// <summary>FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never).</summary>
 public sealed record ConsentStateDto(string Scope, bool Active, Guid? ConsentId, DateTimeOffset? GrantedAt, DateTimeOffset? RevokedAt);

@@ -36,12 +36,14 @@ time, and keep your journeys as maps with your own notes and links — with ever
 - **Obsidian**: **Export to Obsidian** as a vault, and **Bring notes back from Obsidian**.
 - **Listen along**: a map as a listening list per streaming service.
 - **Your data**: download everything kept for you, or delete your account.
-- **AI and your notes**: choose whether stories of routes may use your own notes and links.
-- **Settings for administrators**: AI provider and models, budget and daily limits, prices, write-only keys, a change log and the list
+- **AI and your key**: every user enters their **own AI key** for new stories and questions, sees this month's usage and estimated
+  cost, and sets their own monthly cap. The installation has no AI key of its own and a key is never used for anybody else; a story
+  that was already told is shown to everyone. On the same page you choose whether stories may use your own notes and links.
+- **Settings for administrators**: AI provider and models, daily limits, prices, write-only keys, a change log and the list
   of deleted accounts to remove from the sign-in service.
 - **Help**: these guides, step-by-step how-tos with screenshots, a glossary, search and print, in English and Dutch.
 - **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
-  data with visible progress, explains the optional keys and creates your administrator account.
+  data with visible progress, explains that every user brings their own AI key and creates your administrator account.
 - **Start exploring sooner**: **Finish setup** works as soon as MusicBrainz is imported and the administrator exists. Wikimedia and
   Discogs go on in the background, the **Finish** step shows their progress, and everyone who is signed in sees the notice *Still adding data*
   until they are in.
@@ -59,4 +61,6 @@ time, and keep your journeys as maps with your own notes and links — with ever
   without movement.
 
 ### Fixed
+- **The settings page showed the previous provider after a save** — the form now shows what was saved, so the next save cannot switch
+  the AI service back by accident.
 - **Pages that scrolled sideways on phones** — they now fit the screen.

@@ -1,11 +1,13 @@
 using Sonstellation.Domain.Admin;
+using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Application.Ports;
 
 /// <summary>
 /// AI-01 / ADR 0007 §1: one structured-output call to a language model, streamed. The adapters (Anthropic, OpenAI-compatible) live in
-/// Infrastructure and resolve their own credential (ADR 0009); this port carries no secret and no SDK type.
+/// Infrastructure and hold no credential of their own (D-57): the key travels in the request, put there by the use case from the asker's
+/// own key (<see cref="ICallerAiKey"/>). This port carries no SDK type.
 /// </summary>
 public interface ILanguageModel
 {
@@ -16,7 +18,10 @@ public interface ILanguageModel
     IAsyncEnumerable<ModelChunk> StreamAsync(LanguageModelRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>A structured-output request: the JSON schema the answer must follow and an upper bound on output tokens (cost reservation).</summary>
+/// <summary>
+/// A structured-output request: the JSON schema the answer must follow and an upper bound on output tokens (cost reservation).
+/// <see cref="Key"/> is the asker's own key (D-57); a <see cref="Secret"/> never renders, so printing a request shows <c>***</c>.
+/// </summary>
 public sealed record LanguageModelRequest(
     AiProvider Provider,
     string Model,
@@ -24,7 +29,8 @@ public sealed record LanguageModelRequest(
     string SystemPrompt,
     string UserPrompt,
     string JsonSchema,
-    int MaxOutputTokens);
+    int MaxOutputTokens,
+    Secret Key);
 
 public abstract record ModelChunk;
 
@@ -35,8 +41,11 @@ public sealed record ModelUsage(long InputTokens, long OutputTokens) : ModelChun
 
 public enum LanguageModelFailure
 {
-    /// <summary>No credential stored for the provider (admin screen), or the endpoint is not allowed.</summary>
+    /// <summary>The endpoint is missing or not allowed: nothing was sent.</summary>
     NotConfigured,
+
+    /// <summary>The provider refused the asker's key (HTTP 401 or 403): nothing was generated or billed, and the key is theirs to fix.</summary>
+    KeyRefused,
 
     /// <summary>The provider could not be reached or answered with an error (after the SDK's own retries).</summary>
     Unavailable,
@@ -100,13 +109,22 @@ public sealed record StoredNarration(
     DateTimeOffset CreatedAt);
 
 /// <summary>
-/// NFR-08 / ADR 0007 §7: the AI usage ledger. A reservation is written before a model call, under one lock so two concurrent requests cannot
-/// both take the last euro, and keyed by request id so a retried request does not reserve twice.
+/// NFR-08 / ADR 0007 §7 / D-57: the AI usage ledger, per caller. A reservation is written before a model call, under a lock per caller so two
+/// concurrent requests of one user cannot both take their last euro, and keyed by request id so a retried request does not reserve twice.
 /// </summary>
 public interface IAiUsageLedger
 {
-    /// <summary>Reads the usage that counts against the limits, asks <paramref name="decide"/>, and writes the reservation only when allowed.</summary>
+    /// <summary>
+    /// Reads the usage of the reservation's own bucket that counts against the limits (nobody else's), asks <paramref name="decide"/>, and
+    /// writes the reservation only when allowed.
+    /// </summary>
     Task<CallDecision> TryReserveAsync(UsageReservation reservation, Func<UsageSnapshot, CallDecision> decide, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// D-57: one caller's usage in the month of <paramref name="day"/> (UTC) — what counts against their cap and, per kind, their calls
+    /// today and this month, tokens and cost. Only rows of <paramref name="bucket"/> are read.
+    /// </summary>
+    Task<UsageSummary> GetUsageAsync(string bucket, DateOnly day, CancellationToken cancellationToken);
 
     /// <summary>Replaces the reservation by the actual cost.</summary>
     Task SettleAsync(Guid requestId, ModelUsage usage, decimal costEur, CancellationToken cancellationToken);
@@ -115,5 +133,13 @@ public interface IAiUsageLedger
     Task ReleaseAsync(Guid requestId, CancellationToken cancellationToken);
 }
 
-/// <summary>One reservation: who (user subject or anonymous bucket), which day and month (UTC), what kind and model, how much at most.</summary>
+/// <summary>
+/// One caller's month: <see cref="SpentEur"/> is exactly what a reservation counts against the cap (settled cost plus open reservations).
+/// </summary>
+public sealed record UsageSummary(string Month, decimal SpentEur, IReadOnlyList<UsageLine> Lines);
+
+/// <summary>One kind of model call (<c>path</c> narrations, <c>query</c> questions) of one caller.</summary>
+public sealed record UsageLine(string Kind, int CallsToday, int CallsThisMonth, long InputTokens, long OutputTokens, decimal CostEur);
+
+/// <summary>One reservation: who (the signed-in caller's bucket), which day and month (UTC), what kind and model, how much at most.</summary>
 public sealed record UsageReservation(Guid RequestId, string Bucket, DateOnly Day, string Kind, string Model, decimal ReservedEur, DateTimeOffset At);

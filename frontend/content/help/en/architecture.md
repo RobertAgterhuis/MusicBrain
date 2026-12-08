@@ -71,8 +71,10 @@ endpoints. Architecture tests stop a layer from reaching around another, and kee
 - The model receives only an allow-listed bundle of sourced facts; for questions, only the question.
 - A story's every part must name its evidence; a part that names no real step, or holds links, markup or unsupported years, is dropped.
 - A question becomes a query checked against a fixed schema and rules before it runs; the answer comes from the catalogue.
-- A ledger reserves the cost before every call and settles it after, so the monthly budget and the daily limits hold even under load.
-- Personal notes reach a prompt only with consent; see [AI and your notes](/help/ai#consent).
+- Every model call runs on the asker's own key: the key is read inside that user's own database session, where no other user's row is
+  visible, and it is decrypted with a purpose bound to that user. There is no key of the installation to fall back on.
+- A ledger reserves the cost before every call and settles it after, so each user's monthly cap and the daily limits hold even under load.
+- Personal notes reach a prompt only with consent and the user's own key; see [AI and your key](/help/ai#consent).
 
 ## Same question, same answer {#determinism}
 

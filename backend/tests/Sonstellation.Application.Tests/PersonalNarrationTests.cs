@@ -11,8 +11,9 @@ using static Sonstellation.Application.Tests.NarrationTestData;
 namespace Sonstellation.Application.Tests;
 
 /// <summary>
-/// Critical tier (FR-111, ADR 0011 §9): personal content reaches a prompt only through rule personal-data-consent-v1, takes effect and stops on
-/// the next request, and a narration made with it lives only in the owner's store — never in the shared cache.
+/// Critical tier (FR-111, ADR 0011 §9, D-57): personal content reaches a prompt only through rule personal-data-consent-v2 — so only on the
+/// asker's own key —, takes effect and stops on the next request, and a narration made with it lives only in the owner's store — never in
+/// the shared cache.
 /// </summary>
 public sealed class PersonalNarrationTests
 {
@@ -28,14 +29,15 @@ public sealed class PersonalNarrationTests
     private readonly Narrations _narrations = new();
     private readonly CurrentUser _user = new() { IsAuthenticated = true, Issuer = Issuer, Subject = "sub-1" };
     private readonly Accounts _accounts = new();
-    private AdminSettings _settings = AdminSettings.Defaults with { ProviderDpaConfirmed = true };
+    private readonly CallerKeys _keys = new();
+    private readonly AdminSettings _settings = AdminSettings.Defaults;
     private int _nextId;
 
     private PersonalNarrationSource Source() => new(_user, _accounts, _consents, _notes, _marks, _narrations, new FixedTime(Now));
 
     private async Task<List<NarrationEvent>> Run()
     {
-        var narrator = new PathNarrator(_model, _shared, new Ledger(), new Settings(_settings), new Ids(() => new Guid(++_nextId, 0, 0, new byte[8])),
+        var narrator = new PathNarrator(_model, _shared, new Ledger(), new Settings(_settings), _keys, new Ids(() => new Guid(++_nextId, 0, 0, new byte[8])),
             new FixedTime(Now), NullLogger<PathNarrator>.Instance, Source());
         var events = new List<NarrationEvent>();
         await foreach (var e in narrator.NarrateAsync(Path(), new NarrationCaller("user:sub-1"), CancellationToken.None)) events.Add(e);
@@ -126,28 +128,56 @@ public sealed class PersonalNarrationTests
     }
 
     [Fact]
-    public async Task Nothing_personal_is_read_without_an_agreement_an_account_or_a_sign_in()
+    public async Task Nothing_personal_is_read_without_an_own_key_an_account_or_a_sign_in()
     {
         Grant(ConsentScope.Notes);
         Grant(ConsentScope.PersonalLinks);
 
-        _settings = _settings with { ProviderDpaConfirmed = false };
-        Assert.Null(await Source().ForPathAsync(Path(), _settings, CancellationToken.None));
+        Assert.Null(await Source().ForPathAsync(Path(), runsOnOwnKey: false, CancellationToken.None));
         Assert.Equal(0, _consents.Reads);
 
-        _settings = _settings with { ProviderDpaConfirmed = true };
         _accounts.Exists = false;
-        Assert.Null(await Source().ForPathAsync(Path(), _settings, CancellationToken.None));
+        Assert.Null(await Source().ForPathAsync(Path(), runsOnOwnKey: true, CancellationToken.None));
         Assert.Equal(0, _consents.Reads);
 
         _accounts.Exists = true;
         _user.IsAuthenticated = false;
-        Assert.Null(await Source().ForPathAsync(Path(), _settings, CancellationToken.None));
+        Assert.Null(await Source().ForPathAsync(Path(), runsOnOwnKey: true, CancellationToken.None));
         Assert.Equal(0, _consents.Reads);
     }
 
+    // D-57: with consent but without a usable key of their own, nothing personal is read and no model is called at all.
+    [Theory]
+    [InlineData(OwnAiKeyState.NotSet, "no_key")]
+    [InlineData(OwnAiKeyState.OtherEndpoint, "key_other_endpoint")]
+    public async Task With_consent_but_no_usable_own_key_nothing_personal_is_read_and_nothing_is_sent(OwnAiKeyState state, string code)
+    {
+        Grant(ConsentScope.Notes);
+        _notes.ArtistNotes[B] = "PRIVATE-MARKER";
+        _keys.State = state;
+
+        var events = await Run();
+
+        Assert.Equal(code, Assert.IsType<NarrationFailed>(Assert.Single(events)).Code);
+        Assert.Equal(0, _model.Calls);
+        Assert.Equal(0, _consents.Reads);
+    }
+
+    [Fact]
+    public async Task A_personal_narration_goes_out_on_the_owners_own_key()
+    {
+        Grant(ConsentScope.Notes);
+        _notes.ArtistNotes[B] = "Saw them live in Leiden.";
+        _model.Chunks = [Answer(0, "Beta played bass in Alpha.", Hop0.Id.Value)];
+
+        await Run();
+
+        Assert.Contains("Leiden", _model.LastRequest!.UserPrompt, StringComparison.Ordinal);
+        Assert.Equal(CallerKeys.OwnKey, _model.LastRequest.Key.Reveal());
+    }
+
     /// <summary>
-    /// ADR 0011 §9 property: over many generated combinations of sign-in, agreement, per-scope consent (none, active, revoked, future) and
+    /// ADR 0011 §9 property: over many generated combinations of sign-in, own key, per-scope consent (none, active, revoked, future) and
     /// personal content carrying unique markers, a marker reaches the bundle exactly when its scope is allowed — never otherwise.
     /// </summary>
     [Fact]
@@ -157,10 +187,9 @@ public sealed class PersonalNarrationTests
         for (var i = 0; i < 300; i++)
         {
             var signedIn = random.Next(4) > 0;
-            var dpa = random.Next(4) > 0;
+            var ownKey = random.Next(4) > 0;
             var states = new[] { random.Next(4), random.Next(4) }; // per scope: 0 none, 1 active, 2 revoked, 3 granted in the future
             _user.IsAuthenticated = signedIn;
-            _settings = AdminSettings.Defaults with { ProviderDpaConfirmed = dpa };
             _consents.Rows.Clear();
             foreach (var (scope, state) in new[] { (ConsentScope.Notes, states[0]), (ConsentScope.PersonalLinks, states[1]) })
             {
@@ -180,11 +209,11 @@ public sealed class PersonalNarrationTests
             _marks.Links.Clear();
             _marks.Links.Add(new PersonalLinkRecord(Guid.NewGuid(), Me, A, C, linkMarker, Now, Now));
 
-            var data = await Source().ForPathAsync(Path(), _settings, CancellationToken.None);
+            var data = await Source().ForPathAsync(Path(), ownKey, CancellationToken.None);
             var json = GroundingBundleBuilder.ForPath(Path(), data).Json;
 
-            Assert.Equal(signedIn && dpa && states[0] == 1, json.Contains(noteMarker, StringComparison.Ordinal));
-            Assert.Equal(signedIn && dpa && states[1] == 1, json.Contains(linkMarker, StringComparison.Ordinal));
+            Assert.Equal(signedIn && ownKey && states[0] == 1, json.Contains(noteMarker, StringComparison.Ordinal));
+            Assert.Equal(signedIn && ownKey && states[1] == 1, json.Contains(linkMarker, StringComparison.Ordinal));
         }
     }
 
@@ -301,6 +330,8 @@ public sealed class PersonalNarrationTests
         public Task SettleAsync(Guid requestId, ModelUsage usage, decimal costEur, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task ReleaseAsync(Guid requestId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<UsageSummary> GetUsageAsync(string bucket, DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Settings(AdminSettings current) : IAdminStore

@@ -1,7 +1,6 @@
 using Sonstellation.Application.Narration;
 using Sonstellation.Application.Paths;
 using Sonstellation.Application.Ports;
-using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Narration;
 using Sonstellation.Domain.Personal;
 
@@ -9,8 +8,9 @@ namespace Sonstellation.Application.Personal;
 
 /// <summary>
 /// FR-111 / ADR 0011 §3: decides per scope with <see cref="PersonalDataConsent.MayIncludePersonalData"/> and reads only what a scope allows —
-/// nothing is read for a scope without an active consent, nor at all without a confirmed data processing agreement or a signed-in account.
-/// The notes and links come from owner-scoped stores (row-level security), so the content is the caller's own by construction.
+/// nothing is read for a scope without an active consent, nor at all without a signed-in account or when the call would not run on the
+/// caller's own AI key (D-57, rule personal-data-consent-v2). The notes and links come from owner-scoped stores (row-level security), so
+/// the content is the caller's own by construction.
 /// </summary>
 public sealed class PersonalNarrationSource(
     ICurrentUser user,
@@ -21,11 +21,10 @@ public sealed class PersonalNarrationSource(
     IPersonalNarrationStore narrations,
     TimeProvider time) : IPersonalNarrationSource
 {
-    public async Task<PersonalPromptData?> ForPathAsync(PathResult path, AdminSettings settings, CancellationToken cancellationToken)
+    public async Task<PersonalPromptData?> ForPathAsync(PathResult path, bool runsOnOwnKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(settings);
-        if (!settings.ProviderDpaConfirmed) return null;
+        if (!runsOnOwnKey) return null;
         var identity = user.IsAuthenticated ? OidcIdentity.From(user.Issuer, user.Subject) : null;
         if (identity is null) return null;
         var account = await accounts.FindAsync(identity, cancellationToken).ConfigureAwait(false);
@@ -33,7 +32,7 @@ public sealed class PersonalNarrationSource(
 
         var now = time.GetUtcNow();
         var granted = (await consents.GetAsync(account.Id, cancellationToken).ConfigureAwait(false))
-            .Where(c => PersonalDataConsent.MayIncludePersonalData(signedIn: true, ownsContent: true, c.Consent, settings.ProviderDpaConfirmed, now))
+            .Where(c => PersonalDataConsent.MayIncludePersonalData(signedIn: true, ownsContent: true, c.Consent, runsOnOwnKey, now))
             .ToDictionary(c => c.Scope);
         if (granted.Count == 0) return null;
 

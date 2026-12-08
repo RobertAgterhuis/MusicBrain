@@ -14,7 +14,8 @@ import { clientIpHeader } from "@/lib/client-ip";
 export type SettingsState = {
   status: "idle" | "saved" | "unchanged" | "invalid" | "conflict" | "signedOut" | "error";
   fields?: string[];
-  keyCleared?: boolean;
+  /** D-57: the provider or its address changed, so every user's own key (entered for the old one) is unusable until they enter one again. */
+  endpointChanged?: boolean;
   /** The values as submitted, after a refused save: React resets the form after an action, and the form shows these again. */
   values?: Record<string, string>;
   prices?: PriceRow[];
@@ -26,10 +27,8 @@ const SETTING_FIELDS = [
   "queryModel",
   "openAiCompatibleBaseUrl",
   "wikimediaContact",
-  "monthlyCapEur",
   "narrationsPerUserPerDay",
   "queriesPerUserPerDay",
-  "providerDpaConfirmed",
 ] as const;
 
 export type CredentialState = { kind?: string; status: "idle" | "saved" | "kept" | "cleared" | "signedOut" | "error" };
@@ -72,12 +71,9 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
     narrationModel: text(form, "narrationModel"),
     queryModel: text(form, "queryModel"),
     openAiCompatibleBaseUrl: text(form, "openAiCompatibleBaseUrl") || null,
-    monthlyCapEur: number(form, "monthlyCapEur"),
     narrationsPerUserPerDay: number(form, "narrationsPerUserPerDay"),
     queriesPerUserPerDay: number(form, "queriesPerUserPerDay"),
     version: Number(text(form, "version")),
-    // An unticked box is not sent at all: false, the fail-safe (FR-111).
-    providerDpaConfirmed: form.get("providerDpaConfirmed") === "on",
     // Slice 4.2: the form always shows the contact, so it is always sent; emptied = cleared (the Wikimedia download then cannot run).
     wikimediaContact: text(form, "wikimediaContact"),
     // The form always shows the table, so it is always sent: removing every row is a deliberate empty table (no model may be called).
@@ -92,16 +88,19 @@ export async function saveSettings(_previous: SettingsState, form: FormData): Pr
   const values = Object.fromEntries(SETTING_FIELDS.map((f) => [f, text(form, f).slice(0, 500)]));
   if (local.length > 0) return { status: "invalid", fields: local, values, prices: rows };
 
-  const before = await (await api(bearer)).GET("/api/v1/admin/credentials");
+  const before = await (await api(bearer)).GET("/api/v1/admin/settings");
   const { data, error, response } = await (await api(bearer)).PUT("/api/v1/admin/settings", { body });
   revalidatePath("/[locale]/admin", "page");
   switch (response.status) {
     case 200: {
       const changed = data!.version !== body.version;
-      const after = await (await api(bearer)).GET("/api/v1/admin/credentials");
-      const wasSet = before.data?.find((c) => c.kind === "openai-compatible")?.isSet ?? false;
-      const isSet = after.data?.find((c) => c.kind === "openai-compatible")?.isSet ?? false;
-      return { status: changed ? "saved" : "unchanged", keyCleared: wasSet && !isSet };
+      // Rule own-ai-key-v1: a key belongs to the provider and the address it was entered for (the address only counts for openai-compatible).
+      const endpoint = (s: { provider: string; openAiCompatibleBaseUrl?: string | null }) =>
+        `${s.provider}|${s.provider === "openai-compatible" ? (s.openAiCompatibleBaseUrl ?? "") : ""}`;
+      return {
+        status: changed ? "saved" : "unchanged",
+        endpointChanged: changed && before.data !== undefined && endpoint(before.data) !== endpoint(data!),
+      };
     }
     case 400:
       return {

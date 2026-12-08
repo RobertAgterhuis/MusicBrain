@@ -382,7 +382,7 @@ public sealed class SetupRulesTests
 
     [Fact]
     public void The_user_agent_names_the_software_and_the_contact() =>
-        Assert.Equal("Sonstellation/0.1 (https://github.com/RobertAgterhuis/MusicBrain; robert@example.org)",
+        Assert.Equal("Sonstellation/0.1 (https://github.com/RobertAgterhuis/sonstellation; robert@example.org)",
             WikimediaContact.UserAgent(" robert@example.org "));
 
     [Fact]

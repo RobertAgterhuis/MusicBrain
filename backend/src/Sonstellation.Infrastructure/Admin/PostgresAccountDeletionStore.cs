@@ -8,7 +8,7 @@ namespace Sonstellation.Infrastructure.Admin;
 /// <summary>NFR-06 / D-42: the queue of sign-in accounts to remove by hand, and the deleted user's AI usage made anonymous.</summary>
 public sealed class PostgresAccountDeletionStore(AdminDbContext db) : IAccountDeletionStore
 {
-    /// <summary>The bucket a deleted user's AI usage moves to: it still counts against the monthly cap and names no one.</summary>
+    /// <summary>The bucket a deleted user's AI usage moves to: it names no one, and it is nobody's cap (D-57: a cap is each user's own).</summary>
     public const string DeletedBucket = "deleted";
 
     public async Task RecordAsync(OidcIdentity identity, string usageBucket, Guid newId, DateTimeOffset at, CancellationToken cancellationToken)

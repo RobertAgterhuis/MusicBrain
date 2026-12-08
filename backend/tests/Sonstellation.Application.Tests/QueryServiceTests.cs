@@ -21,8 +21,72 @@ public sealed class QueryServiceTests
     private readonly Executor _executor = new();
     private readonly Ledger _ledger = new();
     private readonly Settings _settings = new();
+    private readonly CallerKeys _keys = new();
 
-    private QueryService Service() => new(_model, _executor, _ledger, _settings, new Ids(), TimeProvider.System, NullLogger<QueryService>.Instance);
+    private QueryService Service() => new(_model, _executor, _ledger, _settings, _keys, new Ids(), TimeProvider.System, NullLogger<QueryService>.Instance);
+
+    // D-57: the core rule at the query service. A question is read by a model on the asker's own key, or not at all.
+    [Fact]
+    public async Task The_model_is_called_with_the_callers_own_key()
+    {
+        _model.Text = Wrap("query", GroupsFromGb);
+        await Service().AskAsync("British bands", Caller, default);
+        Assert.Equal(CallerKeys.OwnKey, _model.LastRequest!.Key.Reveal());
+        Assert.All(_keys.Asked, b => Assert.Equal(AdminSettings.Defaults.KeyBinding, b));
+    }
+
+    [Theory]
+    [InlineData(Sonstellation.Domain.Personal.OwnAiKeyState.NotSet, QueryAnswerOutcome.NoKey)]
+    [InlineData(Sonstellation.Domain.Personal.OwnAiKeyState.OtherEndpoint, QueryAnswerOutcome.KeyOtherEndpoint)]
+    public async Task Without_a_usable_own_key_no_model_is_called_nothing_is_reserved_and_no_key_is_read(
+        Sonstellation.Domain.Personal.OwnAiKeyState state, QueryAnswerOutcome outcome)
+    {
+        _keys.State = state;
+        var answer = await Service().AskAsync("x", Caller, default);
+        Assert.Equal(outcome, answer.Outcome);
+        Assert.Equal((0, 0, 0), (_model.Calls, _executor.Runs, _keys.Reveals));
+        Assert.Empty(_ledger.Rows);
+    }
+
+    [Fact]
+    public async Task An_anonymous_question_calls_no_model_and_the_key_port_is_not_even_asked()
+    {
+        var answer = await Service().AskAsync("x", null, default);
+        Assert.Equal(QueryAnswerOutcome.SignInRequired, answer.Outcome);
+        Assert.Equal((0, 0, 0), (_model.Calls, _executor.Runs, _keys.Reveals));
+        Assert.Empty(_keys.Asked);
+        Assert.Empty(_ledger.Rows);
+
+        _keys.State = null;
+        Assert.Equal(QueryAnswerOutcome.SignInRequired, (await Service().AskAsync("x", Caller, default)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_key_removed_between_the_check_and_the_call_releases_the_reservation()
+    {
+        _keys.Key = null;
+        Assert.Equal(QueryAnswerOutcome.NoKey, (await Service().AskAsync("x", Caller, default)).Outcome);
+        Assert.Equal(0, _model.Calls);
+        Assert.Equal("released", Assert.Single(_ledger.Rows.Values).Status);
+    }
+
+    [Fact]
+    public async Task A_key_the_provider_refuses_says_so_and_costs_nothing()
+    {
+        _model.FailWith = new LanguageModelException(LanguageModelFailure.KeyRefused, "refused");
+        Assert.Equal(QueryAnswerOutcome.KeyRefused, (await Service().AskAsync("x", Caller, default)).Outcome);
+        var row = Assert.Single(_ledger.Rows.Values);
+        Assert.Equal(("settled", 0m), (row.Status, row.Cost));
+        Assert.Equal(0, _executor.Runs);
+    }
+
+    [Fact]
+    public async Task The_cap_is_the_callers_own()
+    {
+        _keys.Cap = 0m;
+        Assert.Equal(QueryAnswerOutcome.CapReached, (await Service().AskAsync("x", Caller, default)).Outcome);
+        Assert.Equal((0, 0), (_model.Calls, _keys.Reveals));
+    }
 
     private static string Wrap(string outcome, string? query) =>
         $$"""{"outcome":"{{outcome}}","query":{{query ?? "null"}},"reason":null}""";
@@ -119,7 +183,7 @@ public sealed class QueryServiceTests
     {
         var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
         _model.Stall = true;
-        var service = new QueryService(_model, _executor, _ledger, _settings, new Ids(), time, NullLogger<QueryService>.Instance);
+        var service = new QueryService(_model, _executor, _ledger, _settings, _keys, new Ids(), time, NullLogger<QueryService>.Instance);
         var pending = service.AskAsync("x", Caller, default);
         while (_model.Calls == 0) await Task.Delay(5);
         time.Advance(QueryService.CallDeadline);
@@ -153,7 +217,6 @@ public sealed class QueryServiceTests
     {
         await Assert.ThrowsAsync<ArgumentException>(() => Service().AskAsync(" ", Caller, default));
         await Assert.ThrowsAsync<ArgumentException>(() => Service().AskAsync(new string('x', QueryPrompt.MaxQuestionLength + 1), Caller, default));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => Service().AskAsync("x", null!, default));
         await Assert.ThrowsAsync<ArgumentNullException>(() => Service().RunAsync(null!, default));
         Assert.Equal(0, _model.Calls);
         Assert.Throws<ArgumentNullException>(() => QueryService.Unwrap(null!));
@@ -262,6 +325,8 @@ public sealed class QueryServiceTests
             Rows[requestId] = (Rows[requestId].Reservation, "released", null);
             return Task.CompletedTask;
         }
+
+        public Task<UsageSummary> GetUsageAsync(string bucket, DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Settings : IAdminStore

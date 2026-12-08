@@ -29,7 +29,8 @@ e-mailadres. Zie [Je gegevens en privacy](/help/privacy#what-is-kept).
 Ben je ingelogd, dan toont de kop **Ingelogd** met een menu:
 
 - **Mijn kaarten**: je kaarten en recente sporen. Zie [Kaarten, sporen en delen](/help/maps#maps).
-- **Je gegevens**: je gegevens downloaden, je account verwijderen, en **AI en je notities**.
+- **Je gegevens**: je gegevens downloaden, je account verwijderen, en **AI en je sleutel** (je eigen AI-sleutel, gebruik en limiet, en
+  AI-gebruik van je notities).
 - **Beheer**: alleen voor beheerders, de instellingenpagina.
 - **Uitloggen**.
 

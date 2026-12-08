@@ -18,22 +18,124 @@ public sealed class PathNarratorTests
     private readonly NarrationStore _store = new();
     private readonly Ledger _ledger = new();
     private readonly Settings _settings = new();
+    private readonly CallerKeys _keys = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero));
     private int _nextId;
 
     private PathNarrator Narrator() =>
-        new(_model, _store, _ledger, _settings, new Ids(() => new Guid(++_nextId, 0, 0, new byte[8])), _time, NullLogger<PathNarrator>.Instance);
+        new(_model, _store, _ledger, _settings, _keys, new Ids(() => new Guid(++_nextId, 0, 0, new byte[8])), _time, NullLogger<PathNarrator>.Instance);
 
     private static string Segment(int? hop, string text, params Guid[] ids) =>
         $$"""{"hopIndex":{{(hop is null ? "null" : hop.Value.ToString(System.Globalization.CultureInfo.InvariantCulture))}},"text":"{{text}}","evidenceRelationIds":[{{string.Join(",", ids.Select(i => $"\"{i}\""))}}]}""";
 
     private static string Answer(params string[] segments) => $$"""{"schemaVersion":"1.0","segments":[{{string.Join(",", segments)}}]}""";
 
-    private async Task<List<NarrationEvent>> Run(PathResult? path = null, string bucket = "user:1")
+    private async Task<List<NarrationEvent>> Run(PathResult? path = null, string? bucket = "user:1")
     {
         var events = new List<NarrationEvent>();
-        await foreach (var e in Narrator().NarrateAsync(path ?? Path(), new NarrationCaller(bucket), CancellationToken.None)) events.Add(e);
+        var caller = bucket is null ? null : new NarrationCaller(bucket);
+        await foreach (var e in Narrator().NarrateAsync(path ?? Path(), caller, CancellationToken.None)) events.Add(e);
         return events;
+    }
+
+    // D-57: the core rule at the narrator. A model is called with the asker's own key and with nothing else.
+    [Fact]
+    public async Task The_model_is_called_with_the_callers_own_key_for_the_endpoint_in_use()
+    {
+        _settings.Current = AdminSettings.Defaults with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" };
+        _model.Chunks = [Answer(Segment(0, "Once.", Hop0.Id.Value))];
+        await Run();
+
+        Assert.Equal(CallerKeys.OwnKey, _model.LastRequest!.Key.Reveal());
+        Assert.All(_keys.Asked, b => Assert.Equal(new Sonstellation.Domain.Personal.AiKeyBinding("openai-compatible", "http://localhost:11434/v1"), b));
+        Assert.Equal(1, _keys.Reveals);
+    }
+
+    [Theory]
+    [InlineData(Sonstellation.Domain.Personal.OwnAiKeyState.NotSet, "no_key")]
+    [InlineData(Sonstellation.Domain.Personal.OwnAiKeyState.OtherEndpoint, "key_other_endpoint")]
+    public async Task Without_a_usable_own_key_no_model_is_called_nothing_is_reserved_and_no_key_is_read(
+        Sonstellation.Domain.Personal.OwnAiKeyState state, string code)
+    {
+        _keys.State = state;
+        var failed = Assert.IsType<NarrationFailed>(Assert.Single(await Run()));
+
+        Assert.Equal(code, failed.Code);
+        Assert.Equal(0, _model.Calls);
+        Assert.Empty(_ledger.Rows);
+        Assert.Equal(0, _keys.Reveals);
+    }
+
+    [Fact]
+    public async Task An_anonymous_caller_gets_no_model_call_and_the_key_port_is_not_even_asked()
+    {
+        var failed = Assert.IsType<NarrationFailed>(Assert.Single(await Run(bucket: null)));
+
+        Assert.Equal("sign_in_required", failed.Code);
+        Assert.Equal(0, _model.Calls);
+        Assert.Empty(_ledger.Rows);
+        Assert.Empty(_keys.Asked);
+        Assert.Equal(0, _keys.Reveals);
+    }
+
+    [Fact]
+    public async Task A_caller_the_key_port_does_not_know_is_treated_as_not_signed_in()
+    {
+        _keys.State = null;
+        Assert.Equal("sign_in_required", Assert.IsType<NarrationFailed>(Assert.Single(await Run())).Code);
+        Assert.Equal(0, _model.Calls);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("user:2")]
+    public async Task A_stored_story_is_shown_to_anyone_also_without_a_key(string? bucket)
+    {
+        _model.Chunks = [Answer(Segment(0, "Once.", Hop0.Id.Value))];
+        var first = await Run();
+        _model.Calls = 0;
+        _keys.State = Sonstellation.Domain.Personal.OwnAiKeyState.NotSet;
+        var reveals = _keys.Reveals;
+        var second = await Run(bucket: bucket);
+
+        Assert.True(Assert.IsType<NarrationStarted>(second[0]).Cached);
+        Assert.Equal(first.Skip(1), second.Skip(1));
+        Assert.Equal(0, _model.Calls);
+        Assert.Single(_ledger.Rows);
+        Assert.Equal(reveals, _keys.Reveals);
+    }
+
+    [Fact]
+    public async Task A_key_removed_between_the_check_and_the_call_releases_the_reservation_and_calls_nothing()
+    {
+        _keys.Key = null;
+        var failed = Assert.IsType<NarrationFailed>(Assert.Single(await Run()));
+
+        Assert.Equal("no_key", failed.Code);
+        Assert.Equal(0, _model.Calls);
+        Assert.Equal("released", Assert.Single(_ledger.Rows.Values).Status);
+    }
+
+    [Fact]
+    public async Task A_key_the_provider_refuses_says_so_costs_nothing_and_still_counts_as_a_call_today()
+    {
+        _model.FailWith = new LanguageModelException(LanguageModelFailure.KeyRefused, "refused");
+        var events = await Run();
+
+        var failed = Assert.IsType<NarrationFailed>(events[^1]);
+        Assert.Equal("key_refused", failed.Code);
+        Assert.DoesNotContain(CallerKeys.OwnKey, failed.Detail, StringComparison.Ordinal);
+        Assert.Equal(("settled", 0m), (Assert.Single(_ledger.Rows.Values).Status, Assert.Single(_ledger.Rows.Values).Cost));
+        Assert.Empty(_store.Saved);
+    }
+
+    [Fact]
+    public async Task The_cap_is_the_callers_own()
+    {
+        _keys.Cap = 0.01m;
+        Assert.Equal("cap_reached", Assert.IsType<NarrationFailed>(Assert.Single(await Run())).Code);
+        Assert.Equal(0, _model.Calls);
+        Assert.Equal(0, _keys.Reveals);
     }
 
     [Fact]
@@ -93,7 +195,8 @@ public sealed class PathNarratorTests
 
     [Theory]
     [InlineData(CallDecision.QuotaReached, "quota_exceeded")]
-    [InlineData(CallDecision.CapReached, "global_cap_reached")]
+    [InlineData(CallDecision.CapReached, "cap_reached")]
+    [InlineData(CallDecision.PriceUnknown, "price_unknown")]
     public async Task A_refused_call_never_reaches_the_model(CallDecision decision, string code)
     {
         _ledger.Force = decision;
@@ -108,7 +211,7 @@ public sealed class PathNarratorTests
     {
         _settings.Current = AdminSettings.Defaults with { NarrationModel = "unpriced-model" };
         var failed = Assert.IsType<NarrationFailed>(Assert.Single(await Run()));
-        Assert.Equal("global_cap_reached", failed.Code);
+        Assert.Equal("price_unknown", failed.Code);
         Assert.Contains("No price", failed.Detail, StringComparison.Ordinal);
         Assert.Equal(0, _model.Calls);
     }
@@ -116,11 +219,12 @@ public sealed class PathNarratorTests
     [Fact]
     public async Task The_policy_sees_the_settings_quota_and_cap()
     {
-        _settings.Current = AdminSettings.Defaults with { NarrationsPerUserPerDay = 3, MonthlyCapEur = 1m };
+        _settings.Current = AdminSettings.Defaults with { NarrationsPerUserPerDay = 3 };
+        _keys.Cap = 1m;
         _ledger.Usage = new UsageSnapshot(3, 0m);
         Assert.Equal("quota_exceeded", Assert.IsType<NarrationFailed>(Assert.Single(await Run())).Code);
         _ledger.Usage = new UsageSnapshot(0, 0.99m);
-        Assert.Equal("global_cap_reached", Assert.IsType<NarrationFailed>(Assert.Single(await Run())).Code);
+        Assert.Equal("cap_reached", Assert.IsType<NarrationFailed>(Assert.Single(await Run())).Code);
     }
 
     [Fact]
@@ -274,10 +378,6 @@ public sealed class PathNarratorTests
         {
             await foreach (var _ in Narrator().NarrateAsync(null!, new NarrationCaller("x"), CancellationToken.None)) { }
         });
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-        {
-            await foreach (var _ in Narrator().NarrateAsync(Path(), null!, CancellationToken.None)) { }
-        });
     }
 
     [Fact]
@@ -360,6 +460,8 @@ public sealed class PathNarratorTests
             Rows[requestId] = (Rows[requestId].Reservation, "released", null);
             return Task.CompletedTask;
         }
+
+        public Task<UsageSummary> GetUsageAsync(string bucket, DateOnly day, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Settings : IAdminStore

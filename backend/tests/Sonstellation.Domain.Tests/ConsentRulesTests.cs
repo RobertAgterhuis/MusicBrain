@@ -2,7 +2,7 @@ using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Domain.Tests;
 
-/// <summary>Critical tier (FR-111, ADR 0011 §9): rule personal-data-consent-v1 — each condition independently flips the outcome (MC/DC).</summary>
+/// <summary>Critical tier (FR-111, ADR 0011 §9): rule personal-data-consent-v2 — each condition independently flips the outcome (MC/DC).</summary>
 public sealed class ConsentRulesTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
@@ -15,8 +15,8 @@ public sealed class ConsentRulesTests
     [InlineData(true, true, "none", true, false)] // never consented
     [InlineData(true, true, "revoked", true, false)] // consent revoked before now
     [InlineData(true, true, "future", true, false)] // granted after now
-    [InlineData(true, true, "active", false, false)] // no data processing agreement confirmed
-    public void Personal_data_only_when_every_condition_holds(bool signedIn, bool ownsContent, string consent, bool dpa, bool expected)
+    [InlineData(true, true, "active", false, false)] // the call would not run on the user's own key (D-57)
+    public void Personal_data_only_when_every_condition_holds(bool signedIn, bool ownsContent, string consent, bool ownKey, bool expected)
     {
         var c = consent switch
         {
@@ -26,7 +26,7 @@ public sealed class ConsentRulesTests
             _ => null,
         };
 
-        Assert.Equal(expected, PersonalDataConsent.MayIncludePersonalData(signedIn, ownsContent, c, dpa, Now));
+        Assert.Equal(expected, PersonalDataConsent.MayIncludePersonalData(signedIn, ownsContent, c, ownKey, Now));
     }
 
     [Fact]
@@ -39,6 +39,6 @@ public sealed class ConsentRulesTests
         Assert.Null(PersonalDataConsent.FromWireName("Notes"));
         Assert.Null(PersonalDataConsent.FromWireName(null));
         Assert.Throws<ArgumentOutOfRangeException>(() => PersonalDataConsent.WireName((ConsentScope)9));
-        Assert.Equal("personal-data-consent-v1", PersonalDataConsent.RuleVersion);
+        Assert.Equal("personal-data-consent-v2", PersonalDataConsent.RuleVersion);
     }
 }

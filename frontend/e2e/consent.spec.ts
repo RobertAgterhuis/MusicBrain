@@ -1,6 +1,7 @@
-// Slice 3.8 journey: FR-111 — "AI and your notes": off by default per scope, allowed with a timestamp, turned off again at once; the provider
-// is named and an unconfirmed agreement is explained; reachable from the account page and the narration panel. axe en/nl. Needs the local
-// Keycloak (skipped otherwise, D-34). The model is never called here (D-28).
+// Slice 3.8 journey: FR-111 — "AI and your notes" on the "AI and your key" page (D-57): off by default per scope, allowed with a timestamp,
+// turned off again at once; the provider is named, and without a usable own key the page says nothing is sent (personal-data-consent-v2);
+// reachable from the account page and the narration panel. axe en/nl. Needs the local Keycloak (skipped otherwise, D-34). The model is
+// never called here (D-28). The journey with an own key is own-key.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
 
@@ -26,8 +27,12 @@ async function signIn(page: Page, url: string) {
 
 test("AI consent per scope: allowed with a timestamp, then turned off at once (FR-111)", async ({ page }) => {
   await signIn(page, "/en/me/ai");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI and your notes");
-  await expect(page.getByTestId("consent-provider")).toContainText("Anthropic (Claude)");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI and your key");
+  await expect(page.getByRole("heading", { level: 2, name: "AI and your notes" })).toBeVisible();
+  await expect(page.getByTestId("consent-provider")).toContainText("with your own key");
+  // Rule personal-data-consent-v2: the notice is there exactly while this user has no usable key of their own.
+  const keyState = await page.getByTestId("own-ai-key-state").getAttribute("data-state");
+  await expect(page.getByTestId("consent-inactive")).toHaveCount(keyState === "usable" ? 0 : 1);
   const notes = page.getByTestId("consent-notes");
   // The e2e user is shared between runs: start from "off".
   if ((await notes.getAttribute("data-active")) === "true") {
@@ -56,7 +61,8 @@ test("AI consent per scope: allowed with a timestamp, then turned off at once (F
 
 test("the consent page in Dutch, and signed out it asks to sign in (FR-111, D-06)", async ({ page, browser }) => {
   await signIn(page, "/nl/me/ai");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI en je notities");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("AI en je sleutel");
+  await expect(page.getByRole("heading", { level: 2, name: "AI en je notities" })).toBeVisible();
   await expect(page.getByTestId("consent-notes")).toContainText("Je notities");
   await expectNoSeriousA11yViolations(page);
 

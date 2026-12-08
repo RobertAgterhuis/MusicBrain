@@ -147,8 +147,6 @@ internal static class SetupEndpoints
             .WithSummary("Queue the download and import of the chosen sources (MusicBrainz required). 409 while a data chain runs.");
         setup.MapPut("/wikimedia-contact", SetWikimediaContact).WithName("setSetupWikimediaContact")
             .WithSummary("The contact Wikimedia asks for in the User-Agent: an e-mail address or an https URL (audited as setup).");
-        setup.MapPut("/keys/anthropic", SetAnthropicKey).WithName("setSetupAnthropicKey")
-            .WithSummary("The Anthropic API key, write-only and encrypted (ADR 0009, audited as setup). An empty value skips.");
         setup.MapPost("/admin", CreateAdmin).WithName("createSetupAdmin")
             .WithSummary("Queue the first administrator's account in Keycloak (D-51); e-mail and password are encrypted until the job ends.");
         setup.MapPost("/finish", Finish).WithName("finishSetup")
@@ -178,7 +176,6 @@ internal static class SetupEndpoints
             p.Admin is null ? null : JobEndpoints.ToDto(p.Admin),
             p.AdminCreated,
             p.WikimediaContactSet,
-            p.AnthropicKeySet,
             p.Missing));
     }
 
@@ -214,13 +211,6 @@ internal static class SetupEndpoints
         await setup.SetWikimediaContactAsync(request.Contact, ct)
             ? TypedResults.NoContent()
             : PhaseZero.Invalid("contact", "An e-mail address or an https URL, at most 200 characters.");
-
-    private static async Task<Results<NoContent, ValidationProblem>> SetAnthropicKey(SetupService setup, SetupKeyRequest request, CancellationToken ct)
-    {
-        if (request.Value is { Length: > Domain.Common.Secret.MaxLength }) return PhaseZero.Invalid("value", $"At most {Domain.Common.Secret.MaxLength} characters.");
-        await setup.SetKeyAsync(CredentialKind.Anthropic, request.Value, ct);
-        return TypedResults.NoContent();
-    }
 
     private static async Task<Results<Accepted<SetupJobAcceptedDto>, ValidationProblem, ProblemHttpResult>> CreateAdmin(
         SetupService setup, SetupAdminAccountRequest request, CancellationToken ct) =>

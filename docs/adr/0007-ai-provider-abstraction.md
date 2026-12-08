@@ -186,6 +186,7 @@ Requirements: FR-052, AI-01/02/03/05/07/08, NFR-08, FR-110 (price table). Where 
   The dropped count travels in `end`. Validation and unknown-artist errors are answered **before** the stream (400/404 problem details);
   everything after the first byte is an `error` event. A route that is not found is one `error` event (`path_not_found`). A refusal for
   quota or cap is one `error` event (`quota_exceeded` / `global_cap_reached`), not a problem-details response as decision 7 said.
+  *(Since slice 4.7 the cap is the asker's own and the code is `cap_reached`; see the amendment of 2026-12-08.)*
 - **Evidence check** (`EvidenceCheck.IsGrounded`, the ADR's `SegmentIsGrounded`) also enforces the schema limits that structured outputs
   cannot: text 1–600 characters without URLs or markup, 1–8 distinct relations, ≤ 4 distinct snippets, hop index inside the path. The schema
   sent to the model is the contract without those constraints (`NarrationPrompt.OutputSchema`).
@@ -200,7 +201,8 @@ Requirements: FR-052, AI-01/02/03/05/07/08, NFR-08, FR-110 (price table). Where 
   the estimated input (before). An endpoint that reports no usage is billed the whole reservation, never zero. The input estimate counts UTF-8 bytes / 2 (non-Latin names). One model call has a 90 s deadline.
 - **Anonymous callers** share the per-user daily quota per bucket; the bucket is `HMAC-SHA-256(Narration__ClientBucketKey, client IP)`,
   never the address (NFR-06); an IPv6 caller is bucketed per /64. Decision 7's "lower quota for anonymous users" is not implemented: one number to tune is enough until there is
-  traffic (BACKLOG).
+  traffic (BACKLOG). *(Removed in slice 4.7: an anonymous caller makes no model call, so there is no anonymous bucket and no
+  `Narration__ClientBucketKey`; see the amendment of 2026-12-08.)*
 - **Price table** (FR-110): part of the admin settings, euro per million tokens, audited as one line. Starting values are Anthropic's dollar
   list prices taken over 1:1 (Haiku 5.5 0.10/0.50 up to 100 K prompt tokens, Sonnet 5.5 2.00/10.00; checked 2026-12-05 against the
   claude-api model reference; 1:1 slightly over-counts while the euro is worth more than the dollar); the admin keeps them current. An update without prices keeps the
@@ -298,3 +300,58 @@ side-project edges without dates; three scenarios cover dated memberships.
   use the full depth (Claude's choice; BACKLOG: a flat node-list schema to lift this).
 - **Evals.** 16 scenarios (10 queries, 3 cannot-express, 3 injections) in `evals/query`; CI runs `query-check` on recorded outputs.
   Live run 2026-12-06: Haiku 5.5 16/16, median ≈ 1.2 s, ≈ 4,000 input tokens per question (the schema dominates) → Haiku stays.
+
+## Amendment (2026-12-08, slice 4.7): every model call on the asker's own key (D-57)
+
+**Requirement (user, D-57).** Every user enters their own AI key; the installation key is removed, also for self-hosting; **the solution
+never uses another user's key**. Without an own key there is no new narration and no natural-language question; anonymous AI ends. The
+cache of narrations over public data stays shared: a cached story is shown to anyone, a new one is made only with the asker's key. This
+revises D-07, D-08 and FR-110, and decisions 7 and 8 above.
+
+**Decisions and implementation**
+
+- **The key travels with the request, not with the adapter.** `LanguageModelRequest.Key` is required; the adapters hold no credential
+  port any more. The Anthropic adapter builds a client per call (`AnthropicClients`), the OpenAI-compatible adapter sets the
+  `Authorization` header per request on a shared, key-less named `HttpClient`. An adapter cannot reach a stored key (architecture rule
+  9b), so it cannot fall back to one.
+- **One port yields a key, and it has no user parameter.** `ICallerAiKey.GetAsync(binding)` / `RevealAsync(binding)` read the key of
+  *the caller of this request* inside that caller's own `PersonalSession` (forced RLS: no other owner's row is visible), filtered again
+  on the owner, and decrypt it with a purpose that names the owner, the provider and the endpoint — a row copied to another account does
+  not decrypt. Only `PathNarrator` and `QueryService` may depend on the port (architecture rule 9, mutation-checked). `IOwnAiStore`
+  (set, replace, remove, cap, state) never returns a key. Details of storage: ADR 0009, amendment 4.7.
+- **Order of refusals, each before any model call:** not signed in → `sign_in_required`; no key → `no_key`; a key entered for another
+  provider or address → `key_other_endpoint`; a model without a price → `price_unknown` (new as its own code: it was folded into the
+  cap refusal); the daily quota → `quota_exceeded`; the asker's own monthly cap → `cap_reached` (replaces `global_cap_reached`). A
+  provider answer of 401/403 is `key_refused`: the provider's text is not read or passed on; the call is settled at €0 but counts for
+  the daily quota (so a wrong key cannot be retried without bound). Narration sends these as one `error` event; `POST /query` answers
+  401 `sign_in_required`, 409 `no_key` / `key_other_endpoint` / `key_refused`, 429 `quota_exceeded` / `cap_reached`, 503
+  `price_unknown` / `provider_unavailable` / `busy`. An edited or shared query calls no model and needs no key.
+- **The shared cache is looked up before the key.** A narration over public data that was told before is replayed to anyone — signed
+  in or not, with or without a key — and costs nothing. A personal narration (ADR 0011) is owner-only and needs the owner's key.
+- **Limits are the asker's own.** The ledger keeps one bucket per user (`user:<subject>`); `ModelCallPolicy` checks that bucket's month
+  against the user's own cap (`personal.ai_budget`, default €5, 0 to €1,000, rule `own-ai-key-v1`). The global monthly cap and the
+  anonymous bucket (`Narration__ClientBucketKey`, the HMAC of the address) are removed. The daily quotas stay installation settings
+  (Claude: they bound load on the installation and on the provider's rate limits; alternative not taken: per-user quotas). The cost is
+  an estimate from the administrator's price table; the user's invoice at the provider decides.
+- **API.** `GET /me/ai` (provider, address, models, key state with hint and date, cap, this month's usage per kind, quotas, prices),
+  `PUT|DELETE /me/ai/key`, `PUT /me/ai/cap`; all `no-store`, body limit 4 KB; no response schema carries a key
+  (`WriteOnlyContractTests`).
+- **A key is always required, also for a local model that needs none** (Claude). One rule, no special case in which "no key" means
+  "call anyway". Alternative not taken: key-less calls to a loopback endpoint (BACKLOG).
+- **No "test this key" action** (Claude): every provider call that proves a key costs the user money or needs a provider-specific free
+  endpoint; a wrong key shows itself at the first story as `key_refused`. Alternative on the BACKLOG.
+- **Evals.** `record` and `query-record` take the key from `SONSTELLATION_EVAL_AI_KEY` at run time (and
+  `SONSTELLATION_EVAL_AI_BASE_URL`); they read no key from the database. CI still runs `check` and `query-check` only (D-28).
+
+**Proof of the core rule.** `OwnAiKeyApiTests` (Critical) runs the real API, adapters and stores on PostgreSQL against an HTTP stub
+that records every outgoing request: with only user A holding a key, user B's and an anonymous request send nothing; A's call carries
+A's key; B and a visitor then get the stored story without a call; with both keys set, concurrent questions carry each asker's own key;
+no key appears in a response, a log line, a span, the database as text or the data export. `OwnAiStoreTests` shows a copied or
+relabelled row does not decrypt. The web journey `e2e/own-key.spec.ts` shows the same through the browser against a stub provider.
+
+**Known limitations**
+
+- The price table is the administrator's, so a user's estimate is only as good as those prices; a model without a price is not called.
+- A user cannot choose their own provider or model: one installation, one AI service (BACKLOG if asked for).
+- A cached public story names the model that told it, not who paid for it; nothing ties it to the user.
+- The breaking contract changes are made in place in `/api/v1` (ADR 0010, amendment "breaking removals approved by D-57").

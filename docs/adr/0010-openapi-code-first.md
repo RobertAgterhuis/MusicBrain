@@ -97,3 +97,23 @@ break. Such findings go into `contracts/oasdiff-err-ignore.txt`, one exact oasdi
 live. The PR names the endpoint and its 501 status on `main`. Every other breaking finding keeps rule 8: the `api-breaking` label and a new
 version path. First entry: the `types` pattern on `GET /api/v1/paths` (slice 2.1; it was a 501 stub until then).
 
+## Amendment (2026-12-08, slice 4.7): breaking removals approved by D-57
+
+**Decision (owner, D-57):** the installation-wide AI key, its global monthly cap and the administrator's agreement flag are removed; every
+user brings their own key. That removes fields from live responses, which rule 8 would answer with a new version path. It is done in place
+instead, in `/api/v1`, with seven exact lines in `contracts/oasdiff-err-ignore.txt`:
+
+| Finding | Why it is removed |
+|---|---|
+| `monthlyCapEur` gone from `GET` and `PUT /api/v1/admin/settings` (4 lines incl. `providerDpaConfirmed`) | There is no installation key to cap or to cover with an agreement; a cap is now each user's own (`/api/v1/me/ai`). |
+| `providerDpaConfirmed` gone from `GET /api/v1/me/consents` and `PUT`/`DELETE /api/v1/me/consents/{scope}` (3 lines) | Replaced by `ownKeyUsable` (rule `personal-data-consent-v2`): personal content goes out only on the user's own key. |
+
+oasdiff reports the same two fields leaving the `PUT /api/v1/admin/settings` request as warnings (not failing). Not reported by oasdiff but
+breaking all the same: the narration stream's error code `global_cap_reached` is replaced by `cap_reached` (`contracts/narration-schema.json`),
+and `PUT /api/v1/setup/keys/anthropic` with the progress field `anthropicKeySet` is gone (never on `main`).
+
+**Why no `/api/v2`:** the only client is this repository's own web tier, changed in the same slice; a version path would keep an endpoint
+alive whose whole point — an installation key — no longer exists. **Alternative not taken:** keep the fields as constants (`0`, `false`)
+for one release: it would tell a client that a global cap of zero is in force. **Known limitation:** a third-party client written against
+the old admin settings breaks without a deprecation period; none is known.
+

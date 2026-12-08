@@ -23,7 +23,6 @@ public sealed record SetupProgressDto(
     JobDto? AdminJob,
     bool AdminCreated,
     bool WikimediaContactSet,
-    bool AnthropicKeySet,
     IReadOnlyList<string> Missing);
 
 /// <summary>A job setup queued.</summary>
@@ -37,9 +36,6 @@ public sealed record SetupStartRequest(IReadOnlyList<string>? Sources);
 
 /// <summary>Wikimedia's contact for the User-Agent (rule wikimedia-contact-v1): an e-mail address or an https URL.</summary>
 public sealed record SetupWikimediaContactRequest(string? Contact);
-
-/// <summary>A key, write-only: stored encrypted, never returned.</summary>
-public sealed record SetupKeyRequest(string? Value);
 
 /// <summary>The first administrator (rule first-admin-v1): e-mail address (the sign-in name), password and its confirmation. Never stored in the clear and never returned.</summary>
 public sealed record SetupAdminAccountRequest(string? Email, string? Password, string? PasswordConfirmation);

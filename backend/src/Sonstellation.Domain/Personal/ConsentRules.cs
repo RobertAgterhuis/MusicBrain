@@ -14,17 +14,18 @@ public enum ConsentScope
 public sealed record ScopedConsent(Guid Id, ConsentScope Scope, AiConsent Consent);
 
 /// <summary>
-/// Rule <c>personal-data-consent-v1</c> (FR-111, ADR 0011 §3, §6; Critical): personal content reaches a prompt only when every condition
-/// holds — the request comes from a signed-in user, about content that user owns, with an active consent for that scope at the moment of the
-/// request, and the administrator has confirmed a data processing agreement with the configured AI provider. One false condition is enough
-/// to keep everything personal out.
+/// Rule <c>personal-data-consent-v2</c> (FR-111, D-57, ADR 0011 §3 and amendment 4.7; Critical): personal content reaches a prompt only
+/// when every condition holds — the request comes from a signed-in user, about content that user owns, with an active consent for that
+/// scope at the moment of the request, and the call runs on that user's own AI key. One false condition is enough to keep everything
+/// personal out. v1 asked for the administrator's data processing agreement instead of the last condition; with an own key the user is the
+/// provider's customer, so their notes travel under their own agreement with it and never on anyone else's account.
 /// </summary>
 public static class PersonalDataConsent
 {
-    public const string RuleVersion = "personal-data-consent-v1";
+    public const string RuleVersion = "personal-data-consent-v2";
 
-    public static bool MayIncludePersonalData(bool signedIn, bool ownsContent, AiConsent? consent, bool providerDpaConfirmed, DateTimeOffset now) =>
-        signedIn && ownsContent && consent is not null && consent.IsActiveAt(now) && providerDpaConfirmed;
+    public static bool MayIncludePersonalData(bool signedIn, bool ownsContent, AiConsent? consent, bool runsOnOwnKey, DateTimeOffset now) =>
+        signedIn && ownsContent && consent is not null && consent.IsActiveAt(now) && runsOnOwnKey;
 
     public static string WireName(ConsentScope scope) => scope switch
     {

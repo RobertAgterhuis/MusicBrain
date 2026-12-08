@@ -53,7 +53,7 @@ written.
 - **Every part is tied to a step** confirms that nothing was left out; otherwise the panel says how many parts were left out.
 - **Stop** ends the story early. **Told before** marks a story that was stored earlier and comes back instantly.
 - The story is told in English, whatever the page language.
-- Signed in with [AI use of your notes](/help/ai#consent) allowed, the story may use your own notes and links; it is then marked
+- Signed in with [AI use of your notes](/help/ai#consent) allowed and your own AI key set, the story may use your own notes and links; it is then marked
   **Includes your own notes — kept for you only**.
 
 ## How stories stay true {#grounding}
@@ -65,13 +65,18 @@ wrong, the steps cannot.
 
 ## Limits {#limits}
 
-Stories cost money, so an administrator sets a monthly budget and a number of stories per person per day (50 by default). A story told
-before does not count again.
+A new story is told with **your own AI key**, at your own cost: Sonstellation has no key of its own and never uses another user's. Enter
+yours under [AI and your key](/help/ai#key). A story that was already told is shown to everyone, with or without a key, and does not
+count again. An administrator sets a number of new stories per person per day (50 by default); you set your own monthly cap.
 
 | Message | What it means |
 |---|---|
+| *…you have not added one yet.* with **Add your own AI key** | You have no AI key. The button opens the page where you enter it. |
+| *Your AI key was entered for another AI service…* | The administrator changed the AI service; enter a key for the current one. |
+| *The AI service refused your key.* | The key is wrong, revoked or out of credit at the service. |
 | *Today's number of stories is used up.* | Your daily limit is reached; stories told before still work. |
-| *Story-telling is paused: this month's AI budget is used up.* | The monthly budget is spent. |
+| *Your own monthly AI cap is reached…* | This month's estimated cost reached [your cap](/help/ai#usage); raise it or wait for next month. |
+| *The administrator has set no price for this AI model…* | A model without a price is never called. |
 | *The AI model could not be reached.* | The provider did not answer; try again in a moment. |
 | *The AI answer could not be tied to the route's sources.* | Nothing passed the check, so nothing is shown. |
 

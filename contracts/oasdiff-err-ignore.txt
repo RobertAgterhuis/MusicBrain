@@ -12,3 +12,10 @@ GET /api/v1/me/links removed the required property `items/to` from the response 
 POST /api/v1/query the response property `dataVersion` became nullable for the status `200`
 POST /api/v1/query the response property `model` became nullable for the status `200`
 POST /api/v1/query the response property `promptVersion` became nullable for the status `200`
+GET /api/v1/admin/settings removed the required property `monthlyCapEur` from the response with the `200` status
+GET /api/v1/admin/settings removed the required property `providerDpaConfirmed` from the response with the `200` status
+PUT /api/v1/admin/settings removed the required property `monthlyCapEur` from the response with the `200` status
+PUT /api/v1/admin/settings removed the required property `providerDpaConfirmed` from the response with the `200` status
+GET /api/v1/me/consents removed the required property `providerDpaConfirmed` from the response with the `200` status
+DELETE /api/v1/me/consents/{scope} removed the required property `providerDpaConfirmed` from the response with the `200` status
+PUT /api/v1/me/consents/{scope} removed the required property `providerDpaConfirmed` from the response with the `200` status

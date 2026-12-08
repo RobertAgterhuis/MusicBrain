@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
+using Sonstellation.Application.Narration;
 using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Common;
@@ -78,7 +79,17 @@ internal static class PersonalEndpoints
             .WithSummary("Download all your personal data (NFR-06): every row you own in every personal table, your AI usage and your notes as Markdown.")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip");
         me.MapGet("/consents", GetConsents).WithName("getAiConsents")
-            .WithSummary("Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active.");
+            .WithSummary("Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether you have a usable key of your own.");
+        me.MapGet("/ai", GetOwnAi).WithName("getOwnAi")
+            .WithSummary("Your own AI key's state (never the key), your monthly cap and this month's usage and estimated cost (D-57, own-ai-key-v1).");
+        me.MapPut("/ai/key", SetOwnAiKey).WithName("setOwnAiKey")
+            .WithSummary("Store or replace your own AI key for the provider this installation uses (D-57); write-only, encrypted, never returned.")
+            .WithMetadata(new RequestSizeLimitAttribute(OwnAiLimits.MaxBodyBytes));
+        me.MapDelete("/ai/key", RemoveOwnAiKey).WithName("removeOwnAiKey")
+            .WithSummary("Remove your own AI key (D-57); from then on no model is called for you. Repeating it is harmless.");
+        me.MapPut("/ai/cap", SetOwnAiCap).WithName("setOwnAiCap")
+            .WithSummary("Set your own monthly AI cap in euro (D-57): 0 to 1000 in whole cents; 0 stops every model call.")
+            .WithMetadata(new RequestSizeLimitAttribute(OwnAiLimits.MaxBodyBytes));
         me.MapPut("/consents/{scope}", GrantConsent).WithName("grantAiConsent")
             .WithSummary("Allow your notes (scope notes) or personal-link labels (scope personalLinks) in AI narrations of your routes (FR-111).");
         me.MapDelete("/consents/{scope}", RevokeConsent).WithName("revokeAiConsent")
@@ -111,7 +122,7 @@ internal static class PersonalEndpoints
 
     private static ConsentOverviewResponse ToDto(ConsentOverview o) => new(
         [.. o.Scopes.Select(c => new ConsentStateDto(PersonalDataConsent.WireName(c.Scope), c.Active, c.ConsentId, c.GrantedAt, c.RevokedAt))],
-        o.Provider.WireName(), o.ProviderDpaConfirmed, PersonalDataConsent.RuleVersion);
+        o.Provider.WireName(), o.OwnKey == OwnAiKeyState.Usable, PersonalDataConsent.RuleVersion);
 
     private static async Task<Ok<MeResponse>> GetMe(PersonalAccountService accounts, CancellationToken ct)
     {
@@ -380,19 +391,72 @@ internal static class PersonalEndpoints
     };
 
     private static async Task<FileContentHttpResult> ExportMyData(
-        PersonalDataService data, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken ct)
+        PersonalDataService data, ICurrentUser user, HttpContext context, CancellationToken ct)
     {
-        var export = await data.ExportAsync(callers.For(user, context).Bucket, ct).ConfigureAwait(false);
+        var caller = AiCallers.For(user) ?? throw new SignInRequiredException();
+        var export = await data.ExportAsync(caller.Bucket, ct).ConfigureAwait(false);
         context.Response.Headers.CacheControl = "private, no-store";
         return TypedResults.File(export.Content, "application/zip", export.FileName);
     }
 
-    private static async Task<NoContent> DeleteMyAccount(
-        PersonalDataService data, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken ct)
+    private static async Task<NoContent> DeleteMyAccount(PersonalDataService data, ICurrentUser user, CancellationToken ct)
     {
-        await data.DeleteAsync(callers.For(user, context).Bucket, ct).ConfigureAwait(false);
+        var caller = AiCallers.For(user) ?? throw new SignInRequiredException();
+        await data.DeleteAsync(caller.Bucket, ct).ConfigureAwait(false);
         return TypedResults.NoContent();
     }
+
+    private static async Task<Ok<OwnAiResponse>> GetOwnAi(OwnAiService ownAi, CancellationToken ct) =>
+        TypedResults.Ok(ToDto(await ownAi.GetAsync(ct)));
+
+    private static async Task<Results<Ok<OwnAiResponse>, ValidationProblem>> SetOwnAiKey(
+        OwnAiService ownAi, OwnAiKeyRequest request, CancellationToken ct) =>
+        await ownAi.SetKeyAsync(request.Key, ct)
+            ? TypedResults.Ok(ToDto(await ownAi.GetAsync(ct)))
+            // The message never repeats what was sent.
+            : PhaseZero.Invalid("key", $"A key is 1 to {OwnAiKey.MaxLength} visible characters without spaces.");
+
+    private static async Task<Ok<OwnAiResponse>> RemoveOwnAiKey(OwnAiService ownAi, CancellationToken ct)
+    {
+        await ownAi.RemoveKeyAsync(ct);
+        return TypedResults.Ok(ToDto(await ownAi.GetAsync(ct)));
+    }
+
+    private static async Task<Results<Ok<OwnAiResponse>, ValidationProblem>> SetOwnAiCap(
+        OwnAiService ownAi, OwnAiCapRequest request, CancellationToken ct) =>
+        await ownAi.SetMonthlyCapAsync(request.MonthlyCapEur, ct)
+            ? TypedResults.Ok(ToDto(await ownAi.GetAsync(ct)))
+            : PhaseZero.Invalid("monthlyCapEur", $"Between 0 and {OwnAiKey.MaxMonthlyCapEur:0} euro, in whole cents.");
+
+    private static OwnAiResponse ToDto(OwnAiOverview o) => new(
+        o.Provider.WireName(),
+        o.BaseUrl,
+        o.NarrationModel,
+        o.QueryModel,
+        new OwnAiKeyDto(
+            o.KeyState switch
+            {
+                OwnAiKeyState.Usable => "usable",
+                OwnAiKeyState.OtherEndpoint => "other_endpoint",
+                _ => "not_set",
+            },
+            o.KeyHint,
+            o.KeySetAt),
+        o.MonthlyCapEur,
+        o.CapIsDefault,
+        o.Usage.Month,
+        o.Usage.SpentEur,
+        [.. o.Usage.Lines.Select(l => new OwnAiUsageDto(l.Kind, l.CallsToday, l.CallsThisMonth, l.InputTokens, l.OutputTokens, l.CostEur))],
+        o.NarrationsPerDay,
+        o.QueriesPerDay,
+        [.. o.Prices.Select(p => new ModelPriceDto(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion))],
+        OwnAiKey.RuleVersion);
+}
+
+/// <summary>D-57: a key or a cap is a few hundred bytes; the body limit keeps anything larger out before it is read.</summary>
+internal static class OwnAiLimits
+{
+    public const long MaxBodyBytes = 4_096;
 }
 
 /// <summary>D-41: the rate-limit policy of the anonymous shared-map read (RateLimiting:SharedPermitPerMinutePerIp, default 60).</summary>
@@ -415,7 +479,7 @@ public static class VaultImportRateLimit
         ArgumentNullException.ThrowIfNull(context);
         var subject = context.User.FindFirst("sub")?.Value ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         return subject is null
-            ? "ip:" + NarrationCallers.Network(context.Connection.RemoteIpAddress)
+            ? "ip:" + ClientNetwork.Of(context.Connection.RemoteIpAddress)
             : "user:" + context.User.FindFirst("iss")?.Value + " " + subject;
     }
 }

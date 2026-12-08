@@ -36,6 +36,8 @@ UI staat in de kolom *UI (nl)* van `docs/Terminology.md`; dit bestand voegt alle
 | `hop` | Stap | Eén verbinding in een route. |
 | `narration` | Verhaal | Door AI geschreven uitleg van een route, gebaseerd op bewijs uit de bronnen (AI-02). |
 | `evidence` | Bron | De verbindingen (en hun bronnen) waarop een deel van een verhaal rust. |
+| `ownAiKey` | Je AI-sleutel | De sleutel die een gebruiker invoert voor de AI-dienst van de installatie. Alleen de eigen verhalen en vragen van die gebruiker gebruiken hem; de installatie heeft geen AI-sleutel (D-57). |
+| `monthlyCapEur` | Je maandlimiet | Het bedrag dat een gebruiker instelt voor zijn eigen AI-aanroepen in een maand; aanroepen stoppen als de geschatte kosten erboven zouden komen (D-57). |
 | `source` | Bron | De dataset waar een feit vandaan komt (MusicBrainz, Wikidata, …). |
 | `attribution` | Bronvermelding | De zichtbare vermelding van een bron, met de licentie (NFR-07). |
 | `license` | Licentie | De voorwaarden waaronder de gegevens van een bron zijn gepubliceerd (CC0, CC BY-SA, …). |

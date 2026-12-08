@@ -13,15 +13,7 @@ export const dynamic = "force-dynamic";
 const MAX_BODY = 4096;
 const NO_STORE = { "Cache-Control": "no-store" };
 /** The setup operations the browser may call, by method and path under /api/setup/. */
-const OPERATIONS = new Set([
-  "GET progress",
-  "POST probe",
-  "POST start",
-  "PUT wikimedia-contact",
-  "PUT keys/anthropic",
-  "POST admin",
-  "POST finish",
-]);
+const OPERATIONS = new Set(["GET progress", "POST probe", "POST start", "PUT wikimedia-contact", "POST admin", "POST finish"]);
 /** Upstream statuses passed on with their body; everything else becomes 502 so internals never leak. */
 const PASS = new Set([200, 202, 204, 400, 404, 409, 429]);
 

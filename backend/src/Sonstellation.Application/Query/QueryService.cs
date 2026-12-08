@@ -6,6 +6,7 @@ using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Narration;
+using Sonstellation.Domain.Personal;
 using Sonstellation.Domain.Query;
 
 namespace Sonstellation.Application.Query;
@@ -27,9 +28,23 @@ public enum QueryAnswerOutcome
     Busy,
 
     QuotaReached,
+
+    /// <summary>D-57: the asker's own monthly cap is used up.</summary>
     CapReached,
     PriceUnknown,
     ProviderUnavailable,
+
+    /// <summary>D-57: a question needs a model call, and no model is ever called for an anonymous caller.</summary>
+    SignInRequired,
+
+    /// <summary>D-57: the asker has stored no AI key of their own; nobody else's is ever used.</summary>
+    NoKey,
+
+    /// <summary>D-57: the asker's key was entered for another provider or base URL than the installation uses now; it is not sent.</summary>
+    KeyOtherEndpoint,
+
+    /// <summary>D-57: the provider refused the asker's key.</summary>
+    KeyRefused,
 }
 
 /// <summary>
@@ -47,16 +62,18 @@ public sealed record QueryAnswer(
     string? DataVersion);
 
 /// <summary>
-/// FR-080 / AI-04 / NFR-08: "ask a question". A question goes to the configured query model (quota kind <c>query</c>, D-07) with prompt
-/// <c>nl-query-v1</c>; whatever comes back passes <see cref="QueryReader"/> and <see cref="QueryRules"/> before the deterministic executor
-/// runs it with the server's cap. An edited query skips the model and costs nothing. The model never sees the catalogue and its text never
-/// reaches the visitor: only the validated query and the artists the executor found.
+/// FR-080 / AI-04 / NFR-08 / D-57: "ask a question". A question goes to the configured query model (quota kind <c>query</c>, D-07) with
+/// prompt <c>nl-query-v1</c>, on the asker's own key only — no key of their own, no model call, never anyone else's key; whatever comes
+/// back passes <see cref="QueryReader"/> and <see cref="QueryRules"/> before the deterministic executor runs it with the server's cap. An
+/// edited query skips the model, needs no key and costs nothing. The model never sees the catalogue and its text never reaches the
+/// visitor: only the validated query and the artists the executor found.
 /// </summary>
 public sealed partial class QueryService(
     ILanguageModel model,
     IQueryExecutor executor,
     IAiUsageLedger ledger,
     IAdminStore settings,
+    ICallerAiKey keys,
     IIdGenerator ids,
     TimeProvider time,
     ILogger<QueryService> logger)
@@ -74,14 +91,26 @@ public sealed partial class QueryService(
         return await ExecuteAsync(QueryReader.Read(queryJson), null, null, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<QueryAnswer> AskAsync(string question, NarrationCaller caller, CancellationToken cancellationToken)
+    /// <param name="question">The visitor's question.</param>
+    /// <param name="caller">The signed-in caller's ledger bucket; null for an anonymous caller, for whom no model is called.</param>
+    /// <param name="cancellationToken">Ends the request; a call already made is still settled.</param>
+    public async Task<QueryAnswer> AskAsync(string question, NarrationCaller? caller, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(question);
-        ArgumentNullException.ThrowIfNull(caller);
         if (question.Length > QueryPrompt.MaxQuestionLength) throw new ArgumentException("The question is too long.", nameof(question));
 
         var current = (await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false))?.Settings ?? AdminSettings.Defaults;
         var modelId = current.QueryModel;
+
+        // D-57: only the asker's own key may pay for the call. No key, no call — never another key, and there is no installation key.
+        var binding = current.KeyBinding;
+        var own = caller is null ? null : await keys.GetAsync(binding, cancellationToken).ConfigureAwait(false);
+        if (caller is null || own is null) return NoOwnKey(QueryAnswerOutcome.SignInRequired, modelId);
+        if (own.KeyState != OwnAiKeyState.Usable)
+        {
+            return NoOwnKey(own.KeyState == OwnAiKeyState.OtherEndpoint ? QueryAnswerOutcome.KeyOtherEndpoint : QueryAnswerOutcome.NoKey, modelId);
+        }
+
         var userPrompt = QueryPrompt.UserPrompt(question.Trim());
         var price = current.PriceFor(modelId);
         var estimatedInput = PathNarrator.EstimateInputTokens(QueryPrompt.SystemPrompt + QueryPrompt.OutputSchema, userPrompt);
@@ -90,7 +119,7 @@ public sealed partial class QueryService(
         var requestId = ids.NewId();
         var decision = await ledger.TryReserveAsync(
             new UsageReservation(requestId, caller.Bucket, DateOnly.FromDateTime(now.UtcDateTime), Kind, modelId, reservation ?? 0m, now),
-            usage => ModelCallPolicy.MayCallModel(usage, current.QueriesPerUserPerDay, current.MonthlyCapEur, reservation),
+            usage => ModelCallPolicy.MayCallModel(usage, current.QueriesPerUserPerDay, own.MonthlyCapEur, reservation),
             cancellationToken).ConfigureAwait(false);
         if (decision != CallDecision.Allowed)
         {
@@ -104,13 +133,22 @@ public sealed partial class QueryService(
             return Empty(outcome, modelId);
         }
 
+        // The key itself, only now: after every check that could still refuse the call. Gone meanwhile (removed in another tab) = no call.
+        var ownKey = await keys.RevealAsync(binding, cancellationToken).ConfigureAwait(false);
+        if (ownKey is null)
+        {
+            await ledger.ReleaseAsync(requestId, CancellationToken.None).ConfigureAwait(false);
+            return NoOwnKey(QueryAnswerOutcome.NoKey, modelId);
+        }
+
         var text = new StringBuilder();
         ModelUsage? usage = null;
         var usageIsFinal = false;
         var nothingSent = false;
+        var keyRefused = false;
         var failed = false;
         var request = new LanguageModelRequest(current.Provider, modelId, current.OpenAiCompatibleBaseUrl, QueryPrompt.SystemPrompt, userPrompt,
-            QueryPrompt.OutputSchema, QueryPrompt.MaxOutputTokens);
+            QueryPrompt.OutputSchema, QueryPrompt.MaxOutputTokens, ownKey);
         using var deadline = new CancellationTokenSource(CallDeadline, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
         try
@@ -132,16 +170,17 @@ public sealed partial class QueryService(
             usageIsFinal = ex.UsageSoFar is not null;
             usage = ex.UsageSoFar ?? usage;
             nothingSent = ex.Failure == LanguageModelFailure.NotConfigured;
+            keyRefused = ex.Failure == LanguageModelFailure.KeyRefused;
             failed = true;
             Log.ModelFailed(logger, ex.Failure, modelId);
         }
         finally
         {
             await ModelCallSettlement.SettleAsync(ledger, requestId, price, usage, usageIsFinal, reservation, text.Length > 0, nothingSent,
-                estimatedInput).ConfigureAwait(false);
+                estimatedInput, keyRefused).ConfigureAwait(false);
         }
 
-        if (failed) return Empty(QueryAnswerOutcome.ProviderUnavailable, modelId);
+        if (failed) return Empty(keyRefused ? QueryAnswerOutcome.KeyRefused : QueryAnswerOutcome.ProviderUnavailable, modelId);
 
         var (wrapperOutcome, queryElement) = Unwrap(text.ToString());
         Log.Interpreted(logger, requestId, modelId, QueryPrompt.Version, wrapperOutcome is QueryPrompt.OutcomeQuery or QueryPrompt.OutcomeCannotExpress ? wrapperOutcome : "unreadable", usage?.InputTokens ?? 0, usage?.OutputTokens ?? 0);
@@ -192,8 +231,17 @@ public sealed partial class QueryService(
     private static QueryAnswer Empty(QueryAnswerOutcome outcome, string modelId) =>
         new(outcome, null, [], false, [], modelId, QueryPrompt.Version, null);
 
+    private QueryAnswer NoOwnKey(QueryAnswerOutcome outcome, string modelId)
+    {
+        Log.NoOwnKey(logger, outcome, modelId);
+        return Empty(outcome, modelId);
+    }
+
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Question not interpreted, no model called: {Outcome} (model {Model})")]
+        public static partial void NoOwnKey(ILogger logger, QueryAnswerOutcome outcome, string model);
+
         [LoggerMessage(Level = LogLevel.Warning, Message = "Question refused before the model call: {Decision} (model {Model})")]
         public static partial void Refused(ILogger logger, CallDecision decision, string model);
 

@@ -83,6 +83,41 @@ public sealed class ArchitectureRules
             .NotDependOnAny(Types().That().ResideInNamespaceMatching(@"^Sonstellation\.Infrastructure\.Ingest(\..*)?$"))
             .Check(Model);
 
+    /// <summary>
+    /// D-57, the core rule as a boundary: the one port that yields an AI key (<c>ICallerAiKey</c>, which takes no user) is used by the two
+    /// use cases that make a model call and implemented by one adapter. Anything else that starts to depend on it — an endpoint, a
+    /// background worker, an admin service, a cache — fails here and needs a decision first.
+    /// </summary>
+    [Fact]
+    public void Rule9_only_the_two_model_calling_use_cases_can_ask_for_the_callers_key()
+    {
+        string[] allowed =
+        [
+            "Sonstellation.Application.Ports.ICallerAiKey",
+            "Sonstellation.Application.Narration.PathNarrator",
+            "Sonstellation.Application.Query.QueryService",
+            "Sonstellation.Infrastructure.Personal.PostgresCallerAiKey",
+            "Sonstellation.Infrastructure.Personal.PersonalServiceCollectionExtensions",
+        ];
+        Types().That().Are(ApplicationLayer).Or().Are(InfrastructureLayer).Or().Are(ApiLayer).Should().FollowCustomCondition(new SimpleCondition<IType>(
+            type => !type.Dependencies.Any(d => d.Target.FullName == "Sonstellation.Application.Ports.ICallerAiKey")
+                // A use case's own compiler-generated parts (async state machines, closures) are nested in it.
+                || allowed.Any(a => type.FullName == a || type.FullName.StartsWith(a + "+", StringComparison.Ordinal)),
+            "not depend on ICallerAiKey", "depends on ICallerAiKey (D-57: only PathNarrator and QueryService may ask for the caller's key)")).Check(Model);
+    }
+
+    /// <summary>D-57: the provider adapters get the key with each request and can reach no stored one — no key port, no personal store, no credential store.</summary>
+    [Fact]
+    public void Rule9b_the_provider_adapters_reach_no_stored_key() =>
+        Types().That().ResideInNamespace("Sonstellation.Infrastructure.Narration").And().DoNotHaveNameEndingWith("ServiceCollectionExtensions")
+            .Should().NotDependOnAny(Types().That().ResideInNamespace("Sonstellation.Infrastructure.Personal"))
+            .AndShould().FollowCustomCondition(new SimpleCondition<IType>(
+                type => !type.Dependencies.Any(d => d.Target.FullName is "Sonstellation.Application.Ports.ICallerAiKey"
+                    or "Sonstellation.Application.Ports.IOwnAiStore" or "Sonstellation.Application.Ports.ICredentialStore"
+                    or "Sonstellation.Application.Ports.ICurrentUser" or "Microsoft.AspNetCore.DataProtection.IDataProtectionProvider"),
+                "not depend on a key store", "depends on a key store or on who is calling"))
+            .Check(Model);
+
     // Clock, randomness and id creation are only allowed in Infrastructure adapters behind ports (brief §7).
     private static GivenTypesConjunction CoreLayers() => Types().That().Are(DomainLayer).Or().Are(ApplicationLayer).Or().Are(ApiLayer);
 

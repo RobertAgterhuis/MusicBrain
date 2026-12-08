@@ -38,8 +38,8 @@ public sealed class AdminServiceTests
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetSettingsAsync(default));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.UpdateSettingsAsync(AdminSettings.Defaults, 0, default));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetCredentialsAsync(default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.SetCredentialAsync(CredentialKind.Anthropic, Key, default));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.ClearCredentialAsync(CredentialKind.Anthropic, default));
+        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.SetCredentialAsync(CredentialKind.Spotify, Key, default));
+        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.ClearCredentialAsync(CredentialKind.Spotify, default));
         await Assert.ThrowsAsync<AdminAccessDeniedException>(() => s.GetAuditAsync(10, default));
         Assert.Empty(_store.Audit);
     }
@@ -55,7 +55,7 @@ public sealed class AdminServiceTests
     [Fact]
     public async Task A_save_writes_one_audit_row_per_changed_field_with_who_and_when()
     {
-        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 40m, QueriesPerUserPerDay = 5 }, 0, default);
+        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 40, QueriesPerUserPerDay = 5 }, 0, default);
 
         var saved = Assert.IsType<SettingsUpdate.Saved>(result);
         Assert.Equal(1, saved.Current.Version);
@@ -63,7 +63,7 @@ public sealed class AdminServiceTests
         Assert.Equal(_time.GetUtcNow(), saved.Current.UpdatedAt);
         Assert.Equal(
         [
-            (AuditAction.SettingChanged, "monthlyCapEur", "25.00", "40.00"),
+            (AuditAction.SettingChanged, "narrationsPerUserPerDay", "50", "40"),
             (AuditAction.SettingChanged, "queriesPerUserPerDay", "20", "5"),
         ], _store.Audit.Select(a => (a.Action, a.Target, a.OldValue, a.NewValue)));
         Assert.All(_store.Audit, a => Assert.Equal(("sub-1", _time.GetUtcNow()), (a.Actor.Subject, a.At)));
@@ -74,9 +74,9 @@ public sealed class AdminServiceTests
     public async Task Saving_the_same_values_again_writes_nothing()
     {
         var s = Service();
-        await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 40m }, 0, default);
+        await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 40 }, 0, default);
 
-        var again = await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 40m }, 1, default);
+        var again = await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 40 }, 1, default);
 
         Assert.Equal(1, Assert.IsType<SettingsUpdate.Unchanged>(again).Current.Version);
         Assert.Single(_store.Audit);
@@ -87,11 +87,11 @@ public sealed class AdminServiceTests
     public async Task A_stale_version_is_a_conflict_and_writes_nothing()
     {
         var s = Service();
-        await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 40m }, 0, default);
+        await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 40 }, 0, default);
 
-        var stale = await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 30m }, 0, default);
+        var stale = await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 30 }, 0, default);
 
-        Assert.Equal(40m, Assert.IsType<SettingsUpdate.Conflict>(stale).Current.Settings.MonthlyCapEur);
+        Assert.Equal(40, Assert.IsType<SettingsUpdate.Conflict>(stale).Current.Settings.NarrationsPerUserPerDay);
         Assert.Single(_store.Audit);
     }
 
@@ -100,60 +100,28 @@ public sealed class AdminServiceTests
     {
         _store.LoseNextSave = true;
 
-        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 40m }, 0, default);
+        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 40 }, 0, default);
 
         Assert.IsType<SettingsUpdate.Conflict>(result);
         Assert.Empty(_store.Audit);
     }
 
+    // D-57: the installation holds no AI key, so a change of provider or address has no key to clear and touches no credential at all.
+    // What it does do: every user's own key stops being usable for the new endpoint (rule own-ai-key-v1, OwnAiKeyTests).
     [Fact]
-    public async Task A_new_endpoint_clears_the_openai_compatible_key_so_it_never_follows_to_another_host()
+    public async Task A_new_endpoint_changes_the_binding_users_keys_must_match_and_touches_no_credential()
     {
         var s = Service();
         var local = AdminSettings.Defaults with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" };
         await s.UpdateSettingsAsync(local, 0, default);
-        await s.SetCredentialAsync(CredentialKind.OpenAiCompatible, Key, default);
-        await s.SetCredentialAsync(CredentialKind.Anthropic, Key, default);
+        await s.SetCredentialAsync(CredentialKind.Spotify, Key, default);
 
-        var moved = await s.UpdateSettingsAsync(local with { OpenAiCompatibleBaseUrl = "https://example.openai.azure.com/openai" }, 1, default);
+        var moved = Assert.IsType<SettingsUpdate.Saved>(
+            await s.UpdateSettingsAsync(local with { OpenAiCompatibleBaseUrl = "https://example.openai.azure.com/openai" }, 1, default));
 
-        Assert.True(Assert.IsType<SettingsUpdate.Saved>(moved).CredentialCleared);
-        Assert.False(_credentials.Values.ContainsKey(CredentialKind.OpenAiCompatible));
-        Assert.True(_credentials.Values.ContainsKey(CredentialKind.Anthropic));
-        Assert.Equal((AuditAction.CredentialCleared, "openai-compatible"), (_credentials.Audit[^1].Action, _credentials.Audit[^1].Target));
-    }
-
-    [Fact]
-    public async Task A_confirmed_agreement_holds_for_one_provider_endpoint_and_is_cleared_when_it_changes()
-    {
-        var s = Service();
-        var confirmed = AdminSettings.Defaults with { ProviderDpaConfirmed = true };
-        var saved = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(confirmed, 0, default));
-        Assert.True(saved.Current.Settings.ProviderDpaConfirmed);
-        Assert.Contains(saved.Changes, c => c is { Field: "providerDpaConfirmed", OldValue: "false", NewValue: "true" });
-
-        // Another provider in the same save, even with the box still ticked: the confirmation does not follow (ADR 0011 §6).
-        var local = confirmed with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" };
-        var moved = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local, 1, default));
-        Assert.False(moved.Current.Settings.ProviderDpaConfirmed);
-        Assert.Contains(moved.Changes, c => c is { Field: "providerDpaConfirmed", OldValue: "true", NewValue: "false" });
-
-        // Confirmed again for the new endpoint in a separate save; then a new base URL clears it too.
-        Assert.True(Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local, 2, default)).Current.Settings.ProviderDpaConfirmed);
-        var elsewhere = await s.UpdateSettingsAsync(local with { OpenAiCompatibleBaseUrl = "http://127.0.0.1:11434/v1" }, 3, default);
-        Assert.False(Assert.IsType<SettingsUpdate.Saved>(elsewhere).Current.Settings.ProviderDpaConfirmed);
-    }
-
-    [Fact]
-    public async Task Other_changes_or_an_endpoint_without_a_key_clear_nothing()
-    {
-        var s = Service();
-        var local = AdminSettings.Defaults with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" };
-        Assert.False(Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local, 0, default)).CredentialCleared);
-        await s.SetCredentialAsync(CredentialKind.OpenAiCompatible, Key, default);
-
-        Assert.False(Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(local with { MonthlyCapEur = 9m }, 1, default)).CredentialCleared);
-        Assert.True(_credentials.Values.ContainsKey(CredentialKind.OpenAiCompatible));
+        Assert.NotEqual(local.KeyBinding, moved.Current.Settings.KeyBinding);
+        Assert.True(_credentials.Values.ContainsKey(CredentialKind.Spotify));
+        Assert.Single(_credentials.Audit);
     }
 
     [Fact]
@@ -163,10 +131,10 @@ public sealed class AdminServiceTests
         var set = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { WikimediaContact = " robert@example.org " }, 0, default));
         Assert.Equal("robert@example.org", set.Current.Settings.WikimediaContact);
 
-        var kept = await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 9m }, 1, default);
+        var kept = await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 9 }, 1, default);
         Assert.Equal("robert@example.org", Assert.IsType<SettingsUpdate.Saved>(kept).Current.Settings.WikimediaContact);
 
-        var cleared = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { MonthlyCapEur = 9m, WikimediaContact = " " }, 2, default));
+        var cleared = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 9, WikimediaContact = " " }, 2, default));
         Assert.Null(cleared.Current.Settings.WikimediaContact);
         Assert.Equal([new SettingChange("wikimediaContact", "robert@example.org", null)], cleared.Changes);
     }
@@ -174,9 +142,9 @@ public sealed class AdminServiceTests
     [Fact]
     public async Task Invalid_settings_are_refused_before_anything_is_read_or_written()
     {
-        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { NarrationModel = "", MonthlyCapEur = -1 }, 0, default);
+        var result = await Service().UpdateSettingsAsync(AdminSettings.Defaults with { NarrationModel = "", NarrationsPerUserPerDay = -1 }, 0, default);
 
-        Assert.Equal(["narrationModel", "monthlyCapEur"], Assert.IsType<SettingsUpdate.Invalid>(result).Errors.Select(e => e.Field));
+        Assert.Equal(["narrationModel", "narrationsPerUserPerDay"], Assert.IsType<SettingsUpdate.Invalid>(result).Errors.Select(e => e.Field));
         Assert.Equal(0, _store.Reads);
         await Assert.ThrowsAsync<ArgumentNullException>(() => Service().UpdateSettingsAsync(null!, 0, default));
     }
@@ -184,11 +152,11 @@ public sealed class AdminServiceTests
     [Fact]
     public async Task A_credential_is_stored_and_audited_without_its_value()
     {
-        Assert.True(await Service().SetCredentialAsync(CredentialKind.Anthropic, $"  {Key}  ", default));
+        Assert.True(await Service().SetCredentialAsync(CredentialKind.Discogs, $"  {Key}  ", default));
 
-        Assert.Equal(Key, _credentials.Values[CredentialKind.Anthropic].Reveal());
+        Assert.Equal(Key, _credentials.Values[CredentialKind.Discogs].Reveal());
         var audit = Assert.Single(_credentials.Audit);
-        Assert.Equal((AuditAction.CredentialSet, "anthropic", (string?)null, (string?)null), (audit.Action, audit.Target, audit.OldValue, audit.NewValue));
+        Assert.Equal((AuditAction.CredentialSet, "discogs", (string?)null, (string?)null), (audit.Action, audit.Target, audit.OldValue, audit.NewValue));
     }
 
     [Theory]

@@ -1,6 +1,6 @@
 ---
 title: Administration
-summary: For administrators — the first-run setup, the settings page (AI provider, models, budget and limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
+summary: For administrators — the first-run setup, the settings page (AI provider, models, daily limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
 ---
 
 ## Who it is for {#who}
@@ -17,26 +17,35 @@ Without a session the settings page leads to the sign-in screen, like every page
 
 ## AI settings {#ai-settings}
 
-![The settings screen: provider, models, the monthly budget and the daily limits per user](shot:admin-settings)
+![The settings screen: provider, models, the daily limits per user and the prices](shot:admin-settings)
+
+**The installation has no AI key and no AI budget of its own.** Every user enters their own key under
+[AI and your key](/help/ai#key) and sets their own monthly cap; a key is only ever used for the stories and questions of the person who
+entered it — never for another user, for you, or for a background task. You choose which AI service those keys are for.
 
 | Field | What it does |
 |---|---|
 | **Provider** | **Anthropic**, or **OpenAI-compatible** for Ollama, Azure OpenAI or another compatible service. |
 | **Model for narration** | The model that tells the story of a route. |
 | **Model for questions** | The model that turns a question into a query. |
-| **Endpoint of the OpenAI-compatible service** | Only for that provider: an https address (http only on this machine). Changing it removes the stored key for that service. |
-| **Monthly AI budget (€)** | The cap for all AI calls in a month; when it is reached, stories and questions pause. |
-| **Narrations per user per day** | The daily number of stories per person. |
+| **Endpoint of the OpenAI-compatible service** | Only for that provider: an https address (http only on this machine). Every user's own key is sent to this address. |
+| **Narrations per user per day** | The daily number of new stories per person. |
 | **Questions per user per day** | The daily number of questions per person. |
-| **A data processing agreement with this provider is confirmed** | Required before any listener's notes or link labels may be sent; see [AI and your notes](/help/ai#provider). Changing the provider or its address clears it. |
 
-The defaults are a budget of €25 a month, 50 stories and 20 questions per person per day. **Save settings** saves; *Nothing changed* means
+**Changing the provider or the address makes every user's key unusable**: a key belongs to the service it was entered for (rule
+`own-ai-key-v1`) and is never sent to another one. The save says so; each user then sees *Your key was entered for another AI service*
+and must enter a key again. Tell your users before you change it.
+
+There is no agreement to confirm here any more: each user's key falls under the terms of that user's own account at the AI service, and
+their notes are sent only with their consent and their own key ([AI and your key](/help/ai#provider)).
+
+The defaults are 50 stories and 20 questions per person per day. **Save settings** saves; *Nothing changed* means
 the values were the same. When someone else saved in the meantime, the form shows their values: apply your change again.
 
 ## Prices {#prices}
 
-**Prices (euro per million tokens)** lists each model with its **Input** and **Output** price. The monthly budget is counted with these
-prices, and **a model without a price is never called**. Two empty rows are there for new models; empty a row to remove it. At most 20
+**Prices (euro per million tokens)** lists each model with its **Input** and **Output** price. Each user's estimated cost and monthly cap are counted with
+these prices, and **a model without a price is never called**. Two empty rows are there for new models; empty a row to remove it. At most 20
 models, each once; prices from 0 to 1,000 with at most four decimals.
 
 ## Keys for external services {#keys}
@@ -46,7 +55,8 @@ set it when.
 
 - Paste a key in **New key for …** and press **Save key**. Leaving the field empty keeps the stored key.
 - **Remove key** deletes it.
-- Services: Anthropic, the OpenAI-compatible service, Spotify, YouTube, Discogs and Last.fm (the last ones for later features).
+- Services: Spotify, YouTube, Discogs and Last.fm, kept for later features: nothing uses these keys yet.
+- There is **no AI key** here. A user who wants stories or questions enters their own key; you cannot enter one for them or for everyone.
 
 Infrastructure secrets (database, sign-in service) are not entered here: they live in the server's environment.
 
@@ -106,7 +116,7 @@ The steps:
 | **Disk space** | The worker measures how large the newest releases of the sources are and how much room is free. **Measure again** repeats it. |
 | **Sources** | Choose what to import. MusicBrainz is required. Wikimedia (influences, short descriptions) asks for your contact: an e-mail address or an https address, which Wikimedia requires in every request. Discogs adds credits. Under the list you read how much room the selection needs and whether it fits. |
 | **Import** | The worker downloads and imports the sources one after the other, then tidies the database. You see each job with its progress, speed and the time left, and the latest log lines. On the full databases this takes hours; you can close the page, and go on with the next steps meanwhile. |
-| **Keys** | The Anthropic key for route stories and plain-language questions. Without it those two do not work; everything else does. You can skip it and enter it later on the settings page. |
+| **AI keys** | Nothing to fill in: the installation keeps no AI key. The step explains that every user enters their own key after signing in, and that without one a user gets no new route story and no plain-language question; everything else works. |
 | **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak) and then gives up its own right to create accounts. The password waits for the worker encrypted, for at most an hour. |
 | **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. The step shows what is needed first and, under *Continues in the background*, what still runs, each with its progress. Afterwards: **Sign in as administrator**. |
 

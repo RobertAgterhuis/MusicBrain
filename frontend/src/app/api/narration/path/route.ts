@@ -1,6 +1,7 @@
 // BFF: grounded narration of a route (FR-052, AI-07), streamed as server-sent events. The browser calls this same-origin route (CSP
 // connect-src 'self'); the API stays private. The stream is passed through untouched: the API has already validated every segment.
-// A signed-in visitor's token goes along (quota per user); otherwise the API charges the visitor's address bucket (NFR-08).
+// The visitor's token goes along: a new story runs on the asker's own AI key and cap (D-57). Without a token the API only serves a
+// story told before and otherwise refuses with sign_in_required; no key is ever held or added here.
 import { apiBaseUrl } from "@/lib/api-server";
 import { optionalBearer } from "@/lib/auth/bearer";
 import { forwardHeaders, mapUpstreamStatus, problem } from "@/lib/bff";

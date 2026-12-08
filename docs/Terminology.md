@@ -37,6 +37,8 @@ only the first word of a title capitalised.
 | Hop | Step | Stap | `hop` | One relation in a path. |
 | Narration | Story | Verhaal | `narration` | AI-written explanation of a path or relation, grounded in evidence (AI-02). |
 | Evidence | Source | Bron | `evidence` / `evidenceRelationIds` | The relations (and their sources) a narration segment is based on. |
+| Own AI key | Your AI key | Je AI-sleutel | `ownAiKey` | The key a user enters for the AI service of the installation. Only that user's own stories and questions use it; the installation has no AI key (D-57). |
+| Monthly cap | Your monthly cap | Je maandlimiet | `monthlyCapEur` | The amount a user sets for their own AI calls in a month; calls stop when the estimated cost would pass it (D-57). |
 | Source | Source | Bron | `source` | The dataset a fact comes from (MusicBrainz, Wikidata, …). |
 | Attribution | Attribution | Bronvermelding | `attribution` | The visible credit to a source, with its licence (NFR-07). |
 | Licence | Licence | Licentie | `license` | The terms a source's data is published under (CC0, CC BY-SA, …). |

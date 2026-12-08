@@ -16,7 +16,7 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206133814_AiConsent";
+    public override string LastMigrationId => "20261208091414_OwnAiKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,30 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiBudgetRow", b =>
+            {
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<decimal>("MonthlyCapEur")
+                    .HasPrecision(6, 2)
+                    .HasColumnType("numeric(6,2)")
+                    .HasColumnName("monthly_cap_eur");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("OwnerId")
+                    .HasName("pk_ai_budget");
+
+                b.ToTable("ai_budget", "personal", t =>
+                    {
+                        t.HasCheckConstraint("ck_ai_budget_cap", "monthly_cap_eur >= 0 AND monthly_cap_eur <= 1000");
+                    });
+            });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiConsentRow", b =>
             {
@@ -66,6 +90,47 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ai_consent", "personal", t =>
                     {
                         t.HasCheckConstraint("ck_ai_consent_scope", "scope IN ('notes', 'personalLinks')");
+                    });
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiKeyRow", b =>
+            {
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("owner_id");
+
+                b.Property<string>("Ciphertext")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("ciphertext");
+
+                b.Property<string>("Endpoint")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("endpoint");
+
+                b.Property<string>("Hint")
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)")
+                    .HasColumnName("hint");
+
+                b.Property<string>("Provider")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("provider");
+
+                b.Property<DateTimeOffset>("SetAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("set_at");
+
+                b.HasKey("OwnerId")
+                    .HasName("pk_ai_key");
+
+                b.ToTable("ai_key", "personal", t =>
+                    {
+                        t.HasCheckConstraint("ck_ai_key_filled", "provider <> '' AND ciphertext <> ''");
                     });
             });
 
@@ -618,6 +683,16 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("user_account", "personal");
             });
 
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiBudgetRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ai_budget_user_account_owner_id");
+            });
+
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiConsentRow", b =>
             {
                 b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
@@ -626,6 +701,16 @@ partial class PersonalDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_ai_consent_user_account_owner_id");
+            });
+
+        modelBuilder.Entity("Sonstellation.Infrastructure.Personal.AiKeyRow", b =>
+            {
+                b.HasOne("Sonstellation.Infrastructure.Personal.UserAccountRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ai_key_user_account_owner_id");
             });
 
         modelBuilder.Entity("Sonstellation.Infrastructure.Personal.ArtistTagRow", b =>

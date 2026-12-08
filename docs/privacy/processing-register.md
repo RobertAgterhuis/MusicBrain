@@ -31,10 +31,22 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 
 | Item | Value |
 |---|---|
-| Purpose | Enforce the monthly AI budget and per-user daily quotas (FR-110, D-07) |
-| Categories | Per call: a bucket (`user:<subject>` when signed in; an HMAC of the IP address, IPv6 per /64, when anonymous — pseudonymous data), model, tokens, cost, time |
+| Purpose | Enforce each person's own monthly AI cap and the per-user daily quotas, and show the person their usage and estimated cost (FR-110, D-57) |
+| Categories | Per call: a bucket (`user:<subject>`; since D-57 only signed-in people make model calls, so no address-derived bucket is written any more), kind, model, tokens, estimated cost, time |
 | Retention | Not yet limited (BACKLOG: blank the bucket after two months) |
-| Erasure | When the administrator confirms the account deletion (§2) the person's bucket is renamed `deleted`: the costs still count toward the monthly cap but no longer point at anyone. Until then the daily quota keeps counting, so deleting cannot reset it. Included in the data download |
+| Erasure | When the administrator confirms the account deletion (§2) the person's bucket is renamed `deleted`: the costs no longer point at anyone. Until then the daily quota keeps counting, so deleting cannot reset it. Included in the data download |
+
+## 3a. A person's own AI key and cap (`personal.ai_key`, `personal.ai_budget`; D-57, ADR 0009 amendment 4.7)
+
+| Item | Value |
+|---|---|
+| Purpose | Make the stories and plain-language questions a person asks for with **that person's own** AI key, and stop at the monthly cap they chose. The key is never used for anyone else, for an administrator or for a background task |
+| Legal basis | Performance of the service the person asked for (art. 6(1)(b)) |
+| Categories | The key (a credential of the person's own account at the AI provider), encrypted with a purpose bound to the person, the provider and its address; its last 4 characters; the provider and address it was entered for; the time it was set; the chosen cap |
+| Recipients | The key is sent only to the AI provider the administrator configured, as the credential of that person's own calls. Administrators cannot read it; it is not in the admin audit |
+| Storage | PostgreSQL, forced row-level security per owner, as §1 |
+| Retention | Until the person replaces or removes it, or deletes their account (removed in the same transaction) |
+| Rights | The data download lists whether a key is set, for which provider and address, and since when — never the key or its last characters. Erased with the account |
 
 ## 4. Admin audit (`admin.audit`)
 
@@ -57,12 +69,18 @@ FR-111. Last reviewed: 2026-12-07 (slice 4.1 review).
 
 | Processor | What it receives | When |
 |---|---|---|
-| Anthropic (Claude API), or the OpenAI-compatible provider set on the admin screen (D-09) | Public catalogue facts of the route being narrated (D-13). **Personal content only as in §6** (consent per scope, confirmed agreement); never a name, e-mail address, account id or subject | When someone asks for a narration or a question |
+| Anthropic (Claude API), or the OpenAI-compatible provider set on the admin screen (D-09) | Public catalogue facts of the route being narrated (D-13). **Personal content only as in §6** (consent per scope, the person's own usable key); never a name, e-mail address, account id or subject. Every call is made with the asking person's own key (§3a) | When a signed-in person with their own key asks for a new narration or a question |
 | Spotify, YouTube, Deezer | Nothing from the API. A listening-list link (FR-095) or an embed (FR-041) the person clicks opens the service in their own browser | Only on the person's click |
 
-A data processing agreement check for the AI provider is part of the hosting decision (D-20, ADR 0011). Until an administrator ticks
-"A data processing agreement with this provider is confirmed" on the admin screen, no personal content is sent, whatever a person consented
-to; changing the provider or its base URL clears that confirmation (ADR 0011 amendment 3.8).
+Since D-57 (2026-12-08) the installation holds no AI key and has no account of its own at the AI provider: each call runs on the asking
+person's key, under the terms that person agreed with the provider for their own account. The administrator's checkbox "A data
+processing agreement with this provider is confirmed" is therefore removed (ADR 0011 amendment 4.7); no personal content is sent unless
+the person consented **and** has a usable key of their own. After the administrator changes the provider or its address, every stored
+key is unusable until its owner enters one for the new service, so nothing is sent to a provider the person did not choose a key for.
+
+**Open point for the review before a public launch (D-20):** whether, for personal content sent on a person's own key, the operator of
+the installation is a controller, a processor or neither towards the AI provider, and whether the provider's terms for personal API
+accounts are enough. Not decided here; the consent text and the help guide tell the person to read their provider's terms.
 
 ## 6. Personal content in AI prompts (FR-111, ADR 0011)
 
@@ -72,7 +90,7 @@ to; changing the provider or its base URL clears that confirmation (ADR 0011 ame
 | Legal basis | **Consent, art. 6(1)(a)**, per scope (`notes`, `personalLinks`), off by default, withdrawn at any moment on `/me/ai`; a withdrawal applies to the next request |
 | Categories | The latest text of the person's notes on the artists of that route (at most 2,000 characters each) and the labels of their links between two of those artists. May contain third parties' data the person typed; the consent page asks them not to |
 | Record of consent | `personal.ai_consent`: one row per grant with `granted_at`; a withdrawal stamps `revoked_at` once (a trigger refuses undoing or moving it; the personal role cannot delete rows) |
-| Recipients | The configured AI provider (§5), only with a confirmed data processing agreement. Not other users: such a narration is never in the shared cache |
+| Recipients | The configured AI provider (§5), only through the person's own usable key (rule `personal-data-consent-v2`). Not other users: such a narration is never in the shared cache |
 | Storage | `personal.narration` (forced row-level security, owner only), with the consent ids it was made under |
 | Retention | Until the person withdraws a consent, changes or deletes a note or personal link, or deletes their account — each deletes these narrations in the same transaction |
 | Logs | Narration logs say whether personal data was included and which consent ids; never the content, and not the input hash of a personal bundle |

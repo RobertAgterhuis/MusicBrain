@@ -118,6 +118,8 @@ public sealed class PersonalDataService(
         md.Append("- `tables/` — every row you own in every personal table, as stored (one JSON file per table).\n");
         md.Append("- `notes/` — each note as Markdown, exactly as you wrote it (`{kind}--{id}.md`).\n");
         md.Append("- `ai-usage.json` — your AI narrations and questions: when, which model, tokens and cost.\n\n");
+        md.Append("Your own AI key is not in this download, in no form: `tables/ai_key.json` says only that one is stored, for which provider and ");
+        md.Append("address, and since when. You have the key itself at your provider.\n\n");
         md.Append("`tables/map.json` holds the secret of every map you share (`share_token`): anyone with it can open that map until you stop ");
         md.Append("sharing it, so keep this download as private as the link.\n\n");
         md.Append("Tables: ");

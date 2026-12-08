@@ -35,12 +35,15 @@ the page then says the question *cannot be asked of the catalogue yet*. Every qu
 
 ## Limits {#limits}
 
-- Each question counts towards your daily AI questions (20 per day by default); a changed query is free.
+- A question is worked out with **your own AI key**, at your own cost; enter it under [AI and your key](/help/ai#key). Nobody else's key
+  is ever used. A changed query, and a query from a shared link, need no key.
+- Each question counts towards your daily AI questions (20 per day by default) and your own monthly cap; a changed query is free.
 - A query may take at most a few seconds; a broader query may be stopped: *make it narrower and run it again*.
 - At most 50 artists are shown; *Showing the first 50* means there are more.
 
 ## Troubleshooting {#troubleshooting}
 
+- **Add your own AI key** appears instead of an answer: you have no AI key yet; see [AI and your key](/help/ai#key).
 - **You have used today's AI questions**: you can still change and run the last query.
 - **The query could not be run**: a value is not allowed; the message names it.
 - **Many questions are running right now**: wait a moment and try again.

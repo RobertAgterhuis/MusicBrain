@@ -1,5 +1,5 @@
-// The visitor's access token for an API call that also works anonymously (narration, NL questions): with a session the quota is per
-// user, without one the API charges the visitor's address bucket (NFR-08). Refreshes a token that is about to expire.
+// The visitor's access token for an API call that answers with or without one (narration, NL questions): with a session the model call
+// runs on that user's own AI key, cap and quota (D-57); without one the API makes no model call. Refreshes a token about to expire.
 import { cookies } from "next/headers";
 import { accessToken, authEnv, needsRefresh, readSession, refreshOrKeep, writeSession } from "@/lib/auth/session";
 

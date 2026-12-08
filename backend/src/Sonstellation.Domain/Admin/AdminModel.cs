@@ -5,11 +5,12 @@ using Sonstellation.Domain.Narration;
 
 namespace Sonstellation.Domain.Admin;
 
-/// <summary>FR-110 / ADR 0009: external services whose credential an admin enters on the settings screen (write-only).</summary>
+/// <summary>
+/// FR-110 / ADR 0009: external services whose credential an admin enters on the settings screen (write-only). No AI provider is among them
+/// (D-57): an AI key belongs to a user, never to the installation.
+/// </summary>
 public enum CredentialKind
 {
-    Anthropic,
-    OpenAiCompatible,
     Spotify,
     YouTube,
     Discogs,
@@ -29,8 +30,6 @@ public static class AdminWireNames
 
     public static string WireName(this CredentialKind kind) => kind switch
     {
-        CredentialKind.Anthropic => "anthropic",
-        CredentialKind.OpenAiCompatible => "openai-compatible",
         CredentialKind.Spotify => "spotify",
         CredentialKind.YouTube => "youtube",
         CredentialKind.Discogs => "discogs",
@@ -77,9 +76,10 @@ public static class AdminWireNames
 }
 
 /// <summary>
-/// FR-110 / D-07: the settings an admin changes at run time. <see cref="Prices"/> is the price table the cost cap is computed with
-/// (NFR-08); null means "the defaults" (and, in an update, "keep the stored table"). <see cref="ProviderDpaConfirmed"/> (FR-111, ADR 0011 §6):
-/// the admin confirms a data processing agreement with the configured provider; without it nothing personal reaches a prompt.
+/// FR-110 / D-07 / D-57: the settings an admin changes at run time. The provider, its models and (for an openai-compatible provider) its
+/// base URL belong to the installation; the key and the monthly cap belong to each user (D-57), so there is no installation key and no
+/// global cap here. The daily quotas stay as the installation's guard against a runaway loop on a user's own key. <see cref="Prices"/> is
+/// the price table every user's cost is estimated with (NFR-08); null means "the defaults" (and, in an update, "keep the stored table").
 /// <see cref="WikimediaContact"/> (slice 4.2, rule wikimedia-contact-v1): the contact in the Wikimedia User-Agent; null in an update means "keep",
 /// blank means "clear".
 /// </summary>
@@ -88,15 +88,12 @@ public sealed partial record AdminSettings(
     string NarrationModel,
     string QueryModel,
     string? OpenAiCompatibleBaseUrl,
-    decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
     IReadOnlyList<ModelPrice>? Prices = null,
-    bool ProviderDpaConfirmed = false,
     string? WikimediaContact = null)
 {
     public const int MaxModelLength = 100;
-    public const decimal MaxMonthlyCapEur = 10_000m;
     public const int MaxDailyQuota = 10_000;
     public const int MaxPrices = 20;
     public const decimal MaxPricePerMillion = 1_000m;
@@ -117,8 +114,11 @@ public sealed partial record AdminSettings(
     /// <summary>The price of a model, or null when the admin has not entered one.</summary>
     public ModelPrice? PriceFor(string model) => PriceTable.FirstOrDefault(p => string.Equals(p.Model, model, StringComparison.Ordinal));
 
-    /// <summary>D-07 defaults (€25/month, 50 narrations and 20 NL queries per user per day) and D-09 models.</summary>
-    public static readonly AdminSettings Defaults = new(AiProvider.Anthropic, "claude-sonnet-5-5", "claude-haiku-5-5", null, 25m, 50, 20);
+    /// <summary>D-07 defaults (50 narrations and 20 NL queries per user per day) and D-09 models.</summary>
+    public static readonly AdminSettings Defaults = new(AiProvider.Anthropic, "claude-sonnet-5-5", "claude-haiku-5-5", null, 50, 20);
+
+    /// <summary>D-57: the provider endpoint a user's own key must have been entered for to be used now (rule own-ai-key-v1).</summary>
+    public Personal.AiKeyBinding KeyBinding => Personal.AiKeyBinding.For(Provider.WireName(), Provider == AiProvider.OpenAiCompatible ? OpenAiCompatibleBaseUrl : null);
 
     /// <summary>Field names as the API names them, in a fixed order; validation errors and audit rows use these names.</summary>
     public static class Fields
@@ -127,11 +127,9 @@ public sealed partial record AdminSettings(
         public const string NarrationModel = "narrationModel";
         public const string QueryModel = "queryModel";
         public const string OpenAiCompatibleBaseUrl = "openAiCompatibleBaseUrl";
-        public const string MonthlyCapEur = "monthlyCapEur";
         public const string NarrationsPerUserPerDay = "narrationsPerUserPerDay";
         public const string QueriesPerUserPerDay = "queriesPerUserPerDay";
         public const string Prices = "prices";
-        public const string ProviderDpaConfirmed = "providerDpaConfirmed";
         public const string WikimediaContact = "wikimediaContact";
     }
 
@@ -152,11 +150,6 @@ public sealed partial record AdminSettings(
         {
             errors.Add((Fields.OpenAiCompatibleBaseUrl,
                 "An absolute https URL (http only for localhost) without credentials, query or fragment."));
-        }
-
-        if (MonthlyCapEur < 0 || MonthlyCapEur > MaxMonthlyCapEur || decimal.Round(MonthlyCapEur, 2) != MonthlyCapEur)
-        {
-            errors.Add((Fields.MonthlyCapEur, $"Between 0 and {MaxMonthlyCapEur.ToString(CultureInfo.InvariantCulture)}, at most two decimals."));
         }
 
         if (NarrationsPerUserPerDay is < 0 or > MaxDailyQuota)
@@ -199,11 +192,9 @@ public sealed partial record AdminSettings(
         Add(Fields.NarrationModel, before.NarrationModel, after.NarrationModel);
         Add(Fields.QueryModel, before.QueryModel, after.QueryModel);
         Add(Fields.OpenAiCompatibleBaseUrl, before.OpenAiCompatibleBaseUrl, after.OpenAiCompatibleBaseUrl);
-        Add(Fields.MonthlyCapEur, Money(before.MonthlyCapEur), Money(after.MonthlyCapEur));
         Add(Fields.NarrationsPerUserPerDay, Count(before.NarrationsPerUserPerDay), Count(after.NarrationsPerUserPerDay));
         Add(Fields.QueriesPerUserPerDay, Count(before.QueriesPerUserPerDay), Count(after.QueriesPerUserPerDay));
         Add(Fields.Prices, PriceText(before.PriceTable), PriceText(after.PriceTable));
-        Add(Fields.ProviderDpaConfirmed, Flag(before.ProviderDpaConfirmed), Flag(after.ProviderDpaConfirmed));
         Add(Fields.WikimediaContact, before.WikimediaContact, after.WikimediaContact);
         return changes;
     }
@@ -224,11 +215,7 @@ public sealed partial record AdminSettings(
 
     private static bool IsPrice(decimal value) => value >= 0 && value <= MaxPricePerMillion && decimal.Round(value, 4) == value;
 
-    private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
-
     private static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static string Flag(bool value) => value ? "true" : "false";
 
     private static void CheckModel(string field, string? model, List<(string, string)> errors)
     {
@@ -238,7 +225,7 @@ public sealed partial record AdminSettings(
         }
     }
 
-    // The credential travels to this host (security review 2026-12-05): plain http only on the loopback interface (a local Ollama).
+    // Every user's own key travels to this host (security review 2026-12-05, D-57): plain http only on the loopback interface (a local Ollama).
     private static bool IsBaseUrl(string text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var url)
         && (url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && url.IsLoopback))
