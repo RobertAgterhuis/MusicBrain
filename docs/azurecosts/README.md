@@ -1,9 +1,188 @@
 # Sonstellation – monthly Azure hosting cost estimate
 
-Status: **estimate for the hosting decision (D-20, open topic 3)**. Nothing has been deployed. Prices retrieved **2026-12-05**, in euro,
-pay-as-you-go list prices **excluding VAT**. Every unit price, with its API query, is in [`unit-prices.md`](unit-prices.md).
+Status: **estimate for the hosting decision (D-20, D-59, open topic 3)**. Nothing has been deployed. Two layers:
 
-## Summary
+- **[Budget (≤ €45), 2026-12-08](#budget--45-per-month-d-59-2026-12-08)** — the current answer to D-59, with today's prices and the product
+  as it is now (database ≈ 20 GB, the worker as a long-running process, sign-in wall, no installation-paid AI).
+- Scenarios A–C below it (sections 1–7) are the estimate of **2026-12-05** and are kept for the production sizes. Where they differ from
+  the budget section, the budget section is right: the AI cost line is gone (D-57), the database is 20 GB, not 15, and the list of regions
+  with a PostgreSQL 19 preview has changed.
+
+Prices are in euro, pay-as-you-go list prices **excluding VAT**. Every unit price, with its API query and retrieval date, is in
+[`unit-prices.md`](unit-prices.md). Every figure below is marked **retrieved** (price API or Learn, with date), **calculated** (the
+arithmetic is shown) or **assumed**.
+
+## Budget (≤ €45 per month, D-59), 2026-12-08
+
+### Verdict
+
+| | Monthly, excl. VAT | Incl. 21 % VAT | Under €45? |
+|---|---|---|---|
+| **Recommended: Container Apps at zero + PostgreSQL Burstable B2s** (60 awake hours a month) | **€41.88** | €50.68 | **Yes excl. VAT, margin €3.12. No incl. VAT** |
+| Same with PostgreSQL **B1ms** (2 GiB; slower, unmeasured) | **€28.64** | €34.66 | Yes, margin €16.36 (incl. VAT €10.34) |
+| One small VM, Compose as it is, 4 GiB (B2als v2), always on | €40.65 | €49.19 | Yes excl. VAT on paper — **4 GiB is assumed too little** for the stack as it is |
+| One VM, 8 GiB (B2as v2), always on | €66.54 | €80.51 | No |
+| One VM, 8 GiB, 1-year reservation | €45.30 | €54.82 | No (by €0.30), and a year's commitment |
+| One VM, 8 GiB, running 12 hours a day | €40.65 | €49.19 | Yes excl. VAT, closed half the day |
+
+All calculated; the inputs are in the tables below. **It fits, but narrowly, and only under three conditions:** the €45 is read excluding
+VAT (a private subscription pays 21 % on top — assumed, not looked up; **the owner must say which is meant**); the app is awake no more
+than **78 hours a month** with B2s (155 with B1ms; calculated); and the product follow-ups in [ADR 0019](../adr/0019-azure-hosting-on-a-budget.md)
+are built first — **the recommended option cannot be installed end to end with the product as it is today** (setup answers nobody behind
+an ingress; the worker never exits; no images are published). The VM runs the product unchanged, today.
+
+**What is given up:** the first visit after five idle minutes waits for a cold start (duration unmeasured; the front page allows three
+minutes); no availability promise (Burstable database "not recommended for production", Static Web Apps Free has no SLA, one replica of
+everything); the latency SLOs of D-21 on a 4 GiB (or 2 GiB) database server (unmeasured); PostgreSQL **18** instead of the 19 the product
+runs and is tested on (D-24); a database reachable from inside Azure with a password instead of a private network.
+
+**The three biggest risks to the number:**
+
+1. **Awake hours.** Each hour all three apps are up costs €0.172 beyond the free grant (calculated). A browser tab left open on a page
+   that polls keeps the stack awake (the admin screen's cards poll — `frontend/src/lib/admin-ops.ts`; a search found no other
+   timer, which is not a full audit; crawlers and uptime monitors do the same): 730 hours is €122 for Container Apps alone. The budget alert warns; it stops nothing.
+2. **VAT and the Burstable price.** B2s is 63 % of the bill. Sweden Central's Burstable price is half West Europe's (retrieved); if that
+   regional price ends, the recommended option costs €68.
+3. **Backup and disk during re-imports.** A full re-import rewrites 20 GB and its WAL; backup storage above 64 GiB costs €0.0939 per GB
+   (retrieved) — 40 GB over for a month is €3.76 (calculated), more than the whole margin. A slow import also runs the worker job longer.
+
+### Itemised: the recommended option (Sweden Central)
+
+| Item | What it assumes | Unit price (retrieved 2026-12-08) | Monthly |
+|---|---|---|---|
+| PostgreSQL flexible server, Burstable **B2s** (2 vCore, 4 GiB), version 18, no HA | always on, 730 h | €0.036279 / h | €26.48 |
+| PostgreSQL storage, Premium SSD **64 GiB** (P6) | 20 GB data + Keycloak + WAL and staging during an import; 32 GiB is too tight (assumed); cannot shrink | €0.124789 / GiB | €7.99 |
+| PostgreSQL backup, 7 days | inside the free 64 GiB (100 % of provisioned storage is free — Learn) | €0.093888 / GB above | €0.00 |
+| Container Apps: web 0.5 vCPU / 1 GiB, API 0.5 / 1, Keycloak 0.75 / 1.5, all **min 0** | **60 awake hours** for all three (2 h a day; **assumed**) = 378,000 vCPU-s, 756,000 GiB-s | €0.00002188 / vCPU-s, €0.000002735 / GiB-s (USD meter × 0.911535) | (below) |
+| Container Apps: worker as jobs, 1 vCPU / 2 GiB | 30 daily runs ended by a 20-minute timeout + one 4-hour import (assumed) = 50,400 vCPU-s, 100,800 GiB-s | same (jobs always pay the active rate — Learn) | (below) |
+| Container Apps free grant | 180,000 vCPU-s, 360,000 GiB-s, 2 M requests per subscription (Learn) | – | (below) |
+| **Container Apps total** | (428,400 − 180,000) × 0.00002188 + (856,800 − 360,000) × 0.000002735 = 5.43 + 1.36 | | **€6.79** |
+| Azure Files, pay-as-you-go Hot LRS | the worker keeps the newest archives: ≈ 20 GB (8.3 + 11.4 GB) + operations (€0.10 assumed) | €0.024703 / GB | €0.59 |
+| Key Vault Standard | ≈ 10,000 operations | €0.027346 / 10,000 | €0.03 |
+| Log Analytics | capped at 0.15 GB a day = 4.65 GB; the first 5 GB per billing account are free | €2.725491 / GB above | €0.00 |
+| Static Web Apps **Free** (the front page) | 100 GB bandwidth, 2 custom domains, no SLA (Learn) | – | €0.00 |
+| Container images | GitHub Container Registry, public packages (not re-checked) | – | €0.00 |
+| Managed certificates, custom domains | free on Container Apps and Static Web Apps (Learn) | – | €0.00 |
+| Egress | well under the free 100 GB | €0.079304 / GB above | €0.00 |
+| Budget with alerts | free | – | €0.00 |
+| **Total** | | | **€41.88** |
+
+Calculated variants: 30 awake hours €36.72; 90 hours €47.05; 120 hours €52.22; always awake €157. With B1ms subtract €13.24.
+Not in the total: a domain name (≈ €1–2 a month, assumed), an Azure DNS zone if the registrar's DNS is not used (€0.46, retrieved).
+
+### What each choice rests on
+
+**Container Apps, Consumption only, everything at minimum 0.**
+
+- *Billing* (Learn, [billing](https://learn.microsoft.com/azure/container-apps/billing)): a revision at zero replicas costs nothing; idle
+  rates exist only with a minimum above zero, so with min 0 every running second is at the active rate. Keeping all three at min 1 would
+  cost €37.73 a month at idle rates alone (calculated) — that is why scale to zero is the only fit.
+- *What wakes what.* A request to the web app's address starts a web replica (HTTP scaling). A cold web replica asks the API for the
+  setup status and answers **503 "Sonstellation is starting"** until the API answers within 2 s (`frontend/src/lib/setup-server.ts`) — that
+  call starts the API. Keycloak starts on the first request to it: the browser's redirect at sign-in. Nothing starts PostgreSQL: it is
+  always on. An app goes back to zero 300 s after its last request (Learn, [scaling](https://learn.microsoft.com/azure/container-apps/scale-app)).
+- *Cold start times:* **unmeasured.** Learn gives no figure for an app of this kind (its only number is "10 to 30 seconds" in an
+  unrelated troubleshooting page). Keycloak is the slow one: a JVM started with `start` on 0.75 vCPU; the template gives it five minutes
+  before the platform gives up, the front page waits three. Measure before relying on it.
+- *Request limit:* the ingress ends a request after 240 s (Learn, [ingress](https://learn.microsoft.com/azure/container-apps/ingress-overview)).
+  Whether a request to an app at zero is held until a replica is up was **not found on Learn** — the front page polls either way.
+- *No virtual network.* A workload-profiles environment in your own network is billed a standard load balancer and two standard public
+  addresses on top (Learn, [managed resources](https://learn.microsoft.com/azure/container-apps/custom-virtual-networks#managed-resources)):
+  2 × €3.33 = €6.65 for the addresses (calculated) plus the load balancer (price not retrieved) — outside the budget. So the database
+  uses public access with the "Azure services only" firewall rule, TLS and a Key Vault password.
+- *Fees to avoid:* a Dedicated profile, private endpoints or a planned-maintenance window each start a management fee of €0.091154 an
+  hour = €66.54 a month (retrieved). The price API lists a meter **"Environment Management Hour"** at the same price since 2026-11-01
+  that Learn's billing page does not explain — **unverified** whether a Consumption-only environment can ever be charged it; check the
+  first invoice lines.
+
+**The worker as a job.** Read in the code (not changed):
+
+| Finding | Where | Consequence for a job |
+|---|---|---|
+| `worker` never exits; no run-once or drain mode | `Sonstellation.Ingest/Program.cs`, `JobWorkerService.cs` | A scheduled job is ended by its replica timeout: 20 minutes paid for a check that takes seconds (30 × 1,200 s = 36,000 vCPU-s, a fifth of the free grant) |
+| On SIGTERM a running job goes back to the queue and resumes at its last finished step | `JobProcessor.cs` | A timeout loses no work, only time |
+| `update-check-schedule-v1`: due time in `ops.schedule`; a missed one runs once on the next start | `UpdateRules.cs`, `PostgresJobQueue.cs` | One start a day is enough |
+| "Update now" on the admin screen only enqueues | `DataUpdateService.cs` | Nothing happens until someone starts the import job in Azure |
+| "The worker has not reported" is `ops.disk_probe` older than 5 minutes; nothing is refused on it | `DataUpdateService.cs`, `DiskLine.tsx` | The admin cards show the warning nearly always; no free-disk check before a download |
+| No database disk path on a managed server: no index rebuild (`database_disk_unknown`), VACUUM still runs | `PostgresDatabaseMaintenance.cs` | Index bloat is never repaired |
+| The worker calls Keycloak at every start unless its Keycloak settings are absent | `SetupAccessRevoker.cs` | The template leaves them out, so the daily job does not wake Keycloak |
+| Archives are kept after an import; resume needs the partial file | `DataFolderCleanup.cs`, `SourceDownloader.cs` | The data folder must outlive the job: an Azure Files share |
+| `TrailRetentionWorker` (API): first run 1 minute after start, then daily; no stored last run | `TrailRetentionWorker.cs` | Runs on every cold start that lasts a minute — retention still happens, more often than needed |
+| Setup answers nobody behind a proxy (D-52) | `SetupRules.cs`, `setup-server.ts` | The wizard cannot run in Azure; only "adoption" after a command-line import, without a first administrator |
+
+**Import working disk.** A replica's own disk is at most 4 GiB at 1 vCPU and 8 GiB above (Learn,
+[storage mounts](https://learn.microsoft.com/azure/container-apps/storage-mounts)); MusicBrainz alone is 8.3 GB compressed plus 5.7 GB
+extracted. So: an Azure Files share (SMB, mounted with the account key; identity-based mounts are a preview). Extraction writes many
+files over SMB — **speed unmeasured**.
+
+**PostgreSQL.**
+
+- *Version:* PostgreSQL 19 is a **preview, only in Canada Central, East Asia, East US, East US 2 and West Central US**; 18 is current
+  (Learn, [supported versions](https://learn.microsoft.com/azure/postgresql/configure-maintain/concepts-supported-versions), retrieved
+  2026-12-08). The code review found no PostgreSQL-19-only SQL, but nothing is tested on 18 (CI and local run 19).
+- *Size:* B1ms has 2 GiB and 640 IOPS, B2s 4 GiB and 1,280 IOPS, B2ms 8 GiB (Learn,
+  [compute](https://learn.microsoft.com/azure/postgresql/compute-storage/concepts-compute)); locally the database runs with 1 GB of
+  shared buffers and a page cache many times larger. With 20 GB of data, 4 GiB keeps the hot indexes in memory at best (assumed);
+  2 GiB will read from disk on most path searches. Burstable works on CPU credits: an import can exhaust them, after which the server
+  "might become unreachable" until they rebuild (Learn). B2ms (€52.97) does not fit.
+- *Storage:* 32 GiB minimum, grows but never shrinks; a 64 GiB Premium SSD is slow next to a laptop's disk — **import time unmeasured**
+  (55 minutes locally for both sources).
+- *Backup:* free up to 100 % of provisioned storage; heavy write activity adds WAL to it; deleting the server deletes its backups
+  (Learn, [backup](https://learn.microsoft.com/azure/postgresql/backup-restore/concepts-backup-restore)).
+- *Stop/start:* stopping ends compute billing at once, storage and backup are still paid, and the server **starts by itself after
+  7 days** (Learn, [stop](https://learn.microsoft.com/azure/postgresql/configure-maintain/how-to-stop-server)). Nothing in the platform
+  starts it on a request, so it cannot join scale to zero. As a lever: stopped 12 hours every night by a scheduled task saves €13.24
+  (calculated) and closes the app at night.
+- *Alternative, PostgreSQL 19 in a container on a VM:* that is the VM option below — the database cannot be split off more cheaply
+  (a VM with 4 GiB costs as much as B2s and brings the patching).
+
+**One small VM running the Compose variant as it is** (never priced before at this size).
+
+| Item | Assumes | Unit price (retrieved 2026-12-08) | Monthly |
+|---|---|---|---|
+| VM B2als v2 (2 vCPU, 4 GiB) / B2as v2 (2 vCPU, 8 GiB), Linux | always on, 730 h | €0.035459 / €0.070917 per h | €25.89 / €51.77 |
+| OS disk, Standard SSD E4 (32 GiB) | | €2.19 | €2.19 |
+| Data disk, Standard SSD E10 (128 GiB) | Docker's disk peaked at 119 GB in the rehearsal install (note 57) | €8.75 | €8.75 |
+| Public address, standard static | also paid while the VM is off | €0.004558 / h | €3.33 |
+| Disk operations | assumed | €0.001823 / 10,000 | €0.50 |
+| Backup | a weekly `pg_dump` of the personal, admin and Keycloak data to Blob (the catalogue is rebuilt from the dumps): cents. Azure Backup for a VM would be €9.12 per instance plus storage | | €0.00 |
+| **Total, 4 GiB / 8 GiB** | 25.89 (51.77) + 2.19 + 8.75 + 3.33 + 0.50 | | **€40.65 / €66.54** |
+
+- *Memory:* the stack as it is — PostgreSQL with 1 GB shared buffers and 1 GB maintenance memory, Keycloak, API, web, worker, Grafana
+  LGTM and the collector — is **assumed** not to fit in 4 GiB (not measured: this work touched no running stack). It would need the
+  telemetry stack left out and PostgreSQL tuned down, which is no longer "as it is". VM memory sizes are taken from the same size names in
+  the PostgreSQL table on Learn, not looked up for VMs.
+- *What it keeps:* PostgreSQL 19, the worker as it is, the setup wizard (through an SSH tunnel, so it stays "localhost only"), every
+  admin card working. *What it costs:* patching the OS, Docker and five images yourself, a TLS proxy in front (not in Compose today),
+  backups yourself, no scale to zero.
+- *Auto-shutdown:* stopping (deallocating) a VM on a schedule is a built-in feature (not looked up on Learn); starting it again needs
+  a scheduled task, and nothing starts it on a visit. 12 hours a day on the 8 GiB size: 365 h × €0.070917 + 14.77 = €40.65 (calculated).
+- *Reservation:* one year for B2as v2 is €366.44 (retrieved) = €30.54 a month → €45.30 in total.
+
+**The rest.**
+
+- *Logging:* console logs of four containers, capped by the workspace's daily quota; the OpenTelemetry collector and Grafana are not
+  deployed, so traces and metrics (NFR-04) are **not available** in this option.
+- *Key Vault:* secrets are read when a replica starts; cents.
+- *Registry:* the template takes image references; CI builds the three images but publishes none (follow-up). A private Azure
+  Container Registry Basic would add €4.62 (retrieved).
+- *Custom domain:* `app.<domain>` and `id.<domain>` on Container Apps with free managed certificates
+  ([Learn](https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates)), the bare domain or `www` on the
+  front page.
+- *Static Web Apps Free:* [plans](https://learn.microsoft.com/azure/static-web-apps/plans), [quotas](https://learn.microsoft.com/azure/static-web-apps/quotas):
+  no charge, 100 GB a month, 250 MB per app, 2 custom domains, no SLA, overage "unavailable".
+
+### Unverified (needs a subscription or a measurement)
+
+Cold-start times of web, API and Keycloak; import duration on B2s with a 64 GiB disk and an SMB share; whether the migrations and
+maintenance run on a managed server (the administrator is not a superuser: `CREATE ROLE`, `CREATE EXTENSION` from the allow-list,
+`REINDEX CONCURRENTLY`); PostgreSQL 18; rate limits and the API's forwarded-address trust behind the environment's internal proxy;
+whether the ingress's CORS headers are added to a 503; the "Environment Management Hour" meter; the Keycloak realm import through a
+secret volume; any deployment at all — the templates are compiled and linted, never applied.
+
+---
+
+## Summary of the 2026-12-05 scenarios
 
 | Scenario | What it is for | Sweden Central | West Europe |
 |---|---|---|---|
@@ -11,7 +190,8 @@ pay-as-you-go list prices **excluding VAT**. Every unit price, with its API quer
 | **B. Production small** | meets the 99.5 % availability SLO and the latency SLOs (D-21) at modest traffic | **€333 / month** (€280 with a 1-year PostgreSQL reservation) | €412 (€355) |
 | **C. Production with HA** | zone-redundant database and app replicas; more than the SLO needs | **€585 / month** (€478 with reservation) | €715 (€602) |
 
-Not Azure, on top of every scenario: **Anthropic model calls, capped at €25 / month** by the default global AI cap (D-07, FR-110).
+Not Azure, on top of every scenario at the time: Anthropic model calls, capped at €25 / month by the then default global AI cap (D-07,
+FR-110). **Since D-57 (2026-12-08) every user brings their own key and the installation pays no model calls.**
 
 One-off cost of the first full MusicBrainz import: **under €5** (estimate, see [One-off costs](#one-off-costs)).
 
