@@ -34,7 +34,10 @@ A full Docker disk takes PostgreSQL and Docker down.
 
 The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT`,
 `GRAFANA_PORT`, `OTEL_GRPC_PORT` (4317) and `OTEL_HTTP_PORT` (4318) in `.env` change the host ports. If another program already uses one
-of them, `up` stops with *port is already allocated*: set the key to a free port and run `up` again. For the web port, also read
+of them, `up` stops with *port is already allocated* — on Windows: *ports are not available … Only one usage of each socket address* —
+and leaves the containers it had already started running: set the key to a free port and run `up` again. Choose ports below 49152;
+the numbers above that are handed out to programs for their outgoing connections (on Windows and most Linux systems), so one that is
+free now can be taken at the next start. For the web port, also read
 [Changing the web address or port](#changing-the-web-address-or-port) first.
 
 ### A second installation on the same computer
@@ -57,6 +60,11 @@ SONSTELLATION_SUBNET=172.31.0.0/24            # these three together
 SONSTELLATION_GATEWAY_IP=172.31.0.1
 SONSTELLATION_WEB_IP=172.31.0.10
 ```
+
+`new-env` has already written lines for some of these keys (`WEB_PORT=` with nothing after it, `Site__PublicUrl=http://localhost:3000`,
+`KEYCLOAK_PORT=8081`): change those lines, or add yours below them — the last line for a key is the one Compose uses.
+`docker compose -f infra/docker-compose.yml --env-file .env config` shows the result without starting anything: the first line must
+say `name:` with your project name.
 
 Every command in this guide, and the break-glass script, then works on that installation as long as it is run from that checkout with
 its `.env`. Check with `docker compose -f infra/docker-compose.yml --env-file .env ps` that the names start with your project name
@@ -214,6 +222,11 @@ docker compose -f infra/docker-compose.yml --env-file .env logs -f worker
 
 A job that was running when you stopped continues at its last finished step. Never use `down -v` unless you want to delete the database,
 the downloads and Keycloak's accounts.
+
+**One error in the API's log at the very first start is expected.** The API and the worker start together, and the worker creates the
+database tables; an API that is a moment earlier logs `relation "admin.data_protection_key" does not exist` (*An error occurred while
+reading the key ring*) once. It reads the key ring again when it needs it, and the web tier waits until the API can answer. The same
+lines at a later start, or repeated, are not expected: look at the worker's log then.
 
 New source data: **Admin → Source data** shows when a newer release exists and has **Update now** (help: Administration → Data updates).
 

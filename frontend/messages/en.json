@@ -1526,7 +1526,7 @@
         "measure": "Check that there is enough disk space for the databases.",
         "choose": "Choose the sources: MusicBrainz (required), Wikimedia and Discogs (optional).",
         "import": "Download and import them. This takes a while: the import runs in the background, so you can go on with the next steps.",
-        "keys": "Enter keys for external services, if you have them. You can skip this.",
+        "keys": "Read how AI keys work: the installation keeps none, every user enters their own AI key later.",
         "admin": "Create the first administrator account, then finish."
       },
       "local": "Setup is only available on this computer. Once it is finished, this screen is gone for good.",
@@ -1641,7 +1641,7 @@
     },
     "admin": {
       "title": "Administrator account",
-      "intro": "This account manages Sonstellation: settings, keys, data updates and maintenance. You sign in with its e-mail address.",
+      "intro": "This account manages Sonstellation: who may use it, the settings, data updates and maintenance. You sign in with its e-mail address.",
       "email": "E-mail address",
       "password": "Password",
       "passwordHint": "At least 12 characters, and not your e-mail address.",

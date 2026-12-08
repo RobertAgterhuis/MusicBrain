@@ -18,6 +18,8 @@ Elke wijziging wordt vastgelegd in het [wijzigingslog](#change-log), met wie hem
 alleen wie een *actieve* regel op deze lijst heeft, komt binnen. Alle anderen zien de pagina
 [Geen toegang](/help/account#no-access). Alleen een beheerder kan dit scherm openen.
 
+![Gebruikers en rechten: het formulier om iemand uit te nodigen, en de lijst met van iedereen de status, de rol en het inlogaccount](shot:users-and-rights)
+
 ### Rollen en wat ze mogen {#rights-matrix}
 
 Het scherm toont deze tabel; je kunt hem niet wijzigen.
@@ -159,8 +161,8 @@ Dat verwijdert ook een leeg account dat de persoon intussen opnieuw kan zijn beg
 
 ## Installatie {#setup}
 
-De eerste keer dat Sonstellation start, leidt elke pagina naar het installatiescherm. Het downloadt en importeert de muziekdata, laat je
-sleutels voor externe diensten invoeren en maakt je beheerdersaccount aan. Als je op **Installatie afronden** drukt, verdwijnt het scherm voorgoed.
+De eerste keer dat Sonstellation start, leidt elke pagina naar het installatiescherm. Het downloadt en importeert de muziekdata, legt uit
+hoe AI-sleutels werken (er valt er geen in te vullen) en maakt je beheerdersaccount aan. Als je op **Installatie afronden** drukt, verdwijnt het scherm voorgoed.
 
 ![Het installatiescherm: zeven stappen, van het welkom tot Afronden](shot:setup-welcome)
 
@@ -207,7 +209,7 @@ De stappen:
 **Je kunt afronden terwijl Wikimedia en Discogs nog worden geïmporteerd.** Die twee, en het databaseonderhoud waarmee de import
 eindigt, gaan na **Installatie afronden** gewoon door; er wordt niets geannuleerd. Tot ze klaar zijn:
 
-- Sonstellation is te gebruiken, en elke bezoeker ziet een smalle melding: *Er worden nog gegevens toegevoegd: teksten van Wikimedia en
+- Sonstellation is te gebruiken, en iedereen die is ingelogd ziet een smalle melding: *Er worden nog gegevens toegevoegd: teksten van Wikimedia en
   credits van Discogs. Je kunt al verkennen; artiestpagina’s en routes worden rijker zodra het klaar is.* De melding noemt wat er wordt
   toegevoegd en verder niets, verdwijnt vanzelf als de imports klaar zijn, en is voor de browsersessie te sluiten. Als beheerder krijg je
   ook de link **Bekijk de voortgang**.

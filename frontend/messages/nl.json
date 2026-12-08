@@ -1526,7 +1526,7 @@
         "measure": "Controleren of er genoeg schijfruimte is voor de databases.",
         "choose": "De bronnen kiezen: MusicBrainz (verplicht), Wikimedia en Discogs (optioneel).",
         "import": "Downloaden en importeren. Dat duurt een tijd: de import loopt op de achtergrond, dus je kunt intussen verder met de volgende stappen.",
-        "keys": "Sleutels voor externe diensten invullen, als je die hebt. Dit kun je overslaan.",
+        "keys": "Lezen hoe AI-sleutels werken: de installatie bewaart er geen, elke gebruiker voert later zijn eigen AI-sleutel in.",
         "admin": "Het eerste beheerdersaccount aanmaken en afronden."
       },
       "local": "De installatie is alleen op deze computer beschikbaar. Na het afronden verdwijnt dit scherm voorgoed.",
@@ -1641,7 +1641,7 @@
     },
     "admin": {
       "title": "Beheerdersaccount",
-      "intro": "Met dit account beheer je Sonstellation: instellingen, sleutels, data-updates en onderhoud. Je logt in met het e-mailadres.",
+      "intro": "Met dit account beheer je Sonstellation: wie het mag gebruiken, de instellingen, data-updates en onderhoud. Je logt in met het e-mailadres.",
       "email": "E-mailadres",
       "password": "Wachtwoord",
       "passwordHint": "Minstens 12 tekens, en niet je e-mailadres.",

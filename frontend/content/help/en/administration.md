@@ -18,6 +18,8 @@ Every change is recorded in the [change log](#change-log) with who made it and w
 enough: only somebody with an *active* entry on this list gets in. Everybody else sees the page
 [No access](/help/account#no-access). Only an administrator can open this screen.
 
+![Users and rights: the form to invite somebody, and the list with each person's status, role and sign-in account](shot:users-and-rights)
+
 ### Roles and what they may do {#rights-matrix}
 
 The screen shows this table; it cannot be changed.
@@ -153,8 +155,8 @@ That also deletes an empty account the person may have started again in the mean
 
 ## Setup {#setup}
 
-The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, lets you enter keys
-for external services and creates your administrator account. When you press **Finish setup** the screen disappears for good.
+The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, explains
+how AI keys work (there is none to enter) and creates your administrator account. When you press **Finish setup** the screen disappears for good.
 
 ![The setup screen: seven steps, from the welcome to Finish](shot:setup-welcome)
 
@@ -200,7 +202,7 @@ The steps:
 **You can finish while Wikimedia and Discogs are still importing.** They, and the database maintenance that closes the import, go on
 after **Finish setup**; nothing is cancelled. Until they are done:
 
-- Sonstellation can be used, and every visitor sees a slim notice: *Still adding data: texts from Wikimedia and credits from Discogs.
+- Sonstellation can be used, and everyone who is signed in sees a slim notice: *Still adding data: texts from Wikimedia and credits from Discogs.
   You can explore already; artist pages and routes get richer when it is done.* It names what is being added and nothing else, goes away
   by itself when the imports end, and can be closed for the browser session. As an administrator you also get the link **See the progress**.
 - The progress is on the [Source data](#data-updates) card, with the same steps and bars as the setup screen. The setup screen itself is gone.
