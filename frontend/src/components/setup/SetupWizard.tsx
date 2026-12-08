@@ -13,10 +13,12 @@ import {
   chainFailed,
   currentJob,
   estimateFor,
+  finishGroups,
   formatDuration,
   initialStep,
   isActive,
   num,
+  pendingSources,
   pollWhileVisible,
   SOURCES,
   speedOf,
@@ -26,6 +28,7 @@ import {
   type Source,
   type Step,
 } from "@/lib/setup-view";
+import type { AdditionSource } from "@/lib/additions";
 import { formatBytes, formatInteger } from "@/lib/format";
 import { countedUnit, progressMeasure, unpacks } from "@/lib/job-steps";
 import { usePhaseText, useStepText } from "@/components/ops/useStepText";
@@ -174,7 +177,7 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
         {announcement}
       </p>
       {closed ? (
-        <Finished locale={locale} headingRef={heading} />
+        <Finished locale={locale} headingRef={heading} background={pendingSources(progress.chain)} />
       ) : step === "welcome" ? (
         <Welcome headingRef={heading} onNext={() => go("disk")} />
       ) : step === "disk" ? (
@@ -212,6 +215,7 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
         <Done
           progress={progress}
           locale={locale}
+          samples={samples}
           headingRef={heading}
           refresh={refreshNow}
           onBack={() => go("admin")}
@@ -922,9 +926,54 @@ function Admin({
   );
 }
 
+/**
+ * D-56: the Finish step shows the import visually, with the same rows as the Import step, in two groups: what has to be done before
+ * setup can be finished (MusicBrainz, the administrator) and what goes on in the background afterwards (Wikimedia, Discogs, maintenance).
+ */
+export function FinishProgress({ progress, locale, samples }: { progress: SetupProgress; locale: string; samples: readonly Sample[] }) {
+  const t = useTranslations("setup");
+  const label = useJobLabel();
+  const { needed, background } = finishGroups(progress.chain);
+  const rows = (jobs: readonly SetupJob[]) =>
+    jobs.map((job) => <JobRow key={job.id} job={job} label={label(job, true)} locale={locale} speed={speedOf(samples, job.id)} />);
+  const adminDone = progress.adminCreated;
+  return (
+    <>
+      <div className="mt-5" data-testid="finish-needed">
+        <h3 className="text-small font-medium text-text-primary">{t("done.neededTitle")}</h3>
+        <ol className="mt-3 space-y-3">
+          {needed.length === 0 ? (
+            <li className="rounded-card border border-glass-border p-3 text-small text-text-secondary">{t("import.none")}</li>
+          ) : (
+            rows(needed)
+          )}
+          <li
+            className="flex flex-wrap items-baseline justify-between gap-2 rounded-card border border-glass-border p-3"
+            data-testid="finish-admin"
+            data-state={adminDone ? "done" : "todo"}
+          >
+            <span className="text-small text-text-primary">{t("done.adminRow")}</span>
+            <span className={`text-caption ${adminDone ? "text-state-success" : "text-accent-starlight"}`}>
+              {adminDone ? t("import.states.succeeded") : t("done.adminTodo")}
+            </span>
+          </li>
+        </ol>
+      </div>
+      {background.length > 0 ? (
+        <div className="mt-6" data-testid="finish-background">
+          <h3 className="text-small font-medium text-text-primary">{t("done.backgroundTitle")}</h3>
+          <p className="mt-1 text-small text-text-secondary">{t("done.backgroundText")}</p>
+          <ol className="mt-3 space-y-3">{rows(background)}</ol>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function Done({
   progress,
   locale,
+  samples,
   headingRef,
   refresh,
   onBack,
@@ -932,6 +981,7 @@ function Done({
 }: {
   progress: SetupProgress;
   locale: string;
+  samples: readonly Sample[];
   headingRef: HeadingRef;
   refresh: () => Promise<void>;
   onBack: () => void;
@@ -940,8 +990,7 @@ function Done({
   const t = useTranslations("setup");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const job = currentJob(progress.chain);
-  const label = useJobLabel();
+  const background = pendingSources(progress.chain).length > 0;
 
   const finish = async () => {
     setPending(true);
@@ -964,6 +1013,7 @@ function Done({
         <span id="setup-done">{t("done.title")}</span>
       </StepHeading>
       <p className="mt-3 text-body text-text-secondary">{t("done.intro")}</p>
+      <FinishProgress progress={progress} locale={locale} samples={samples} />
       {progress.missing.length > 0 ? (
         <div className="mt-5" data-testid="setup-missing">
           <h3 className="text-small font-medium text-text-primary">{t("done.missingTitle")}</h3>
@@ -972,10 +1022,11 @@ function Done({
               <li key={m}>{dynamic(t).has(`done.missing.${m}`) ? dynamic(t)(`done.missing.${m}`) : m}</li>
             ))}
           </ul>
-          {job ? <p className="mt-2 text-caption text-text-muted">{t("import.announceJob", { job: label(job) })}</p> : null}
         </div>
       ) : (
-        <p className="mt-5 text-small text-state-success">{t("done.ready")}</p>
+        <p className="mt-5 text-small text-state-success" data-testid="setup-ready" data-background={background ? "true" : undefined}>
+          {background ? t("done.readyBackground") : t("done.ready")}
+        </p>
       )}
       <p role="status" className="mt-3 text-small text-state-danger">
         {message}
@@ -999,14 +1050,33 @@ function Done({
   );
 }
 
-function Finished({ locale, headingRef }: { locale: string; headingRef: HeadingRef }) {
+/**
+ * Setup is locked. D-56: when Wikimedia or Discogs are still imported, this says so once — what is still being added, that the app can
+ * be used already, and where the progress is (this screen cannot show it any more: the setup endpoints are closed).
+ */
+export function Finished({
+  locale,
+  headingRef,
+  background,
+}: {
+  locale: string;
+  headingRef: HeadingRef;
+  background: readonly AdditionSource[];
+}) {
   const t = useTranslations("setup.done");
+  const ta = useTranslations("additions");
+  const format = useFormatter();
   useEffect(() => headingRef.current?.focus(), [headingRef]);
   return (
     <section className={card} aria-labelledby="setup-finished" data-testid="setup-finished">
       <StepHeading headingRef={headingRef}>
         <span id="setup-finished">{t("finished")}</span>
       </StepHeading>
+      {background.length > 0 ? (
+        <p className="mt-3 max-w-2xl text-body text-text-secondary" data-testid="setup-finished-background">
+          {t("finishedBackground", { list: format.list(background.map((s) => ta(`what.${s}`))) })} {ta("usable")} {t("finishedProgress")}
+        </p>
+      ) : null}
       <div className="mt-6 flex flex-wrap gap-3">
         {/* Plain links: the sign-in route is a server redirect, and the map is a fresh page now that setup is locked. */}
         <a className={primary} href={`/api/auth/login?returnTo=${encodeURIComponent(`/${locale}/admin`)}`} data-testid="setup-sign-in">

@@ -3,6 +3,7 @@
 import { getTranslations } from "next-intl/server";
 import type { ArtistDetail } from "@/lib/api-server";
 import { formatPeriodYears, licence, sourceName, toNumber } from "@/lib/format";
+import { AboutEmptyLive } from "@/components/artist/AboutEmpty";
 import { ExternalLink } from "@/components/ExternalLink";
 
 type Attribution = ArtistDetail["attributions"][number];
@@ -67,7 +68,8 @@ export async function About({ detail }: { detail: ArtistDetail }) {
           </p>
         </>
       ) : (
-        <p className="mt-3 text-body text-text-secondary">{t("noBio")}</p>
+        // D-56: while the texts from Wikimedia are still imported after setup, this says so instead of "no biography is available".
+        <AboutEmptyLive />
       )}
     </section>
   );

@@ -100,6 +100,7 @@
     "genres": "Genres",
     "about": "Over",
     "noBio": "Voor deze artiest is nog geen biografie beschikbaar.",
+    "noBioPending": "Nog geen biografie: de teksten van Wikimedia worden nog toegevoegd.",
     "bioAttribution": "Tekst: {source} ({licence}), revisie {revision}",
     "revisionLink": "bronrevisie",
     "licenceLink": "licentie",
@@ -1084,6 +1085,16 @@
   "common": {
     "newTab": "(opent in een nieuw tabblad)"
   },
+  "additions": {
+    "adding": "Er worden nog gegevens toegevoegd: {list}.",
+    "what": {
+      "wikimedia": "teksten van Wikimedia",
+      "discogs": "credits van Discogs"
+    },
+    "usable": "Je kunt al verkennen; artiestpagina’s en routes worden rijker zodra het klaar is.",
+    "progress": "Bekijk de voortgang",
+    "dismiss": "Melding sluiten"
+  },
   "help": {
     "metaTitle": "{guide} — Help — Sonstellation",
     "metaIndexTitle": "Help — Sonstellation",
@@ -1421,14 +1432,21 @@
       "title": "Afronden",
       "intro": "Afronden sluit de installatie voorgoed af. Daarna beheer je alles via het beheerscherm.",
       "missingTitle": "Nog te doen",
+      "neededTitle": "Nodig voordat je kunt afronden",
+      "adminRow": "Beheerdersaccount",
+      "adminTodo": "Nog te doen",
+      "backgroundTitle": "Gaat op de achtergrond verder",
+      "backgroundText": "Deze gaan door nadat je hebt afgerond. Je kunt Sonstellation intussen gebruiken; sommige teksten en credits verschijnen later. De voortgang staat op het beheerscherm, onder Brondata.",
       "missing": {
         "catalogue": "De MusicBrainz-import moet klaar zijn.",
-        "data_jobs_running": "De imports moeten klaar zijn.",
         "admin": "Maak het beheerdersaccount aan."
       },
       "ready": "Alles is klaar.",
+      "readyBackground": "Je kunt nu afronden. Wat nog loopt, gaat op de achtergrond verder.",
       "finish": "Installatie afronden",
       "finished": "De installatie is klaar.",
+      "finishedBackground": "Op de achtergrond wordt nog toegevoegd: {list}.",
+      "finishedProgress": "De voortgang staat op het beheerscherm, onder Brondata.",
       "signIn": "Inloggen als beheerder",
       "explore": "De kaart openen"
     },

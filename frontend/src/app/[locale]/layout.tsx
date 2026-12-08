@@ -3,6 +3,7 @@ import { Instrument_Serif, Inter } from "next/font/google";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AdditionsNotice } from "@/components/AdditionsNotice";
 import { routing } from "@/i18n/routing";
 import { localeTag } from "@/lib/format";
 import "../globals.css";
@@ -42,7 +43,11 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         >
           {t("skipToContent")}
         </a>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          {children}
+          {/* D-56: on every page, what is still being imported after setup was finished. Asked by the browser: static pages stay static. */}
+          <AdditionsNotice />
+        </NextIntlClientProvider>
       </body>
     </html>
   );
