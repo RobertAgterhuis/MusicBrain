@@ -935,3 +935,6 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       port is taken, Keycloak's "Full scope allowed" deprecation, the full-dump help screenshots not remade.
     - Verified: Vitest 971; typecheck, lint, help sources, format clean; site tests 20 and build (76 pages). Not verified: the
       administrator, sign-in and invitation in Production mode and on the full dumps; Wikimedia; the two help-screenshot specs.
+    - More answers (user, 2026-12-08): the worker's `manage-users` stays for now, narrowing it is on the BACKLOG (Claude
+      recommended this); the Dutch role name stays "Databeheerder". `provision-dev-users.sh` no longer passes any password as a
+      command-line argument to kcadm (environment and standard input instead); fresh sign-ins of the test accounts checked.

@@ -40,8 +40,9 @@ set -euo pipefail
 kc=/opt/keycloak/bin/kcadm.sh
 cfg=$(mktemp)
 trap 'rm -f "$cfg"' EXIT
-# --password reads from the environment variable through bash, not from this script's text; kcadm keeps the token in $cfg only.
-$kc config credentials --config "$cfg" --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null
+# No password ever becomes a command-line argument (the container's process list shows those): kcadm takes the administrator's from
+# KC_CLI_PASSWORD and a user's from standard input. kcadm keeps its token in $cfg only.
+KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" $kc config credentials --config "$cfg" --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" >/dev/null
 
 upsert() {
   local username=$1 password=$2 role=$3 id
@@ -52,7 +53,11 @@ upsert() {
   else
     echo "exists  $username"
   fi
-  $kc set-password --config "$cfg" -r sonstellation --userid "$id" --new-password "$password"
+  case "$password" in
+    *'"'* | *'\'*) echo "the password for $username holds a quote or a backslash; choose one without" >&2; exit 1 ;;
+  esac
+  printf '{"type":"password","temporary":false,"value":"%s"}' "$password" \
+    | $kc update "users/$id/reset-password" --config "$cfg" -r sonstellation -f - >/dev/null
   if [ -n "$role" ]; then
     $kc add-roles --config "$cfg" -r sonstellation --uid "$id" --rolename "$role"
   fi
