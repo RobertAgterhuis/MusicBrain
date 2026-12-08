@@ -314,6 +314,27 @@ public sealed class AccessRulesTests
         Assert.Equal(new Admin.AuditEntry(id, at, actor, action, "user:0193c4b2-0000-7000-8000-0000000000aa", "user", "administrator"), audit);
     }
 
+    [Fact]
+    public void Nobody_is_no_break_glass_account() =>
+        Assert.Equal((false, false, (AccessRole?)null), (CallerAccess.None.BreakGlass, CallerAccess.None.HasAccess, CallerAccess.None.Role));
+
+    [Theory]
+    [InlineData(IdentityProviderKind.Keycloak, "keycloak")]
+    [InlineData(IdentityProviderKind.EntraExternalId, "entra-external-id")]
+    public void A_provider_kind_has_the_name_it_is_read_from(IdentityProviderKind kind, string name)
+    {
+        Assert.Equal(name, IdentityProviders.Name(kind));
+        Assert.Equal(kind, IdentityProviders.Parse(IdentityProviders.Name(kind)));
+    }
+
+    [Fact]
+    public void An_unknown_provider_kind_has_no_name() =>
+        Assert.Contains("Unknown provider kind.", Assert.Throws<ArgumentOutOfRangeException>(() => IdentityProviders.Name((IdentityProviderKind)99)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_refused_entropy_length_says_how_many_bytes_it_takes() =>
+        Assert.Contains("20 random bytes", Assert.Throws<ArgumentException>(() => TemporaryPassword.From(new byte[19])).Message, StringComparison.Ordinal);
+
     [Theory]
     [InlineData(Admin.AuditAction.SettingChanged)]
     [InlineData(Admin.AuditAction.InstallationAdopted)]

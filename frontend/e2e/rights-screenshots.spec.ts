@@ -14,7 +14,9 @@ const SIZES = [
   { name: "phone", width: 390, height: 844 },
 ] as const;
 const LOCALES = ["en", "nl"] as const;
-const EXAMPLE_ONLY = /@(?!(?:[a-z0-9-]+\.)*example\.(?:org|invalid)\b)/i;
+// An "@" that is not followed by an example domain. No word boundary after the domain: a row's text runs on without a space
+// ("…@example.invalidActive"), and with one every row was masked.
+const EXAMPLE_ONLY = /@(?!(?:[a-z0-9-]+\.)*example\.(?:org|invalid))/i;
 
 test.skip(process.env.RIGHTS_SCREENSHOTS !== "1" || !OUT, "set RIGHTS_SCREENSHOTS=1 and RIGHTS_SCREENSHOTS_OUT=<folder>");
 test.use({ colorScheme: "dark", reducedMotion: "reduce" });

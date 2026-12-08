@@ -1267,6 +1267,7 @@
       "forUnknown": "Tijdelijk wachtwoord:",
       "handOver": "Geef het persoonlijk door of via een kanaal dat je vertrouwt — niet samen met het adres in één bericht.",
       "mustChange": "Bij de eerste keer inloggen moet de persoon een nieuw wachtwoord kiezen.",
+      "whenWorks": "Het werkt zodra de lijst bij deze persoon ‘Inlogaccount aangemaakt’ toont — meestal binnen enkele seconden; herlaad de pagina om dat te zien.",
       "once": "Het wordt alleen nu getoond. Na het verlaten of herladen van deze pagina kan niemand het nog tonen; ‘Nieuw tijdelijk wachtwoord’ maakt een ander en beëindigt dit."
     },
     "list": {

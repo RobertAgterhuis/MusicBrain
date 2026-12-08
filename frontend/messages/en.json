@@ -1267,6 +1267,7 @@
       "forUnknown": "Temporary password:",
       "handOver": "Hand it over in person or through a channel you trust — not together with the address in one message.",
       "mustChange": "At the first sign-in the person has to choose a new password.",
+      "whenWorks": "It works once the list says “Sign-in account made” for this person — usually within seconds; reload the page to see it.",
       "once": "It is shown only now. After leaving or reloading this page nobody can show it again; “New temporary password” makes another and ends this one."
     },
     "list": {

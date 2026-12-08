@@ -21,6 +21,7 @@ export function TemporaryPassword({ email, password }: { email: string | null; p
       <ul className="mt-3 list-disc pl-5 text-caption text-text-secondary">
         <li>{t("handOver")}</li>
         <li>{t("mustChange")}</li>
+        <li>{t("whenWorks")}</li>
         <li>{t("once")}</li>
       </ul>
     </div>

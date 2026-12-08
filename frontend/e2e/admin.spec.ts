@@ -167,7 +167,10 @@ test("sign-out ends the session here and at Keycloak (ADR 0004 §8)", async ({ p
 test("a returnTo outside the site is ignored (open redirect)", async ({ page }) => {
   const response = await page.request.get("/api/auth/login?returnTo=//evil.example/", { maxRedirects: 0 });
   expect(response.status()).toBe(302);
-  expect(response.headers()["location"]).toMatch(/^http:\/\/localhost:8081\/realms\/sonstellation\//);
+  // The sign-in provider of this stack (another port on a second installation), never the address asked for.
+  const issuer = process.env.AUTH_KEYCLOAK_ISSUER ?? "http://localhost:8081/realms/sonstellation";
+  expect(response.headers()["location"]?.startsWith(`${issuer}/`), response.headers()["location"]).toBe(true);
+  expect(decodeURIComponent(response.headers()["location"] ?? "")).not.toContain("evil.example");
 });
 
 test("sign-out from another site is refused (CSRF)", async ({ page }) => {

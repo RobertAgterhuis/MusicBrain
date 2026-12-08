@@ -62,7 +62,8 @@ test.describe("a data manager", () => {
 
   test("uses the app like anybody on the list", async ({ page }) => {
     await openSignedIn(page, artistUrl(KINGS_X));
-    await expect(page.getByRole("heading", { level: 1, name: "King's X" })).toBeVisible(SERVER_RENDER);
+    // The catalogue writes the name with a typographic apostrophe.
+    await expect(page.getByRole("heading", { level: 1, name: /^King.s X$/ })).toBeVisible(SERVER_RENDER);
   });
 });
 
@@ -250,7 +251,12 @@ async function firstSignIn(browser: Browser, address: string, temporary: string,
   await expect(page.locator("#password-new")).toBeVisible({ timeout: 30_000 });
   await page.locator("#password-new").fill(chosen);
   await page.locator("#password-confirm").fill(chosen);
-  await page.locator('#kc-form-buttons input[type="submit"], #kc-form-buttons button[type="submit"]').first().click();
+  // Keycloak's own page; its themes name the button differently, so: the submit control of the form that holds the new password.
+  await page
+    .locator("form", { has: page.locator("#password-new") })
+    .locator('button[type="submit"], input[type="submit"]')
+    .first()
+    .click();
   await page.waitForURL((u) => !u.pathname.startsWith("/realms/") && !u.pathname.startsWith("/api/auth/"), { timeout: 30_000 });
   return { context, page };
 }
@@ -302,6 +308,17 @@ test.describe("managing the list", () => {
       await expect(row(page, address).getByTestId("user-password-status")).toHaveAttribute("data-status", "password", SERVER_RENDER);
       const second = ((await row(page, address).getByTestId("temporary-password").textContent()) ?? "").trim();
       expect(second).not.toBe(first);
+      // The new password works once the worker has set it: the row says "being made" until then.
+      await expect
+        .poll(
+          async () => {
+            await page.reload();
+            return row(page, address).getByTestId("user-account").getAttribute("data-value");
+          },
+          { timeout: 90_000, intervals: [2_000] },
+        )
+        .toBe("created");
+      await signedInHeader(page);
 
       // First sign-in: Keycloak forces a new password; the entry becomes Active.
       guest = await firstSignIn(browser, address, second, chosen, "/en/me/maps");
