@@ -40,6 +40,7 @@ describe("accountOutcome (NFR-06)", () => {
     expect(accountOutcome("signedOut")).toBe("signedOut");
     expect(accountOutcome("failed")).toBe("failed");
     expect(accountOutcome("unconfirmed")).toBe("unconfirmed");
+    expect(accountOutcome("lastAdministrator")).toBe("lastAdministrator");
     expect(accountOutcome("<script>")).toBeNull();
     expect(accountOutcome(undefined)).toBeNull();
   });

@@ -1,7 +1,14 @@
 // Server-side access to the Sonstellation API (ADR 0010): only through the generated client, base URL from the environment.
 // Imported by server components and route handlers only; the browser reaches the API through the BFF routes under /api.
+//
+// D-60 / D-64 (ADR 0021): the user list is the gate, also for the catalogue — every call below carries the caller's access token, and
+// an answer that says "not you" ends the page: 403 leads to the no-access page, 401 to the entry (the sign-in screen without a session).
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getLocale } from "next-intl/server";
 import { cache } from "react";
+import { pageBearer } from "@/lib/auth/bearer";
+import { parseCatalogStats, type CatalogStats } from "@/lib/catalog-stats";
 import { clientIpHeader } from "@/lib/client-ip";
 import { createSonstellationClient, type components } from "@sonstellation/api-client";
 import { NO_FILTERS, type ArtistFilters, type Lens } from "@/state/url-state";
@@ -24,9 +31,28 @@ export function apiClient(extraHeaders: Record<string, string> = {}) {
   return createSonstellationClient({ baseUrl: apiBaseUrl(), cache: "no-store", headers: extraHeaders });
 }
 
-/** SSR calls are charged to the visitor's rate-limit partition, like BFF calls (NFR-05): a page view cannot fan out on someone else's budget. */
+/**
+ * SSR calls carry the visitor's own access token (the user list decides, D-60) and are charged to the visitor's rate-limit partition,
+ * like BFF calls (NFR-05): a page view cannot fan out on someone else's budget.
+ */
 async function ssrClient() {
-  return apiClient(clientIpHeader(await headers()));
+  return apiClient({ ...clientIpHeader(await headers()), ...(await pageBearer()) });
+}
+
+/** Where a page goes when the API refuses the caller: `no-access` for 403, `entry` for 401, null for every other status. */
+export function refusalTarget(status: number, locale: string): string | null {
+  if (status === 403) return `/${locale}/no-access`;
+  return status === 401 ? `/${locale}` : null;
+}
+
+/**
+ * Ends the render when the API refused the caller (rule access-gate-v1). The proxy asks the user list before a page renders; this is for
+ * the seconds in which its remembered answer is older than the truth. The no-access page asks afresh, so nothing can loop.
+ */
+async function leaveWhenRefused(status: number): Promise<void> {
+  if (status !== 401 && status !== 403) return;
+  const target = refusalTarget(status, await getLocale());
+  if (target) redirect(target);
 }
 
 export class UpstreamError extends Error {
@@ -47,6 +73,7 @@ export const getArtist = cache(async (mbid: string, lang: string): Promise<Artis
     params: { path: { mbid }, query: { lang } },
   });
   if (response.status === 404) return null;
+  await leaveWhenRefused(response.status);
   if (!data) throw new UpstreamError(response.status, `GET artist ${mbid} failed with ${response.status}`);
   return data;
 });
@@ -68,6 +95,7 @@ export const getNeighborhood = cache(
     };
     const { data, response } = await (await ssrClient()).GET("/api/v1/artists/{mbid}/neighborhood", { params: { path: { mbid }, query } });
     if (response.status === 404) return null;
+    await leaveWhenRefused(response.status);
     if (!data) throw new UpstreamError(response.status, `GET neighbourhood ${mbid} failed with ${response.status}`);
     return data;
   },
@@ -81,6 +109,7 @@ export const getLineup = cache(async (mbid: string): Promise<LineupResponse | nu
     params: { path: { mbid } },
   });
   if (response.status === 404) return null;
+  await leaveWhenRefused(response.status);
   if (!data) throw new UpstreamError(response.status, `GET lineup ${mbid} failed with ${response.status}`);
   return data;
 });
@@ -96,6 +125,7 @@ export const getPath = cache(
       params: { query: { from, to, types: types.join(","), ...(writerCredits ? { writerCredits: true } : {}) } },
     });
     if (response.status === 404) return null;
+    await leaveWhenRefused(response.status);
     if (!data) throw new UpstreamError(response.status, `GET path ${from} → ${to} failed with ${response.status}`);
     return data;
   },
@@ -111,32 +141,21 @@ export const getSurprise = cache(async (from: string, seed: number, lens: string
     params: { query: { from, seed, lens } },
   });
   if (response.status === 404) return null;
+  await leaveWhenRefused(response.status);
   if (!data) throw new UpstreamError(response.status, `GET surprise ${from} #${seed} failed with ${response.status}`);
   return data;
 });
 
-/** Landing footer counts (design 01, D-48). The API's int64 fields may arrive as JSON numbers or strings; both become numbers here. */
-export type CatalogStats = { artists: number; connections: number; dataVersion: string };
-
-/** How long the landing keeps the counts: they change only when a new data version is imported. */
-export const CATALOG_STATS_REVALIDATE_SECONDS = 3600;
-
 /**
- * The catalogue counts for the landing footer, or null when the API is unset, unreachable, slow or answers something else: the footer then
- * simply leaves them out. No visitor headers, so the landing stays static (ISR); Next caches the answer for an hour.
+ * The catalogue counts for the landing footer, or null when the API is unset, unreachable, slow, refuses the caller or answers something
+ * else: the footer then simply leaves them out. Asked per caller with the caller's own headers (token and vouched address) and never
+ * kept in a cache shared between callers (D-60: the catalogue, its size included, is for people on the user list) — the BFF route
+ * /api/catalog/stats lets the caller's own browser keep the answer.
  */
-export async function getCatalogStats(): Promise<CatalogStats | null> {
+export async function getCatalogStats(callerHeaders: Record<string, string>): Promise<CatalogStats | null> {
   try {
-    const client = createSonstellationClient({
-      baseUrl: apiBaseUrl(),
-      requestInitExt: { next: { revalidate: CATALOG_STATS_REVALIDATE_SECONDS } },
-    });
-    const { data } = await client.GET("/api/v1/catalog/stats", { signal: AbortSignal.timeout(3000) });
-    if (!data) return null;
-    const artists = Number(data.artists);
-    const connections = Number(data.connections);
-    if (![artists, connections].every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
-    return { artists, connections, dataVersion: data.dataVersion };
+    const { data } = await apiClient(callerHeaders).GET("/api/v1/catalog/stats", { signal: AbortSignal.timeout(3000) });
+    return data ? parseCatalogStats(data) : null;
   } catch {
     return null;
   }

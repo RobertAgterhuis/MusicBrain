@@ -97,7 +97,9 @@ test.describe("list view (design 06)", () => {
 
   test('signed in, the visitor\'s own links form a dotted "Your links" group with its own chip (FR-093)', async ({ page }) => {
     // The account and the links are answered in the browser, so nothing is written for this check.
-    await page.route("**/api/account", (r) => r.fulfill({ json: { signedIn: true, name: null, isAdmin: false } }));
+    await page.route("**/api/account", (r) =>
+      r.fulfill({ json: { signedIn: true, name: null, hasAccess: true, role: "user", rights: ["use-app"] } }),
+    );
     await page.route("**/api/me/links?*", (r) =>
       r.fulfill({
         json: [

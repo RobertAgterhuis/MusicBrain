@@ -34,10 +34,25 @@ test("signed out, the admin screen offers sign-in and nothing else (FR-110)", as
   await expectNoSeriousA11yViolations(page);
 });
 
-test("an account without the admin role is refused (ADR 0004 §4)", async ({ page }) => {
+test("somebody whose role has no administrative right is refused (D-60: the user list decides, not a role in the token)", async ({
+  page,
+}) => {
   await signIn(page, USER);
   await expect(page.getByTestId("forbidden")).toBeVisible();
   await expect(page.getByTestId("settings-form")).toHaveCount(0);
+  await expect(page.getByTestId("source-data")).toHaveCount(0);
+  await expect(page.getByTestId("audit")).toHaveCount(0);
+  await expect(page.getByTestId("users-link")).toHaveCount(0);
+});
+
+test("an administrator sees every section and the way to Users and rights (D-60)", async ({ page }) => {
+  await signIn(page, ADMIN);
+  await expect(page.getByTestId("settings-form")).toBeVisible();
+  await expect(page.getByTestId("source-data")).toBeVisible();
+  await expect(page.getByTestId("audit").or(page.getByText("No changes yet."))).toBeVisible();
+  await page.getByTestId("users-link").click();
+  await expect(page).toHaveURL(/\/en\/admin\/users$/, { timeout: 15_000 });
+  await expect(page.getByTestId("rights-matrix")).toBeVisible();
 });
 
 test("an admin signs in, changes a setting and sees it in the change log (FR-110)", async ({ page }) => {

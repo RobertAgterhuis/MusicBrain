@@ -9,6 +9,7 @@ import { endSessionPage } from "@/lib/auth/sign-out";
 import { problem } from "@/lib/bff";
 import { NO_STORE } from "@/lib/me-bff";
 import { actionToken, meApi } from "@/lib/me-server";
+import { deleteRefusal } from "@/lib/users";
 
 const MAX_FORM = 4096;
 
@@ -28,7 +29,9 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   if (!token) return back("signedOut");
   if (form?.get("confirm") !== "on") return back("unconfirmed");
-  const { response } = await (await meApi(token)).DELETE("/api/v1/me", {});
+  const { response, error } = await (await meApi(token)).DELETE("/api/v1/me", {});
+  // D-60: the only administrator cannot delete their account — nothing was deleted; the page says what to do first.
+  if (response.status === 409) return back(deleteRefusal(error));
   if (response.status !== 204) return back("failed");
   return endSessionPage(request, env, new URL(`/${locale}/goodbye`, env.publicUrl));
 }

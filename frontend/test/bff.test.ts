@@ -27,6 +27,11 @@ describe("bff validation", () => {
     expect(mapUpstreamStatus(501)).toBe(502);
   });
 
+  it("passes the API's own refusal of the caller on (D-60): not signed in, or nothing on the user list", () => {
+    expect(mapUpstreamStatus(401)).toBe(401);
+    expect(mapUpstreamStatus(403)).toBe(403);
+  });
+
   it("forwards conditional and forwarding headers only", () => {
     const req = new Request("https://x.test", { headers: { "If-None-Match": '"abc"', Cookie: "secret=1", "X-Forwarded-For": "1.2.3.4" } });
     // Without a trusted proxy (default) the caller's X-Forwarded-For is never passed on; cookies never are.

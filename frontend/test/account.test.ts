@@ -1,5 +1,6 @@
 // FR-090: what the header may learn about the session, and the login page language (D-06).
 import { describe, expect, it } from "vitest";
+import { NO_ACCESS } from "@/lib/access";
 import { accountStatus, isAccountStatus, uiLocaleFor } from "@/lib/auth/account";
 import { ADMIN_ROLE } from "@/lib/auth/seal";
 import type { Session } from "@/lib/auth/session";
@@ -19,16 +20,28 @@ describe("accountStatus", () => {
     expect(accountStatus(null)).toEqual({ signedIn: false });
   });
 
-  it("gives the name and the admin flag, never a token", () => {
-    const status = accountStatus(session(["sonstellation-admin"]));
-    expect(status).toEqual({ signedIn: true, name: "someone@example.invalid", isAdmin: true });
+  it("gives the name and what the user list gives, never a token", () => {
+    const access = { hasAccess: true, role: "data-manager" as const, rights: ["use-app" as const, "run-data-updates" as const] };
+    const status = accountStatus(session([]), access);
+    expect(status).toEqual({ signedIn: true, name: "someone@example.invalid", ...access });
     expect(JSON.stringify(status)).not.toContain("secret");
-    expect(accountStatus(session(["offline_access"], null))).toEqual({ signedIn: true, name: null, isAdmin: false });
+    expect(accountStatus(session([], null), NO_ACCESS)).toEqual({ signedIn: true, name: null, hasAccess: false, role: null, rights: [] });
   });
-});
 
-it("uses the same admin role as the session module", () => {
-  expect(accountStatus(session([ADMIN_ROLE]))).toMatchObject({ isAdmin: true });
+  it("shows a signed-in visitor as somebody without rights while the API cannot say", () => {
+    expect(accountStatus(session([]), null)).toEqual({
+      signedIn: true,
+      name: "someone@example.invalid",
+      hasAccess: false,
+      role: null,
+      rights: [],
+    });
+  });
+
+  it("takes nothing from a role in the token: the user list decides (D-60)", () => {
+    expect(accountStatus(session([ADMIN_ROLE]), NO_ACCESS)).toMatchObject({ hasAccess: false, role: null, rights: [] });
+    expect(accountStatus(session([ADMIN_ROLE]))).toMatchObject({ hasAccess: false, rights: [] });
+  });
 });
 
 describe("uiLocaleFor", () => {
@@ -48,9 +61,13 @@ describe("uiLocaleFor", () => {
 describe("isAccountStatus", () => {
   it.each([
     [{ signedIn: false }, true],
-    [{ signedIn: true, name: "a", isAdmin: false }, true],
-    [{ signedIn: true, name: null, isAdmin: true }, true],
-    [{ signedIn: true, name: 1, isAdmin: true }, false],
+    [{ signedIn: true, name: "a", hasAccess: false, role: null, rights: [] }, true],
+    [{ signedIn: true, name: null, hasAccess: true, role: "administrator", rights: ["use-app", "manage-users"] }, true],
+    [{ signedIn: true, name: 1, hasAccess: true, role: "user", rights: ["use-app"] }, false],
+    [{ signedIn: true, name: "a", hasAccess: true, role: "owner", rights: ["use-app"] }, false],
+    [{ signedIn: true, name: "a", hasAccess: true, role: "user", rights: ["use-app", "launch-rockets"] }, false],
+    [{ signedIn: true, name: "a", hasAccess: false, role: "user", rights: [] }, false],
+    [{ signedIn: true, name: "a", isAdmin: true }, false],
     [{ signedIn: true, name: "a" }, false],
     [{ signedIn: "yes" }, false],
     [null, false],

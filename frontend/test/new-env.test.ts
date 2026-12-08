@@ -51,6 +51,7 @@ const GENERATED = [
   "KEYCLOAK_ADMIN_PASSWORD",
   "KEYCLOAK_DB_PASSWORD",
   "SONSTELLATION_SETUP_CLIENT_SECRET",
+  "SONSTELLATION_INVITATIONS_CLIENT_SECRET",
   "AUTH_SECRET",
   "AUTH_KEYCLOAK_SECRET",
   "DataProtection__CertificatePassword",
@@ -171,6 +172,8 @@ describe.each(scripts)("$name", (script) => {
       expect(env.get("POSTGRES_PASSWORD")).toBe("dev-password=with=equals");
       expect(env.get("AUTH_SECRET")).toMatch(/^[A-Za-z0-9]{48}$/);
       expect(env.get("SONSTELLATION_SETUP_CLIENT_SECRET")).toMatch(/^[A-Za-z0-9]{48}$/);
+      expect(env.get("SONSTELLATION_INVITATIONS_CLIENT_SECRET")).toMatch(/^[A-Za-z0-9]{48}$/);
+      expect(env.get("SONSTELLATION_INVITATIONS_CLIENT_SECRET")).not.toBe(env.get("SONSTELLATION_SETUP_CLIENT_SECRET"));
       expect(env.get("DataProtection__CertificatePassword")).toMatch(/^[A-Za-z0-9]{48}$/);
       expect(text.match(/^AUTH_SECRET=/gm)).toHaveLength(1);
       expect(first.output).not.toContain(env.get("AUTH_SECRET")!);
@@ -190,7 +193,7 @@ describe.each(scripts)("$name", (script) => {
   );
 
   test(
-    "the developer switch adds only the setup client's secret: no other key, no certificate",
+    "the developer switch adds only the secrets of the setup and the invitations client: no other key, no certificate",
     () => {
       const original = DEV_LINES.join("\n") + "\n";
       const root = tree(original);
@@ -203,9 +206,10 @@ describe.each(scripts)("$name", (script) => {
         .slice(original.length)
         .split("\n")
         .filter((l) => l !== "" && !l.startsWith("#"));
-      expect(added).toHaveLength(1);
+      expect(added).toHaveLength(2);
       expect(added[0]).toMatch(/^SONSTELLATION_SETUP_CLIENT_SECRET=[A-Za-z0-9]{48}$/);
-      expect(first.output).not.toContain(added[0]!.split("=")[1]!);
+      expect(added[1]).toMatch(/^SONSTELLATION_INVITATIONS_CLIENT_SECRET=[A-Za-z0-9]{48}$/);
+      for (const line of added) expect(first.output).not.toContain(line.split("=")[1]!);
       expect(existsSync(pfx(root))).toBe(false);
       expect(backups(root)).toHaveLength(1);
 
@@ -218,13 +222,14 @@ describe.each(scripts)("$name", (script) => {
   );
 
   test(
-    "the developer switch without a .env starts one from the example with only that secret",
+    "the developer switch without a .env starts one from the example with only those two secrets",
     () => {
       const root = tree();
       expect(script.run(root, true).status).toBe(0);
       const env = values(read(root));
-      expect(env.get("SONSTELLATION_SETUP_CLIENT_SECRET")).toMatch(/^[A-Za-z0-9]{48}$/);
-      for (const key of GENERATED.filter((k) => k !== "SONSTELLATION_SETUP_CLIENT_SECRET")) expect(env.get(key), key).toBe("");
+      const developer = ["SONSTELLATION_SETUP_CLIENT_SECRET", "SONSTELLATION_INVITATIONS_CLIENT_SECRET"];
+      for (const key of developer) expect(env.get(key), key).toMatch(/^[A-Za-z0-9]{48}$/);
+      for (const key of GENERATED.filter((k) => !developer.includes(k))) expect(env.get(key), key).toBe("");
       expect(env.get("SONSTELLATION_ENVIRONMENT")).toBe("");
       expect(env.get("COMPOSE_PROFILES")).toBe("");
       expect(existsSync(pfx(root))).toBe(false);

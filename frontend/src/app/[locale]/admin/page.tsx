@@ -14,6 +14,8 @@ import { SettingsForm } from "@/components/admin/SettingsForm";
 import { SiteHeader } from "@/components/SiteHeader";
 import { HelpLink } from "@/components/help/HelpLink";
 import { routing } from "@/i18n/routing";
+import { can } from "@/lib/access";
+import { isAuditAction } from "@/lib/admin-sections";
 import { parseSources, withChoice } from "@/lib/admin-ops";
 import { loadAdminView, type AuditEntry } from "@/lib/admin-server";
 import { authEnv } from "@/lib/auth/session";
@@ -40,6 +42,8 @@ export default async function AdminPage({ params, searchParams }: { params: Para
   const here = `/${locale}/admin`;
   const when = new Intl.DateTimeFormat(localeTag(locale), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   const view = authEnv() ? await loadAdminView(chosen) : null;
+  // The keys belong to the settings section: shown only with the settings, and only when the API answered.
+  const credentials = view?.state === "ready" && view.settings ? (view.credentials ?? null) : null;
 
   return (
     <div className="min-h-screen bg-sky-950">
@@ -93,110 +97,160 @@ export default async function AdminPage({ params, searchParams }: { params: Para
             {t("unavailable")}
           </p>
         ) : (
+          // D-60: only the sections this person's rights include (lib/admin-sections.ts); `undefined` = not theirs, so not shown.
           <>
-            <section aria-labelledby="settings-title" className="mt-8">
-              <h2 id="settings-title" className="eyebrow text-text-muted">
-                {t("settings.title")}
-              </h2>
-              <p className="mt-2 text-caption text-text-secondary" data-testid="settings-last-change">
-                {view.settings.version === 0 || !view.settings.updatedAt
-                  ? t("settings.never")
-                  : t("settings.lastChange", { when: when.format(new Date(view.settings.updatedAt)), who: view.settings.updatedBy ?? "?" })}
-              </p>
-              <div className="mt-4 rounded-panel glass p-5">
-                <SettingsForm settings={view.settings} />
-              </div>
-            </section>
+            {can(view.rights, "manage-users") ? (
+              <section aria-labelledby="users-title" className="mt-8" data-testid="users-link-section">
+                <h2 id="users-title" className="eyebrow text-text-muted">
+                  {t("users.title")}
+                </h2>
+                <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("users.intro")}</p>
+                <a
+                  href={`/${locale}/admin/users`}
+                  className="mt-3 inline-block rounded-pill border border-glass-border px-4 py-1.5 text-small text-text-primary hover:border-accent-starlight"
+                  data-testid="users-link"
+                >
+                  {t("users.open")}
+                </a>
+              </section>
+            ) : null}
 
-            <section aria-labelledby="credentials-title" className="mt-10">
-              <h2 id="credentials-title" className="eyebrow text-text-muted">
-                {t("credentials.title")}
-              </h2>
-              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("credentials.intro")}</p>
-              <ul className="mt-4 grid gap-3 md:grid-cols-2">
-                {CREDENTIAL_KINDS.map((kind: CredentialKind) => {
-                  const c = view.credentials.find((x) => x.kind === kind);
-                  const detail = c?.isSet
-                    ? [
-                        c.hint ? t("credentials.hint", { hint: c.hint }) : null,
-                        c.updatedAt ? t("credentials.setBy", { when: when.format(new Date(c.updatedAt)), who: c.updatedBy ?? "?" }) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : null;
-                  return <CredentialRow key={`${kind}-${c?.updatedAt ?? "none"}`} kind={kind} isSet={c?.isSet ?? false} detail={detail} />;
-                })}
-              </ul>
-            </section>
+            {view.settings === undefined ? null : view.settings === null ? (
+              <p className="mt-8 text-body text-text-secondary" role="alert" data-testid="settings-unavailable">
+                {t("unavailable")}
+              </p>
+            ) : (
+              <section aria-labelledby="settings-title" className="mt-8">
+                <h2 id="settings-title" className="eyebrow text-text-muted">
+                  {t("settings.title")}
+                </h2>
+                <p className="mt-2 text-caption text-text-secondary" data-testid="settings-last-change">
+                  {view.settings.version === 0 || !view.settings.updatedAt
+                    ? t("settings.never")
+                    : t("settings.lastChange", {
+                        when: when.format(new Date(view.settings.updatedAt)),
+                        who: view.settings.updatedBy ?? "?",
+                      })}
+                </p>
+                <div className="mt-4 rounded-panel glass p-5">
+                  <SettingsForm settings={view.settings} />
+                </div>
+              </section>
+            )}
+
+            {credentials ? (
+              <section aria-labelledby="credentials-title" className="mt-10">
+                <h2 id="credentials-title" className="eyebrow text-text-muted">
+                  {t("credentials.title")}
+                </h2>
+                <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("credentials.intro")}</p>
+                <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                  {CREDENTIAL_KINDS.map((kind: CredentialKind) => {
+                    const c = credentials.find((x) => x.kind === kind);
+                    const detail = c?.isSet
+                      ? [
+                          c.hint ? t("credentials.hint", { hint: c.hint }) : null,
+                          c.updatedAt
+                            ? t("credentials.setBy", { when: when.format(new Date(c.updatedAt)), who: c.updatedBy ?? "?" })
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : null;
+                    return (
+                      <CredentialRow key={`${kind}-${c?.updatedAt ?? "none"}`} kind={kind} isSet={c?.isSet ?? false} detail={detail} />
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
 
             {/* One refresh loop for both cards while a job chain is unfinished. */}
             <AutoRefresh active={Boolean(view.dataStatus?.chainRunning || view.database?.chainRunning)} />
 
-            <section aria-labelledby="source-data-title" className="mt-10" id="source-data">
-              <div className="flex items-center gap-3">
-                <h2 id="source-data-title" className="eyebrow text-text-muted">
-                  {t("dataStatus.title")}
+            {view.dataStatus === undefined ? null : (
+              <section aria-labelledby="source-data-title" className="mt-10" id="source-data">
+                <div className="flex items-center gap-3">
+                  <h2 id="source-data-title" className="eyebrow text-text-muted">
+                    {t("dataStatus.title")}
+                  </h2>
+                  <HelpLink guide="administration" section="data-updates" topic="adminDataUpdates" />
+                </div>
+                <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("dataStatus.intro")}</p>
+                {view.dataStatus ? (
+                  <SourceDataCard status={withChoice(view.dataStatus, chosen)} now={new Date().toISOString()} />
+                ) : (
+                  <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="source-data-unavailable">
+                    {t("dataStatus.unavailable")}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {view.database === undefined ? null : (
+              <section aria-labelledby="database-title" className="mt-10" id="database">
+                <div className="flex items-center gap-3">
+                  <h2 id="database-title" className="eyebrow text-text-muted">
+                    {t("maintenance.title")}
+                  </h2>
+                  <HelpLink guide="administration" section="maintenance" topic="adminMaintenance" />
+                </div>
+                <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("maintenance.intro")}</p>
+                {view.database ? (
+                  <DatabaseCard status={view.database} />
+                ) : (
+                  <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="database-unavailable">
+                    {t("maintenance.unavailable")}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {view.deletions === undefined ? null : (
+              <section aria-labelledby="deletions-title" className="mt-10">
+                <h2 id="deletions-title" className="eyebrow text-text-muted">
+                  {t("deletions.title")}
                 </h2>
-                <HelpLink guide="administration" section="data-updates" topic="adminDataUpdates" />
-              </div>
-              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("dataStatus.intro")}</p>
-              {view.dataStatus ? (
-                <SourceDataCard status={withChoice(view.dataStatus, chosen)} now={new Date().toISOString()} />
-              ) : (
-                <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="source-data-unavailable">
-                  {t("dataStatus.unavailable")}
-                </p>
-              )}
-            </section>
+                <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("deletions.intro")}</p>
+                {view.deletions === null ? (
+                  <p className="mt-3 text-small text-text-secondary" role="alert">
+                    {t("unavailable")}
+                  </p>
+                ) : view.deletions.length === 0 ? (
+                  <p className="mt-3 text-small text-text-secondary" data-testid="no-account-deletions">
+                    {t("deletions.none")}
+                  </p>
+                ) : (
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {view.deletions.map((d) => (
+                      <DeletionRow
+                        key={d.id}
+                        id={d.id}
+                        issuer={d.issuer}
+                        subject={d.subject}
+                        deletedAt={when.format(new Date(d.deletedAt))}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
-            <section aria-labelledby="database-title" className="mt-10" id="database">
-              <div className="flex items-center gap-3">
-                <h2 id="database-title" className="eyebrow text-text-muted">
-                  {t("maintenance.title")}
+            {view.audit === undefined ? null : (
+              <section aria-labelledby="audit-title" className="mt-10">
+                <h2 id="audit-title" className="eyebrow text-text-muted">
+                  {t("audit.title")}
                 </h2>
-                <HelpLink guide="administration" section="maintenance" topic="adminMaintenance" />
-              </div>
-              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("maintenance.intro")}</p>
-              {view.database ? (
-                <DatabaseCard status={view.database} />
-              ) : (
-                <p className="mt-3 text-small text-text-secondary" role="alert" data-testid="database-unavailable">
-                  {t("maintenance.unavailable")}
-                </p>
-              )}
-            </section>
-
-            <section aria-labelledby="deletions-title" className="mt-10">
-              <h2 id="deletions-title" className="eyebrow text-text-muted">
-                {t("deletions.title")}
-              </h2>
-              <p className="mt-2 max-w-3xl text-caption text-text-secondary">{t("deletions.intro")}</p>
-              {view.deletions.length === 0 ? (
-                <p className="mt-3 text-small text-text-secondary" data-testid="no-account-deletions">
-                  {t("deletions.none")}
-                </p>
-              ) : (
-                <ul className="mt-3 flex flex-col gap-2">
-                  {view.deletions.map((d) => (
-                    <DeletionRow
-                      key={d.id}
-                      id={d.id}
-                      issuer={d.issuer}
-                      subject={d.subject}
-                      deletedAt={when.format(new Date(d.deletedAt))}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-labelledby="audit-title" className="mt-10">
-              <h2 id="audit-title" className="eyebrow text-text-muted">
-                {t("audit.title")}
-              </h2>
-              <AuditTable entries={view.audit} format={(at) => when.format(new Date(at))} />
-              <p className="mt-2 text-caption text-text-muted">{t("timeZoneNote")}</p>
-            </section>
+                {view.audit === null ? (
+                  <p className="mt-3 text-small text-text-secondary" role="alert">
+                    {t("unavailable")}
+                  </p>
+                ) : (
+                  <AuditTable entries={view.audit} format={(at) => when.format(new Date(at))} />
+                )}
+                <p className="mt-2 text-caption text-text-muted">{t("timeZoneNote")}</p>
+              </section>
+            )}
           </>
         )}
       </main>
@@ -233,23 +287,7 @@ async function AuditTable({ entries, format }: { entries: AuditEntry[]; format: 
               <td className="whitespace-nowrap px-4 py-2 tabular">{format(e.at)}</td>
               <td className="px-4 py-2">{e.actor}</td>
               <td className="px-4 py-2">
-                {t(
-                  `actions.${
-                    e.action as
-                      | "setting_changed"
-                      | "credential_set"
-                      | "credential_cleared"
-                      | "account_deletion_handled"
-                      | "job_cancel_requested"
-                      | "data_update_requested"
-                      | "update_check_requested"
-                      | "maintenance_requested"
-                      | "first_admin_requested"
-                      | "setup_finished"
-                      | "installation_adopted"
-                  }`,
-                )}{" "}
-                · <code>{e.target}</code>
+                {isAuditAction(e.action) ? t(`actions.${e.action}`) : <code>{e.action}</code>} · <code>{e.target}</code>
               </td>
               <td className="px-4 py-2">
                 {e.action === "data_update_requested" && e.newValue ? (

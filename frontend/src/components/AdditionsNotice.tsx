@@ -7,6 +7,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useAdditions } from "@/components/useAdditions";
+import { can } from "@/lib/access";
 import type { AdditionSource } from "@/lib/additions";
 import { useAccount } from "@/lib/use-account";
 
@@ -41,7 +42,8 @@ export function AdditionsNotice() {
   return (
     <AdditionsNoticeView
       sources={sources}
-      admin={account?.signedIn === true && account.isAdmin}
+      // D-60: the link leads to the "Source data" card, which is for whoever may run data updates.
+      admin={account?.signedIn === true && can(account.rights, "run-data-updates")}
       dismissed={dismissed}
       onDismiss={dismiss}
     />

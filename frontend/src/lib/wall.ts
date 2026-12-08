@@ -49,7 +49,8 @@ const OPEN_PAGES: readonly RegExp[] = [
 const OPEN_ROUTES: ReadonlyArray<readonly [RegExp, ReadonlySet<string> | null]> = [
   // Container liveness (ADR 0015 §5): no dependencies, no data.
   [/^\/api\/health$/, READ],
-  // "Am I signed in?" for the header on the open pages: read from the caller's own cookie, never a token, never an API call.
+  // "Am I signed in?" for the header on the open pages: read from the caller's own cookie, never a token in the answer. Without a
+  // session the API is not asked; with one, only what the user list gives that session (D-60).
   [/^\/api\/account$/, new Set(["GET"])],
   // Sign-in, its callback and sign-out (the sign-out answer is the page that continues to the provider).
   [/^\/api\/auth\/login$/, new Set(["GET"])],
