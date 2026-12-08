@@ -79,7 +79,7 @@ A contribution is licensed under AGPL-3.0-only and the contributor keeps the cop
 
 ### 5. Community files (Claude)
 
-`README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0, adapted: the contact is a marked placeholder),
+`README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0, adapted: reports go through GitHub's private reporting form, no e-mail address is published — user, 2026-12-08),
 `SECURITY.md` (GitHub private vulnerability reporting; supported: `main`), `SUPPORT.md`, two issue forms and a `config.yml` that turns
 blank issues off. Questions go to GitHub Discussions, bugs and concrete requests to issues.
 

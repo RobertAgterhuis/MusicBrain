@@ -819,7 +819,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       requests, a broken link fails the build, byte-identical builds. `.github/workflows/pages.yml` checks PRs, deploys from `main`
       and is callable (`workflow_call`) after a deployment. The workflow has never run on GitHub.
     - Not done (BACKLOG): the AGPL §13 "Source" link in the app, licence texts inside the container images, the help diagrams and
-      Mermaid on the site. Owner settings still to apply: Pages source = GitHub Actions, Discussions, private vulnerability reporting.
+      Mermaid on the site.
+    - GitHub settings applied on 2026-12-08, each confirmed by the user: Pages source = GitHub Actions (only `main` deploys),
+      Discussions on, private vulnerability reporting on, About (description, site, topics). Code of conduct reports go through the
+      private reporting form; no e-mail address is published (user's choice).
     - Verified after the merge: site tests and build exit 0, site Playwright + axe 35 passed (1440 and 390), notices up to date,
       format clean. `dotnet build` ran in the lane only (the merge adds licence metadata; no backend change came in with the wall).
     - First run on GitHub: CodeQL flagged the generator (entities decoded in two passes, slash-trimming regexes, a scheme check in
