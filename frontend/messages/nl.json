@@ -430,7 +430,8 @@
         "user_enabled": "Toegang aangezet",
         "user_removed": "Persoon van de gebruikerslijst verwijderd",
         "user_first_sign_in": "Eerste keer ingelogd na een uitnodiging",
-        "user_password_reissued": "Nieuw tijdelijk wachtwoord uitgegeven"
+        "user_password_reissued": "Nieuw tijdelijk wachtwoord uitgegeven",
+        "user_adopted": "Bestaand account op de gebruikerslijst gezet"
       },
       "hidden": "waarde niet getoond"
     },

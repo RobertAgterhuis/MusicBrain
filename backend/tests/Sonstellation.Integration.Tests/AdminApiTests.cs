@@ -78,7 +78,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task Settings_round_trip_with_versioning_audit_and_no_caching()
     {
-        var admin = TestTokens.Admin(subject: "settings-admin", name: "settings-robert");
+        var admin = TestTokens.Admin(subject: "settings-admin", name: "settings-maintainer");
         var current = await Get<JsonElement>(admin, "/api/v1/admin/settings");
         var version = current.GetProperty("version").GetInt32();
         var request = new
@@ -97,14 +97,14 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal("no-store", saved.Headers.CacheControl?.ToString());
         var body = await saved.Content.ReadFromJsonAsync<JsonElement>(Web);
         Assert.Equal(version + 1, body.GetProperty("version").GetInt32());
-        Assert.Equal("settings-robert", body.GetProperty("updatedBy").GetString());
+        Assert.Equal("settings-maintainer", body.GetProperty("updatedBy").GetString());
         Assert.Equal("llama3.1:8b", (await Get<JsonElement>(admin, "/api/v1/admin/settings")).GetProperty("narrationModel").GetString());
         // D-57: the installation has no AI key, no cap of its own and no agreement flag; the settings do not carry them.
         Assert.False(body.TryGetProperty("monthlyCapEur", out _));
         Assert.False(body.TryGetProperty("providerDpaConfirmed", out _));
 
         var audit = await Get<JsonElement[]>(admin, "/api/v1/admin/audit?limit=200");
-        var mine = audit.Where(a => a.GetProperty("actor").GetString() == "settings-robert").ToList();
+        var mine = audit.Where(a => a.GetProperty("actor").GetString() == "settings-maintainer").ToList();
         Assert.Contains(mine, a => a.GetProperty("target").GetString() == "provider"
             && a.GetProperty("oldValue").GetString() == "anthropic" && a.GetProperty("newValue").GetString() == "openai-compatible");
         Assert.Contains(mine, a => a.GetProperty("target").GetString() == "narrationsPerUserPerDay" && a.GetProperty("newValue").GetString() == "37");
@@ -116,7 +116,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         var idempotent = await Send(admin, "PUT", "/api/v1/admin/settings", request with { version = version + 1 });
         Assert.Equal(version + 1, (await idempotent.Content.ReadFromJsonAsync<JsonElement>(Web)).GetProperty("version").GetInt32());
         Assert.Equal(mine.Count, (await Get<JsonElement[]>(admin, "/api/v1/admin/audit?limit=200"))
-            .Count(a => a.GetProperty("actor").GetString() == "settings-robert"));
+            .Count(a => a.GetProperty("actor").GetString() == "settings-maintainer"));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
     [Fact]
     public async Task A_credential_is_write_only_encrypted_audited_and_never_logged()
     {
-        var admin = TestTokens.Admin(subject: "cred-admin", name: "cred-robert");
+        var admin = TestTokens.Admin(subject: "cred-admin", name: "cred-maintainer");
         var bodies = new List<string>();
 
         var set = await Send(admin, "PUT", "/api/v1/admin/credentials/youtube", new { value = Secret });
@@ -167,7 +167,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         var youtube = JsonSerializer.Deserialize<JsonElement[]>(listText, Web)!.Single(c => c.GetProperty("kind").GetString() == "youtube");
         Assert.True(youtube.GetProperty("isSet").GetBoolean());
         Assert.Equal("tail", youtube.GetProperty("hint").GetString());
-        Assert.Equal("cred-robert", youtube.GetProperty("updatedBy").GetString());
+        Assert.Equal("cred-maintainer", youtube.GetProperty("updatedBy").GetString());
         Assert.False(youtube.TryGetProperty("value", out _));
 
         // Empty keeps, the same value is a no-op: one audit row so far.

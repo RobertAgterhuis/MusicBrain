@@ -164,6 +164,25 @@ public sealed class AccessApiTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Signing_in_without_being_on_the_list_leaves_no_account_behind()
+    {
+        // The web tier's sign-in callback asks for /me (which makes the account of a listed caller); a stranger's sign-in makes nothing —
+        // so no later upgrade could ever mistake them for somebody who was let in.
+        var subject = _factory.Stranger("no-account");
+        var token = TestTokens.User(subject);
+
+        foreach (var (method, path) in new[] { ("GET", "/api/v1/me"), ("GET", "/api/v1/access"), ("GET", "/api/v1/me/maps"), ("POST", "/api/v1/me/export"), ("DELETE", "/api/v1/me") })
+        {
+            var refused = await Send(token, method, path);
+            if (path != "/api/v1/access") Assert.Equal((HttpStatusCode.Forbidden, "no_access"), (refused.StatusCode, await Code(refused)));
+        }
+
+        Assert.Equal(0L, await _factory.Database.ScalarAsync<long>($"SELECT count(*) FROM personal.user_account WHERE subject = '{subject}'"));
+        Assert.Equal(0L, await _factory.Database.ScalarAsync<long>($"SELECT count(*) FROM access.user_entry WHERE subject = '{subject}'"));
+        Assert.Equal(0L, await _factory.Database.ScalarAsync<long>($"SELECT count(*) FROM admin.account_deletion WHERE subject = '{subject}'"));
+    }
+
+    [Fact]
     public async Task The_first_request_of_an_invited_account_makes_it_active_and_a_disabled_one_is_told_exactly_what_a_stranger_is_told()
     {
         var subject = _factory.Stranger("invited");

@@ -155,11 +155,11 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         var client = Client();
         var job = Guid.NewGuid();
 
-        var id = await client.CreateUserAsync("robert@example.org", "correct horse battery", job, default);
+        var id = await client.CreateUserAsync("maintainer@example.org", "correct horse battery", job, default);
         await client.GrantAdminRoleAsync(id, default);
 
-        Assert.Equal(new IdentityUser(id, job.ToString("D")), await client.FindByUserNameAsync("robert@example.org", default));
-        Assert.Null(await client.FindByUserNameAsync("robert@example", default)); // exact match only
+        Assert.Equal(new IdentityUser(id, job.ToString("D")), await client.FindByUserNameAsync("maintainer@example.org", default));
+        Assert.Null(await client.FindByUserNameAsync("maintainer@example", default)); // exact match only
         using var http = new HttpClient();
         var token = await AdminTokenAsync(http);
         using var roles = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, $"admin/realms/sonstellation/users/{id}/role-mappings/realm"));
@@ -169,7 +169,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
 
         await client.SetPasswordAsync(id, "another long password", default);
         await Assert.ThrowsAsync<IdentityAdminException>(() => client.SetPasswordAsync(id, "short", default));
-        var again = await Assert.ThrowsAsync<IdentityAdminException>(() => client.CreateUserAsync("robert@example.org", "correct horse battery", Guid.NewGuid(), default));
+        var again = await Assert.ThrowsAsync<IdentityAdminException>(() => client.CreateUserAsync("maintainer@example.org", "correct horse battery", Guid.NewGuid(), default));
         Assert.Equal(JobErrorCodes.UserExists, again.ErrorCode);
     }
 
@@ -335,7 +335,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     [Fact]
     public async Task A_wrong_client_secret_is_identity_refused()
     {
-        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong secret").FindByUserNameAsync("robert@example.org", default));
+        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong secret").FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
         Assert.DoesNotContain("wrong secret", refused.Message, StringComparison.Ordinal);
@@ -472,7 +472,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
         var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
             new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
         Assert.Single(_stub.Requests);
@@ -483,7 +483,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
     {
         var client = new KeycloakAdminClient(new HttpClient(), null, TimeProvider.System);
 
-        var failed = await Assert.ThrowsAsync<JobFailedException>(() => client.FindByUserNameAsync("robert@example.org", default));
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.ConfigurationMissing, failed.ErrorCode);
     }
@@ -498,7 +498,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
             var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
                 new KeycloakAdminOptions(new Uri("http://127.0.0.1:9/"), "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
             Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
         }
@@ -521,14 +521,14 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
             var client = new KeycloakAdminClient(http,
                 new KeycloakAdminOptions(new Uri("http://keycloak.invalid/"), "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
             Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
             Assert.Equal(3, silent.Calls); // the first try and one per back-off step
 
             using var cancelled = new CancellationTokenSource();
             await cancelled.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindByUserNameAsync("robert@example.org", cancelled.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindByUserNameAsync("maintainer@example.org", cancelled.Token));
         }
         finally
         {

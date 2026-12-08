@@ -108,6 +108,17 @@ The admin migration `UserList` adopts what exists, **once** — not at every sta
 Job results are deleted with their chain after 90 days (ADR 0018), so an installation whose setup is older than that falls in the last
 case. Assumption A1 applies.
 
+The adoption is "who was here when the list arrived", not "whoever has an account row". Its marker is the migration's own row in the
+admin context's migration history: a later `Ingest migrate` or worker start runs nothing, so an account row that appears afterwards is
+never adopted (tested: a row added after the migration stays off the list, and a removed entry stays removed). Nor can such a row appear
+for a stranger: every endpoint that makes an account (`/me` and everything under it) needs the right `use-app`, so a sign-in by somebody
+who is not on the list leaves nothing behind (tested). Each adopted entry gets one audit row `user_adopted` (actor `migration`, target
+the entry id, new value the role).
+
+This was the choice between locking everybody out until invited and adopting them. Adopted, because registration has been closed since
+D-36: every existing account was made by an administrator, which is what an invitation is. From the arrival on, the list is the gate
+(D-64), and an administrator can change the role of, disable or remove an adopted entry like any other.
+
 ### 4. Enforcement, three times
 
 1. **API.** Every endpoint names the right it needs (`RequireRight`) or declares itself open with a reason (`Open`); a fallback policy
@@ -233,8 +244,13 @@ have; what is new is power over the realm's sign-in accounts (passwords, the bre
 ### 8. Audit and privacy
 
 Audit actions `user_invited`, `user_role_changed`, `user_disabled`, `user_enabled`, `user_removed`, `user_first_sign_in`,
-`user_password_reissued`; old → new holds role and status names. **The target is `user:<entry id>`, never the address.** A removed
-entry's address is therefore gone with the entry; the audit row keeps the id only.
+`user_password_reissued`, `user_adopted`; old → new holds role and status names. **The target is `user:<entry id>`, never the address.**
+A removed entry's address is therefore gone with the entry; the audit row keeps the id only.
+
+Where no person acts, the actor is the thing that did it: `migration` for the adoption (`user_adopted`), and `setup` or
+`developer command` when an account is put on the list by its subject (`EnsureListedAsync`: `user_invited` for a new entry,
+`user_role_changed` when it raises a role; nothing when the entry already is what was asked). These rows land in the transaction of
+the change, like every other.
 
 ## Alternatives considered
 
@@ -279,8 +295,7 @@ Negative and accepted:
 ## Known limitations
 
 - The adoption's "first administrator" depends on a job result that is deleted after 90 days and on assumption A1.
-- Setup listing the first administrator and the migration's adoption write no `user_*` audit row (setup's own `first_admin_requested`
-  and `setup_finished` rows exist as before).
+- An adopted entry has no address: the screen cannot say who it is, only that the account was here before the list.
 - External ID is implemented and unit-tested against the rules, never run against a tenant (R8, A3).
 - What `manage-users` allows is stated from Keycloak 26.8 as the integration tests probe it; the tests cover users, role mapping by the
   setup client, and the refusal of clients, roles, events and another realm — not every admin endpoint.

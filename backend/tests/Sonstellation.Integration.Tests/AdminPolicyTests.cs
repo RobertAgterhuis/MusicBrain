@@ -33,13 +33,13 @@ public sealed class AdminPolicyTests
     {
         var context = new DefaultHttpContext
         {
-            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+            User = TestTokens.Principal(true, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "maintainer"),
                 new Claim("roles", "sonstellation-admin")),
         };
         var user = new ClaimsCurrentUser(new Accessor(context), new AccessClaims("email", null));
-        Assert.Equal((true, "s-1", "https://kc.test/realms/s", "robert", true), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
+        Assert.Equal((true, "s-1", "https://kc.test/realms/s", "maintainer", true), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
 
-        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "robert"),
+        context.User = TestTokens.Principal(false, new Claim("sub", "s-1"), new Claim("iss", "https://kc.test/realms/s"), new Claim("preferred_username", "maintainer"),
             new Claim("roles", "sonstellation-admin"));
         Assert.Equal((false, (string?)null, (string?)null, (string?)null, false), (user.IsAuthenticated, user.Subject, user.Issuer, user.Name, user.HasBreakGlassRole));
 

@@ -18,7 +18,7 @@ public sealed class FirstAdminJobRunnerTests
     private static readonly DateTimeOffset Queued = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
     private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _time = new(Queued.AddMinutes(1));
 
-    private static Lease LeaseWith(string email = "robert@example.org", string password = "correct horse battery", string[]? completedSteps = null) =>
+    private static Lease LeaseWith(string email = "maintainer@example.org", string password = "correct horse battery", string[]? completedSteps = null) =>
         new(completedSteps ?? [], Protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload(email, password).ToJson()));
 
     private readonly FakeAccessStore _list = new();
@@ -50,11 +50,11 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task The_first_administrator_goes_on_the_user_list_and_gets_no_role_in_the_identity_provider()
     {
-        await Runner().RunAsync(LeaseWith(email: " Robert@Example.org "), default);
+        await Runner().RunAsync(LeaseWith(email: " Maintainer@Example.org "), default);
 
         var entry = Assert.Single(_list.Entries);
         var account = Assert.Single(_identity.Users).Value;
-        Assert.Equal(("robert@example.org", UserStatus.Invited, AccessRole.Administrator, (string?)null, account.Id, AccountState.Created, "setup", _time.GetUtcNow()),
+        Assert.Equal(("maintainer@example.org", UserStatus.Invited, AccessRole.Administrator, (string?)null, account.Id, AccountState.Created, "setup", _time.GetUtcNow()),
             (entry.Email, entry.Status, entry.Role, entry.Issuer, entry.Subject!, entry.Account, entry.InvitedBy, entry.CreatedAt));
         Assert.Equal(0, _identity.RoleGrants);
     }
@@ -62,8 +62,8 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_repeated_job_lists_the_first_administrator_once()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
-        _list.Add("robert@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
+        _identity.Users["maintainer@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
+        _list.Add("maintainer@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
 
         await Runner().RunAsync(LeaseWith(), default);
 
@@ -75,7 +75,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task Cut_off_after_the_account_was_created_the_next_job_adopts_it_grants_the_role_records_and_revokes()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
+        _identity.Users["maintainer@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
 
         await Runner().RunAsync(LeaseWith(), default);
 
@@ -87,8 +87,8 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task Cut_off_after_the_role_was_granted_the_next_job_records_and_revokes_without_a_second_account()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
-        _list.Add("robert@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
+        _identity.Users["maintainer@example.org"] = new("kc-1", "correct horse battery", Guid.NewGuid().ToString("D"));
+        _list.Add("maintainer@example.org", UserStatus.Invited, AccessRole.Administrator, null, "kc-1", AccountState.Created);
 
         await Runner().RunAsync(LeaseWith(), default);
 
@@ -181,7 +181,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_failed_account_keeps_the_access_for_the_next_attempt()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "their password", null);
+        _identity.Users["maintainer@example.org"] = new("kc-1", "their password", null);
 
         await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
 
@@ -221,22 +221,22 @@ public sealed class FirstAdminJobRunnerTests
         await Runner().RunAsync(lease, default);
 
         var user = Assert.Single(_identity.Users);
-        Assert.Equal(("robert@example.org", "correct horse battery", lease.Job.Id.ToString("D")), (user.Key, user.Value.Password, user.Value.SetupJob));
+        Assert.Equal(("maintainer@example.org", "correct horse battery", lease.Job.Id.ToString("D")), (user.Key, user.Value.Password, user.Value.SetupJob));
         Assert.Equal([user.Value.Id], Admins);
         Assert.Equal($$"""{"userId":"{{user.Value.Id}}"}""", lease.Result);
         Assert.Contains(lease.Steps, s => s == "done");
-        Assert.DoesNotContain(lease.Log, l => l.Contains("horse", StringComparison.Ordinal) || l.Contains("robert@", StringComparison.Ordinal));
+        Assert.DoesNotContain(lease.Log, l => l.Contains("horse", StringComparison.Ordinal) || l.Contains("maintainer@", StringComparison.Ordinal));
         Assert.Equal(JobKind.FirstAdmin, Runner().Kind);
     }
 
     [Fact]
     public async Task An_account_setup_made_earlier_is_adopted_with_the_latest_password()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "old password here", Guid.NewGuid().ToString("D"));
+        _identity.Users["maintainer@example.org"] = new("kc-1", "old password here", Guid.NewGuid().ToString("D"));
 
         await Runner().RunAsync(LeaseWith(password: "a newer password"), default);
 
-        Assert.Equal("a newer password", _identity.Users["robert@example.org"].Password);
+        Assert.Equal("a newer password", _identity.Users["maintainer@example.org"].Password);
         Assert.Equal(["kc-1"], Admins);
         Assert.Equal(0, _identity.Creates);
     }
@@ -244,25 +244,25 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task Someone_elses_account_is_never_taken_over()
     {
-        _identity.Users["robert@example.org"] = new("kc-1", "their password", null);
+        _identity.Users["maintainer@example.org"] = new("kc-1", "their password", null);
 
         var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
 
         Assert.Equal(JobErrorCodes.UserExists, failed.ErrorCode);
-        Assert.Equal("their password", _identity.Users["robert@example.org"].Password);
+        Assert.Equal("their password", _identity.Users["maintainer@example.org"].Password);
         Assert.Empty(Admins);
     }
 
     [Fact]
     public async Task An_account_created_between_lookup_and_create_is_judged_by_its_marker()
     {
-        _identity.Sneak = ("robert@example.org", new("kc-9", "their password", null));
+        _identity.Sneak = ("maintainer@example.org", new("kc-9", "their password", null));
 
         var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
         Assert.Equal(JobErrorCodes.UserExists, failed.ErrorCode);
 
         _identity.Users.Clear();
-        _identity.Sneak = ("robert@example.org", new("kc-8", "x", Guid.NewGuid().ToString("D")));
+        _identity.Sneak = ("maintainer@example.org", new("kc-8", "x", Guid.NewGuid().ToString("D")));
         await Runner().RunAsync(LeaseWith(), default);
         Assert.Equal(["kc-8"], Admins);
     }
@@ -270,7 +270,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_conflict_for_a_user_that_then_cannot_be_found_is_unavailable()
     {
-        _identity.Sneak = ("robert@example.org", null);
+        _identity.Sneak = ("maintainer@example.org", null);
 
         var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(LeaseWith(), default));
 
@@ -301,7 +301,7 @@ public sealed class FirstAdminJobRunnerTests
     [Fact]
     public async Task A_payload_of_another_purpose_does_not_decrypt()
     {
-        var lease = new Lease([], Protector.Protect("other.purpose", new FirstAdminPayload("robert@example.org", "correct horse battery").ToJson()));
+        var lease = new Lease([], Protector.Protect("other.purpose", new FirstAdminPayload("maintainer@example.org", "correct horse battery").ToJson()));
 
         await Assert.ThrowsAsync<System.Security.Cryptography.CryptographicException>(() => Runner().RunAsync(lease, default));
         Assert.Empty(_identity.Users);

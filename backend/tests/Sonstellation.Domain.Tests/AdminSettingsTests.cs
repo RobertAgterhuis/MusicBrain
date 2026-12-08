@@ -74,14 +74,14 @@ public sealed class AdminSettingsTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("https://example.org/contact")]
-    [InlineData("robert@example.org")]
+    [InlineData("maintainer@example.org")]
     public void A_wikimedia_contact_is_optional_and_empty_means_none(string? contact) =>
         Assert.Empty((D with { WikimediaContact = contact }).Validate());
 
     [Fact]
     public void A_changed_wikimedia_contact_is_in_the_diff() =>
-        Assert.Equal([new SettingChange(AdminSettings.Fields.WikimediaContact, null, "robert@example.org")],
-            AdminSettings.Diff(D, D with { WikimediaContact = "robert@example.org" }));
+        Assert.Equal([new SettingChange(AdminSettings.Fields.WikimediaContact, null, "maintainer@example.org")],
+            AdminSettings.Diff(D, D with { WikimediaContact = "maintainer@example.org" }));
 
     [Fact]
     public void Price_table_defaults_sorts_and_looks_up_by_exact_model()
@@ -201,7 +201,7 @@ public sealed class AdminSettingsTests
         Assert.Equal((AuditAction.CredentialSet, "spotify", (string?)null, (string?)null), (set.Action, set.Target, set.OldValue, set.NewValue));
         Assert.Equal((AuditAction.CredentialCleared, "lastfm"), (cleared.Action, cleared.Target));
         Assert.Equal("sub-1", actor.Display);
-        Assert.Equal("robert", new Actor("sub-1", "robert").Display);
+        Assert.Equal("maintainer", new Actor("sub-1", "maintainer").Display);
         Assert.Throws<ArgumentNullException>(() => AuditEntry.Setting(Guid.Empty, DateTimeOffset.UnixEpoch, actor, null!));
     }
 }

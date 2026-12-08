@@ -352,7 +352,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         var noContact = await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz","wikimedia"]}""");
         Assert.Contains("wikimedia_contact_missing", await noContact.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"http://example.org"}""")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"robert@example.org"}""")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"maintainer@example.org"}""")).StatusCode);
         var started = await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz","wikimedia","discogs"]}""");
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz"]}""")).StatusCode);
@@ -369,13 +369,13 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         var errors = JsonElement.Parse(await invalid.Content.ReadAsStringAsync()).GetProperty("errors");
         Assert.Equal("invalid", errors.GetProperty("email")[0].GetString());
         Assert.Equal("too_short", errors.GetProperty("password")[0].GetString());
-        const string Admin = """{"email":"Robert@Example.org","password":"correct horse battery","passwordConfirmation":"correct horse battery"}""";
+        const string Admin = """{"email":"Maintainer@Example.org","password":"correct horse battery","passwordConfirmation":"correct horse battery"}""";
         Assert.Equal(HttpStatusCode.Accepted, (await SendAsync("POST", "/api/v1/setup/admin", Admin)).StatusCode);
         var busy = await SendAsync("POST", "/api/v1/setup/admin", Admin);
         Assert.Equal(HttpStatusCode.Conflict, busy.StatusCode);
         Assert.Contains("admin_busy", await busy.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(0L, await factory.Database.ScalarAsync<long>(
-            "SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND (payload::text LIKE '%horse%' OR payload::text LIKE '%robert%' OR position('horse'::bytea in encrypted_payload) > 0)"));
+            "SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND (payload::text LIKE '%horse%' OR payload::text LIKE '%maintainer%' OR position('horse'::bytea in encrypted_payload) > 0)"));
         Assert.Equal(1L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM ops.job WHERE kind = 'first-admin' AND encrypted_payload IS NOT NULL"));
 
         // Progress: everything the screen needs, never the e-mail address or the key.
@@ -389,7 +389,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.True(progress.GetProperty("wikimediaContactSet").GetBoolean());
         Assert.False(progress.TryGetProperty("anthropicKeySet", out _));
         Assert.Equal(["catalogue", "admin"], progress.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
-        Assert.DoesNotContain("robert", progressText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("maintainer", progressText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sk-ant", progressText, StringComparison.Ordinal);
 
         // Finish refuses while anything is missing.
@@ -429,7 +429,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
                        VALUES (gen_random_uuid(), 'MusicBrainz', 'v', 'p', 'Completed', now()) RETURNING 1)
             SELECT count(*)::int FROM i
             """);
-        var adminCreatedAgain = await SendAsync("POST", "/api/v1/setup/admin", Admin.Replace("Robert", "other", StringComparison.Ordinal));
+        var adminCreatedAgain = await SendAsync("POST", "/api/v1/setup/admin", Admin.Replace("Maintainer", "other", StringComparison.Ordinal));
         Assert.Contains("admin_exists", await adminCreatedAgain.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         // Rule setup-finish-v2: finished while Wikimedia runs and Discogs and maintenance wait; no job is touched by it.

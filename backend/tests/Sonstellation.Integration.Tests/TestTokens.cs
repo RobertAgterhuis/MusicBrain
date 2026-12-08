@@ -14,7 +14,7 @@ public static class TestTokens
     public static readonly RsaSecurityKey Key = new(RSA.Create(2048)) { KeyId = "test-key" };
     private static readonly RsaSecurityKey OtherKey = new(RSA.Create(2048)) { KeyId = "test-key" };
 
-    public static string Admin(string subject = "admin-sub", string name = "robert") => Create(subject, name, ["sonstellation-admin"]);
+    public static string Admin(string subject = "admin-sub", string name = "maintainer") => Create(subject, name, ["sonstellation-admin"]);
 
     public static string User(string subject = "user-sub") => Create(subject, "someone", ["offline_access"]);
 

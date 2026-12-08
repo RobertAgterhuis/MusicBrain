@@ -138,6 +138,7 @@ internal static class AdminEndpoints
         AuditAction.UserRemoved => "user_removed",
         AuditAction.UserFirstSignIn => "user_first_sign_in",
         AuditAction.UserPasswordReissued => "user_password_reissued",
+        AuditAction.UserAdopted => "user_adopted",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
     };
 

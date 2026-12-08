@@ -297,6 +297,9 @@ public enum AuditAction
 
     /// <summary>Slice 4.9: a new temporary password was issued for an invitation (never the password).</summary>
     UserPasswordReissued,
+
+    /// <summary>Slice 4.9: an account from before the user list was put on it when the list arrived (migration UserList; new value: the role).</summary>
+    UserAdopted,
 }
 
 /// <summary>FR-110 audit row: who, when, what, old → new. Credentials never carry a value: both sides are null (ADR 0009 §3).</summary>
@@ -348,7 +351,7 @@ public sealed record AuditEntry(Guid Id, DateTimeOffset At, Actor Actor, AuditAc
     /// </summary>
     public static AuditEntry UserList(Guid id, DateTimeOffset at, Actor actor, AuditAction action, Guid entryId, string? oldValue, string? newValue) =>
         action is AuditAction.UserInvited or AuditAction.UserRoleChanged or AuditAction.UserDisabled or AuditAction.UserEnabled
-            or AuditAction.UserRemoved or AuditAction.UserFirstSignIn or AuditAction.UserPasswordReissued
+            or AuditAction.UserRemoved or AuditAction.UserFirstSignIn or AuditAction.UserPasswordReissued or AuditAction.UserAdopted
             ? new(id, at, actor, action, UserTarget(entryId), oldValue, newValue)
             : throw new ArgumentOutOfRangeException(nameof(action), action, "Not a user-list action.");
 

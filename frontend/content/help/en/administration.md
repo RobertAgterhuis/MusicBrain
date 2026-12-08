@@ -52,8 +52,10 @@ temporary password** and hand that one over. The same button helps when the pass
 - When the sign-in service already has a **verified** account with that address — somebody who was on the list before, for example —
   the invitation is linked to that account. Its password is not changed and no temporary password applies: the person signs in with
   the password they already have.
-- An entry **without an address** is somebody who used Sonstellation before this screen existed. Nothing was ever stored about them
-  but the sign-in service's identifier.
+- An entry **without an address** is somebody who used Sonstellation before this screen existed. When the user list arrived, everybody
+  who had an account was put on it once, as an active **User**, so nobody was locked out. Nothing was ever stored about them but the
+  sign-in service's identifier, so the screen cannot say who it is. You can change the role, disable or remove such an entry like any
+  other; somebody who signs in for the first time after that needs an invitation.
 
 There is **no password reset** here for somebody who is already active. A person who forgot their password is helped in the sign-in
 service's own console (Keycloak: **Users** → the account → **Credentials**).
@@ -73,7 +75,7 @@ Two rules protect the installation, and the screen refuses what breaks them:
   account. Make somebody else an administrator first. An administrator who was invited but never signed in does not count.
 
 Every invitation, role change, disabling, enabling, removal, first sign-in and new temporary password is in the
-[change log](#change-log). The log names the entry by an id, never by the e-mail address, and never shows a password.
+[change log](#change-log) — also the accounts that were put on the list when it arrived, and the administrator that setup listed. The log names the entry by an id, never by the e-mail address, and never shows a password.
 
 When no administrator can get in any more, the [break-glass account](#break-glass) is the way back.
 

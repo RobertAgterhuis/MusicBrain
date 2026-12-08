@@ -310,12 +310,12 @@ public sealed class JobProcessorTests
     public async Task Job_service_enqueues_the_chain_in_rule_order_as_the_admin()
     {
         var queue = new FakeQueue(null);
-        var service = Service(queue, new Caller(true, true, "robert"));
+        var service = Service(queue, new Caller(true, true, "maintainer"));
 
         Assert.NotNull(await service.EnqueueImportChainAsync([DataSource.Discogs, DataSource.MusicBrainz], CancellationToken.None));
 
         var (jobs, by) = Assert.Single(queue.Enqueued);
-        Assert.Equal("robert", by);
+        Assert.Equal("maintainer", by);
         Assert.Equal(JobChain.Plan([DataSource.MusicBrainz, DataSource.Discogs]), jobs.Select(j => j.Plan));
         Assert.All(jobs, j => Assert.Equal("{}", j.Payload));
         await Assert.ThrowsAsync<ArgumentException>(() => service.EnqueueImportChainAsync([], CancellationToken.None));
@@ -346,11 +346,11 @@ public sealed class JobProcessorTests
         var jobId = job.Id;
         var auditId = Guid.NewGuid();
 
-        await new JobService(queue, TestAccess.Of(new Caller(true, true, "robert"), AccessRole.DataManager), new Ids(() => auditId), _time)
+        await new JobService(queue, TestAccess.Of(new Caller(true, true, "maintainer"), AccessRole.DataManager), new Ids(() => auditId), _time)
             .CancelAsync(jobId, CancellationToken.None);
 
         var audit = Assert.Single(queue.CancelAudits);
-        Assert.Equal(new AuditEntry(auditId, _time.GetUtcNow(), new Actor("subject-1", "robert"), AuditAction.JobCancelRequested, $"job:{jobId}", null, null),
+        Assert.Equal(new AuditEntry(auditId, _time.GetUtcNow(), new Actor("subject-1", "maintainer"), AuditAction.JobCancelRequested, $"job:{jobId}", null, null),
             audit.Audit);
         Assert.Equal(jobId, audit.JobId);
     }
@@ -424,7 +424,7 @@ public sealed class JobProcessorTests
     }
 
     private static JobRecord Job(JobKind kind) => new(Guid.NewGuid(), Guid.NewGuid(), 0, kind, kind == JobKind.Maintenance ? null : DataSource.MusicBrainz,
-        JobState.Running, null, [], 0, null, 0, 1, null, "robert", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, null, "{}", null);
+        JobState.Running, null, [], 0, null, 0, 1, null, "maintainer", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, null, null, "{}", null);
 
     private sealed class Runner(JobKind kind, Func<IJobLease, CancellationToken, Task> run) : IJobRunner
     {

@@ -430,7 +430,8 @@
         "user_enabled": "Access switched on",
         "user_removed": "Person removed from the user list",
         "user_first_sign_in": "First sign-in after an invitation",
-        "user_password_reissued": "New temporary password issued"
+        "user_password_reissued": "New temporary password issued",
+        "user_adopted": "Existing account put on the user list"
       },
       "hidden": "value not shown"
     },

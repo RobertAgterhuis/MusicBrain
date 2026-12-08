@@ -246,6 +246,20 @@ public sealed class AccessStoreTests(CatalogDatabase database) : IClassFixture<C
 
         Assert.Equal((invited.Id, AccessRole.Administrator, UserStatus.Active, Issuer, "kc-ann"), (again.Id, again.Role, again.Status, again.Issuer!, again.Subject!));
         Assert.Single(await Store.ListAsync(default));
+        // The raise is on record as whoever listed the account; asking for what already is writes nothing.
+        Assert.Equal(
+            new[] { $"{Admin.Subject}|UserInvited|user:{invited.Id}||user", $"setup|UserRoleChanged|user:{invited.Id}|user|administrator", $"{Admin.Subject}|UserFirstSignIn|user:{invited.Id}|invited|active" }.Order(StringComparer.Ordinal),
+            (await AuditWithActorAsync()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Listing_an_account_that_is_not_on_the_list_is_on_record_by_entry_id_never_by_address_or_subject()
+    {
+        var listed = await Store.EnsureListedAsync("ann@example.org", "kc-ann", AccessRole.Administrator, "setup", Guid.NewGuid(), At, default);
+
+        Assert.Equal([$"setup|UserInvited|user:{listed.Id}||administrator"], await AuditWithActorAsync());
+        Assert.Equal(At.UtcDateTime, await database.ScalarAsync<DateTime>("SELECT at FROM admin.audit"));
+        Assert.Equal("setup", await database.ScalarAsync<string>("SELECT actor_name FROM admin.audit"));
     }
 
     [Fact]
@@ -270,12 +284,17 @@ public sealed class AccessStoreTests(CatalogDatabase database) : IClassFixture<C
 
     private static AuditEntry Audit(AuditAction action, Guid entry, string? old, string? @new) => AuditEntry.UserList(Guid.NewGuid(), At, Admin, action, entry, old, @new);
 
-    private async Task<List<string>> AuditAsync()
+    /// <summary>What administrators and callers did. Listing an account (setup, the developer command) has its own test.</summary>
+    private Task<List<string>> AuditAsync() => AuditRowsAsync("", "WHERE actor_subject <> 'setup'");
+
+    private Task<List<string>> AuditWithActorAsync() => AuditRowsAsync("actor_subject || '|' || ", "");
+
+    private async Task<List<string>> AuditRowsAsync(string prefix, string where)
     {
         await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT action || '|' || target || '|' || coalesce(old_value, '') || '|' || coalesce(new_value, '') FROM admin.audit ORDER BY at, id", connection);
+            $"SELECT {prefix}action || '|' || target || '|' || coalesce(old_value, '') || '|' || coalesce(new_value, '') FROM admin.audit {where} ORDER BY at, id", connection);
         await using var reader = await command.ExecuteReaderAsync();
         var rows = new List<string>();
         while (await reader.ReadAsync()) rows.Add(reader.GetString(0));
@@ -355,6 +374,18 @@ public sealed class UserListMigrationTests : IAsyncLifetime
                     "https://other.example/realms/s|kc-user|active|user|none|-|-",
                 ],
             entries);
+        // On record (FR-110): one row per adopted entry, by entry id with the role it got — never an issuer, a subject or an address.
+        const string adoptions = """
+            SELECT a.actor_subject || '|' || a.actor_name || '|' || e.subject || '|' || coalesce(a.old_value, '-') || '|' || a.new_value
+            FROM admin.audit a JOIN access.user_entry e ON a.target = 'user:' || e.id::text
+            WHERE a.action = 'UserAdopted' ORDER BY e.subject, e.issuer
+            """;
+        Assert.Equal(
+            ["migration|migration|kc-first-admin|-|administrator", "migration|migration|kc-user|-|user", "migration|migration|kc-user|-|user"],
+            await ListAsync(adoptions));
+        Assert.Equal(3L, await _database.ScalarAsync<long>("SELECT count(*) FROM admin.audit WHERE action LIKE 'User%'"));
+        Assert.Equal(0L, await _database.ScalarAsync<long>(
+            "SELECT count(*) FROM admin.audit WHERE concat_ws(' ', actor_subject, actor_name, target, old_value, new_value) ~ 'kc-|example'"));
         // An adopted entry is as old as the account it stands for.
         Assert.Equal(new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc),
             await _database.ScalarAsync<DateTime>("SELECT activated_at FROM access.user_entry WHERE issuer = 'https://id.example/realms/s' AND subject = 'kc-user'"));
@@ -368,10 +399,18 @@ public sealed class UserListMigrationTests : IAsyncLifetime
             Assert.Equal((UserStatus.Active, AccessRole.Administrator), (bound!.Status, bound.Role));
         }
 
-        // Once: a later start adopts nobody again (EF records the migration), so somebody an administrator removed stays removed.
-        await ExecuteAsync("DELETE FROM access.user_entry WHERE role = 'user'");
+        // Once: a later start adopts nobody again (EF records the migration) — the adoption is "who was here when the list arrived", not
+        // "whoever has an account row". Somebody an administrator removed stays removed, and an account row that appears afterwards
+        // gives its owner nothing.
+        await ExecuteAsync("""
+            DELETE FROM access.user_entry WHERE role = 'user';
+            INSERT INTO personal.user_account (id, issuer, subject, created_at) VALUES (gen_random_uuid(), 'https://id.example/realms/s', 'kc-later', now());
+            """);
+        var before = await ListAsync("SELECT id::text || role || status FROM access.user_entry ORDER BY id");
         await admin.Database.MigrateAsync();
-        Assert.Equal(0L, await _database.ScalarAsync<long>("SELECT count(*) FROM access.user_entry WHERE role = 'user'"));
+        Assert.Equal(before, await ListAsync("SELECT id::text || role || status FROM access.user_entry ORDER BY id"));
+        Assert.Equal(0L, await _database.ScalarAsync<long>("SELECT count(*) FROM access.user_entry WHERE role = 'user' OR subject = 'kc-later'"));
+        Assert.Equal(3L, await _database.ScalarAsync<long>("SELECT count(*) FROM admin.audit WHERE action = 'UserAdopted'"));
         Assert.Empty(await admin.Database.GetPendingMigrationsAsync());
     }
 

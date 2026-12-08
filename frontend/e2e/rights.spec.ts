@@ -161,6 +161,8 @@ test.describe("somebody who can sign in but is not on the user list", () => {
       const page = await context.newPage();
       await signInThroughKeycloak(page, "/en/me/maps", accountOf("stranger"));
       await expect(page.getByTestId("no-access")).toBeVisible(SERVER_RENDER);
+      // AGPL-3.0 section 13: the source is offered to everyone who reaches the app, also to somebody the list gives nothing.
+      await expect(page.getByTestId("no-access").getByTestId("source-link")).toHaveAttribute("href", /^https:\/\//);
       await page.getByTestId("no-access-sign-out").click();
       await page.waitForURL((u) => u.pathname === "/en", { timeout: 30_000 });
       await expect(page.getByTestId("sign-in-screen")).toBeVisible(SERVER_RENDER);
@@ -369,6 +371,48 @@ test.describe("managing the list", () => {
       }
     }
   });
+
+  // An account from before the user list is on it without an address (migration UserList). Such an entry cannot be made through the
+  // app, so this journey runs where one was put there: on a stack upgraded from before the list, or seeded by hand with an active
+  // entry that has an issuer and a subject and no e-mail address. It ends by removing the entry.
+  for (const locale of ["en", "nl"] as const) {
+    test(`an entry without an address says what it is and is managed like any other (${locale})`, async ({ page }) => {
+      await openSignedIn(page, `/${locale}/admin/users`);
+      const adopted = page.getByTestId("user-row").filter({ has: page.getByTestId("user-address-unknown") });
+      test.skip((await adopted.count()) === 0, "no entry without an address on this list");
+      const entry = adopted.first();
+      const id = await entry.getAttribute("data-user");
+      const same = page.locator(`[data-testid="user-row"][data-user="${id}"]`);
+
+      await expect(same.getByTestId("user-address-unknown")).toHaveText(
+        locale === "nl" ? "Adres onbekend — was er al vóór de gebruikerslijst" : "Address unknown — was here before the user list",
+      );
+      await expect(same.getByTestId("user-status")).toHaveAttribute("data-value", "active");
+      // Every control names whom it is for, also without an address.
+      await expect(same.getByTestId("user-role")).toHaveAccessibleName(
+        locale === "nl" ? /de persoon zonder bekend adres/ : /the person without a known address/,
+      );
+      // Nobody invited them, so no temporary password is on offer.
+      await expect(same.getByTestId("user-new-password")).toHaveCount(0);
+      await expectNoSeriousA11yViolations(page);
+
+      if (locale === "en") {
+        await same.getByTestId("user-role").selectOption("data-manager");
+        await same.getByRole("button", { name: /Save role/ }).click();
+        await expect(same.getByTestId("user-role-status")).toHaveText("Role saved.", SERVER_RENDER);
+        await same.getByTestId("user-disable").click();
+        await expect(same.getByTestId("user-status")).toHaveAttribute("data-value", "disabled", SERVER_RENDER);
+        await same.getByTestId("user-enable").click();
+        await expect(same.getByTestId("user-status")).toHaveAttribute("data-value", "active", SERVER_RENDER);
+        await expect(same.getByTestId("user-role")).toHaveValue("data-manager");
+      } else {
+        await same.getByTestId("user-remove").locator("summary").click();
+        await same.getByTestId("user-remove-confirm").check();
+        await same.getByTestId("user-remove-submit").click();
+        await expect(same).toHaveCount(0, SERVER_RENDER);
+      }
+    });
+  }
 
   test("the last administrator and the caller's own entry cannot be changed: the API refuses, the screen says why", async ({ page }) => {
     await openSignedIn(page, "/en/admin/users");

@@ -53,8 +53,10 @@ de worker langer dan een uur niet, dan is het tijdelijke wachtwoord weggegooid e
 - Heeft de inlogdienst al een **geverifieerd** account met dat adres — bijvoorbeeld van iemand die eerder op de lijst stond — dan wordt
   de uitnodiging aan dat account gekoppeld. Het wachtwoord verandert niet en er geldt geen tijdelijk wachtwoord: de persoon logt in met
   het wachtwoord dat hij al heeft.
-- Een regel **zonder adres** is iemand die Sonstellation al gebruikte voordat dit scherm bestond. Van die persoon is nooit iets anders
-  bewaard dan de identificatie van de inlogdienst.
+- Een regel **zonder adres** is iemand die Sonstellation al gebruikte voordat dit scherm bestond. Toen de gebruikerslijst kwam, is
+  iedereen met een account er één keer op gezet, als actieve **Gebruiker**, zodat niemand werd buitengesloten. Van die persoon is nooit
+  iets anders bewaard dan de identificatie van de inlogdienst; het scherm kan dus niet zeggen wie het is. Je kunt de rol wijzigen en
+  zo'n regel uitschakelen of verwijderen, net als elke andere; wie daarna voor het eerst inlogt, heeft een uitnodiging nodig.
 
 Hier kun je **geen wachtwoord opnieuw instellen** voor iemand die al actief is. Wie zijn wachtwoord vergat, wordt geholpen in de eigen
 console van de inlogdienst (Keycloak: **Users** → het account → **Credentials**).
@@ -74,7 +76,7 @@ Twee regels beschermen de installatie, en het scherm weigert wat ertegen ingaat:
   account niet verwijderen. Maak eerst iemand anders beheerder. Een beheerder die is uitgenodigd maar nog nooit inlogde, telt niet mee.
 
 Elke uitnodiging, rolwijziging, uitschakeling, inschakeling, verwijdering, eerste keer inloggen en elk nieuw tijdelijk wachtwoord staat
-in het [wijzigingslog](#change-log). Het log noemt de regel met een id, nooit met het e-mailadres, en toont nooit een wachtwoord.
+in het [wijzigingslog](#change-log) — ook de accounts die op de lijst zijn gezet toen die kwam, en de beheerder die de setup erop zette. Het log noemt de regel met een id, nooit met het e-mailadres, en toont nooit een wachtwoord.
 
 Kan geen enkele beheerder meer binnenkomen, dan is het [noodaccount](#break-glass) de weg terug.
 

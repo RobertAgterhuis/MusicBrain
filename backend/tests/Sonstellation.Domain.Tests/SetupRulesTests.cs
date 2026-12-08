@@ -251,21 +251,21 @@ public sealed class SetupRulesTests
 
     [Fact]
     public void A_valid_first_admin_has_no_errors() =>
-        Assert.Empty(FirstAdminRules.Validate("robert@example.org", "correct horse battery", "correct horse battery"));
+        Assert.Empty(FirstAdminRules.Validate("maintainer@example.org", "correct horse battery", "correct horse battery"));
 
     [Theory]
     [InlineData(null, "email", "required")]
     [InlineData("", "email", "required")]
     [InlineData("   ", "email", "required")]
-    [InlineData("robert", "email", "invalid")]
-    [InlineData("robert@", "email", "invalid")]
+    [InlineData("maintainer", "email", "invalid")]
+    [InlineData("maintainer@", "email", "invalid")]
     [InlineData("@example.org", "email", "invalid")]
-    [InlineData("robert@example", "email", "invalid")]
+    [InlineData("maintainer@example", "email", "invalid")]
     [InlineData("rob ert@example.org", "email", "invalid")]
-    [InlineData("robert@exa mple.org", "email", "invalid")]
-    [InlineData("robert@@example.org", "email", "invalid")]
-    [InlineData("robert@-example.org", "email", "invalid")]
-    [InlineData("robert@exam\nple.org", "email", "invalid")]
+    [InlineData("maintainer@exa mple.org", "email", "invalid")]
+    [InlineData("maintainer@@example.org", "email", "invalid")]
+    [InlineData("maintainer@-example.org", "email", "invalid")]
+    [InlineData("maintainer@exam\nple.org", "email", "invalid")]
     [InlineData("rob\u0000ert@example.org", "email", "invalid")]
     [InlineData("rob‮ert@example.org", "email", "invalid")]
     public void A_first_admin_needs_a_plain_email_address(string? email, string field, string code) =>
@@ -305,21 +305,21 @@ public sealed class SetupRulesTests
     [InlineData("", "required")]
     [InlineData("eleven char", "too_short")]
     public void A_first_admin_password_has_at_least_twelve_characters(string? password, string code) =>
-        Assert.Contains(("password", code), FirstAdminRules.Validate("robert@example.org", password, password));
+        Assert.Contains(("password", code), FirstAdminRules.Validate("maintainer@example.org", password, password));
 
     [Fact]
     public void Twelve_and_one_hundred_twenty_eight_characters_are_the_bounds()
     {
-        Assert.Empty(FirstAdminRules.Validate("robert@example.org", new string('x', 12), new string('x', 12)));
-        Assert.Empty(FirstAdminRules.Validate("robert@example.org", new string('x', 128), new string('x', 128)));
-        Assert.Contains(("password", "too_long"), FirstAdminRules.Validate("robert@example.org", new string('x', 129), new string('x', 129)));
+        Assert.Empty(FirstAdminRules.Validate("maintainer@example.org", new string('x', 12), new string('x', 12)));
+        Assert.Empty(FirstAdminRules.Validate("maintainer@example.org", new string('x', 128), new string('x', 128)));
+        Assert.Contains(("password", "too_long"), FirstAdminRules.Validate("maintainer@example.org", new string('x', 129), new string('x', 129)));
     }
 
     [Theory]
-    [InlineData("robert@example.org")]
-    [InlineData("ROBERT@example.ORG")]
+    [InlineData("maintainer@example.org")]
+    [InlineData("MAINTAINER@example.ORG")]
     public void The_password_may_not_be_the_email_address(string password) =>
-        Assert.Contains(("password", "same_as_email"), FirstAdminRules.Validate("robert@example.org", password, password));
+        Assert.Contains(("password", "same_as_email"), FirstAdminRules.Validate("maintainer@example.org", password, password));
 
     [Theory]
     [InlineData("correct horse\nbattery")]
@@ -330,18 +330,18 @@ public sealed class SetupRulesTests
     [InlineData("correct horse\u0378battery")] // not assigned
     [InlineData("correct horse​battery")]
     public void Control_and_invisible_characters_are_refused_in_a_password(string password) =>
-        Assert.Contains(("password", "invalid_characters"), FirstAdminRules.Validate("robert@example.org", password, password));
+        Assert.Contains(("password", "invalid_characters"), FirstAdminRules.Validate("maintainer@example.org", password, password));
 
     [Fact]
     public void Letters_from_any_script_and_spaces_are_fine_in_a_password() =>
-        Assert.Empty(FirstAdminRules.Validate("robert@example.org", "één twee drie vier ünd", "één twee drie vier ünd"));
+        Assert.Empty(FirstAdminRules.Validate("maintainer@example.org", "één twee drie vier ünd", "één twee drie vier ünd"));
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("correct horse batterY")]
     public void The_confirmation_must_repeat_the_password(string? confirmation) =>
-        Assert.Contains(("passwordConfirmation", "mismatch"), FirstAdminRules.Validate("robert@example.org", "correct horse battery", confirmation));
+        Assert.Contains(("passwordConfirmation", "mismatch"), FirstAdminRules.Validate("maintainer@example.org", "correct horse battery", confirmation));
 
     [Fact]
     public void Every_broken_field_is_reported_in_a_fixed_order() =>
@@ -349,8 +349,8 @@ public sealed class SetupRulesTests
             FirstAdminRules.Validate("nope", "short", "other"));
 
     [Theory]
-    [InlineData("  Robert@Example.ORG ", "robert@example.org")]
-    [InlineData("robert@example.org", "robert@example.org")]
+    [InlineData("  Maintainer@Example.ORG ", "maintainer@example.org")]
+    [InlineData("maintainer@example.org", "maintainer@example.org")]
     public void The_user_name_is_the_trimmed_lower_case_address(string email, string expected) =>
         Assert.Equal(expected, FirstAdminRules.Normalise(email));
 
@@ -358,16 +358,16 @@ public sealed class SetupRulesTests
     [InlineData("https://example.org/contact", true)]
     [InlineData("https://example.org", true)]
     [InlineData("https://localhost/contact", false)] // a host the world can reach
-    [InlineData("robert@example.org", true)]
-    [InlineData(" robert@example.org ", true)]
+    [InlineData("maintainer@example.org", true)]
+    [InlineData(" maintainer@example.org ", true)]
     [InlineData("http://example.org/contact", false)] // https only
     [InlineData("https://user:pw@example.org/", false)]
     [InlineData("ftp://example.org/", false)]
     [InlineData("example.org", false)]
     [InlineData("https://example.org/a;b", false)] // would break the User-Agent's comment syntax
     [InlineData("https://example.org/(x)", false)]
-    [InlineData("https://example.org/@robert", true)] // an @ in an https URL's path is a URL, not an e-mail address
-    [InlineData("robert@example.org\r\nX-Injected: 1", false)]
+    [InlineData("https://example.org/@maintainer", true)] // an @ in an https URL's path is a URL, not an e-mail address
+    [InlineData("maintainer@example.org\r\nX-Injected: 1", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void Wikimedia_contact_v1_is_an_https_url_or_an_email_address(string? contact, bool valid) =>
@@ -382,8 +382,8 @@ public sealed class SetupRulesTests
 
     [Fact]
     public void The_user_agent_names_the_software_and_the_contact() =>
-        Assert.Equal("Sonstellation/0.1 (https://github.com/RobertAgterhuis/sonstellation; robert@example.org)",
-            WikimediaContact.UserAgent(" robert@example.org "));
+        Assert.Equal("Sonstellation/0.1 (https://github.com/RobertAgterhuis/sonstellation; maintainer@example.org)",
+            WikimediaContact.UserAgent(" maintainer@example.org "));
 
     [Fact]
     public void A_user_agent_is_only_built_from_a_valid_contact() =>

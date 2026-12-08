@@ -304,6 +304,7 @@ public sealed class AccessRulesTests
     [InlineData(Admin.AuditAction.UserRemoved)]
     [InlineData(Admin.AuditAction.UserFirstSignIn)]
     [InlineData(Admin.AuditAction.UserPasswordReissued)]
+    [InlineData(Admin.AuditAction.UserAdopted)]
     public void A_change_of_the_user_list_is_audited_by_entry_id_never_by_address(Admin.AuditAction action)
     {
         var (id, entry, at) = (Guid.NewGuid(), Guid.Parse("0193c4b2-0000-7000-8000-0000000000aa"), new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));

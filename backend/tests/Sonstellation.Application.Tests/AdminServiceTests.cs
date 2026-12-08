@@ -14,7 +14,7 @@ public sealed class AdminServiceTests
     private const string Key = "sk-ant-api03-0123456789abcdWXYZ";
     private readonly Store _store = new();
     private readonly Credentials _credentials = new();
-    private readonly User _user = new() { IsAuthenticated = true, Subject = "sub-1", Name = "robert", IsAdministrator = true };
+    private readonly User _user = new() { IsAuthenticated = true, Subject = "sub-1", Name = "maintainer", IsAdministrator = true };
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero));
     private int _ids;
 
@@ -63,7 +63,7 @@ public sealed class AdminServiceTests
 
         var saved = Assert.IsType<SettingsUpdate.Saved>(result);
         Assert.Equal(1, saved.Current.Version);
-        Assert.Equal(new Actor("sub-1", "robert"), saved.Current.UpdatedBy);
+        Assert.Equal(new Actor("sub-1", "maintainer"), saved.Current.UpdatedBy);
         Assert.Equal(_time.GetUtcNow(), saved.Current.UpdatedAt);
         Assert.Equal(
         [
@@ -132,15 +132,15 @@ public sealed class AdminServiceTests
     public async Task A_wikimedia_contact_is_kept_when_left_out_set_trimmed_and_cleared_when_blank()
     {
         var s = Service();
-        var set = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { WikimediaContact = " robert@example.org " }, 0, default));
-        Assert.Equal("robert@example.org", set.Current.Settings.WikimediaContact);
+        var set = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { WikimediaContact = " maintainer@example.org " }, 0, default));
+        Assert.Equal("maintainer@example.org", set.Current.Settings.WikimediaContact);
 
         var kept = await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 9 }, 1, default);
-        Assert.Equal("robert@example.org", Assert.IsType<SettingsUpdate.Saved>(kept).Current.Settings.WikimediaContact);
+        Assert.Equal("maintainer@example.org", Assert.IsType<SettingsUpdate.Saved>(kept).Current.Settings.WikimediaContact);
 
         var cleared = Assert.IsType<SettingsUpdate.Saved>(await s.UpdateSettingsAsync(AdminSettings.Defaults with { NarrationsPerUserPerDay = 9, WikimediaContact = " " }, 2, default));
         Assert.Null(cleared.Current.Settings.WikimediaContact);
-        Assert.Equal([new SettingChange("wikimediaContact", "robert@example.org", null)], cleared.Changes);
+        Assert.Equal([new SettingChange("wikimediaContact", "maintainer@example.org", null)], cleared.Changes);
     }
 
     [Fact]

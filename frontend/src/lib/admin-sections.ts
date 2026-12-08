@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = [
   "user_removed",
   "user_first_sign_in",
   "user_password_reissued",
+  "user_adopted",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

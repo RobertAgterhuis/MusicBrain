@@ -243,6 +243,8 @@ public sealed class PostgresAccessStore(NpgsqlDataSource dataSource) : IAccessSt
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
         ArgumentException.ThrowIfNullOrWhiteSpace(listedBy);
+        // FR-110: on record as whoever listed the account ("setup", the developer command) — no person acts here.
+        var by = new Actor(listedBy, listedBy);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await LockAsync(connection, tx, cancellationToken).ConfigureAwait(false);
@@ -262,6 +264,8 @@ public sealed class PostgresAccessStore(NpgsqlDataSource dataSource) : IAccessSt
                 """, connection, tx);
             AddEntry(insert, result);
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            await PostgresJobQueue.InsertAuditAsync(connection, tx,
+                AuditEntry.UserList(Guid.CreateVersion7(at), at, by, AuditAction.UserInvited, result.Id, null, AccessNames.Of(role)), cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -284,6 +288,11 @@ public sealed class PostgresAccessStore(NpgsqlDataSource dataSource) : IAccessSt
             update.Parameters.AddWithValue("account", Name(result.Account));
             update.Parameters.AddWithValue("error", (object?)result.AccountError ?? DBNull.Value);
             await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (raised != existing.Role)
+            {
+                await PostgresJobQueue.InsertAuditAsync(connection, tx, AuditEntry.UserList(Guid.CreateVersion7(at), at, by, AuditAction.UserRoleChanged, result.Id,
+                    AccessNames.Of(existing.Role), AccessNames.Of(raised)), cancellationToken).ConfigureAwait(false);
+            }
         }
 
         await tx.CommitAsync(cancellationToken).ConfigureAwait(false);

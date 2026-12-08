@@ -136,6 +136,10 @@ public partial class _20261208120617_UserList : Migration
                         END IF;
                     END IF;
                 END IF;
+                -- FR-110: on record, one row per adopted entry — by entry id with the role it got, never an issuer, subject or address.
+                INSERT INTO admin.audit (id, at, actor_subject, actor_name, action, target, old_value, new_value)
+                SELECT gen_random_uuid(), now(), 'migration', 'migration', 'UserAdopted', 'user:' || e.id::text, NULL, e.role
+                FROM access.user_entry e;
             END
             $do$;
             """);

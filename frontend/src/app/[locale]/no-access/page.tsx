@@ -7,6 +7,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SourceLink } from "@/components/SourceLink";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { getSession } from "@/lib/auth/session";
@@ -54,6 +55,10 @@ export default async function NoAccessPage({ params }: { params: Params }) {
           <Link href="/help" className="underline text-text-secondary hover:text-text-primary">
             {t("help")}
           </Link>
+        </p>
+        {/* AGPL-3.0 section 13: the source is offered to everyone who reaches the app, with or without access. */}
+        <p className="mt-3">
+          <SourceLink className="text-caption text-text-muted underline underline-offset-4 hover:text-text-secondary" />
         </p>
       </main>
     </div>

@@ -32,7 +32,7 @@ public sealed class JobApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task An_admin_lists_chains_reads_a_job_with_its_log_and_asks_to_cancel_it()
     {
         await factory.Database.ScalarAsync<int>("WITH d AS (DELETE FROM ops.job RETURNING 1) SELECT count(*)::int FROM d");
-        var chain = (await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}", [9, 9]))], "robert",
+        var chain = (await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}", [9, 9]))], "maintainer",
             CancellationToken.None))!.Value;
         await using (var lease = await Queue.ClaimAsync("w1", TimeSpan.FromMinutes(1), CancellationToken.None))
         {
