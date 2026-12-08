@@ -119,6 +119,51 @@ This was the choice between locking everybody out until invited and adopting the
 D-36: every existing account was made by an administrator, which is what an invitation is. From the arrival on, the list is the gate
 (D-64), and an administrator can change the role of, disable or remove an adopted entry like any other.
 
+#### Addresses of adopted entries *(Claude; found when the branch met a long-lived installation)*
+
+An adopted entry has no address, and that is more than a gap on the screen: the list refuses a second invitation by its unique
+address, so an administrator who invited an adopted person by address got a **second entry for the same person** and a queued account
+job. Rule **`list-address-v1`** (Domain, Critical tier) and three places that apply it close this:
+
+1. **The worker reads the address from Keycloak, by the account's id.** `EntryAddressResolver` runs in the worker's control loop
+   between jobs (as `SetupAccessRevoker` does): at the worker's start — which is when an upgraded installation first runs this code —
+   and every hour after, so an address added in Keycloak later still arrives; five minutes after a failure. One read of the list, one
+   request per bound entry of this realm without an address (at most 200 a look) through the invitations client. Nothing is written for
+   an entry that stays unknown, so a look is safe to repeat. Only entries whose issuer is this realm's (`…/realms/<realm>`) are asked
+   about: the subject of another issuer is no account id here. The address is Keycloak's e-mail address of the account, else a user
+   name that is an address; whether Keycloak calls it verified is not asked, because **an address recorded this way binds nothing** —
+   rule `invitation-binding-v1` binds only invitations that hold no identity. It is for reading and for refusing a second invitation.
+2. **The invitation's job looks at the list before it judges the account.** When the account found for an invited address already has
+   an entry, `FoldDuplicateInvitationAsync` removes the invitation and records the address on that entry, in one transaction; the job
+   ends as `already_listed`. No account is created, and **no password is set**: the account is its owner's, with a password of their
+   choosing — handing the inviting administrator a temporary password for it would let them sign in as that person. The entry keeps
+   its own role and status: an invitation never promotes or re-enables somebody on the side (the screen would have refused it had the
+   address been known). An account that exists but is **not** on the list is linked as before (decision 6): verified address →
+   linked, password untouched; unverified → `account_not_verified`.
+3. **The developer command** `list-user … [--subject]` records the address on the entry of that account when it has none, and says what
+   it changed.
+
+The rule itself: an entry that has an address keeps it; an address nobody holds is recorded; an address held by an **unused invitation
+for the same person** (no account yet, or this entry's own account) replaces that invitation — one entry per person; an address held by
+anything else (a bound entry, an invitation that waits for another account) is left alone. An address never moves an identity, and a
+person with access is never removed for one. The race "invited before the address was resolved" ends with one entry whichever of the
+resolver and the job comes first (both tested; rehearsed on an upgraded stack, where the resolver won and the job ended
+`invitation_gone`). Each recorded address is one audit row `user_address_recorded` (actor `worker` or `developer command`, the entry's
+id, no values — an address is never in the change log); a folded invitation is a `user_removed` row by the same actor.
+
+Alternatives not taken: a **job** enqueued by the migration (a new job kind, its migration and wire names, for something that must
+also run again later — an hourly look needs no queue and cannot be lost with a pruned job); asking Keycloak from the **API** at
+invitation time (it holds no provider credential, D-42); recording the address **only when verified** (most accounts made by hand in
+the console before the list are not, and nothing is bound by it); **raising the adopted entry's role** to the invited one (a side
+effect the administrator did not see).
+
+**The screen says "address unknown" only while the worker has not looked yet, or where it cannot know:** Keycloak no longer has the
+account or holds no address for it, another person's entry holds that address, the worker has no invitations client, or the installation
+signs in through Entra External ID (the worker has no access to that directory). **Typing an address by hand** on such an entry is not
+offered (BACKLOG): the list would then show, and refuse invitations for, an address nobody verified — typed for the wrong entry it
+keeps the address's real owner from being invited until somebody notices. For External ID the right source is the verified address in
+the person's own token at their next sign-in; that is on the BACKLOG with it (no hosted installation from before the list exists).
+
 ### 4. Enforcement, three times
 
 1. **API.** Every endpoint names the right it needs (`RequireRight`) or declares itself open with a reason (`Open`); a fallback policy
@@ -295,7 +340,11 @@ Negative and accepted:
 ## Known limitations
 
 - The adoption's "first administrator" depends on a job result that is deleted after 90 days and on assumption A1.
-- An adopted entry has no address: the screen cannot say who it is, only that the account was here before the list.
+- An adopted entry has no address until the worker has read it from Keycloak, and never gets one when Keycloak no longer has the
+  account, under Entra External ID, or without a worker: the screen then says only that the account was here before the list. Until
+  the address is there, the screen cannot refuse an invitation for it; the worker folds such an invitation afterwards (decision 3).
+- The address recorded for an adopted entry is whatever Keycloak holds for the account, verified or not. It binds nothing, but
+  somebody who can edit their own address in Keycloak's account console decides what the list shows for them.
 - External ID is implemented and unit-tested against the rules, never run against a tenant (R8, A3).
 - What `manage-users` allows is stated from Keycloak 26.8 as the integration tests probe it; the tests cover users, role mapping by the
   setup client, and the refusal of clients, roles, events and another realm — not every admin endpoint.

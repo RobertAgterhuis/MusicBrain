@@ -50,7 +50,7 @@ en de AI legt alleen uit, verzint nooit iets.
   kan worden uitgeschakeld of verwijderd; het scherm toont wat elke rol mag. Inloggen alleen is niet meer genoeg: wie niet op de lijst
   staat of is uitgeschakeld, ziet de pagina **Geen toegang**. De laatste beheerder kan niet worden verwijderd, en niemand wijzigt zijn
   eigen rol. Op een installatie die al in gebruik was wordt niemand buitengesloten: iedereen die een account had, komt één keer op
-  de lijst, als Gebruiker.
+  de lijst, als Gebruiker, en het e-mailadres verschijnt op de lijst zodra de worker het in de inlogdienst heeft opgezocht.
 - **Help**: deze handleidingen, stap-voor-stapinstructies met schermafbeeldingen, een woordenlijst, zoeken en afdrukken, in het Engels
   en het Nederlands.
 - **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de

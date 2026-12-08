@@ -277,7 +277,13 @@ Until slice 4.9 everybody with an account in Keycloak got in, and the administra
 `sonstellation-admin`. Now the installation's own user list decides. When the migrations run (the worker's start), **nobody is locked
 out**:
 
-- everybody who used the app before (everybody with a Sonstellation account) is put on the list once, as **User**, already active;
+- everybody who used the app before (everybody with a Sonstellation account) is put on the list once, as **User**, already active.
+  Sonstellation never stored their e-mail address, so the list first shows them as *address unknown*. Once the invitations client
+  below exists and the worker runs, the worker reads each address from Keycloak (at its start, then every hour) and the list shows
+  it. An entry whose Keycloak account no longer exists stays *address unknown*: remove it if nobody should have it;
+- **wait for the addresses before you invite people who already had an account.** If you do invite the address of somebody who is
+  still shown as *address unknown*, nothing breaks: the worker sees that it is the same person, removes the invitation again and
+  shows the address on their own entry, which keeps its role; their account and password are not touched;
 - the administrator that setup created is put on it as **Administrator** — found through setup's own record, for as long as the
   installation still holds that record. An installation whose record is gone, or that never ran setup, starts with Users only:
   sign in with the break-glass account (above) and give yourself the Administrator role under **Users and rights**;
@@ -327,6 +333,9 @@ loaded: `set -a; . ./.env; set +a`). It creates the end-to-end accounts in Keycl
 through the developer command `Sonstellation.Ingest list-user <address> <role>` (refused outside Development) — `e2e-user` and
 `e2e-leaver` as User, `e2e-data` as Data manager, `e2e-stranger` deliberately not at all, `e2e-admin` as the break-glass
 administrator. Your own account: sign in as `e2e-admin` and invite yourself under **Users and rights**, or run `list-user` for it.
+On a checkout whose database is older than the user list, those accounts were adopted without an address; the same script records
+the address on their entries (the command says so: *address recorded on an entry that had none*), and a worker does it for every other
+adopted account that Keycloak still has. The end-to-end journeys find people by address and run the same command first.
 To invite from a development checkout, run `add-invitations-client` once (above) and start a worker
 (`dotnet run --project backend/src/Sonstellation.Ingest -- worker` with `Keycloak__AdminUrl` and
 `Keycloak__InvitationsClientSecret` set from `.env`).

@@ -55,8 +55,15 @@ de worker langer dan een uur niet, dan is het tijdelijke wachtwoord weggegooid e
   het wachtwoord dat hij al heeft.
 - Een regel **zonder adres** is iemand die Sonstellation al gebruikte voordat dit scherm bestond. Toen de gebruikerslijst kwam, is
   iedereen met een account er één keer op gezet, als actieve **Gebruiker**, zodat niemand werd buitengesloten. Van die persoon is nooit
-  iets anders bewaard dan de identificatie van de inlogdienst; het scherm kan dus niet zeggen wie het is. Je kunt de rol wijzigen en
-  zo'n regel uitschakelen of verwijderen, net als elke andere; wie daarna voor het eerst inlogt, heeft een uitnodiging nodig.
+  iets anders bewaard dan de identificatie van de inlogdienst. Draait Sonstellation zijn eigen inlogdienst (Keycloak), dan zoekt de
+  worker het adres daar op, kort nadat hij start en daarna elk uur, en toont de regel het. Een regel blijft *adres onbekend* als de
+  inlogdienst dat account niet meer heeft of er geen adres bij bewaart, als de worker niet draait, of als de installatie inlogt via
+  Microsoft Entra External ID. Je kunt de rol wijzigen en zo'n regel uitschakelen of verwijderen, net als elke andere; wie daarna voor
+  het eerst inlogt, heeft een uitnodiging nodig.
+- Nodig je het adres uit van iemand die zonder adres op de lijst staat, dan verdwijnt de uitnodiging weer zodra de worker ziet dat het
+  dezelfde persoon is: de eigen regel van die persoon toont dan het adres en houdt de rol en status die hij had; het account en het
+  wachtwoord blijven ongemoeid. Het tijdelijke wachtwoord dat bij die uitnodiging werd getoond, werkt nooit. Wijzig de rol op de eigen
+  regel van die persoon.
 
 Hier kun je **geen wachtwoord opnieuw instellen** voor iemand die al actief is. Wie zijn wachtwoord vergat, wordt geholpen in de eigen
 console van de inlogdienst (Keycloak: **Users** → het account → **Credentials**).

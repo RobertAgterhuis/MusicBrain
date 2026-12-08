@@ -46,7 +46,8 @@ time, and keep your journeys as maps with your own notes and links — with ever
   signs in with a one-time temporary password and chooses their own at once. Roles can be changed, and somebody can be disabled or
   removed; the screen shows what each role may do. Signing in is no longer enough by itself: somebody who is not on the list, or is
   disabled, sees the page **No access**. The last administrator cannot be removed, and nobody changes their own role. On an
-  installation that was already in use nobody is locked out: everybody who had an account is put on the list once, as a User.
+  installation that was already in use nobody is locked out: everybody who had an account is put on the list once, as a User, and
+  their e-mail address appears on the list as soon as the worker has looked it up in the sign-in service.
 - **Help**: these guides, step-by-step how-tos with screenshots, a glossary, search and print, in English and Dutch.
 - **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
   data with visible progress, explains that every user brings their own AI key and creates your administrator account.

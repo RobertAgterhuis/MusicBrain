@@ -54,8 +54,14 @@ temporary password** and hand that one over. The same button helps when the pass
   the password they already have.
 - An entry **without an address** is somebody who used Sonstellation before this screen existed. When the user list arrived, everybody
   who had an account was put on it once, as an active **User**, so nobody was locked out. Nothing was ever stored about them but the
-  sign-in service's identifier, so the screen cannot say who it is. You can change the role, disable or remove such an entry like any
-  other; somebody who signs in for the first time after that needs an invitation.
+  sign-in service's identifier. Where Sonstellation runs its own sign-in service (Keycloak), the worker looks the address up there
+  shortly after it starts and every hour after, and the entry then shows it. An entry stays *address unknown* when the sign-in service
+  no longer has that account or holds no address for it, when the worker is not running, or when the installation signs in through
+  Microsoft Entra External ID. You can change the role, disable or remove such an entry like any other; somebody who signs in for the
+  first time after that needs an invitation.
+- If you invite the address of somebody who is on the list without an address, the invitation disappears again as soon as the worker
+  sees that it is the same person: their own entry then shows the address, keeps the role and status it had, and their account and
+  password are not touched. The temporary password shown for that invitation never works. Change the role on their own entry.
 
 There is **no password reset** here for somebody who is already active. A person who forgot their password is helped in the sign-in
 service's own console (Keycloak: **Users** → the account → **Credentials**).
