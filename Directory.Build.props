@@ -21,5 +21,8 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>
     <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <!-- Licence of the code (D-62, ADR 0020): the AGPL version 3 only. The music data keeps its sources' licences (NOTICE.md). -->
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <Copyright>Copyright (C) 2026 the Sonstellation contributors</Copyright>
   </PropertyGroup>
 </Project>

@@ -2,6 +2,7 @@
   "name": "@sonstellation/api-client",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Typed client for the Sonstellation API, generated from contracts/openapi.json (ADR 0010). No hand-written DTOs.",
   "type": "module",
   "main": "./src/index.ts",
