@@ -248,7 +248,7 @@ public sealed class PersonalMapServiceTests
 
     private PersonalMapService Service(bool signedIn = true)
     {
-        var accounts = new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids());
+        var accounts = new PersonalAccountService(new Accounts(), new Caller(signedIn), TestAccess.Of(new Caller(signedIn)), new FixedTime(Now), new Ids());
         return new PersonalMapService(accounts, _store, _graph, _graph, new FixedTime(Now), new Ids(), new ZeroSecrets(), _notes, _marks);
     }
 
@@ -257,7 +257,6 @@ public sealed class PersonalMapServiceTests
         public string? Subject => "sub";
         public string? Issuer => "https://kc.test";
         public string? Name => null;
-        public bool IsAdministrator => false;
     }
 
     private sealed class Accounts : IPersonalAccountStore

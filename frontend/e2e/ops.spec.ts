@@ -5,8 +5,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
 
-const ADMIN = { username: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
+const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
 const shots = process.env.OPS_SCREENSHOTS_OUT;
 
 test.skip(

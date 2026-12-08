@@ -25,15 +25,15 @@ public sealed class AdminMigrationTests(CatalogDatabase database) : IClassFixtur
         await migrator.MigrateAsync("AccountDeletionQueue");
         await ExecuteAsync("""
             INSERT INTO admin.credential (kind, ciphertext, hint, updated_by_subject, updated_by_name, updated_at) VALUES
-                ('anthropic', 'CfDJ8-installation-anthropic', 'abcd', 'admin-sub', 'robert', now()),
-                ('openai-compatible', 'CfDJ8-installation-openai', NULL, 'admin-sub', 'robert', now()),
-                ('spotify', 'CfDJ8-spotify', 'wxyz', 'admin-sub', 'robert', now()),
-                ('youtube', 'CfDJ8-youtube', NULL, 'admin-sub', 'robert', now());
+                ('anthropic', 'CfDJ8-installation-anthropic', 'abcd', 'admin-sub', 'maintainer', now()),
+                ('openai-compatible', 'CfDJ8-installation-openai', NULL, 'admin-sub', 'maintainer', now()),
+                ('spotify', 'CfDJ8-spotify', 'wxyz', 'admin-sub', 'maintainer', now()),
+                ('youtube', 'CfDJ8-youtube', NULL, 'admin-sub', 'maintainer', now());
             INSERT INTO admin.setting (id, value, version, updated_by_subject, updated_by_name, updated_at) VALUES (1,
-                '{"provider":"openai-compatible","narrationModel":"llama3.1:8b","queryModel":"claude-haiku-5-5","openAiCompatibleBaseUrl":"http://localhost:11434/v1","monthlyCapEur":12.5,"narrationsPerUserPerDay":7,"queriesPerUserPerDay":3,"providerDpaConfirmed":true,"wikimediaContact":"robert@example.org"}',
-                4, 'admin-sub', 'robert', now());
+                '{"provider":"openai-compatible","narrationModel":"llama3.1:8b","queryModel":"claude-haiku-5-5","openAiCompatibleBaseUrl":"http://localhost:11434/v1","monthlyCapEur":12.5,"narrationsPerUserPerDay":7,"queriesPerUserPerDay":3,"providerDpaConfirmed":true,"wikimediaContact":"maintainer@example.org"}',
+                4, 'admin-sub', 'maintainer', now());
             INSERT INTO admin.audit (id, at, actor_subject, actor_name, action, target, old_value, new_value)
-                VALUES (gen_random_uuid(), now(), 'admin-sub', 'robert', 'setting_changed', 'monthlyCapEur', '25.00', '12.50');
+                VALUES (gen_random_uuid(), now(), 'admin-sub', 'maintainer', 'setting_changed', 'monthlyCapEur', '25.00', '12.50');
             """);
 
         await migrator.MigrateAsync();
@@ -50,7 +50,7 @@ public sealed class AdminMigrationTests(CatalogDatabase database) : IClassFixtur
         // What is left reads as today's settings, with the administrator's other choices intact.
         var stored = await scope.ServiceProvider.GetRequiredService<IAdminStore>().GetSettingsAsync(default);
         Assert.NotNull(stored);
-        Assert.Equal((AiProvider.OpenAiCompatible, "llama3.1:8b", "http://localhost:11434/v1", 7, 3, "robert@example.org", 4),
+        Assert.Equal((AiProvider.OpenAiCompatible, "llama3.1:8b", "http://localhost:11434/v1", 7, 3, "maintainer@example.org", 4),
             (stored.Settings.Provider, stored.Settings.NarrationModel, stored.Settings.OpenAiCompatibleBaseUrl, stored.Settings.NarrationsPerUserPerDay,
                 stored.Settings.QueriesPerUserPerDay, stored.Settings.WikimediaContact, stored.Version));
 

@@ -64,3 +64,27 @@ UI staat in de kolom *UI (nl)* van `docs/Terminology.md`; dit bestand voegt alle
 | `shareToken` | Alleen-lezen link | Een geheime link die je kunt intrekken en die één kaart toont, zonder account en zonder wijzigingen (D-41). |
 | `playlist` | Meeluisteren | Een kaart als lijst per streamingdienst met links naar de pagina van elke artiest, in de volgorde van de kaart (FR-095). |
 | `vault` | Obsidian-vault | Een ZIP met Markdown-notities, één per artiest van een kaart, die je in Obsidian als vault opent en waarmee bewerkte notities terug kunnen komen (FR-096, FR-097). |
+
+## Toegang en beheer
+
+Slice 4.9 (D-60, D-64). Nog niet in de woordenlijst van de help: die leest de twee secties hierboven.
+
+| API / code | Begrip | Definitie |
+|---|---|---|
+| `userList` | Gebruikers en rechten | De eigen lijst van de installatie met wie haar mag gebruiken, elk met een status en een rol. Inloggen geeft geen toegang zonder actieve regel (D-64). |
+| `userEntry` | Regel | Eén persoon op de gebruikerslijst: het uitgenodigde e-mailadres, de status, de rol en, na de eerste keer inloggen, de identificatie van de inlogdienst. |
+| `role` | Rol | Wat iemand mag: gebruiker, databeheerder of beheerder (D-60). |
+| `administrator` | Beheerder | Mag alles, ook gebruikers en rechten, instellingen, het wijzigingslog en verwijderde accounts. |
+| `data-manager` | Databeheerder | Mag Sonstellation gebruiken, de brondata bijwerken en databaseonderhoud uitvoeren; geen gebruikers, geen instellingen. |
+| `user` | Gebruiker | Mag Sonstellation gebruiken: verkennen en eigen kaarten, notities, links en AI-sleutel bijhouden. |
+| `right` | Recht | Eén benoemd ding dat een rol mag (Sonstellation gebruiken, gebruikers beheren, instellingen wijzigen, data bijwerken, onderhoud uitvoeren, het wijzigingslog zien, verwijderde accounts afhandelen). |
+| `rights-matrix-v1` | Wat elke rol mag | De tabel rol × recht; wat er niet in staat, wordt geweigerd. Het scherm toont hem alleen-lezen. |
+| `status` | Status | Waar een regel staat: uitgenodigd, actief of uitgeschakeld. |
+| `invited` | Uitgenodigd | Op de lijst, nog nooit ingelogd. |
+| `active` | Actief | Minstens één keer ingelogd en toegelaten. |
+| `disabled` | Uitgeschakeld | Geen toegang; de regel en de eigen gegevens van de persoon blijven bewaard. |
+| `invite` | Uitnodiging | Een regel die een beheerder maakt voor een e-mailadres met een rol; bij de eerste keer inloggen wordt hij van de persoon zelf. |
+| `temporaryPassword` | Tijdelijk wachtwoord | Het eenmalige wachtwoord dat de uitnodigende beheerder één keer te zien krijgt; de inlogdienst laat de persoon het bij de eerste keer inloggen vervangen (`temporary-password-v1`). |
+| `no_access` | Geen toegang | De pagina die iemand ziet die is ingelogd maar van de gebruikerslijst niets krijgt: niet op de lijst, of uitgeschakeld — de pagina zegt niet welke van de twee. |
+| `sonstellation-admin` | Noodaccount | Het enige account waarvan de beheerdersrechten uit de inlogdienst komen in plaats van van de gebruikerslijst: de weg terug als er geen beheerder meer is. |
+| `last_administrator` | Laatste beheerder | De enige actieve beheerder: kan niet worden verwijderd, uitgeschakeld of een andere rol krijgen en kan het eigen account niet verwijderen (`access-guard-v1`). |

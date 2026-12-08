@@ -298,3 +298,30 @@ Probed on a throwaway stack, each also a test (`frontend/test/wall.test.ts`, `fr
 - With everyone signed in, every visit to an artist page is a trail step of that person (90 days, D-38); the help's privacy page says
   so. There is no anonymous browsing any more.
 - The first-run setup journey (`e2e/setup.spec.ts`) was adapted to the wall but not run in this slice (its own container stack).
+
+## Amendment (2026-12-08, slice 4.9): Rights from the user list (D-60, D-64)
+
+Details, rules and alternatives: [ADR 0021](0021-user-list-rights-matrix-and-invitations.md). What changes in this ADR:
+
+1. **§4 is replaced.** Admin endpoints no longer require the realm role `sonstellation-admin`. Every endpoint names a right of rule
+   `rights-matrix-v1` (`use-app`, `manage-users`, `change-settings`, `run-data-updates`, `run-maintenance`, `see-audit`,
+   `handle-deleted-accounts`); the right comes from the caller's **Active entry of the application's user list** (rule `access-v1`),
+   read on every request. The policies `AdminOnly` and `SignedIn` are gone. A refusal is `403` with the code `no_access` (the list gives
+   this caller nothing; the same answer for "not on the list" and "disabled") or `right_required`.
+2. **The break-glass exception.** A validated token that carries `sonstellation-admin` in its `roles` claim still counts as
+   Administrator, whatever the list says: the way back in when no administrator is left. `AdminPolicy.IsSatisfiedBy` is now only that
+   predicate. Setup no longer grants this role to the first administrator; it lists them instead.
+3. **Signing in gives nothing by itself (D-64).** The API stays a provider-neutral resource server; which claims may bind an invitation
+   at the first sign-in is configuration of the provider kind (`Access__Provider`, `Access__AddressClaim`,
+   `Access__AddressVerifiedClaim`, `Access__ProviderVerifiesAddress`). With Keycloak no address claim is ever read for this.
+   `ICurrentUser` loses `IsAdministrator` and gains `HasBreakGlassRole`, `Address` and `AddressProof`, each denying by default.
+4. **The API is closed.** This revises the first known limitation of the amendment "Sign-in wall (D-58)": the catalogue endpoints need
+   `use-app` like everything else, and an endpoint that names neither a right nor a reason to be open is refused by a fallback policy.
+   Open are health, the shared-map read (D-41), setup (its own gate) and, in Development, the contract browser. `GET /api/v1/access`
+   needs a validated token only. The web tier's server-side catalogue calls therefore carry the caller's token.
+5. **`GET /api/v1/me`** keeps `isAdministrator` and adds `role` and `rights` (additive).
+6. **The bound of five minutes for an account disabled in Keycloak** (same amendment) still holds for the token; an entry disabled or
+   removed **on the user list** loses access at the next request.
+
+Known limitations added: see ADR 0021 (no password reset from the application; the invitations client's `manage-users` right is
+broader than creating accounts; Entra External ID not run against a tenant).

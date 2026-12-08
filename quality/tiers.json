@@ -31,7 +31,9 @@
     { "pattern": "Sonstellation.Domain.Query.QueryReader*", "why": "Rule query-schema-v1: nothing but the published query shape reaches the executor (FR-080, AI-04)" },
     { "pattern": "Sonstellation.Domain.Paths.PathAlternatives", "why": "Rule path-alternatives-v1: the k best shortest routes in path-rule-v2 order, bounded (FR-050, NFR-02)" },
     { "pattern": "Sonstellation.Domain.Query.QueryRules*", "why": "Rule query-validate-v1: semantic limits before a model-made query runs (FR-080, AI-04)" },
-    { "pattern": "Sonstellation.Api.Authorization.*", "why": "AdminOnly / SignedIn policies (ADR 0004 §5)" },
+    { "pattern": "Sonstellation.Api.Authorization.*", "why": "The right behind every endpoint and the break-glass role (ADR 0004 §5, ADR 0021)" },
+    { "pattern": "Sonstellation.Domain.Access.*", "why": "Rules rights-matrix-v1, user-list-v1, access-v1, access-guard-v1, invitation-binding-v1, temporary-password-v1: who has access, what a role may do, who may change it and how an invitation is bound (D-60, D-64, ADR 0021)" },
+    { "pattern": "Sonstellation.Application.Access.CallerAccessResolver", "why": "Resolves the caller's access for every request and binds an invitation at the first sign-in (ADR 0021)" },
     { "pattern": "Sonstellation.Domain.Ops.*", "why": "Worker rules job-state-v1, job-chain-v1, disk-check-v2, delete-guard-v1, checksum-file-v1, installation-v1: which job may run, when a disk is too full, when an import may delete catalogue rows, which file is genuine (D-50, ADR 0018)" }
   ]
 }

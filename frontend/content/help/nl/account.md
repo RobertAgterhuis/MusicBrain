@@ -9,7 +9,8 @@ Sonstellation is voor mensen met een account. Ingelogd kun je zoeken en verkenne
 *Verras me* — en heb je je eigen laag: sporen en kaarten, notities, links, tags en favorieten, de Obsidian-export en AI-gebruik van je
 notities.
 
-Accounts gaan **op uitnodiging**: een beheerder maakt je account aan in de inlogdienst. Zelf registreren kan niet.
+Accounts gaan **op uitnodiging**: een beheerder van deze Sonstellation zet je op de gebruikerslijst en geeft je een tijdelijk
+wachtwoord. Zelf registreren kan niet. Kunnen inloggen is op zich niet genoeg — zie [Geen toegang](#no-access).
 
 Twee dingen openen zonder inloggen: deze help, en een kaart die iemand per link met je deelde (je ziet die kaart, de notities en links
 erop, en verder niets).
@@ -21,6 +22,10 @@ erop, en verder niets).
    gebruikersnaam en wachtwoord in.
 3. Je komt op de pagina die je vroeg, met alles wat in het adres stond — de lens, het jaar, de filters.
 
+**De eerste keer inloggen na een uitnodiging.** Gebruik je e-mailadres en het tijdelijke wachtwoord dat je van de beheerder kreeg. De
+inlogdienst vraagt je meteen een eigen wachtwoord te kiezen; het tijdelijke werkt daarna niet meer. Werkt het niet, vraag de beheerder
+dan om een nieuw tijdelijk wachtwoord.
+
 De eerste keer dat je inlogt, maakt Sonstellation je account aan. Het bewaart alleen de identificatie van de inlogdienst — geen naam en geen
 e-mailadres. Zie [Je gegevens en privacy](/help/privacy#what-is-kept).
 
@@ -31,8 +36,23 @@ Ben je ingelogd, dan toont de kop **Ingelogd** met een menu:
 - **Mijn kaarten**: je kaarten en recente sporen. Zie [Kaarten, sporen en delen](/help/maps#maps).
 - **Je gegevens**: je gegevens downloaden, je account verwijderen, en **AI en je sleutel** (je eigen AI-sleutel, gebruik en limiet, en
   AI-gebruik van je notities).
-- **Beheer**: alleen voor beheerders, de instellingenpagina.
+- **Beheer**: alleen voor beheerders en databeheerders — zie [Beheer](/help/administration#who).
 - **Uitloggen**.
+
+## Geen toegang {#no-access}
+
+Je bent ingelogd en Sonstellation toont **Geen toegang** met een knop **Uitloggen**. Dat betekent dat de gebruikerslijst van deze
+installatie je niets geeft: je bent hier niet uitgenodigd, je toegang is uitgeschakeld, of je bent van de lijst verwijderd. De pagina
+zegt met opzet niet welke van de drie.
+
+- Vraag het een beheerder van deze Sonstellation. Die kan je uitnodigen of je toegang weer inschakelen.
+- Heb je meer dan één account bij de inlogdienst: kies **Uitloggen** en log in met het account dat is uitgenodigd.
+- Je kaarten en notities worden niet verwijderd als je toegang wordt uitgeschakeld of weggehaald; ze zijn er weer zodra je toegang
+  terug hebt.
+- Zonder toegang kun je je gegevens niet zelf downloaden en je account niet zelf verwijderen. Vraag ook dat aan de beheerder.
+
+Weigert alleen één pagina je terwijl de rest werkt, dan heb je wel toegang maar omvat je rol die pagina niet — de beheerpagina's
+bijvoorbeeld.
 
 ## Taal {#languages}
 
@@ -49,5 +69,8 @@ pagina.
 ## Problemen oplossen {#troubleshooting}
 
 - **Je sessie is verlopen. Log opnieuw in.**: log in en herhaal wat je aan het doen was; niets wat je hebt opgeslagen gaat verloren.
-- **Geen toegang**: de pagina is voor beheerders; je account heeft die rol niet.
+- **Geen toegang** op elke pagina: zie [Geen toegang](#no-access).
+- **Een beheerpagina weigert je**: die is voor beheerders of databeheerders; je rol omvat hem niet.
 - **Je kunt geen account aanmaken**: vraag een beheerder om een uitnodiging.
+- **Je bent je wachtwoord vergeten**: vraag het een beheerder; wachtwoorden worden in de inlogdienst opnieuw ingesteld, niet in
+  Sonstellation.

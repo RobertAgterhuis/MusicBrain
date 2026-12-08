@@ -1,5 +1,7 @@
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Personal;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Application.Tests;
@@ -35,14 +37,37 @@ public sealed class PersonalAccountServiceTests
         Assert.Empty(store.Calls);
     }
 
-    private static PersonalAccountService Service(Store store, Caller caller) =>
-        new(store, caller, new FixedTime(Now), new FixedIds(NewId));
+    [Fact]
+    public async Task Signed_in_but_not_on_the_user_list_no_account_is_made()
+    {
+        var store = new Store();
+        var caller = new Caller(true, "https://kc.test/realms/s", "sub-1");
+
+        var refused = await Assert.ThrowsAsync<AccessDeniedException>(() => Service(store, caller, listed: false).GetMeAsync(default));
+
+        Assert.Equal((AccessRight.UseApp, true), (refused.Right, refused.NoAccess));
+        Assert.Empty(store.Calls);
+    }
+
+    [Theory]
+    [InlineData(AccessRole.User, false)]
+    [InlineData(AccessRole.DataManager, false)]
+    [InlineData(AccessRole.Administrator, true)]
+    public async Task The_account_carries_the_role_of_the_user_list(AccessRole role, bool administrator)
+    {
+        var caller = new Caller(true, "https://kc.test/realms/s", "sub-1");
+        var me = await new PersonalAccountService(new Store(), caller, TestAccess.Of(caller, role), new FixedTime(Now), new FixedIds(NewId)).GetMeAsync(default);
+
+        Assert.Equal((role, administrator), (me.Access.Role, me.IsAdministrator));
+    }
+
+    private static PersonalAccountService Service(Store store, Caller caller, bool listed = true) =>
+        new(store, caller, TestAccess.Of(caller, listed ? caller.Admin ? AccessRole.Administrator : AccessRole.User : null), new FixedTime(Now),
+            new FixedIds(NewId));
 
     private sealed record Caller(bool IsAuthenticated, string? Issuer, string? Subject, bool Admin = false) : ICurrentUser
     {
         public string? Name => null;
-
-        public bool IsAdministrator => Admin;
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

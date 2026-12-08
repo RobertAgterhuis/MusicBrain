@@ -331,7 +331,12 @@
     "signOut": "Uitloggen",
     "signedInAs": "Ingelogd als {name}",
     "forbiddenTitle": "Geen toegang",
-    "forbiddenIntro": "Je account heeft geen beheerdersrol.",
+    "forbiddenIntro": "Bij je rol in deze Sonstellation hoort geen beheer. Een beheerder kan je rol wijzigen op het scherm ‘Gebruikers en rechten’.",
+    "users": {
+      "title": "Gebruikers en rechten",
+      "intro": "Wie deze Sonstellation mag gebruiken en in welke rol. Nodig mensen uit, wijzig een rol of zet toegang uit.",
+      "open": "Gebruikers en rechten openen"
+    },
     "unavailable": "De instellingen konden niet worden geladen. Probeer het later opnieuw.",
     "timeZoneNote": "Tijden in UTC.",
     "settings": {
@@ -418,7 +423,16 @@
         "maintenance_requested": "Onderhoud gestart",
         "first_admin_requested": "Eerste beheerder aangevraagd in de installatie",
         "setup_finished": "Installatie afgerond",
-        "installation_adopted": "Bestaande installatie overgenomen, installatie overgeslagen"
+        "installation_adopted": "Bestaande installatie overgenomen, installatie overgeslagen",
+        "user_invited": "Persoon uitgenodigd",
+        "user_role_changed": "Rol gewijzigd",
+        "user_disabled": "Toegang uitgezet",
+        "user_enabled": "Toegang aangezet",
+        "user_removed": "Persoon van de gebruikerslijst verwijderd",
+        "user_first_sign_in": "Eerste keer ingelogd na een uitnodiging",
+        "user_password_reissued": "Nieuw tijdelijk wachtwoord uitgegeven",
+        "user_adopted": "Bestaand account op de gebruikerslijst gezet",
+        "user_address_recorded": "Adres van een vermelding zonder adres overgenomen van het inlogaccount"
       },
       "hidden": "waarde niet getoond"
     },
@@ -635,6 +649,7 @@
     "signedIn": "Ingelogd",
     "signedInAs": "Ingelogd als {name}",
     "admin": "Beheer",
+    "users": "Gebruikers en rechten",
     "signOut": "Uitloggen",
     "myMaps": "Mijn kaarten",
     "myData": "Je gegevens",
@@ -654,7 +669,8 @@
     "outcome": {
       "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens.",
       "failed": "Dat is niet gelukt. Probeer het opnieuw.",
-      "unconfirmed": "Vink eerst het vakje aan om te bevestigen."
+      "unconfirmed": "Vink eerst het vakje aan om te bevestigen.",
+      "lastAdministrator": "Er is niets verwijderd: je bent de enige beheerder van deze Sonstellation. Maak eerst iemand anders beheerder (Gebruikers en rechten) en verwijder daarna je account."
     },
     "goodbyeTitle": "Je account is verwijderd",
     "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
@@ -1165,7 +1181,8 @@
     "help": "Help"
   },
   "common": {
-    "newTab": "(opent in een nieuw tabblad)"
+    "newTab": "(opent in een nieuw tabblad)",
+    "source": "Broncode (AGPL-3.0)"
   },
   "signIn": {
     "metaTitle": "Inloggen · Sonstellation",
@@ -1174,6 +1191,146 @@
     "action": "Inloggen",
     "invite": "Accounts zijn op uitnodiging. Vraag de beheerder van deze Sonstellation om een account.",
     "help": "Hoe Sonstellation werkt"
+  },
+  "noAccess": {
+    "metaTitle": "Geen toegang · Sonstellation",
+    "eyebrow": "Ingelogd",
+    "title": "Je hebt geen toegang tot deze Sonstellation",
+    "signedInAs": "Je bent ingelogd als {name}.",
+    "signedIn": "Je bent ingelogd.",
+    "why": "Inloggen is hier niet genoeg: een beheerder bepaalt wie deze Sonstellation mag gebruiken, en dit account mag er op dit moment niet in.",
+    "what": "Vraag een beheerder van deze Sonstellation om toegang. Open daarna de pagina opnieuw.",
+    "signOut": "Uitloggen",
+    "otherAccount": "Log uit om met een ander account in te loggen.",
+    "help": "Hoe Sonstellation werkt"
+  },
+  "users": {
+    "metaTitle": "Gebruikers en rechten · Sonstellation",
+    "eyebrow": "Beheer",
+    "title": "Gebruikers en rechten",
+    "intro": "Alleen de mensen op deze lijst kunnen deze Sonstellation gebruiken; kunnen inloggen geeft op zichzelf geen toegang. Iedereen heeft één rol, en de rol bepaalt wat iemand mag.",
+    "forbiddenTitle": "Geen toegang",
+    "forbiddenIntro": "Bij je rol hoort geen gebruikersbeheer. Een beheerder kan dat wijzigen.",
+    "unavailable": "De gebruikerslijst kon niet worden geladen. Probeer het later opnieuw.",
+    "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+    "roles": {
+      "user": "Gebruiker",
+      "data-manager": "Databeheerder",
+      "administrator": "Beheerder"
+    },
+    "rights": {
+      "use-app": "De app gebruiken: verkennen, routes, kaarten, notities en de eigen AI-sleutel",
+      "manage-users": "Gebruikers beheren: uitnodigen, rollen wijzigen, toegang uitzetten, verwijderen",
+      "change-settings": "De instellingen en de sleutels van externe diensten wijzigen",
+      "run-data-updates": "Op nieuwe brondata controleren en data bijwerken",
+      "run-maintenance": "Database-onderhoud uitvoeren",
+      "see-audit": "Het wijzigingslog inzien",
+      "handle-deleted-accounts": "Verwijderde accounts afhandelen"
+    },
+    "status": {
+      "invited": "Uitgenodigd — nog niet ingelogd",
+      "active": "Actief",
+      "disabled": "Uitgezet"
+    },
+    "account": {
+      "none": "Geen inlogaccount door Sonstellation aangemaakt",
+      "pending": "Inlogaccount wordt aangemaakt",
+      "created": "Inlogaccount aangemaakt",
+      "linked": "Gekoppeld aan een inlogaccount dat al bestond",
+      "unknown": "Onbekend",
+      "failed": {
+        "account_not_verified": "Niet aangemaakt: er bestaat een inlogaccount met dit adres, maar het adres is nooit bevestigd. Bevestig of verwijder het bij de inlogdienst en geef daarna een nieuw tijdelijk wachtwoord uit.",
+        "already_listed": "Niet aangemaakt: het inlogaccount van dit adres hoort al bij iemand anders op deze lijst.",
+        "password_policy": "Niet aangemaakt: de inlogdienst weigerde het tijdelijke wachtwoord. Geef een nieuw uit.",
+        "identity_refused": "Niet aangemaakt: de inlogdienst weigerde het verzoek. Controleer daar de rechten van de worker.",
+        "identity_unavailable": "Niet aangemaakt: de inlogdienst gaf geen antwoord. Geef een nieuw tijdelijk wachtwoord uit om het opnieuw te proberen.",
+        "payload_expired": "Niet aangemaakt: de uitnodiging heeft te lang op de worker gewacht. Geef een nieuw tijdelijk wachtwoord uit.",
+        "configuration_missing": "Niet aangemaakt: de worker is niet ingericht om inlogaccounts aan te maken.",
+        "other": "Niet aangemaakt. Geef een nieuw tijdelijk wachtwoord uit om het opnieuw te proberen."
+      }
+    },
+    "invite": {
+      "title": "Iemand uitnodigen",
+      "intro": "Sonstellation maakt een inlogaccount voor het adres aan en toont je één keer een tijdelijk wachtwoord. Er wordt niets gemaild: je geeft het wachtwoord zelf door.",
+      "introProvider": "De persoon logt met dit adres in bij de inlogdienst; Sonstellation maakt geen account en geen wachtwoord aan.",
+      "email": "E-mailadres",
+      "emailHint": "Het adres waarmee de persoon inlogt.",
+      "emailHintProvider": "Het adres waarmee de persoon bij de inlogdienst inlogt.",
+      "emailInvalid": "Vul een volledig e-mailadres in.",
+      "role": "Rol",
+      "roleInvalid": "Kies een van de rollen.",
+      "submit": "Uitnodigen",
+      "done": "{email} staat op de lijst.",
+      "linked": "Geen tijdelijk wachtwoord: dit adres had al een inlogaccount, en de eigenaar houdt het eigen wachtwoord.",
+      "providerInvites": "Geen tijdelijk wachtwoord: de persoon logt met dit adres in bij de inlogdienst."
+    },
+    "password": {
+      "label": "Tijdelijk wachtwoord",
+      "for": "Tijdelijk wachtwoord voor {email}:",
+      "forUnknown": "Tijdelijk wachtwoord:",
+      "handOver": "Geef het persoonlijk door of via een kanaal dat je vertrouwt — niet samen met het adres in één bericht.",
+      "mustChange": "Bij de eerste keer inloggen moet de persoon een nieuw wachtwoord kiezen.",
+      "whenWorks": "Het werkt zodra de lijst bij deze persoon ‘Inlogaccount aangemaakt’ toont — meestal binnen enkele seconden; herlaad de pagina om dat te zien.",
+      "once": "Het wordt alleen nu getoond. Na het verlaten of herladen van deze pagina kan niemand het nog tonen; ‘Nieuw tijdelijk wachtwoord’ maakt een ander en beëindigt dit."
+    },
+    "list": {
+      "title": "Mensen",
+      "caption": "{count, plural, one {# persoon op de gebruikerslijst} other {# mensen op de gebruikerslijst}}, met status, rol, inlogaccount en acties",
+      "columns": {
+        "address": "Adres",
+        "status": "Status",
+        "role": "Rol",
+        "account": "Inlogaccount",
+        "invited": "Uitgenodigd",
+        "actions": "Acties"
+      },
+      "addressUnknown": "Adres onbekend — was er al vóór de gebruikerslijst",
+      "addressUnknownShort": "de persoon zonder bekend adres",
+      "you": "jij",
+      "invitedByAt": "Door {who}, {when}",
+      "addedAt": "Toegevoegd {when}",
+      "timeZoneNote": "Tijden in UTC."
+    },
+    "row": {
+      "roleOf": "Rol van {who}",
+      "forWho": "voor {who}",
+      "saveRole": "Rol opslaan",
+      "disable": "Toegang uitzetten",
+      "enable": "Toegang aanzetten",
+      "newPassword": "Nieuw tijdelijk wachtwoord",
+      "remove": "Verwijderen…",
+      "removeConfirm": "Ik begrijp dat {who} de toegang tot deze Sonstellation verliest.",
+      "removeSubmit": "Ja, van de lijst verwijderen",
+      "done": {
+        "role": "Rol opgeslagen.",
+        "disabled": "Toegang uitgezet.",
+        "enabled": "Toegang aangezet.",
+        "removed": "Van de lijst verwijderd."
+      }
+    },
+    "locked": {
+      "own_access": "Dit ben jij: je eigen rol of toegang kun je niet wijzigen. Een andere beheerder kan dat wel.",
+      "last_administrator": "De enige beheerder: maak eerst iemand anders beheerder."
+    },
+    "refusal": {
+      "already_listed": "Dit adres staat al op de lijst.",
+      "own_access": "Niet gewijzigd: je eigen rol of toegang kun je niet wijzigen. Een andere beheerder kan dat wel.",
+      "last_administrator": "Niet gewijzigd: dit is de enige beheerder. Maak eerst iemand anders beheerder.",
+      "not_applicable": "Dat kan bij deze regel niet meer — die is intussen gewijzigd. Herlaad de pagina.",
+      "invalid": "Niet geaccepteerd. Controleer wat je hebt ingevuld.",
+      "gone": "Deze regel staat niet meer op de lijst. Herlaad de pagina.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+      "forbidden": "Bij je rol hoort geen gebruikersbeheer meer.",
+      "error": "Dat is niet gelukt. Probeer het opnieuw."
+    },
+    "matrix": {
+      "title": "Wat elke rol mag",
+      "intro": "De rechten van de drie rollen. Ze liggen vast: wie andere rechten nodig heeft, krijgt een andere rol.",
+      "caption": "Rechten per rol: een rij per recht, een kolom per rol",
+      "right": "Recht",
+      "yes": "Ja",
+      "no": "Nee"
+    }
   },
   "additions": {
     "adding": "Er worden nog gegevens toegevoegd: {list}.",
@@ -1369,7 +1526,7 @@
         "measure": "Controleren of er genoeg schijfruimte is voor de databases.",
         "choose": "De bronnen kiezen: MusicBrainz (verplicht), Wikimedia en Discogs (optioneel).",
         "import": "Downloaden en importeren. Dat duurt een tijd: de import loopt op de achtergrond, dus je kunt intussen verder met de volgende stappen.",
-        "keys": "Sleutels voor externe diensten invullen, als je die hebt. Dit kun je overslaan.",
+        "keys": "Lezen hoe AI-sleutels werken: de installatie bewaart er geen, elke gebruiker voert later zijn eigen AI-sleutel in.",
         "admin": "Het eerste beheerdersaccount aanmaken en afronden."
       },
       "local": "De installatie is alleen op deze computer beschikbaar. Na het afronden verdwijnt dit scherm voorgoed.",
@@ -1484,7 +1641,7 @@
     },
     "admin": {
       "title": "Beheerdersaccount",
-      "intro": "Met dit account beheer je Sonstellation: instellingen, sleutels, data-updates en onderhoud. Je logt in met het e-mailadres.",
+      "intro": "Met dit account beheer je Sonstellation: wie het mag gebruiken, de instellingen, data-updates en onderhoud. Je logt in met het e-mailadres.",
       "email": "E-mailadres",
       "password": "Wachtwoord",
       "passwordHint": "Minstens 12 tekens, en niet je e-mailadres.",

@@ -34,7 +34,10 @@ A full Docker disk takes PostgreSQL and Docker down.
 
 The API is not published: the web container reaches it inside the Compose network. `WEB_PORT`, `KEYCLOAK_PORT`, `POSTGRES_PORT`,
 `GRAFANA_PORT`, `OTEL_GRPC_PORT` (4317) and `OTEL_HTTP_PORT` (4318) in `.env` change the host ports. If another program already uses one
-of them, `up` stops with *port is already allocated*: set the key to a free port and run `up` again. For the web port, also read
+of them, `up` stops with *port is already allocated* — on Windows: *ports are not available … Only one usage of each socket address* —
+and leaves the containers it had already started running: set the key to a free port and run `up` again. Choose ports below 49152;
+the numbers above that are handed out to programs for their outgoing connections (on Windows and most Linux systems), so one that is
+free now can be taken at the next start. For the web port, also read
 [Changing the web address or port](#changing-the-web-address-or-port) first.
 
 ### A second installation on the same computer
@@ -57,6 +60,11 @@ SONSTELLATION_SUBNET=172.31.0.0/24            # these three together
 SONSTELLATION_GATEWAY_IP=172.31.0.1
 SONSTELLATION_WEB_IP=172.31.0.10
 ```
+
+`new-env` has already written lines for some of these keys (`WEB_PORT=` with nothing after it, `Site__PublicUrl=http://localhost:3000`,
+`KEYCLOAK_PORT=8081`): change those lines, or add yours below them — the last line for a key is the one Compose uses.
+`docker compose -f infra/docker-compose.yml --env-file .env config` shows the result without starting anything: the first line must
+say `name:` with your project name.
 
 Every command in this guide, and the break-glass script, then works on that installation as long as it is run from that checkout with
 its `.env`. Check with `docker compose -f infra/docker-compose.yml --env-file .env ps` that the names start with your project name
@@ -112,14 +120,19 @@ Every page leads to the setup screen until you press **Finish setup**:
    **AI and your key**, and only their own stories and questions use it. Without one a user gets no new route story and no
    plain-language question; everything else works.
 5. **Administrator** — your e-mail address and a password (12+ characters). The worker creates the account in Keycloak through the
-   client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights.
+   client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights. It
+   also puts you on the installation's **user list** as its first Administrator: that list, not Keycloak, decides who gets in.
 6. **Finish** — locks setup for good. Sign in as the administrator.
 
 **The first visit after setup.** From then on Sonstellation opens with a **sign-in screen**: every page needs an account (D-58). The
 finished screen offers **Sign in as administrator**; any other address of the app leads to the sign-in screen and, after signing in, to
 the page you asked for. Only the help (`/en/help`, `/nl/help`) and a map shared by its secret link open without an account. Nobody can
-register: you create accounts for others in the Keycloak console (<http://localhost:8081>, realm **sonstellation** → **Users** → **Add
-user**, then a password under **Credentials**), and they sign in with those.
+register: you invite people under **Administration → Users and rights** (D-60). Type an address and choose a role — **User**,
+**Data manager** (source data and database maintenance, nothing else) or **Administrator** — and the screen shows a **temporary
+password once**. Hand it over yourself; Sonstellation sends no e-mail. The worker creates the sign-in account in Keycloak through the
+client `sonstellation-invitations`, which may manage users of the Sonstellation realm and nothing else, and Keycloak makes the person
+choose their own password at the first sign-in. An account that exists in Keycloak but is not on the list can sign in and sees only
+a page saying it has no access. The worker must be running for invitations to complete. Help: Administration → Users and rights.
 
 **You do not have to wait for everything.** *Finish setup* works as soon as **MusicBrainz is imported** and the **administrator exists**.
 Wikimedia, Discogs and the closing database maintenance may still be waiting or running: the Finish step shows them with their progress
@@ -210,6 +223,11 @@ docker compose -f infra/docker-compose.yml --env-file .env logs -f worker
 A job that was running when you stopped continues at its last finished step. Never use `down -v` unless you want to delete the database,
 the downloads and Keycloak's accounts.
 
+**One error in the API's log at the very first start is expected.** The API and the worker start together, and the worker creates the
+database tables; an API that is a moment earlier logs `relation "admin.data_protection_key" does not exist` (*An error occurred while
+reading the key ring*) once. It reads the key ring again when it needs it, and the web tier waits until the API can answer. The same
+lines at a later start, or repeated, are not expected: look at the worker's log then.
+
 New source data: **Admin → Source data** shows when a newer release exists and has **Update now** (help: Administration → Data updates).
 
 ## Opening it to your network
@@ -263,6 +281,43 @@ none on a command line. Sign in with it, repair your own account in the Keycloak
 `KEYCLOAK_ADMIN_PASSWORD` from `.env`), then disable the break-glass account again. A new installation does not have this account until
 you run the script. Help: Administration → The break-glass account.
 
+The break-glass account is an Administrator through its Keycloak role `sonstellation-admin`, whatever the user list says — the list
+cannot lock it out, and it cannot be changed there. That role is for this account alone: give nobody else that role in Keycloak.
+
+## Upgrading an installation from before "Users and rights"
+
+Until slice 4.9 everybody with an account in Keycloak got in, and the administrator was whoever held the Keycloak role
+`sonstellation-admin`. Now the installation's own user list decides. When the migrations run (the worker's start), **nobody is locked
+out**:
+
+- everybody who used the app before (everybody with a Sonstellation account) is put on the list once, as **User**, already active.
+  Sonstellation never stored their e-mail address, so the list first shows them as *address unknown*. Once the invitations client
+  below exists and the worker runs, the worker reads each address from Keycloak (at its start, then every hour) and the list shows
+  it. An entry whose Keycloak account no longer exists stays *address unknown*: remove it if nobody should have it;
+- **wait for the addresses before you invite people who already had an account.** If you do invite the address of somebody who is
+  still shown as *address unknown*, nothing breaks: the worker sees that it is the same person, removes the invitation again and
+  shows the address on their own entry, which keeps its role; their account and password are not touched;
+- the administrator that setup created is put on it as **Administrator** — found through setup's own record, for as long as the
+  installation still holds that record. An installation whose record is gone, or that never ran setup, starts with Users only:
+  sign in with the break-glass account (above) and give yourself the Administrator role under **Users and rights**;
+- an administrator from before still holds the Keycloak role `sonstellation-admin`, which keeps counting as Administrator. Once your
+  entry on the list says Administrator, remove that role from your own account in the Keycloak console (realm **sonstellation** →
+  **Users** → you → **Role mapping**), so that only the list decides and the role is the break-glass account's alone.
+
+Inviting people needs one client the existing Keycloak realm does not have yet (Keycloak imports the realm file only once). Add its
+secret to `.env`, add the client, and start everything again:
+
+```bash
+pwsh -File infra/setup/new-env.ps1                   # adds the missing key SONSTELLATION_INVITATIONS_CLIENT_SECRET; keeps a copy of .env
+docker compose -f infra/docker-compose.yml --env-file .env up -d --build
+pwsh -File infra/setup/add-invitations-client.ps1    # or: bash infra/setup/add-invitations-client.sh
+docker compose -f infra/docker-compose.yml --env-file .env up -d worker
+```
+
+(`bash infra/setup/new-env.sh` on Linux, macOS and Git Bash.) The script goes through Keycloak's own administrator from `.env`, prints
+no secret and puts none on a command line; run it as often as you like. Without the client the app works, but an invitation's account
+is not created: the entry stays *Invited* and **Users and rights** shows that the account could not be made.
+
 ## Existing development installations
 
 An installation that already holds an imported catalogue is **adopted** as set up when the `ops` migrations run (`Ingest migrate` or the
@@ -272,19 +327,31 @@ A worker **container** on such an installation logs one warning at its start (`i
 client) — with no such client there is nothing to revoke, and the warning says so; a worker run from source without the secret
 configured stays silent.
 
-Compose now refuses to start Keycloak without `SONSTELLATION_SETUP_CLIENT_SECRET`. In a **development checkout** (PostgreSQL, Keycloak
-and telemetry in Docker; API and web tier run from source) add just that key:
+Compose now refuses to start Keycloak without `SONSTELLATION_SETUP_CLIENT_SECRET` and `SONSTELLATION_INVITATIONS_CLIENT_SECRET`. In a
+**development checkout** (PostgreSQL, Keycloak and telemetry in Docker; API and web tier run from source) add just those keys:
 
 ```bash
 pwsh -File infra/setup/new-env.ps1 -Developer    # Windows
 bash infra/setup/new-env.sh --dev                # Linux, macOS, Git Bash
 ```
 
-The developer switch keeps a copy of `.env`, adds that one key and nothing else: no other key, no certificate, no
+The developer switch keeps a copy of `.env`, adds those two keys and nothing else: no other key, no certificate, no
 `SONSTELLATION_ENVIRONMENT`, no `COMPOSE_PROFILES` — the next `up` starts exactly the containers it started before. Without the switch,
 `new-env` on an existing `.env` also adds the other missing keys and the key-ring certificate, but still never those two: an existing
 installation becomes a self-hosted one (API, web tier and worker in containers, Production mode) only when you set
 `SONSTELLATION_ENVIRONMENT=Production` and `COMPOSE_PROFILES=app,worker` in `.env` yourself.
+
+**The user list in a development checkout.** After `Ingest migrate`, run `bash infra/keycloak/provision-dev-users.sh` (with `.env`
+loaded: `set -a; . ./.env; set +a`). It creates the end-to-end accounts in Keycloak and puts them on the user list with their roles
+through the developer command `Sonstellation.Ingest list-user <address> <role>` (refused outside Development) — `e2e-user` and
+`e2e-leaver` as User, `e2e-data` as Data manager, `e2e-stranger` deliberately not at all, `e2e-admin` as the break-glass
+administrator. Your own account: sign in as `e2e-admin` and invite yourself under **Users and rights**, or run `list-user` for it.
+On a checkout whose database is older than the user list, those accounts were adopted without an address; the same script records
+the address on their entries (the command says so: *address recorded on an entry that had none*), and a worker does it for every other
+adopted account that Keycloak still has. The end-to-end journeys find people by address and run the same command first.
+To invite from a development checkout, run `add-invitations-client` once (above) and start a worker
+(`dotnet run --project backend/src/Sonstellation.Ingest -- worker` with `Keycloak__AdminUrl` and
+`Keycloak__InvitationsClientSecret` set from `.env`).
 
 From source, start the web tier with `npm run dev` or `npm start` (in `frontend/`), not with a bare `next dev`: those scripts tell the
 web tier which address each request came from, which the per-visitor rate limit and the setup screen need.

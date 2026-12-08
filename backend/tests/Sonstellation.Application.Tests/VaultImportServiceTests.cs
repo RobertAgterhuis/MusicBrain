@@ -234,7 +234,8 @@ public sealed class VaultImportServiceTests
     }
 
     private VaultImportService Service(bool signedIn = true) =>
-        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), new FixedTime(Now), new Ids()), _store, _catalog, new FixedTime(Now), new Ids());
+        new(new PersonalAccountService(new Accounts(), new Caller(signedIn), TestAccess.Of(new Caller(signedIn)), new FixedTime(Now), new Ids()), _store,
+            _catalog, new FixedTime(Now), new Ids());
 
     private sealed class MemoryNotes : IPersonalNoteStore
     {
@@ -310,7 +311,6 @@ public sealed class VaultImportServiceTests
         public string? Subject => "sub";
         public string? Issuer => "https://kc.test";
         public string? Name => null;
-        public bool IsAdministrator => false;
     }
 
     private sealed class Accounts : IPersonalAccountStore

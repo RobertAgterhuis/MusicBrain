@@ -4,9 +4,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import en from "../messages/en.json";
 import nl from "../messages/nl.json";
 import { routing } from "./i18n/routing";
-import { authEnv, cookieOptions, readSession, writeSession, type AuthEnv, type Session } from "./lib/auth/session";
+import { accessGate, noAccessLocale } from "./lib/access";
+import { accessFor } from "./lib/access-server";
+import { accessToken, authEnv, cookieOptions, readSession, writeSession, type AuthEnv, type Session } from "./lib/auth/session";
 import { upkeep } from "./lib/auth/upkeep";
 import { problem } from "./lib/bff";
+import { clientIpHeader } from "./lib/client-ip";
 import { setupGate, STARTING_RETRY_SECONDS, startingPage } from "./lib/setup-gate";
 import { installationPhase } from "./lib/setup-server";
 import { classify, entryReturnTo, signInPath, wallOutcome, type WallRoute } from "./lib/wall";
@@ -21,6 +24,9 @@ const intl = createMiddleware(routing);
 const PAGE_PATH = /^\/(?!api|_next|_vercel|.*\..*).*$/;
 
 const DEV = process.env.NODE_ENV !== "production";
+
+/** The `code` of a 403 that means "the user list gives you nothing" — the API's own word for it. */
+const NO_ACCESS_CODE = "no_access";
 
 const STARTING = { en: en.setup.starting, nl: nl.setup.starting };
 
@@ -144,6 +150,71 @@ function signInScreen(request: NextRequest, locale: string): NextResponse {
 
 const SIGN_IN_PAGE = /^\/(en|nl)\/sign-in$/;
 
+/** The page that reloads itself while the API cannot answer (as before setup's status is known): never the app on a guess. */
+function waitingPage(request: NextRequest): NextResponse {
+  const locale = requestLocale(request);
+  return new NextResponse(request.method === "HEAD" ? null : startingPage(locale, STARTING[locale]), {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(STARTING_RETRY_SECONDS),
+      "X-Robots-Tag": "noindex",
+    },
+  });
+}
+
+/** A refusal of a BFF-style request as problem+json; `code` is what the browser's own code may branch on. */
+function refusal(request: NextRequest, status: number, title: string, code?: string): NextResponse {
+  const body = JSON.stringify({ type: "about:blank", title, status, ...(code ? { code } : {}) });
+  return closedHeaders(
+    new NextResponse(request.method === "HEAD" ? null : body, {
+      status,
+      headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
+    }),
+    "api",
+  );
+}
+
+/**
+ * Rule access-gate-v1 (D-60, D-64, ADR 0021), after the wall let a session through: what the user list gives it. Null = go on. Without
+ * access a page request is answered with the no-access page in its place — a rewrite with status 403, the address stays, so there is
+ * nothing to loop on — and anything else with 403 problem+json (`code: no_access`). The same answer whether the person is not on the
+ * list or disabled: the API does not say which. While the API cannot say, 503: nobody is shown the app, or "no access", on a guess.
+ * The no-access page itself asks afresh, so somebody who was given access a moment ago is not kept on it by a remembered answer.
+ */
+async function accessResponse(request: NextRequest, route: WallRoute, session: Session | null): Promise<NextResponse | null> {
+  // What the wall calls open is never asked about: help, shared maps, setup, the auth routes, goodbye, health.
+  if (route.access === "open") return null;
+  const { pathname } = request.nextUrl;
+  const token = accessToken(session);
+  const onNoAccessPage = route.kind === "page" && noAccessLocale(pathname) !== null;
+  const answer = token ? await accessFor(token, clientIpHeader(request.headers), { fresh: onNoAccessPage }) : null;
+  switch (accessGate(route, pathname, answer)) {
+    case "pass":
+      return null;
+    case "to-entry":
+      return redirectTo(request, `/${noAccessLocale(pathname) ?? requestLocale(request)}`);
+    case "forbidden":
+      return refusal(request, 403, "No access.", NO_ACCESS_CODE);
+    case "unavailable":
+      return refusal(request, 503, "Unavailable.");
+    case "unavailable-page":
+      return waitingPage(request);
+    case "no-access-page": {
+      const locale = route.locale ?? requestLocale(request);
+      const response = NextResponse.rewrite(new URL(`/${locale}/no-access`, request.url), {
+        status: 403,
+        request: { headers: request.headers },
+      });
+      // next-intl remembers the language in a cookie; keep that for the page it did not get to serve.
+      if (PAGE_PATH.test(pathname)) for (const cookie of intl(request).cookies.getAll()) response.cookies.set(cookie);
+      response.headers.set("Vary", "Cookie");
+      return closedHeaders(response);
+    }
+  }
+}
+
 /**
  * Rule sign-in-wall-v1 (D-58, ADR 0004 amendment "Sign-in wall"), after the setup gate: every page and every BFF route needs a valid
  * session unless lib/wall.ts names it. Without one a page request goes to the sign-in screen with the page as returnTo, anything else
@@ -187,6 +258,9 @@ export default async function proxy(request: NextRequest) {
     case "sign-in-screen":
       return respond(signInScreen(request, route.locale as string));
     case "pass": {
+      // Rule access-gate-v1 (D-60, D-64): a session is not access — the user list decides, and the API is asked what it says.
+      const refused = await accessResponse(request, route, kept.session);
+      if (refused) return respond(refused);
       if (route.access === "entry") {
         // Signed in on the sign-in screen's address (another tab, the back button): on to the page sign-in was for.
         const back = entryReturnTo(request.nextUrl.searchParams);

@@ -21,12 +21,14 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
 {
     private const string AdminPassword = "integration-test-only";
     private const string SetupSecret = "integration-test-only-setup-secret";
+    private const string InvitationsSecret = "integration-test-only-invitations-secret";
 
     private readonly IContainer _keycloak = new ContainerBuilder("quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3")
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
         .WithEnvironment("KC_BOOTSTRAP_ADMIN_PASSWORD", AdminPassword)
         .WithEnvironment("AUTH_KEYCLOAK_SECRET", "integration-test-only-secret")
         .WithEnvironment("SONSTELLATION_SETUP_CLIENT_SECRET", SetupSecret)
+        .WithEnvironment("SONSTELLATION_INVITATIONS_CLIENT_SECRET", InvitationsSecret)
         .WithEnvironment("SONSTELLATION_PUBLIC_URL", "http://localhost:3000")
         .WithResourceMapping(File.ReadAllBytes(Path.Combine(RepoRoot(), "infra", "keycloak", "realm-sonstellation.json")), FilePath.Of("/opt/keycloak/data/import/realm-sonstellation.json"))
         .WithCommand("start-dev", "--import-realm")
@@ -44,17 +46,154 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         new(new HttpClient(KeycloakAdminClient.CreateHandler()),
             new KeycloakAdminOptions(Origin, "sonstellation", "sonstellation-admin", KeycloakAdminOptions.DefaultClientId, secret), TimeProvider.System);
 
+    private KeycloakAdminClient Invitations(string secret = InvitationsSecret) =>
+        new(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(Origin, "sonstellation", "sonstellation-admin", KeycloakAdminOptions.InvitationsClientId, secret), TimeProvider.System);
+
+    private async Task<string> TokenAsync(HttpClient http, string clientId, string secret)
+    {
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = clientId,
+            ["client_secret"] = secret,
+        });
+        var response = await http.PostAsync(new Uri(Origin, "realms/sonstellation/protocol/openid-connect/token"), form);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("access_token").GetString()!;
+    }
+
+    /// <summary>D-60: the invited person's account — made for one list entry, with a password Keycloak makes them change at the first sign-in.</summary>
+    [Fact]
+    public async Task An_invited_account_is_created_for_its_entry_with_a_temporary_password_that_must_be_changed()
+    {
+        var client = Invitations();
+        var entry = Guid.NewGuid();
+
+        var id = await client.CreateAsync("invited@example.org", "Temporary-password-1234", entry, default);
+
+        // Verified in Keycloak's eyes: an administrator of this installation typed the address and hands the password over in person.
+        Assert.Equal(new InvitationAccount(id, entry, true), await client.FindAsync("invited@example.org", default));
+        Assert.Null(await client.FindAsync("invited@example", default)); // exact match only
+        using var http = new HttpClient();
+        var admin = await AdminTokenAsync(http);
+        var user = await GetAsync<System.Text.Json.JsonElement>(http, admin, $"admin/realms/sonstellation/users/{id}");
+        Assert.True(user.GetProperty("enabled").GetBoolean());
+        Assert.Contains("UPDATE_PASSWORD", user.GetProperty("requiredActions").EnumerateArray().Select(a => a.GetString()));
+        Assert.DoesNotContain(await GetAsync<List<Role>>(http, admin, $"admin/realms/sonstellation/users/{id}/role-mappings/realm"), r => r.Name == "sonstellation-admin");
+
+        await client.SetTemporaryPasswordAsync(id, "Another-temporary-5678", default);
+        var after = await GetAsync<System.Text.Json.JsonElement>(http, admin, $"admin/realms/sonstellation/users/{id}");
+        Assert.Contains("UPDATE_PASSWORD", after.GetProperty("requiredActions").EnumerateArray().Select(a => a.GetString()));
+    }
+
+    /// <summary>An account somebody else made is found with whoever's marker it carries — never taken for an entry's own — and with what Keycloak says about its address.</summary>
+    [Fact]
+    public async Task An_account_the_invitations_did_not_make_is_found_with_its_own_marker_and_keycloaks_word_on_the_address()
+    {
+        var setupJob = Guid.NewGuid();
+        var id = await Client().CreateUserAsync("existing@example.org", "correct horse battery", setupJob, default);
+
+        // Setup's account: the marker holds setup's job id, which the runner compares with the entry's id and so never takes for its own.
+        Assert.Equal(new InvitationAccount(id, setupJob, true), await Invitations().FindAsync("existing@example.org", default));
+
+        // An account made in the Keycloak console, its address never verified: no marker, not verified — the runner will not link it.
+        using var http = new HttpClient();
+        using var create = new HttpRequestMessage(HttpMethod.Post, new Uri(Origin, "admin/realms/sonstellation/users"))
+        {
+            Content = JsonContent.Create(new { username = "console@example.org", email = "console@example.org", enabled = true, emailVerified = false }),
+        };
+        create.Headers.Authorization = new("Bearer", await AdminTokenAsync(http));
+        Assert.Equal(System.Net.HttpStatusCode.Created, (await http.SendAsync(create)).StatusCode);
+
+        var console = await Invitations().FindAsync("CONSOLE@example.org", default);
+        Assert.Equal(((Guid?)null, false), (console!.CreatedFor, console.AddressVerified));
+    }
+
+    /// <summary>Rule list-address-v1's source: the address of an account by its id, for entries adopted without one.</summary>
+    [Fact]
+    public async Task The_address_of_an_account_is_read_by_its_id_whether_or_not_it_is_verified_and_a_missing_account_has_none()
+    {
+        var invited = await Invitations().CreateAsync("Adopted@Example.org", "Temporary-password-1234", Guid.NewGuid(), default);
+        using var http = new HttpClient();
+        var token = await AdminTokenAsync(http);
+        async Task<string> ConsoleUserAsync(object body)
+        {
+            using var create = new HttpRequestMessage(HttpMethod.Post, new Uri(Origin, "admin/realms/sonstellation/users")) { Content = JsonContent.Create(body) };
+            create.Headers.Authorization = new("Bearer", token);
+            using var created = await http.SendAsync(create);
+            Assert.Equal(System.Net.HttpStatusCode.Created, created.StatusCode);
+            return created.Headers.Location!.Segments[^1];
+        }
+
+        // Made in the console, its address never verified: read all the same — it is shown, it binds nothing.
+        var console = await ConsoleUserAsync(new { username = "console@example.org", email = "console@example.org", enabled = true, emailVerified = false });
+
+        Assert.Equal("adopted@example.org", await Invitations().FindAddressAsync(invited, default));
+        Assert.Equal("console@example.org", await Invitations().FindAddressAsync(console, default));
+        Assert.Null(await Invitations().FindAddressAsync(Guid.NewGuid().ToString("D"), default));
+        // An id is one path segment, whatever it holds.
+        Assert.Null(await Invitations().FindAddressAsync("../clients", default));
+
+        Assert.True(Invitations().Issues("http://localhost:8081/realms/sonstellation"));
+        Assert.True(Invitations().Issues("https://id.example.org/auth/realms/sonstellation/"));
+        Assert.False(Invitations().Issues("https://id.example.org/realms/sonstellation-test"));
+        Assert.False(Invitations().Issues("https://id.example.org/realms/other"));
+        Assert.False(Invitations().Issues("https://login.example.org/00000000-0000-0000-0000-000000000000/v2.0"));
+        Assert.False(Invitations().Issues(" "));
+        Assert.False(new KeycloakAdminClient(new HttpClient(), null, TimeProvider.System).Issues("http://localhost:8081/realms/sonstellation"));
+    }
+
+    [Fact]
+    public async Task The_invitations_client_keeps_its_access_when_setup_gives_its_own_up()
+    {
+        await Client().RevokeSetupAccessAsync(default);
+
+        var id = await Invitations().CreateAsync("later@example.org", "Temporary-password-1234", Guid.NewGuid(), default);
+
+        Assert.NotNull(await Invitations().FindAsync("later@example.org", default));
+        Assert.False(string.IsNullOrEmpty(id));
+    }
+
+    [Theory]
+    [InlineData("admin/realms/sonstellation/clients")]
+    [InlineData("admin/realms/sonstellation/roles")]
+    [InlineData("admin/realms/sonstellation/events")]
+    [InlineData("admin/realms/master/users")]
+    public async Task The_invitations_client_reaches_nothing_but_the_realms_users(string path)
+    {
+        using var http = new HttpClient();
+        var token = await TokenAsync(http, KeycloakAdminOptions.InvitationsClientId, InvitationsSecret);
+        using var users = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, "admin/realms/sonstellation/users?max=1"));
+        users.Headers.Authorization = new("Bearer", token);
+        Assert.Equal(System.Net.HttpStatusCode.OK, (await http.SendAsync(users)).StatusCode);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, path));
+        request.Headers.Authorization = new("Bearer", token);
+
+        Assert.Contains((await http.SendAsync(request)).StatusCode, new[] { System.Net.HttpStatusCode.Forbidden, System.Net.HttpStatusCode.Unauthorized });
+    }
+
+    [Fact]
+    public async Task A_wrong_invitations_secret_is_identity_refused_and_never_echoed()
+    {
+        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Invitations("wrong secret").FindAsync("invited@example.org", default));
+
+        Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
+        Assert.DoesNotContain("wrong secret", refused.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_first_admin_is_created_marked_with_its_job_and_granted_the_admin_role()
     {
         var client = Client();
         var job = Guid.NewGuid();
 
-        var id = await client.CreateUserAsync("robert@example.org", "correct horse battery", job, default);
+        var id = await client.CreateUserAsync("maintainer@example.org", "correct horse battery", job, default);
         await client.GrantAdminRoleAsync(id, default);
 
-        Assert.Equal(new IdentityUser(id, job.ToString("D")), await client.FindByUserNameAsync("robert@example.org", default));
-        Assert.Null(await client.FindByUserNameAsync("robert@example", default)); // exact match only
+        Assert.Equal(new IdentityUser(id, job.ToString("D")), await client.FindByUserNameAsync("maintainer@example.org", default));
+        Assert.Null(await client.FindByUserNameAsync("maintainer@example", default)); // exact match only
         using var http = new HttpClient();
         var token = await AdminTokenAsync(http);
         using var roles = new HttpRequestMessage(HttpMethod.Get, new Uri(Origin, $"admin/realms/sonstellation/users/{id}/role-mappings/realm"));
@@ -64,7 +203,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
 
         await client.SetPasswordAsync(id, "another long password", default);
         await Assert.ThrowsAsync<IdentityAdminException>(() => client.SetPasswordAsync(id, "short", default));
-        var again = await Assert.ThrowsAsync<IdentityAdminException>(() => client.CreateUserAsync("robert@example.org", "correct horse battery", Guid.NewGuid(), default));
+        var again = await Assert.ThrowsAsync<IdentityAdminException>(() => client.CreateUserAsync("maintainer@example.org", "correct horse battery", Guid.NewGuid(), default));
         Assert.Equal(JobErrorCodes.UserExists, again.ErrorCode);
     }
 
@@ -84,7 +223,8 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     {
         var protector = new Protector();
         var installation = new Installation();
-        var runner = new FirstAdminJobRunner(Client(), protector, installation, TimeProvider.System);
+        var list = new Sonstellation.Application.Tests.FakeAccessStore();
+        var runner = new FirstAdminJobRunner(Client(), protector, installation, list, new Ids(), TimeProvider.System);
         // An earlier attempt created the account and died before it recorded it.
         var earlier = await Client().CreateUserAsync("again@example.org", "correct horse battery", Guid.NewGuid(), default);
 
@@ -95,7 +235,11 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         Assert.True(installation.AdminRecorded);
         using var http = new HttpClient();
         var admin = await AdminTokenAsync(http);
-        Assert.Contains(await GetAsync<List<Role>>(http, admin, $"admin/realms/sonstellation/users/{earlier}/role-mappings/realm"), r => r.Name == "sonstellation-admin");
+        // D-60: the administrator is the user list's — bound by this account's subject — and holds no role in Keycloak (that one is the
+        // break-glass account's alone).
+        var listed = Assert.Single(list.Entries);
+        Assert.Equal(("again@example.org", Sonstellation.Domain.Access.AccessRole.Administrator, earlier), (listed.Email, listed.Role, listed.Subject));
+        Assert.DoesNotContain(await GetAsync<List<Role>>(http, admin, $"admin/realms/sonstellation/users/{earlier}/role-mappings/realm"), r => r.Name == "sonstellation-admin");
 
         // C-M1: the access is gone for good. A job after that (the first one was cut off before it could report, say) used to be refused
         // for ever, and setup could not be finished; with the account on record it succeeds and touches no user.
@@ -105,7 +249,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         Assert.Empty(await GetAsync<List<Role>>(http, admin, "admin/realms/sonstellation/users?exact=true&username=other%40example.org"));
 
         // Without the record the same job is refused, as before: nothing but the record opens this path.
-        var unrecorded = new FirstAdminJobRunner(Client(), protector, new Installation(), TimeProvider.System);
+        var unrecorded = new FirstAdminJobRunner(Client(), protector, new Installation(), new Sonstellation.Application.Tests.FakeAccessStore(), new Ids(), TimeProvider.System);
         var refused = await Assert.ThrowsAsync<JobFailedException>(() => unrecorded.RunAsync(
             new Lease(protector.Protect(SetupService.FirstAdminPurpose, new FirstAdminPayload("other@example.org", "correct horse battery").ToJson())), default));
         Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
@@ -225,7 +369,7 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     [Fact]
     public async Task A_wrong_client_secret_is_identity_refused()
     {
-        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong secret").FindByUserNameAsync("robert@example.org", default));
+        var refused = await Assert.ThrowsAsync<IdentityAdminException>(() => Client("wrong secret").FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.IdentityRefused, refused.ErrorCode);
         Assert.DoesNotContain("wrong secret", refused.Message, StringComparison.Ordinal);
@@ -275,6 +419,11 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
     private sealed record Role(string Name);
 
     private sealed record Account(string Id);
+
+    private sealed class Ids : IIdGenerator
+    {
+        public Guid NewId() => Guid.NewGuid();
+    }
 
     private sealed class Installation : IInstallationStore
     {
@@ -357,10 +506,53 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
         var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
             new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
         Assert.Single(_stub.Requests);
+    }
+
+    /// <summary>
+    /// A 404 on the token endpoint is no refusal of a secret: nothing at that address is the realm (a wrong port, another service). Found
+    /// when an empty port in a developer's environment made the address <c>http://localhost:</c> and the message blamed the client's secret.
+    /// </summary>
+    [Fact]
+    public async Task An_address_that_has_no_such_realm_is_named_as_that_and_not_as_a_refused_secret()
+    {
+        var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "invitations", "the-secret"), TimeProvider.System);
+
+        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindAsync("somebody@example.org", default));
+
+        Assert.Equal(JobErrorCodes.IdentityRefused, failed.ErrorCode);
+        Assert.Contains($"No Keycloak realm \"sonstellation\" at {_stub.BaseUri.GetLeftPart(UriPartial.Authority)}", failed.Message, StringComparison.Ordinal);
+        Assert.Contains("Keycloak__AdminUrl", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret in .env", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("the-secret", failed.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a realm with other settings than ours may answer (ours makes the address the user name, so these cannot be made there).</summary>
+    [Fact]
+    public async Task The_address_of_an_account_is_its_email_else_a_user_name_that_is_one_and_only_of_the_account_asked_for()
+    {
+        _stub.Json("/realms/sonstellation/protocol/openid-connect/token", """{"access_token":"stub-token","expires_in":60}""");
+        const string users = "/admin/realms/sonstellation/users/";
+        _stub.Json(users + "by-name", """{"id":"by-name","username":"Named@Example.org"}""");
+        _stub.Json(users + "both", """{"id":"both","username":"login-name","email":"Both@Example.org"}""");
+        _stub.Json(users + "nameless", """{"id":"nameless","username":"just-a-name"}""");
+        _stub.Json(users + "bad-address", """{"id":"bad-address","username":"x","email":"not an address"}""");
+        _stub.Json(users + "asked", """{"id":"somebody-else","username":"other@example.org","email":"other@example.org"}""");
+        _stub.Json(users + "empty", "null");
+        var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "invitations", "pw"), TimeProvider.System);
+
+        Assert.Equal("named@example.org", await client.FindAddressAsync("by-name", default));
+        Assert.Equal("both@example.org", await client.FindAddressAsync("both", default));
+        Assert.Null(await client.FindAddressAsync("nameless", default));
+        Assert.Null(await client.FindAddressAsync("bad-address", default));
+        Assert.Null(await client.FindAddressAsync("asked", default));
+        Assert.Null(await client.FindAddressAsync("empty", default));
+        Assert.Null(await client.FindAddressAsync("gone", default));
     }
 
     [Fact]
@@ -368,7 +560,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
     {
         var client = new KeycloakAdminClient(new HttpClient(), null, TimeProvider.System);
 
-        var failed = await Assert.ThrowsAsync<JobFailedException>(() => client.FindByUserNameAsync("robert@example.org", default));
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
         Assert.Equal(JobErrorCodes.ConfigurationMissing, failed.ErrorCode);
     }
@@ -383,7 +575,7 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
             var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
                 new KeycloakAdminOptions(new Uri("http://127.0.0.1:9/"), "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
             Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
         }
@@ -406,14 +598,14 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
             var client = new KeycloakAdminClient(http,
                 new KeycloakAdminOptions(new Uri("http://keycloak.invalid/"), "sonstellation", "sonstellation-admin", "admin", "pw"), TimeProvider.System);
 
-            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("robert@example.org", default));
+            var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindByUserNameAsync("maintainer@example.org", default));
 
             Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
             Assert.Equal(3, silent.Calls); // the first try and one per back-off step
 
             using var cancelled = new CancellationTokenSource();
             await cancelled.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindByUserNameAsync("robert@example.org", cancelled.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.FindByUserNameAsync("maintainer@example.org", cancelled.Token));
         }
         finally
         {

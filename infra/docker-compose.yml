@@ -87,6 +87,9 @@ services:
       # Keycloak would otherwise keep the placeholder text itself as the secret. Written by infra/setup/new-env; in a development
       # checkout by its developer switch, which adds this one key and nothing else.
       SONSTELLATION_SETUP_CLIENT_SECRET: ${SONSTELLATION_SETUP_CLIENT_SECRET:?is missing from .env. Development checkout - run infra/setup/new-env.ps1 -Developer or new-env.sh --dev, which adds only this key. Self-hosted install - run infra/setup/new-env.ps1 or new-env.sh (docs/install.md)}
+      # The invitations client's secret (D-60, ADR 0021), substituted into the realm import the same way and required for the same reason.
+      # A realm imported before slice 4.9 has no such client: infra/setup/add-invitations-client adds it (docs/install.md "Upgrading").
+      SONSTELLATION_INVITATIONS_CLIENT_SECRET: ${SONSTELLATION_INVITATIONS_CLIENT_SECRET:?is missing from .env. Development checkout - run infra/setup/new-env.ps1 -Developer or new-env.sh --dev. Self-hosted install - run infra/setup/new-env.ps1 or new-env.sh, then infra/setup/add-invitations-client (docs/install.md)}
       # The web tier's public address, substituted into the realm import's redirect URIs (placeholder ${SONSTELLATION_PUBLIC_URL}).
       SONSTELLATION_PUBLIC_URL: ${Site__PublicUrl:-http://localhost:3000}
     ports:
@@ -144,6 +147,9 @@ services:
       Authentication__Audience: sonstellation-api
       # Keycloak's metadata over the compose network is plain http (the browser-facing issuer is http://localhost too).
       Authentication__RequireHttpsMetadata: "false"
+      # D-60 / D-64 (ADR 0021): the user list is the gate; how an invitation is bound depends on the sign-in provider. This stack signs
+      # in with Keycloak: the worker creates invited accounts and an invitation is bound by the account's subject, never by an address.
+      Access__Provider: keycloak
       # NFR-05: trust X-Forwarded-For only from the web container (its fixed address below), so rate limits are per end user and the setup
       # check (D-52, rule setup-access-v3) sees the address the web tier vouches for.
       ForwardedHeaders__KnownNetworks__0: ${SONSTELLATION_WEB_IP:-172.30.0.10}/32
@@ -190,6 +196,8 @@ services:
       # (scripts/peer-server.cjs) is the client address it forwards to the API.
       SONSTELLATION_TRUSTED_PROXY_HOPS: ${SONSTELLATION_TRUSTED_PROXY_HOPS:-0}
       SONSTELLATION_BIND_ADDRESS: ${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}
+      # AGPL-3.0 section 13: where the "Source code" link points. Empty = the project's repository; a modified version sets its own.
+      SONSTELLATION_SOURCE_URL: ${SONSTELLATION_SOURCE_URL:-}
       AUTH_URL: ${Site__PublicUrl:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       AUTH_KEYCLOAK_ID: sonstellation-web
@@ -235,6 +243,9 @@ services:
       # Keycloak bootstrap administrator (KEYCLOAK_ADMIN*): that stays with the Keycloak container alone.
       Keycloak__AdminUrl: http://keycloak:8080
       Keycloak__SetupClientSecret: ${SONSTELLATION_SETUP_CLIENT_SECRET:-}
+      # D-60 (ADR 0021): the lasting client the worker creates invited accounts with — the realm's users and nothing else. The API gets
+      # no Keycloak credential at all.
+      Keycloak__InvitationsClientSecret: ${SONSTELLATION_INVITATIONS_CLIENT_SECRET:-}
       # End-to-end tests only: refused unless SONSTELLATION_ENVIRONMENT=Testing (WorkerOptions).
       Worker__FixtureOrigin: ${Worker__FixtureOrigin:-}
     volumes:

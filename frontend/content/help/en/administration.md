@@ -1,14 +1,91 @@
 ---
 title: Administration
-summary: For administrators — the first-run setup, the settings page (AI provider, models, daily limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
+summary: For administrators and data managers — users and rights (inviting people, roles, the rights matrix), the first-run setup, the settings page (AI provider, models, daily limits, prices, write-only keys, change log, deleted accounts), the break-glass account, data updates, maintenance and jobs.
 ---
 
 ## Who it is for {#who}
 
-The settings page is for people with the **administrator** role in the sign-in service (Keycloak). Others see *No access*. Exploring never
-needs it. Open it with **Admin** in the account menu.
+The administration pages are for people with the role **Administrator** or **Data manager** on this installation's own user list — see
+[Users and rights](#users). The role comes from that list, not from the sign-in service. A data manager sees the **Source data** and
+**Database** cards and nothing else; an administrator sees everything. A **User** has no administration pages. Exploring never needs
+them. Open them with **Admin** in the account menu.
 
 Every change is recorded in the [change log](#change-log) with who made it and when; key values are never shown.
+
+## Users and rights {#users}
+
+**Users and rights** lists everybody who may use this installation, with their **status** and **role**. Being able to sign in is not
+enough: only somebody with an *active* entry on this list gets in. Everybody else sees the page
+[No access](/help/account#no-access). Only an administrator can open this screen.
+
+![Users and rights: the form to invite somebody, and the list with each person's status, role and sign-in account](shot:users-and-rights)
+
+### Roles and what they may do {#rights-matrix}
+
+The screen shows this table; it cannot be changed.
+
+| | User | Data manager | Administrator |
+|---|:-:|:-:|:-:|
+| Use Sonstellation: explore, own maps, notes, links, AI key, own data | yes | yes | yes |
+| Source data: check for new data, update now, see and cancel data jobs | – | yes | yes |
+| Database: see the card, run maintenance now | – | yes | yes |
+| Users and rights | – | – | yes |
+| Settings and keys for external services | – | – | yes |
+| Change log | – | – | yes |
+| Deleted accounts | – | – | yes |
+
+### Inviting somebody {#inviting}
+
+1. Enter the person's **e-mail address** and choose a **role**, then invite.
+2. The screen shows a **temporary password — once**. Copy it now: it is stored nowhere and cannot be shown again.
+3. Give the person the address of your Sonstellation and the temporary password **yourself** — in person, by phone or through a
+   channel you both trust. Sonstellation sends no e-mail.
+4. The person signs in with their e-mail address and the temporary password. The sign-in service asks at once for a password of their
+   own; only then are they in. Their entry changes from **Invited** to **Active**.
+
+The worker creates the sign-in account, usually within seconds. Until then the entry says the account is being created. If the worker
+was not running for more than an hour, the temporary password is thrown away and the entry says the account failed: ask for a **new
+temporary password** and hand that one over. The same button helps when the password was lost before the person used it.
+
+- *Already on the list*: that address has an entry; change its role instead.
+- *An account with this address exists that this installation did not create* (`account_not_verified`): the sign-in service already has
+  an account with that address whose address was never verified. Sonstellation leaves it alone. Remove the invitation and sort the
+  account out in the sign-in service first.
+- When the sign-in service already has a **verified** account with that address — somebody who was on the list before, for example —
+  the invitation is linked to that account. Its password is not changed and no temporary password applies: the person signs in with
+  the password they already have.
+- An entry **without an address** is somebody who used Sonstellation before this screen existed. When the user list arrived, everybody
+  who had an account was put on it once, as an active **User**, so nobody was locked out. Nothing was ever stored about them but the
+  sign-in service's identifier. Where Sonstellation runs its own sign-in service (Keycloak), the worker looks the address up there
+  shortly after it starts and every hour after, and the entry then shows it. An entry stays *address unknown* when the sign-in service
+  no longer has that account or holds no address for it, when the worker is not running, or when the installation signs in through
+  Microsoft Entra External ID. You can change the role, disable or remove such an entry like any other; somebody who signs in for the
+  first time after that needs an invitation.
+- If you invite the address of somebody who is on the list without an address, the invitation disappears again as soon as the worker
+  sees that it is the same person: their own entry then shows the address, keeps the role and status it had, and their account and
+  password are not touched. The temporary password shown for that invitation never works. Change the role on their own entry.
+
+There is **no password reset** here for somebody who is already active. A person who forgot their password is helped in the sign-in
+service's own console (Keycloak: **Users** → the account → **Credentials**).
+
+### Changing a role, disabling, removing {#managing}
+
+- **Role**: choose another role for an entry. It counts from the person's next action.
+- **Disable**: the person keeps their entry, maps and notes but has no access and sees *No access*. **Enable** gives the access back.
+  An invitation cannot be disabled — remove it.
+- **Remove**: the entry is gone and the person has no access. Their sign-in account and their own maps and notes are **not** deleted;
+  when you invite the same address again later, they find them again.
+
+Two rules protect the installation, and the screen refuses what breaks them:
+
+- **Nobody changes their own role or status.** Ask another administrator.
+- **The last active administrator stays**: they cannot be removed, disabled or given another role, and cannot delete their own
+  account. Make somebody else an administrator first. An administrator who was invited but never signed in does not count.
+
+Every invitation, role change, disabling, enabling, removal, first sign-in and new temporary password is in the
+[change log](#change-log) — also the accounts that were put on the list when it arrived, and the administrator that setup listed. The log names the entry by an id, never by the e-mail address, and never shows a password.
+
+When no administrator can get in any more, the [break-glass account](#break-glass) is the way back.
 
 ## Signing in {#signing-in}
 
@@ -78,8 +155,8 @@ That also deletes an empty account the person may have started again in the mean
 
 ## Setup {#setup}
 
-The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, lets you enter keys
-for external services and creates your administrator account. When you press **Finish setup** the screen disappears for good.
+The first time Sonstellation starts, every page leads to the setup screen. It downloads and imports the music data, explains
+how AI keys work (there is none to enter) and creates your administrator account. When you press **Finish setup** the screen disappears for good.
 
 ![The setup screen: seven steps, from the welcome to Finish](shot:setup-welcome)
 
@@ -117,7 +194,7 @@ The steps:
 | **Sources** | Choose what to import. MusicBrainz is required. Wikimedia (influences, short descriptions) asks for your contact: an e-mail address or an https address, which Wikimedia requires in every request. Discogs adds credits. Under the list you read how much room the selection needs and whether it fits. |
 | **Import** | The worker downloads and imports the sources one after the other, then tidies the database. You see each job with its progress, speed and the time left, and the latest log lines. On the full databases this takes hours; you can close the page, and go on with the next steps meanwhile. |
 | **AI keys** | Nothing to fill in: the installation keeps no AI key. The step explains that every user enters their own key after signing in, and that without one a user gets no new route story and no plain-language question; everything else works. |
-| **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak) and then gives up its own right to create accounts. The password waits for the worker encrypted, for at most an hour. |
+| **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak), puts you on the [user list](#users) as Administrator, and then gives up setup's own right to create accounts. The password waits for the worker encrypted, for at most an hour. |
 | **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. The step shows what is needed first and, under *Continues in the background*, what still runs, each with its progress. Afterwards: **Sign in as administrator**. |
 
 ![The import step: one line per job with its progress, and the latest log lines](shot:setup-import)
@@ -125,7 +202,7 @@ The steps:
 **You can finish while Wikimedia and Discogs are still importing.** They, and the database maintenance that closes the import, go on
 after **Finish setup**; nothing is cancelled. Until they are done:
 
-- Sonstellation can be used, and every visitor sees a slim notice: *Still adding data: texts from Wikimedia and credits from Discogs.
+- Sonstellation can be used, and everyone who is signed in sees a slim notice: *Still adding data: texts from Wikimedia and credits from Discogs.
   You can explore already; artist pages and routes get richer when it is done.* It names what is being added and nothing else, goes away
   by itself when the imports end, and can be closed for the browser session. As an administrator you also get the link **See the progress**.
 - The progress is on the [Source data](#data-updates) card, with the same steps and bars as the setup screen. The setup screen itself is gone.
@@ -161,9 +238,11 @@ log says *Existing installation adopted*. Sources you left out can be added late
 
 ## The break-glass account {#break-glass}
 
-The break-glass administrator is for the moment no administrator can sign in: the only administrator forgot the password, or the account
-was removed. It is the account `e2e-admin@example.invalid` with the role *sonstellation-admin*; its password is `E2E_ADMIN_PASSWORD` in the
-server's `.env` file, never in the app or the documentation.
+The break-glass administrator is for the moment no administrator can get in: the only administrator forgot the password, the account
+was removed, or an installation from before the [user list](#users) has nobody with the role Administrator yet. It is the account
+`e2e-admin@example.invalid` with the role *sonstellation-admin* in the sign-in service — the one account whose rights do not come from
+the user list: it counts as Administrator whatever the list says. Its password is `E2E_ADMIN_PASSWORD` in the server's `.env` file,
+never in the app or the documentation.
 
 A new installation does **not** have this account until you ask for it. On the computer that runs Sonstellation, in the repository folder:
 
@@ -174,10 +253,12 @@ The script creates the account, or resets its password and role when it exists, 
 the stack to be running and prints no secret. Then:
 
 1. Sign in to Sonstellation with `e2e-admin@example.invalid` and the password from `.env`.
-2. Repair your own account in the Keycloak console (`http://localhost:8081`, sign in with `KEYCLOAK_ADMIN` and
-   `KEYCLOAK_ADMIN_PASSWORD` from `.env`): **Users** → your account → **Credentials** for a new password, **Role mapping** for the role
-   *sonstellation-admin*.
-3. Switch the break-glass account off again: **Users** → `e2e-admin@example.invalid` → **Enabled** off.
+2. Open [Users and rights](#users) and give the right person the role **Administrator**, or invite a new administrator. Do not give
+   anybody the role *sonstellation-admin* in Keycloak: that one is for this account alone.
+3. A forgotten password is repaired in the Keycloak console (`http://localhost:8081`, sign in with `KEYCLOAK_ADMIN` and
+   `KEYCLOAK_ADMIN_PASSWORD` from `.env`): **Users** → the account → **Credentials**.
+4. Check that the new administrator can sign in and open **Users and rights**. Then switch the break-glass account off again:
+   **Users** → `e2e-admin@example.invalid` → **Enabled** off.
 
 The setup screen cannot be used for this: once setup is finished it is gone for good.
 
@@ -185,8 +266,8 @@ The setup screen cannot be used for this: once setup is finished it is gone for 
 
 ![The Source data card: per source what is installed and what is published, the daily check and Update now](shot:admin-source-data)
 
-Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly) and texts fetched from Wikimedia. The
-**Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
+For administrators and data managers. Sonstellation is built from the public dumps of MusicBrainz (twice a week), Discogs (monthly)
+and texts fetched from Wikimedia. The **Source data** card shows, per source, what is **Installed** and what is **Published**, with the download size.
 
 - **New data available** — a newer release is published (for Wikimedia: the texts were fetched more than 30 days ago).
 - **Up to date**, **Not installed**, **Not checked yet** — as it says.
@@ -219,7 +300,8 @@ the worker (`docker compose up -d worker`).
 
 ![The Database card: the size, the free disk space and the last maintenance run](shot:admin-database)
 
-After every import the worker maintains the database, and the **Database** card shows the result:
+For administrators and data managers. After every import the worker maintains the database, and the **Database** card shows the
+result:
 
 - **Vacuum and analyse** every catalogue table, so the database knows the new data and reuses the space of removed rows.
 - **Rebuild** an index that has grown at least 30 % larger than it needs and by at least 67 MB (64 MiB), without blocking visitors. Before each

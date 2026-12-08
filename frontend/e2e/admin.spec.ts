@@ -4,9 +4,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
 
-const ADMIN = { username: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
+const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
+const USER = { username: process.env.E2E_USER_USERNAME || "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
 
 test.skip(
   !ADMIN.password || !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
@@ -34,10 +34,25 @@ test("signed out, the admin screen offers sign-in and nothing else (FR-110)", as
   await expectNoSeriousA11yViolations(page);
 });
 
-test("an account without the admin role is refused (ADR 0004 §4)", async ({ page }) => {
+test("somebody whose role has no administrative right is refused (D-60: the user list decides, not a role in the token)", async ({
+  page,
+}) => {
   await signIn(page, USER);
   await expect(page.getByTestId("forbidden")).toBeVisible();
   await expect(page.getByTestId("settings-form")).toHaveCount(0);
+  await expect(page.getByTestId("source-data")).toHaveCount(0);
+  await expect(page.getByTestId("audit")).toHaveCount(0);
+  await expect(page.getByTestId("users-link")).toHaveCount(0);
+});
+
+test("an administrator sees every section and the way to Users and rights (D-60)", async ({ page }) => {
+  await signIn(page, ADMIN);
+  await expect(page.getByTestId("settings-form")).toBeVisible();
+  await expect(page.getByTestId("source-data")).toBeVisible();
+  await expect(page.getByTestId("audit").or(page.getByText("No changes yet."))).toBeVisible();
+  await page.getByTestId("users-link").click();
+  await expect(page).toHaveURL(/\/en\/admin\/users$/, { timeout: 15_000 });
+  await expect(page.getByTestId("rights-matrix")).toBeVisible();
 });
 
 test("an admin signs in, changes a setting and sees it in the change log (FR-110)", async ({ page }) => {
@@ -152,7 +167,10 @@ test("sign-out ends the session here and at Keycloak (ADR 0004 §8)", async ({ p
 test("a returnTo outside the site is ignored (open redirect)", async ({ page }) => {
   const response = await page.request.get("/api/auth/login?returnTo=//evil.example/", { maxRedirects: 0 });
   expect(response.status()).toBe(302);
-  expect(response.headers()["location"]).toMatch(/^http:\/\/localhost:8081\/realms\/sonstellation\//);
+  // The sign-in provider of this stack (another port on a second installation), never the address asked for.
+  const issuer = process.env.AUTH_KEYCLOAK_ISSUER || "http://localhost:8081/realms/sonstellation";
+  expect(response.headers()["location"]?.startsWith(`${issuer}/`), response.headers()["location"]).toBe(true);
+  expect(decodeURIComponent(response.headers()["location"] ?? "")).not.toContain("evil.example");
 });
 
 test("sign-out from another site is refused (CSRF)", async ({ page }) => {

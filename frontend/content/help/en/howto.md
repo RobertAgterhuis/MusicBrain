@@ -274,6 +274,18 @@ Everything below needs you to be signed in. Only this help and a map someone sha
 
 ## Administration {#administration-tasks}
 
+### Invite somebody {#admin-invite}
+
+**Who:** administrators.
+
+1. Choose **Admin** in the account menu and open **Users and rights**.
+2. Enter the person's e-mail address, choose a role and invite.
+3. Copy the temporary password the screen shows — it is shown once — and give it to the person yourself, with the address of your
+   Sonstellation.
+4. The person signs in with it and chooses a password of their own. Their entry becomes **Active**.
+
+**More:** [Administration › Users and rights](/help/administration#inviting).
+
 ### Change the AI settings {#admin-settings}
 
 **Who:** administrators.

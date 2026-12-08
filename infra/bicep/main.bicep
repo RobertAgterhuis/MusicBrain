@@ -24,9 +24,9 @@ param environmentName string = 'prd'
 @description('Object id of the Entra group that administers secrets (Key Vault Secrets Officer). Empty = no assignment.')
 param keyVaultAdminsGroupId string = ''
 
-@description('Monthly budget in the billing currency of the subscription (D-59: 45).')
+@description('Monthly budget in the billing currency of the subscription, excluding VAT as Azure counts costs (D-59: EUR 45 including 21 % VAT = 37).')
 @minValue(1)
-param monthlyBudget int = 45
+param monthlyBudget int = 37
 
 @description('E-mail addresses that get the budget alerts. Empty = the owners of the resource group are notified instead.')
 param budgetContactEmails array = []
@@ -34,9 +34,9 @@ param budgetContactEmails array = []
 @description('First day of the month the budget starts in (yyyy-MM-01). Defaults to the current month.')
 param budgetStartDate string = utcNow('yyyy-MM-01')
 
-@description('PostgreSQL compute. Standard_B2s (4 GiB) is the default; Standard_B1ms (2 GiB) saves about EUR 13 a month and is slower.')
+@description('PostgreSQL compute. Standard_B1ms (2 GiB) is the default: the only size that fits EUR 45 a month including VAT (D-59). Standard_B2s (4 GiB) costs about EUR 13 a month more and is the next step when it does not perform.')
 @allowed(['Standard_B1ms', 'Standard_B2s', 'Standard_B2ms'])
-param postgresSkuName string = 'Standard_B2s'
+param postgresSkuName string = 'Standard_B1ms'
 
 @description('PostgreSQL storage in GiB. It can grow later, never shrink.')
 @allowed([32, 64, 128])

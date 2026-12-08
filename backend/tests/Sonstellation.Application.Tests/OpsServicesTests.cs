@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Sonstellation.Application.Admin;
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ops;
 using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Access;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Ops;
 
@@ -27,18 +28,18 @@ public sealed class OpsServicesTests
         var updates = Updates(caller);
         var database = Database(caller);
 
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => updates.GetAsync(null, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => updates.RequestUpdateAsync([DataSource.Discogs], false, CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => updates.CheckNowAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => database.GetAsync(CancellationToken.None));
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => database.RunNowAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => updates.GetAsync(null, CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => updates.RequestUpdateAsync([DataSource.Discogs], false, CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => updates.CheckNowAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => database.GetAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => database.RunNowAsync(CancellationToken.None));
         Assert.Empty(_history.Enqueued);
     }
 
     [Fact]
     public async Task An_administrator_without_a_subject_is_refused()
     {
-        await Assert.ThrowsAsync<AdminAccessDeniedException>(() => Updates(new Caller(true, true, Subject: "")).CheckNowAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => Updates(new Caller(true, true, Subject: "")).CheckNowAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -279,11 +280,14 @@ public sealed class OpsServicesTests
         Assert.Equal(("suspect_index_name", "database_disk_unknown"), (MaintenanceWarningCodes.SuspectIndexName, MaintenanceWarningCodes.DatabaseDiskUnknown));
     }
 
-    private DataUpdateService Updates(ICurrentUser? caller = null) =>
-        new(_queue, _history, _status, caller ?? new Caller(true, true), new Ids(), _time);
+    // "Administrator" in these tests is whoever holds the two rights of this card: the Data manager role (rule rights-matrix-v1).
+    private DataUpdateService Updates(Caller? caller = null) =>
+        new(_queue, _history, _status, Access(caller ?? new Caller(true, true)), new Ids(), _time);
 
-    private DatabaseStatusService Database(ICurrentUser? caller = null) =>
-        new(_queue, _history, _status, caller ?? new Caller(true, true), new Ids(), _time);
+    private DatabaseStatusService Database(Caller? caller = null) =>
+        new(_queue, _history, _status, Access(caller ?? new Caller(true, true)), new Ids(), _time);
+
+    private static TestAccess Access(Caller caller) => TestAccess.Of(caller, caller.IsAdministrator ? AccessRole.DataManager : AccessRole.User);
 
     private static JobRecord Job(JobKind kind, DataSource? source, JobState state, TimeSpan? took) => new(
         Guid.NewGuid(), Guid.NewGuid(), 0, kind, source, state, null, [], 0, null, 0, 1, null, "t", Now.AddHours(-1),

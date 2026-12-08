@@ -101,9 +101,60 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
             e.Property(x => x.InputHash).HasMaxLength(64);
             e.Property(x => x.Segments).HasColumnType("jsonb");
         });
+
+        // Slice 4.9 (D-60, ADR 0021): the user list. Its own schema, this context's migrations: a change of the list and its audit row are
+        // one transaction. Read and written with plain SQL by PostgresAccessStore; the model is here for the migrations.
+        modelBuilder.Entity<UserEntryRow>(e =>
+        {
+            e.ToTable("user_entry", AccessSchema, t =>
+            {
+                t.HasCheckConstraint("ck_user_entry_status", "status in ('invited', 'active', 'disabled')");
+                t.HasCheckConstraint("ck_user_entry_role", "role in ('user', 'data-manager', 'administrator')");
+                t.HasCheckConstraint("ck_user_entry_account", "account in ('none', 'pending', 'created', 'linked', 'failed')");
+                // An invitation is nobody's yet (no issuer); anything else belongs to one sign-in identity.
+                t.HasCheckConstraint("ck_user_entry_identity",
+                    "(status = 'invited' and issuer is null) or (status <> 'invited' and issuer is not null and subject is not null)");
+                t.HasCheckConstraint("ck_user_entry_not_blank", "email <> '' and issuer <> '' and subject <> ''");
+                t.HasCheckConstraint("ck_user_entry_email_normalised", "email = lower(btrim(email))");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.Status).HasMaxLength(10);
+            e.Property(x => x.Role).HasMaxLength(20);
+            e.Property(x => x.Issuer).HasMaxLength(255);
+            e.Property(x => x.Subject).HasMaxLength(255);
+            e.Property(x => x.Account).HasMaxLength(10);
+            e.Property(x => x.AccountError).HasMaxLength(60);
+            e.Property(x => x.InvitedBy).HasMaxLength(200);
+            e.HasIndex(x => x.Email).IsUnique().HasFilter("email is not null").HasDatabaseName("ux_user_entry_email");
+            // One entry per sign-in identity once bound; one invitation per account the worker made.
+            e.HasIndex(x => new { x.Issuer, x.Subject }).IsUnique().HasFilter("issuer is not null").HasDatabaseName("ux_user_entry_identity");
+            e.HasIndex(x => x.Subject).IsUnique().HasFilter("issuer is null and subject is not null").HasDatabaseName("ux_user_entry_invited_subject");
+        });
     }
 
     public const string NarrationSchema = "narration";
+    public const string AccessSchema = "access";
+}
+
+/// <summary>
+/// One entry of the user list (D-60). <see cref="Email"/> is the normalised invited address, null for an account adopted from before the list;
+/// <see cref="Issuer"/> is set at the first sign-in and never changes afterwards (trigger <c>access.user_entry_guard</c>).
+/// </summary>
+public sealed class UserEntryRow
+{
+    public Guid Id { get; set; }
+    public string? Email { get; set; }
+    public required string Status { get; set; }
+    public required string Role { get; set; }
+    public string? Issuer { get; set; }
+    public string? Subject { get; set; }
+    public required string Account { get; set; }
+    public string? AccountError { get; set; }
+    public string? InvitedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ActivatedAt { get; set; }
 }
 
 public sealed class AdminSettingRow

@@ -14,7 +14,10 @@ Show this list at the start of every session. Only remove an item when it is don
 1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, D-48: slices 4.0h–4.0k in lanes),
    then the **self-hosted Docker variant** (D-49): docs/how-to, first-run setup with data download, data updates, maintenance, first admin.
    Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46). Slices 4.1–4.6 approved (D-61).
-   **Open in Phase 4:** 4.7 AI keys per user (D-57), 4.8 sign-in wall (D-58), 4.9 rights matrix and invitations (D-60), and the
+   Slices 4.7 (D-57), 4.8 (D-58) and 4.9 (D-60, D-64) are built and merged into `phase-4`; 4.0–4.8 are on `main` (note 64).
+   **Open in Phase 4:** slice 4.10 (D-65 removal erases personal data, D-66 new temporary password), a 4.6-style run on the full
+   dumps with 4.7–4.10 (the fixture journey is green, note 66), the full-dump help screenshots, the remaining owner's questions
+   of note 65, and the
    Azure hosting on a budget (D-59: the user named the subscription, tenant and resource group `rg-sonstellation`; every deployment
    still needs the user's confirmation at that moment; the ids are never written into the repository).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
@@ -103,6 +106,10 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-62 | Repository and public site | **Code licence AGPL-3.0; repository renamed `sonstellation`** (was `MusicBrain`, the name rejected in D-04; the local folder keeps its name); README, CONTRIBUTING and the other community files; **release notes only, no GitHub Releases or version tags yet**; a **GitHub Pages site for end users and developers, rebuilt after every deployment** (user, 2026-12-08) | Claude recommended AGPL-3.0 and the rename, and a release workflow without a first version — the user chose release notes only. The data keeps its own licences (ADR on licensing, D-01) |
 | D-63 | Setup behind a cloud address (revises D-52 for hosted installations) | **A setup code kept in Key Vault** (the user's proposal, 2026-12-08): the deployment stores a generated code as a Key Vault secret, the app receives it through its managed identity as configuration, the administrator reads it from Key Vault and types it on the setup screen; never printed to a log. Self-hosted keeps localhost only (D-52) | Claude had proposed a code printed in the container log; the vault is better (access control and audit, nothing in 30 days of logs). The app stays provider-neutral: it only knows "a setup code from configuration" |
 | D-64 | Sign-in provider (revises D-03) | **In Azure: Microsoft Entra External ID instead of Keycloak; self-hosted and the tests keep Keycloak; one user list and rights matrix in the app for both** (user, 2026-12-08, after asking whether the kit's sign-in could replace Keycloak and wanting to invite people without an Entra organisation). Anyone with an e-mail address can be invited (one-time code or password, or Google / Microsoft sign-in); the app's user list is the gate — being able to sign in at the provider gives no access by itself. The web tier's OIDC port stays provider-neutral | Claude proposed it; the kit's own pattern (a multi-tenant Entra app: organisation and personal Microsoft accounts only) and Keycloak everywhere were the alternatives. The external tenant and the app registration are tenant changes: only with the user's confirmation at that moment |
+| D-65 | Removing somebody from the user list (refines D-60, NFR-06) | **Removing an entry always erases that person's personal data** (notes, maps, links, AI key, consents) in the same action (user, 2026-12-08); disabling stays reversible and erases nothing | Claude recommended letting the administrator choose per removal; the user chose always. The confirmation must say that it cannot be undone; the Keycloak account is still removed by hand (D-42) |
+| D-66 | Forgotten password (self-hosted) | **A button "New temporary password" per person on "Users and rights"** (user, 2026-12-08): the worker sets it through the invitations client, it is shown once and must be changed at the first sign-in; audited | Claude recommended this; the Keycloak console only, and the BACKLOG, were the alternatives. Not offered where the provider is not Keycloak |
+| D-67 | Realm role of ordinary accounts (refines D-60, D-51) | **The user list is the only source of rights for ordinary accounts**: the worker removes the Keycloak role `sonstellation-admin` from an account once it is an active Administrator on the list; only the break-glass account keeps the role (user, 2026-12-08) | Claude recommended this; leaving the role, or only showing it on the screen, were the alternatives. With the role an administrator could not be disabled in the app |
+| D-68 | Controller for content sent on a person's own AI key (D-57, FR-111) | **The person is the controller; the installation acts as processor on their instruction** (user, 2026-12-08) | Claude recommended this; the owner's position, not legal advice — reviewed again before public hosting (D-20) |
 
 ## Requirements added after the brief
 
@@ -852,3 +859,89 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       clean. In the lane: coverage gate, Stryker 100 %, oasdiff no errors (the breaking removals ignored per D-57), eval checks,
       `own-key.spec.ts` 7/7 twice on a throwaway stack (opt-in `OWN_KEY_E2E=1`: it replaces the price table).
     - Not run: `setup.spec.ts` (adapted in 4.7 and 4.8); help screenshots `ai-consent` and `admin-settings` are outdated.
+64. 2026-12-08 — **`phase-4` merged to `main` early (PR #12, merge commit `9fa653c`) so the site could go live** (user's choice; D-46
+    says one PR per phase): slices 4.0–4.8 and the repository work are on `main`, the GitHub Pages site is published (the user
+    confirmed it is live). Slice 4.9 continues on `phase-4` with a new draft PR at its first push. The trademark check (open topic 2)
+    is still open while the name is now public.
+    - **AGPL section 13 link built:** `SourceLink` + `lib/source-code.ts`; "Source code (AGPL-3.0)" on the sign-in screen (in view,
+      under the help link), at the foot of every help page and in the landing footer. `SONSTELLATION_SOURCE_URL` points it at a
+      modified version's own source; anything but a plain https address without credentials falls back to the project's repository.
+      The static landing reads the setting when it is regenerated (at most hourly), not per request.
+    - Verified: Vitest 838; Playwright + axe 118 passed (the wall journey checks the link en/nl); site build clean.
+65. 2026-12-08 — **Slice 4.9 user list, rights matrix and invitations (D-60, D-64), lane `lane-rights` merged into `phase-4`**
+    (ADR 0021, ADR 0004 amendment).
+    - Domain `Access/` (Critical, Stryker 100 %): rules `rights-matrix-v1` (Administrator, Data manager, User), `user-list-v1`,
+      `access-v1`, `access-guard-v1` (nobody changes their own access; the last active administrator stays), `invitation-binding-v1`,
+      `temporary-password-v1`, `list-address-v1`. Schema `access` (migrations `UserList`, `InviteAccountKind`; additive).
+    - **The whole API is closed**: every endpoint names a right (`RequireRight`) or says why it is open (`Open(why)`); the fallback
+      refuses. 401 `sign_in_required`, 403 `no_access` (not listed or disabled: the same answer) or `right_required`; an unknown
+      route is 404 only for a listed caller. Services check the right again. The break-glass account is administrator through the
+      Keycloak role, not a list row. This closes the 4.8 limitation (catalogue readable on the Compose network).
+    - **Nobody is locked out by the list arriving** (Claude's decision as coordinator; the alternative was re-inviting everyone):
+      migration `UserList` puts every existing `personal.user_account` on the list once, as an active User without an address;
+      setup's administrator becomes Administrator while the `first-admin` job result exists (otherwise they keep the realm role).
+      One-off — the marker is the migration itself; a sign-in by somebody who is not listed leaves no account behind. Audit
+      `user_adopted` per entry.
+    - Binding at first sign-in: Keycloak by subject (the worker made the account), never by an address claim; External ID only on a
+      verified address — whether External ID issues such a claim could not be confirmed on Learn, so the default refuses
+      (`Access__ProviderVerifiesAddress`, `Access__AddressVerifiedClaim`). No Entra tenant or app registration was made.
+    - Invitations: worker job `invite-account` with the lasting client `sonstellation-invitations` (realm-management `manage-users`
+      only; broader than needed, see ADR 0021); the temporary password is shown once to the inviting administrator, encrypted in the
+      job and cleared afterwards, never in a log, audit, URL or stored payload; nothing is mailed. The API has no Keycloak rights.
+    - Web: rule `access-gate-v1` in `proxy.ts` after the wall (10 s memo per token; no-access page by rewrite with 403, 503 while
+      the API cannot say), `/[locale]/admin/users`, `/api/account` carries `hasAccess`, `role`, `rights`; menus and pages follow the
+      rights; the no-access page offers the source code; en/nl.
+    - **Found when the first merge met the long-lived development stack (merge aborted, fixed in the lane):** an adopted entry has
+      no address, so the list could not refuse an invitation for that person — a second entry and a queued job. Now the worker reads
+      the address from Keycloak by the account's id (`EntryAddressResolver` in the control loop: at start, hourly; no job kind), the
+      invitation job folds an invitation whose account already has an entry into that entry (no account made, no password set), and
+      `list-user` records a missing address. Typing an address by hand → BACKLOG. Also: an empty value in `.env` (`KEYCLOAK_PORT=`)
+      beat every `??` default in the e2e suite — all such reads use `||` now, `SONSTELLATION_API_URL` included (note 44's export is
+      no longer needed); a 404 on Keycloak's token endpoint is reported as "no realm at this address". Journeys that write to the
+      list clean up after themselves or are opt-in (`RIGHTS_E2E=1`); each one's effect is stated at the top of `rights.spec.ts`.
+    - The upgrade was rehearsed in the lane on an isolated stack: phase-4 code and realm first (six accounts through real tokens,
+      two then removed from Keycloak), then the branch as `docs/install.md` says; an invitation sent before the address was resolved
+      ended as one entry.
+    - On the development stack after the merge: `new-env -Developer` (new key `SONSTELLATION_INVITATIONS_CLIENT_SECRET`, backup
+      kept), `Ingest migrate` (three accounts adopted), `provision-dev-users.sh` (addresses recorded, the invitations client added).
+      k6 needs `API_TOKEN` now (`perf/k6/token.sh`).
+    - Verified after the merge on the full dump: .NET Domain 1204, Application 647, Architecture 12 (Integration 772, coverage gate
+      and Stryker 100 % ran in the lane on the same tree); Playwright + axe 132 passed twice in a row (45 opt-in skipped), nothing
+      left on the list or in the queue; format, notices and site build clean. Not verified: the External ID path beyond tests,
+      `setup.spec.ts`, the import/worker path with the closed API on a fresh install (the 4.6-style clean install is due again).
+    - Open for the owner: `manage-users` is wider than needed; a forgotten password can only be reset in the Keycloak console;
+      somebody disabled or removed can no longer export or delete their own data; the Dutch terms "Databeheerder" and "Regel".
+66. 2026-12-08 — **Clean install verified after 4.7–4.9, lane `lane-verify` merged into `phase-4`** (no backend change). The user
+    answered two of note 65's questions: **D-65** and **D-66** (slice 4.10, lane `lane-leavers`).
+    - `setup.spec.ts` run on a fresh fixture stack for the first time since 4.6: the product held. One assertion of the journey was
+      wrong (the notice's empty status region is on every page, also the sign-in screen). The journey now also proves, on a new
+      installation: setup's administrator is on the user list as Administrator with all seven rights and is the only entry; an
+      invitation completes while the Discogs download still holds the data lane (temporary password shown once, forced new
+      password, the person gets in as User and sees the notice without the admin link); "Check now" finds both sources up to date;
+      the setup client is refused afterwards. Green twice in a row, a fresh stack each time.
+    - Who calls what with the closed API: the worker never calls the API (database and Keycloak only); the web tier asks
+      `/api/v1/setup/status` anonymously, the other setup calls with the vouched loopback address, everything else with the user's token.
+    - Product wording fixed test-first (en/nl): the welcome step still offered to enter keys (D-57) and the administrator step did
+      not name the user list (D-60). Help: two sentences of the administration guide.
+    - Help screenshots are now made by the setup journey (`HELP_SCREENSHOTS=1` with `run.sh`): sign-in, AI and your key, the
+      administrator's settings, Source data and Database cards, the setup steps, and a new one of Users and rights; helpers in
+      `e2e/help-shots.ts` are shared with the two help-screenshot specs (not run: they need the full dump).
+    - `docs/install.md` followed literally on a second stack in Production: every page leads to setup, the real probe measures
+      MusicBrainz 8.3 GB and Discogs 11.4 GB, both Keycloak clients are scoped to users, the break-glass script works, stop/start is
+      clean. **Stopped at the Sources step**: the guide cannot point the downloads at fixtures (`Worker__FixtureOrigin` is
+      Testing-only) and the administrator step is only reachable after "Start the import". Guide additions: the Windows wording of
+      a taken port, ports below 49152 (higher ones are handed out for outgoing connections — hit twice), how a second
+      installation's keys meet the lines `new-env` wrote, and the one expected API error at a first start.
+    - BACKLOG: that start-up error (`admin.data_protection_key` does not exist yet), `text-h1` is not a design token (four page
+      titles render small), "Open the map" on setup's finished screen leads to sign-in, `run.sh` leaves a half-started stack when a
+      port is taken, Keycloak's "Full scope allowed" deprecation, the full-dump help screenshots not remade.
+    - Verified: Vitest 971; typecheck, lint, help sources, format clean; site tests 20 and build (76 pages). Not verified: the
+      administrator, sign-in and invitation in Production mode and on the full dumps; Wikimedia; the two help-screenshot specs.
+    - More answers (user, 2026-12-08): the worker's `manage-users` stays for now, narrowing it is on the BACKLOG (Claude
+      recommended this); the Dutch role name stays "Databeheerder". `provision-dev-users.sh` no longer passes any password as a
+      command-line argument to kcadm (environment and standard input instead); fresh sign-ins of the test accounts checked.
+    - Later the same day (user): **D-67**, **D-68**; the **D-51 refinement of note 56 is confirmed** (the scoped setup client, not
+      the bootstrap administrator); **the €45 of D-59 includes VAT** (€37.19 excluding: B1ms fits, B2s does not — the Bicep
+      defaults follow); the eval scenario question is closed (`injection-in-artist-name` holds only public artist names from
+      the catalogue); the trademark check stays where open topic 2 puts it, before public hosting; the user's 4.6 test
+      installation is stopped, not removed — it is upgraded for the full-dump run after 4.10 and asked about again afterwards.

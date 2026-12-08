@@ -164,9 +164,9 @@ exports, the site's build fails (visibly, in the pull-request check).
 
 **Follow-up (backlog).**
 
-- **AGPL section 13:** the app shows no link to its source. Add a "Source" link to the landing footer
-  (`frontend/src/app/[locale]/page.tsx`, the `<footer>`) and to the help shell (`frontend/src/components/help/HelpShell.tsx`), with
-  the address configurable for people who run a modified version. Until then an operator of a modified version has to add it.
+- **AGPL section 13 — done 2026-12-08:** the app shows a "Source code" link on the sign-in screen, in the help shell and in the
+  landing footer (`SourceLink`, `lib/source-code.ts`); `SONSTELLATION_SOURCE_URL` points it at a modified version's own source, and
+  anything but a plain https address falls back to this repository. The static landing reads the setting when it is regenerated.
 - Licence texts in the container images; the notices `--check` in CI; a DCO check; the help diagrams as data, so the site can draw
   them; Mermaid diagrams rendered at build time; fonts on the site; a custom domain.
 

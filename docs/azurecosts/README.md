@@ -26,7 +26,8 @@ arithmetic is shown) or **assumed**.
 | One VM, 8 GiB, running 12 hours a day | €40.65 | €49.19 | Yes excl. VAT, closed half the day |
 
 All calculated; the inputs are in the tables below. **It fits, but narrowly, and only under three conditions:** the €45 is read excluding
-VAT (a private subscription pays 21 % on top — assumed, not looked up; **the owner must say which is meant**); the app is awake no more
+VAT (a private subscription pays 21 % on top — assumed, not looked up; **the owner answered on 2026-12-08 that €45 includes VAT, so
+only the B1ms row fits and that is the starting size**); the app is awake no more
 than **78 hours a month** with B2s (155 with B1ms; calculated); and the product follow-ups in [ADR 0019](../adr/0019-azure-hosting-on-a-budget.md)
 are built first — **the recommended option cannot be installed end to end with the product as it is today** (setup answers nobody behind
 an ingress; the worker never exits; no images are published). The VM runs the product unchanged, today.

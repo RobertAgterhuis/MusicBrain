@@ -31,7 +31,7 @@ public sealed class OpsDbContext(DbContextOptions<OpsDbContext> options) : DbCon
             e.ToTable("job", t =>
             {
                 t.HasCheckConstraint("ck_job_state", "state in ('queued', 'running', 'succeeded', 'failed', 'cancelled')");
-                t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'update-check', 'probe', 'first-admin')");
+                t.HasCheckConstraint("ck_job_kind", "kind in ('download', 'import', 'maintenance', 'update-check', 'probe', 'first-admin', 'invite-account')");
                 t.HasCheckConstraint("ck_job_source", "source is null or source in ('musicbrainz', 'wikimedia', 'discogs')");
                 t.HasCheckConstraint("ck_job_progress", "bytes_done >= 0 and (bytes_total is null or bytes_total >= 0) and rows >= 0 and attempt >= 0");
             });

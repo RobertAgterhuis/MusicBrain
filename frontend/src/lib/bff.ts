@@ -26,8 +26,11 @@ export function problem(status: number, title: string, detail?: string): Respons
   );
 }
 
-/** Upstream statuses passed through as-is; everything else becomes 502 so internals never leak to the browser. */
-const PASS_THROUGH = new Set([200, 304, 400, 404, 429]);
+/**
+ * Upstream statuses passed through as-is; everything else becomes 502 so internals never leak to the browser. 401 and 403 are the API's
+ * own "not you" (D-60: no session it accepts, or the user list gives the caller nothing) — the browser is told as much, in generic words.
+ */
+const PASS_THROUGH = new Set([200, 304, 400, 401, 403, 404, 429]);
 
 export function mapUpstreamStatus(status: number): number {
   return PASS_THROUGH.has(status) ? status : 502;

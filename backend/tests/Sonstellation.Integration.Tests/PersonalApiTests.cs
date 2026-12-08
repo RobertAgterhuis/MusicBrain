@@ -35,8 +35,9 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(first.GetProperty("id").GetGuid(), again.GetProperty("id").GetGuid());
         Assert.NotEqual(first.GetProperty("id").GetGuid(), other.GetProperty("id").GetGuid());
         Assert.False(first.GetProperty("isAdministrator").GetBoolean());
-        // NFR-06: nothing about the person beyond the account id and its creation time.
-        Assert.Equal(["createdAt", "id", "isAdministrator"], first.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        // NFR-06: nothing about the person beyond the account id, its creation time and what the user list lets them do (slice 4.9).
+        Assert.Equal(["createdAt", "id", "isAdministrator", "rights", "role"], first.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("user", first.GetProperty("role").GetString());
     }
 
     [Fact]

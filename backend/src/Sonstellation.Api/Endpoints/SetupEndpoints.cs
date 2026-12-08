@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Sonstellation.Api.Authorization;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Ops;
 using Sonstellation.Domain.Admin;
@@ -93,6 +94,7 @@ internal static class SetupEndpoints
     public static RouteGroupBuilder MapSetup(this RouteGroupBuilder api)
     {
         var setup = api.MapGroup("/setup").WithTags("Setup")
+            .Open("Setup runs before anybody can sign in; its own gate is below (rules setup-access-v3, setup-host-v2, setup-origin-v2).")
             .ProducesProblem(StatusCodes.Status404NotFound)
             .AddEndpointFilter(async (ctx, next) =>
             {

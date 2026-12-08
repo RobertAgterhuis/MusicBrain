@@ -9,7 +9,7 @@ import path from "node:path";
 // answered in the browser where a shot shows them), and the sign-in screen is photographed without a session.
 import type { Page } from "@playwright/test";
 import { artistUrl, expect, KINGS_X, test } from "./fixtures";
-import { hydrated, SHOT_USE, shot, skyReady } from "./help-shots";
+import { hydrated, SHOT_USE, shot, signInScreenShot, skyReady } from "./help-shots";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";
@@ -44,7 +44,9 @@ function recordedStory(): string {
 
 /** A signed-in visitor without a real account: the account endpoint and the personal reads are answered in the browser. */
 async function mockSignedIn(page: Page, note: string) {
-  await page.route("**/api/account", (r) => r.fulfill({ json: { signedIn: true, name: null, isAdmin: false } }));
+  await page.route("**/api/account", (r) =>
+    r.fulfill({ json: { signedIn: true, name: null, hasAccess: true, role: "user", rights: ["use-app"] } }),
+  );
   await page.route("**/api/me/notes/**", (r) =>
     r.request().method() === "GET" && !r.request().url().includes("history")
       ? r.fulfill({ json: { body: note, version: 3, updatedAt: "2026-12-01T20:15:00Z" } })
@@ -62,11 +64,7 @@ test.describe("without a session", () => {
 
   for (const locale of ["en", "nl"] as const) {
     test(`How-to screenshot of the sign-in screen (${locale})`, async ({ page }) => {
-      await page.goto(`/${locale}`);
-      await hydrated(page);
-      await expect(page.getByTestId("landing-sky")).toHaveAttribute("data-ready", "true", { timeout: 10_000 });
-      await page.waitForTimeout(1000);
-      await shot(page, locale, "sign-in");
+      await signInScreenShot(page, locale);
     });
   }
 });

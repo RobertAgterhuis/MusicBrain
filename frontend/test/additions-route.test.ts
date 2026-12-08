@@ -4,9 +4,12 @@ import { GET } from "@/app/api/additions/route";
 import { forgetAdditions } from "@/lib/additions-server";
 import { resetInstallationPhaseCache } from "@/lib/setup-server";
 
+// The caller's token comes from the session cookie (lib/auth/bearer.ts); here a fixed one stands in for it.
+vi.mock("@/lib/auth/bearer", () => ({ optionalBearer: async () => ({ Authorization: "Bearer token-a" }) }));
+
 describe("GET /api/additions", () => {
   const original = process.env.SONSTELLATION_API_URL;
-  const additions = vi.fn<() => Promise<Response>>();
+  const additions = vi.fn<(request?: Request) => Promise<Response>>();
   let phase: string | null = "completed";
 
   const json = (body: unknown, status = 200) =>
@@ -23,7 +26,7 @@ describe("GET /api/additions", () => {
       vi.fn((input: Request | string | URL) => {
         const url = input instanceof Request ? input.url : String(input);
         if (url === "http://api.test/api/v1/setup/status") return phase === null ? json({ title: "Starting" }, 503) : json({ phase });
-        if (url === "http://api.test/api/v1/catalog/additions") return additions();
+        if (url === "http://api.test/api/v1/catalog/additions") return additions(input instanceof Request ? input : undefined);
         return json({ title: "Not found" }, 404);
       }),
     );
@@ -41,6 +44,21 @@ describe("GET /api/additions", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ sources: ["wikimedia", "discogs"] });
     expect(response.headers.get("Cache-Control")).toBe("private, max-age=15");
+  });
+
+  it("asks the API with the caller's own token (D-60: the API answers only somebody on the user list)", async () => {
+    additions.mockImplementation(() => json({ sources: ["discogs"] }));
+    await ask();
+    expect(additions.mock.calls[0]![0]?.headers.get("authorization")).toBe("Bearer token-a");
+  });
+
+  it("keeps nothing of a caller the API refuses: the next caller is asked about again", async () => {
+    additions.mockImplementation(() => json({ title: "Forbidden", code: "no_access" }, 403));
+    const refused = await ask();
+    expect(await refused.json()).toEqual({ sources: [] });
+    expect(refused.headers.get("Cache-Control")).toBe("no-store");
+    additions.mockImplementation(() => json({ sources: ["discogs"] }));
+    expect(await (await ask()).json()).toEqual({ sources: ["discogs"] });
   });
 
   it("answers an empty list, never an error, when the API is unset, down, failing or answers nonsense", async () => {

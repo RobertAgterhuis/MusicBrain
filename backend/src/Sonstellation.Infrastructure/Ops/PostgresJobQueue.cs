@@ -208,8 +208,10 @@ public sealed class PostgresJobQueue(NpgsqlDataSource dataSource, IIdGenerator i
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         await LockEnqueueAsync(connection, tx, cancellationToken).ConfigureAwait(false);
-        await using (var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = @kind)", connection, tx))
+        // Slice 4.9: invitations queue side by side; the setup's own jobs stay one of a kind at a time.
+        if (JobLanes.OneAtATime(job.Plan.Kind))
         {
+            await using var busy = new NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM ops.job WHERE state IN ('queued', 'running') AND kind = @kind)", connection, tx);
             busy.Parameters.AddWithValue("kind", job.Plan.Kind.Name());
             if ((bool)(await busy.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!) return null;
         }

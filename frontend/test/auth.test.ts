@@ -115,7 +115,7 @@ describe("returnTo guard (open redirect)", () => {
 describe("session", () => {
   const base: Session = {
     sub: "s-1",
-    name: "robert",
+    name: "maintainer",
     roles: [ADMIN_ROLE],
     accessToken: "at",
     accessExpiresAt: 1_000,
@@ -153,7 +153,7 @@ describe("session", () => {
     await writeSession(writer, env, big);
     expect(await readSession(reader, env)).toMatchObject({ sub: "s-1", accessToken: big.accessToken });
     expect(jar.get("sst_session.0")).toMatchObject({ httpOnly: true, sameSite: "lax", secure: false });
-    expect([...jar.values()].some((c) => c.value.includes("robert"))).toBe(false);
+    expect([...jar.values()].some((c) => c.value.includes("maintainer"))).toBe(false);
 
     await writeSession(writer, env, null);
     expect(chunkNames("sst_session").every((n) => jar.get(n)?.value === "" && jar.get(n)?.maxAge === 0)).toBe(true);
@@ -166,7 +166,7 @@ describe("session", () => {
       access_token: payload({ sub: "s-1", exp: 2_000, roles: ["sonstellation-admin"] }),
       token_type: "bearer",
       expires_in: 300,
-      claims: () => ({ sub: "s-1", preferred_username: "robert" }),
+      claims: () => ({ sub: "s-1", preferred_username: "maintainer" }),
     } as unknown as Parameters<typeof sessionFrom>[0];
 
     expect(sessionFrom(tokens, base)).toEqual({ ...base, accessToken: tokens.access_token, accessExpiresAt: 2_000 });

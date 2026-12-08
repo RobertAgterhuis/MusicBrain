@@ -1,3 +1,4 @@
+using Sonstellation.Application.Access;
 using Sonstellation.Application.Ops;
 using Sonstellation.Domain.Ops;
 using Sonstellation.Infrastructure.Ingest.Jobs;
@@ -13,10 +14,11 @@ namespace Sonstellation.Ingest;
 /// </summary>
 internal sealed partial class JobWorkerService(
     JobProcessor processor, DataFolderCleanup cleanup, JobHousekeeping housekeeping, WorkerSchedule schedule, SetupAccessRevoker setupAccess,
-    TimeProvider time, ILogger<JobWorkerService> logger)
+    EntryAddressResolver addresses, TimeProvider time, ILogger<JobWorkerService> logger)
     : BackgroundService
 {
     private string? _lastRevocationFailure;
+    private string? _lastAddressFailure;
     private static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(5);
 
     /// <summary>The setup screen waits on control jobs (probe, first administrator): look for them more often.</summary>
@@ -78,7 +80,12 @@ internal sealed partial class JobWorkerService(
             try
             {
                 if (lane == JobLane.Data) await housekeeping.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
-                if (lane == JobLane.Control) await RevokeSetupAccessIfDueAsync(stoppingToken).ConfigureAwait(false);
+                if (lane == JobLane.Control)
+                {
+                    await RevokeSetupAccessIfDueAsync(stoppingToken).ConfigureAwait(false);
+                    await ResolveAddressesIfDueAsync(stoppingToken).ConfigureAwait(false);
+                }
+
                 if (await processor.RunNextAsync(workerId, lane, stoppingToken).ConfigureAwait(false))
                 {
                     // A data job changes the disks a lot (downloads, imports, rebuilt indexes): the admin screen sees it at once.
@@ -128,6 +135,52 @@ internal sealed partial class JobWorkerService(
                 break;
         }
     }
+
+    /// <summary>
+    /// Slice 4.9 (ADR 0021): entries adopted without an address get the one their Keycloak account carries. Counts only — never an address.
+    /// A failure is logged once per kind; the resolver itself retries.
+    /// </summary>
+    private async Task ResolveAddressesIfDueAsync(CancellationToken stoppingToken)
+    {
+        AddressResolution outcome;
+        try
+        {
+            outcome = await addresses.RunIfDueAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // Best effort: a list that cannot be read (a database not migrated yet) never keeps a queued job from running.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogAddressLookFailed(logger, ex, (int)EntryAddressResolver.RetryInterval.TotalMinutes);
+            return;
+        }
+
+        if (outcome.Recorded > 0) LogAddressesRecorded(logger, outcome.Recorded, outcome.Unknown);
+        if (outcome.Check == AddressResolutionCheck.Failed && outcome.ErrorCode != _lastAddressFailure)
+        {
+            _lastAddressFailure = outcome.ErrorCode;
+            LogAddressesNotResolved(logger, outcome.ErrorCode ?? JobErrorCodes.Unexpected, (int)EntryAddressResolver.RetryInterval.TotalMinutes);
+        }
+        else if (outcome.Check == AddressResolutionCheck.Looked)
+        {
+            _lastAddressFailure = null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "User list: {Recorded} entries without an address got the one their Keycloak account carries; {Unknown} still have none")]
+    private static partial void LogAddressesRecorded(ILogger logger, int recorded, int unknown);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "User list: Keycloak could not be asked for the addresses of entries that have none ({ErrorCode}); trying again every {Minutes} minutes")]
+    private static partial void LogAddressesNotResolved(ILogger logger, string errorCode, int minutes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "User list: looking for entries without an address failed; trying again in {Minutes} minutes")]
+    private static partial void LogAddressLookFailed(ILogger logger, Exception exception, int minutes);
 
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Setup is completed and the setup client holds no rights in Keycloak (checked with a fresh token)")]

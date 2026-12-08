@@ -6,9 +6,11 @@
 // E2E_PORT (default 3100) moves the web server the suite starts; the realm must allow that address (see the README).
 import { defineConfig, devices } from "@playwright/test";
 
-const port = Number(process.env.E2E_PORT ?? 3100);
+// `||`, not `??`, for every address read from the environment: a developer's .env may hold a name with nothing after it (KEYCLOAK_PORT=),
+// and an empty value must mean "the default", not port 0 or an address without a host.
+const port = Number(process.env.E2E_PORT || 3100);
 // localhost, not 127.0.0.1: the session cookie and Keycloak's redirect addresses are bound to the name in AUTH_URL.
-const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
+const baseURL = process.env.E2E_BASE_URL || `http://localhost:${port}`;
 const channel = process.env.PW_CHANNEL ?? "msedge";
 
 export default defineConfig({
@@ -40,7 +42,7 @@ export default defineConfig({
         reuseExistingServer: true,
         timeout: 120_000,
         env: {
-          SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL ?? "http://127.0.0.1:8080",
+          SONSTELLATION_API_URL: process.env.SONSTELLATION_API_URL || "http://127.0.0.1:8080",
           SONSTELLATION_TRUSTED_PROXY_HOPS: "0",
           // Sign-in needs the local Keycloak and the AUTH_* values from .env; the browser uses localhost, because the callback URL
           // registered in the realm is http://localhost:<port>/api/auth/callback/keycloak.
