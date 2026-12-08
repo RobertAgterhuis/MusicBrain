@@ -75,6 +75,12 @@ describe("parseEvent", () => {
       "start",
     ],
     ['{"type":"error","code":"quota_exceeded"}', "error"],
+    ['{"type":"error","code":"sign_in_required"}', "error"],
+    ['{"type":"error","code":"no_key"}', "error"],
+    ['{"type":"error","code":"key_other_endpoint"}', "error"],
+    ['{"type":"error","code":"key_refused"}', "error"],
+    ['{"type":"error","code":"cap_reached"}', "error"],
+    ['{"type":"error","code":"price_unknown"}', "error"],
     [`{"type":"segment","index":1,"segment":{"hopIndex":null,"text":"t","evidenceRelationIds":["${REL}"]}}`, "segment"],
   ])("accepts %s", (raw, type) => {
     expect(parseEvent(raw)?.type).toBe(type);
@@ -87,6 +93,8 @@ describe("parseEvent", () => {
     '{"type":"start","narrationId":"n"}',
     '{"type":"start","narrationId":"n","model":"m","promptVersion":"p","dataVersion":"d","cached":false,"personalDataIncluded":"yes"}',
     '{"type":"end","segmentsEmitted":1}',
+    // D-57: the installation's budget no longer exists; an unknown code is never shown.
+    '{"type":"error","code":"global_cap_reached"}',
     "null",
     "[]",
   ])("refuses %s", (raw) => {

@@ -44,7 +44,8 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
 
     // The normalised input is computed first and then bound as a value, so the planner sees a constant pattern and uses the prefix,
     // equality and trigram indexes (a value computed inside the query planned as a sequential scan on the full dump).
-    private static readonly string NormaliseQuery = "SELECT " + NormaliseSql.Replace("{0}", "@q", StringComparison.Ordinal);
+    internal static readonly string NormaliseQuery =
+        "SELECT set_config('pg_trgm.similarity_threshold', '0.3', true), " + NormaliseSql.Replace("{0}", "@q", StringComparison.Ordinal);
 
     private static readonly string NotableSql = Sql("t.notable AND");
     private static readonly string AllSql = Sql("");
@@ -54,17 +55,15 @@ public sealed class PostgresArtistSearch(NpgsqlDataSource dataSource) : IArtistS
         ArgumentNullException.ThrowIfNull(query);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        // Pin the trigram threshold per query so results never depend on server configuration (NFR-02).
-        await using (var set = new NpgsqlCommand("SET LOCAL pg_trgm.similarity_threshold = 0.3", connection, transaction))
-        {
-            await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+        // One round trip: pin the trigram threshold for this transaction, so results never depend on server configuration (NFR-02), and
+        // normalise the input. The threshold is set before any statement that uses % runs.
         string normalised;
         await using (var normalise = new NpgsqlCommand(NormaliseQuery, connection, transaction))
         {
             normalise.Parameters.AddWithValue("q", query);
-            normalised = (string)(await normalise.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            await using var reader = await normalise.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            normalised = reader.GetString(1);
         }
 
         if (normalised.Length == 0) return [];

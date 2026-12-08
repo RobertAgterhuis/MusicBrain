@@ -1,33 +1,15 @@
 // Slice 3.10 journey: FR-097 — export a map, edit the vault "in Obsidian", upload it: a vault-only edit is saved, a note changed in both
-// places is a conflict the visitor resolves, other files are reported; en + axe. Needs the local Keycloak (skipped without it, D-34).
-import { expect, test, type Download, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+// places is a conflict the visitor resolves, other files are reported; en + axe. Runs signed in as e2e-user (fixtures.ts, D-58); skipped
+// without the local Keycloak (D-34).
+import type { Download, Page } from "@playwright/test";
+import { artistUrl, expect, expectNoSeriousA11yViolations, openSignedIn, test } from "./fixtures";
 import { bytes, unzip, zip } from "./zip";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
 // Artists no other personal spec writes to, so parallel workers never share a note.
 const SABBATH = "5182c1d9-c7d2-4dad-afa0-ccfeada921a8";
 const OZZY = "8aa5b65a-5b3c-4029-92bf-47a544356934";
 const START = "<!-- sonstellation:note -->";
 const END = "<!-- /sonstellation:note -->";
-
-test.skip(
-  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
-  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
-);
-test.use({ baseURL: `http://localhost:${port}` });
-
-async function signIn(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
-}
 
 /** The visitor's note through the BFF: [body, version] or null. */
 async function note(page: Page, artist: string): Promise<[string, number] | null> {
@@ -70,7 +52,7 @@ function withNote(file: string, text: string): string {
 
 test("an edited vault brings notes back: vault-only edits saved, conflicts chosen, other files reported (FR-097)", async ({ page }) => {
   test.setTimeout(60_000);
-  await signIn(page, artistUrl(SABBATH));
+  await openSignedIn(page, artistUrl(SABBATH));
   await removeNote(page, SABBATH);
   await removeNote(page, OZZY);
   await putNote(page, SABBATH, "Paranoid on repeat.", null);
@@ -110,10 +92,16 @@ test("an edited vault brings notes back: vault-only edits saved, conflicts chose
   }
   edited.set("attachments/cover.txt", "not a note");
 
+  // The export was a form post that ended in a download; under the full suite the page then sometimes never finished hydrating (4.0
+  // integration: the account menu stayed "loading" for 15 s). A fresh load of the map page is what a visitor sees after a download anyway.
+  await page.reload();
+  // The import button only works once the page has hydrated (the account menu leaves "loading" then).
+  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
   const importer = page.getByTestId("vault-import");
   await importer.locator('input[type="file"]').setInputFiles({ name: "vault.zip", mimeType: "application/zip", buffer: zip(edited) });
   await importer.getByRole("button", { name: "Import notes" }).click();
-  await expect(importer.getByTestId("vault-import-status")).toHaveAttribute("data-state", "done");
+  // Upload and three-way decisions; under the full parallel suite this can pass 5 s (4.0b).
+  await expect(importer.getByTestId("vault-import-status")).toHaveAttribute("data-state", "done", { timeout: 15_000 });
   await expect(importer.getByTestId("vault-import-summary")).toContainText("1 note updated · 1 conflict");
   await expect(importer.getByTestId("vault-import-applied")).toContainText("ozzy-osbourne");
   expect(await note(page, OZZY)).toEqual(["Blizzard of Ozz.", 1]);
@@ -131,7 +119,7 @@ test("an edited vault brings notes back: vault-only edits saved, conflicts chose
 });
 
 test("a file that is no ZIP is refused with an explanation, in Dutch too (FR-097, D-06)", async ({ page }) => {
-  await signIn(page, artistUrl(SABBATH));
+  await openSignedIn(page, artistUrl(SABBATH));
   await page.goto("/nl/me/maps");
   const first = page.locator('a[href*="/nl/map/"]').first();
   test.skip((await first.count()) === 0, "needs a map of this user (the journey above makes one)");

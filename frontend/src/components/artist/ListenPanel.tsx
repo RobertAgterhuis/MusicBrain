@@ -6,6 +6,7 @@
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Embed, EmbedProvider } from "@/lib/embeds";
+import { ExternalLink } from "@/components/ExternalLink";
 
 const NAMES: Record<EmbedProvider, string> = { youtube: "YouTube", spotify: "Spotify", deezer: "Deezer" };
 const HEIGHT: Record<EmbedProvider, number> = { youtube: 240, spotify: 352, deezer: 300 };
@@ -69,9 +70,9 @@ export function ListenPanel({ embeds, artistName }: { embeds: Embed[]; artistNam
             </div>
           )}
           <p className="mt-3 text-caption text-text-muted">
-            <a href={current.pageUrl} rel="noopener nofollow" className="underline hover:text-text-secondary">
+            <ExternalLink href={current.pageUrl} rel="nofollow" className="underline hover:text-text-secondary">
               {t("openOn", { provider: NAMES[current.provider] })}
-            </a>
+            </ExternalLink>
           </p>
         </>
       )}

@@ -3,9 +3,10 @@
 // Mobile focus mode (FR-101): one hop at a time. The visitor steps through the centre's neighbours with a swipe, the arrow buttons or the
 // arrow keys, and travels with the primary action. Everything shown is prepared on the server (names, labels, hrefs), so this component is
 // presentational and deterministic. Motion is a short slide that prefers-reduced-motion removes (FR-102).
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { SKY_FOCUS } from "@/lib/panel";
 
 export interface FocusItem {
   mbid: string;
@@ -28,6 +29,11 @@ export function FocusMode({ items, centreName }: { items: FocusItem[]; centreNam
   const count = items.length;
   const item = items[index];
   const go = (delta: number) => setIndex((i) => (count === 0 ? 0 : (i + delta + count) % count));
+  const shownId = items[index]?.mbid.toLowerCase() ?? null;
+  // Design 07: the sky above rings the artist on the card.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(SKY_FOCUS, { detail: { id: shownId } }));
+  }, [shownId]);
 
   if (!item) return <p className="text-body text-text-secondary">{t("empty")}</p>;
 

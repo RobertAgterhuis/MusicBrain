@@ -85,16 +85,17 @@ internal static class AuditRows
 
 /// <summary>
 /// The stored JSON shape of the settings, versioned by its field names; unknown providers fail loudly rather than default. Rows written before
-/// the price table existed have no "prices" and read as the default table; rows without "providerDpaConfirmed" read as not confirmed.
+/// the price table existed have no "prices" and read as the default table; rows without "wikimediaContact" have none. Rows written before
+/// D-57 may still carry "monthlyCapEur" and "providerDpaConfirmed": unknown fields are ignored (migration RemoveInstallationAiKey strips them).
 /// </summary>
 internal static class SettingsJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
     public static string Write(AdminSettings s) => JsonSerializer.Serialize(
-        new Shape(s.Provider.WireName(), s.NarrationModel, s.QueryModel, s.OpenAiCompatibleBaseUrl, s.MonthlyCapEur, s.NarrationsPerUserPerDay,
+        new Shape(s.Provider.WireName(), s.NarrationModel, s.QueryModel, s.OpenAiCompatibleBaseUrl, s.NarrationsPerUserPerDay,
             s.QueriesPerUserPerDay, [.. s.PriceTable.Select(p => new PriceShape(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion))],
-            s.ProviderDpaConfirmed), Options);
+            s.WikimediaContact), Options);
 
     public static AdminSettings Read(string json)
     {
@@ -104,14 +105,14 @@ internal static class SettingsJson
             throw new InvalidOperationException($"Stored admin settings name an unknown provider '{x.Provider}'.");
         }
 
-        return new AdminSettings(provider, x.NarrationModel, x.QueryModel, x.OpenAiCompatibleBaseUrl, x.MonthlyCapEur, x.NarrationsPerUserPerDay,
+        return new AdminSettings(provider, x.NarrationModel, x.QueryModel, x.OpenAiCompatibleBaseUrl, x.NarrationsPerUserPerDay,
             x.QueriesPerUserPerDay, x.Prices?.Select(p => new ModelPrice(p.Model, p.InputEurPerMillion, p.OutputEurPerMillion)).ToList(),
-            x.ProviderDpaConfirmed ?? false);
+            x.WikimediaContact);
     }
 
     private sealed record Shape(
-        string Provider, string NarrationModel, string QueryModel, string? OpenAiCompatibleBaseUrl, decimal MonthlyCapEur,
-        int NarrationsPerUserPerDay, int QueriesPerUserPerDay, IReadOnlyList<PriceShape>? Prices, bool? ProviderDpaConfirmed);
+        string Provider, string NarrationModel, string QueryModel, string? OpenAiCompatibleBaseUrl,
+        int NarrationsPerUserPerDay, int QueriesPerUserPerDay, IReadOnlyList<PriceShape>? Prices, string? WikimediaContact = null);
 
     private sealed record PriceShape(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
 }

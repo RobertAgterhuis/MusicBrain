@@ -16,6 +16,7 @@ type Status = "idle" | "saved" | "deleted" | "conflict" | "invalid" | "error";
 
 export function NoteEditor({ kind, target, label, compact = false }: { kind: NoteKind; target: string; label: string; compact?: boolean }) {
   const t = useTranslations("notes");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const url = `/api/me/notes/${kind}/${target}`;
   const [phase, setPhase] = useState<Phase>("closed");
@@ -147,7 +148,7 @@ export function NoteEditor({ kind, target, label, compact = false }: { kind: Not
             </label>
           ) : (
             <div className="rounded-chip border border-glass-border px-3 py-2" data-testid="note-preview">
-              {text.trim() ? <NoteMarkdown body={text} /> : <p className="text-text-muted">{t("empty")}</p>}
+              {text.trim() ? <NoteMarkdown body={text} newTabLabel={tc("newTab")} /> : <p className="text-text-muted">{t("empty")}</p>}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">

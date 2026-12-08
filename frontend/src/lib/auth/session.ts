@@ -67,6 +67,30 @@ export function requireAuthEnv(): AuthEnv {
   return env;
 }
 
+/**
+ * AUTH_KEYCLOAK_INTERNAL_URL (slice 4.2, Docker Compose): the issuer's origin as the browser sees it (http://localhost:8081) is not this
+ * server's — inside the web container Keycloak is http://keycloak:8080. Server-side calls to the issuer's origin go to the internal origin
+ * instead; the issuer, the tokens and the browser's redirects stay as they are. Only an exact origin match is rewritten.
+ */
+export function toInternalUrl(url: string, issuer: URL, internal: URL | null): string {
+  if (!internal) return url;
+  const target = new URL(url);
+  if (target.origin !== issuer.origin) return url;
+  target.protocol = internal.protocol;
+  target.host = internal.host;
+  return target.toString();
+}
+
+/** The internal origin from the environment, or null; anything but a plain http(s) origin fails loudly. */
+export function internalIssuerOrigin(raw: string | undefined = process.env.AUTH_KEYCLOAK_INTERNAL_URL): URL | null {
+  if (!raw) return null;
+  const url = new URL(raw);
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.pathname !== "/" || url.search || url.hash || url.username) {
+    throw new Error("AUTH_KEYCLOAK_INTERNAL_URL must be an origin such as http://keycloak:8080 (ADR 0004).");
+  }
+  return url;
+}
+
 let configuration: Promise<oidc.Configuration> | null = null;
 
 /** Discovery once per process; a failed discovery is retried on the next call. */
@@ -79,6 +103,7 @@ export function oidcConfiguration(): Promise<oidc.Configuration> {
       .discovery(env.issuer, env.clientId, undefined, oidc.ClientSecretBasic(env.clientSecret), {
         execute: local ? [oidc.allowInsecureRequests] : [],
         timeout: 10,
+        ...internalFetch(env.issuer),
       })
       .catch((error: unknown) => {
         configuration = null;
@@ -86,6 +111,12 @@ export function oidcConfiguration(): Promise<oidc.Configuration> {
       });
   }
   return configuration;
+}
+
+function internalFetch(issuer: URL): { [oidc.customFetch]?: oidc.CustomFetch } {
+  const internal = internalIssuerOrigin();
+  if (!internal) return {};
+  return { [oidc.customFetch]: (url, options) => fetch(toInternalUrl(url, issuer, internal), options as RequestInit) };
 }
 
 export function callbackUrl(env: AuthEnv): URL {
@@ -149,15 +180,32 @@ export function needsRefresh(session: Session, now = Date.now()): boolean {
   return session.accessExpiresAt - REFRESH_MARGIN_SECONDS <= Math.floor(now / 1000);
 }
 
-/** Refresh grant; null when the refresh token is gone or refused (the session then ends). */
-export async function refreshed(session: Session): Promise<Session | null> {
-  if (!session.refreshToken) return null;
+/**
+ * What a refresh grant came to. `refused`: the provider says the refresh token is no longer good (used before, revoked, session ended) —
+ * final. `unavailable`: the provider could not be asked or answered something else; the refresh token may still be good.
+ */
+export type RefreshResult = { kind: "ok"; session: Session } | { kind: "refused" } | { kind: "unavailable" };
+
+type RefreshGrant = (refreshToken: string) => Promise<oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers>;
+
+const providerGrant: RefreshGrant = async (refreshToken) => oidc.refreshTokenGrant(await oidcConfiguration(), refreshToken);
+
+/** The refresh grant with its reason for failing kept apart (D-58: the proxy clears the cookie only on a refusal). */
+export async function refreshResult(session: Session, grant: RefreshGrant = providerGrant): Promise<RefreshResult> {
+  if (!session.refreshToken) return { kind: "refused" };
   try {
-    return sessionFrom(await oidc.refreshTokenGrant(await oidcConfiguration(), session.refreshToken), session);
+    return { kind: "ok", session: sessionFrom(await grant(session.refreshToken), session) };
   } catch (error) {
     console.warn(authFailure("refresh", error));
-    return null;
+    const e = error as { error?: unknown; cause?: { error?: unknown } } | null;
+    return (e?.error ?? e?.cause?.error) === "invalid_grant" ? { kind: "refused" } : { kind: "unavailable" };
   }
+}
+
+/** Refresh grant; null when the refresh token is gone or refused (the session then ends). */
+export async function refreshed(session: Session): Promise<Session | null> {
+  const result = await refreshResult(session);
+  return result.kind === "ok" ? result.session : null;
 }
 
 /**

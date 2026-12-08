@@ -1,7 +1,6 @@
 // Implementation screenshots for the design record (docs/design/screenshots/impl-*.png). Run with SCREENSHOTS=1.
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { artistUrl, KINGS_X } from "./fixtures";
+import { artistUrl, expect, KINGS_X, test } from "./fixtures";
 
 const dir = path.resolve(__dirname, "../../docs/design/screenshots");
 test.skip(!process.env.SCREENSHOTS, "set SCREENSHOTS=1 to refresh the implementation screenshots");

@@ -76,6 +76,12 @@ public sealed record YearRangeDto(int First, int Last, bool StillGoing);
 
 public sealed record LineupMemberDto(ArtistSummaryDto Member, IReadOnlyList<RelationDto> Memberships);
 
+/// <summary>Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show.</summary>
+public sealed record CatalogStatsResponse(long Artists, long Connections, string DataVersion);
+
+/// <summary>D-56 (rule data-additions-v1): the sources still being added after setup was finished, in chain order: musicbrainz | wikimedia | discogs. Names only; empty when nothing is being added, before setup completed, and while an installed source is only updated.</summary>
+public sealed record CatalogAdditionsResponse(IReadOnlyList<string> Sources);
+
 /// <summary>FR-031: members of a group over the years, in order <c>OrderRule</c> (earliest known start first, then name, then id).</summary>
 public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion, string OrderRule);
 
@@ -83,7 +89,7 @@ public sealed record PathHopDto(int Index, RelationDto Relation);
 
 // Single-line summary on purpose: a multi-line XML summary is emitted with the OS line ending, so the generated contract would differ
 // between Windows and Linux (CI drift check, ADR 0010).
-/// <summary>FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least).</summary>
+/// <summary>FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). alternatives: up to 3 of them after the chosen one, in order alternativesRule; fewer when the selection ran out of budget.</summary>
 public sealed record PathResponse(
     string PathId,
     string Outcome,
@@ -93,7 +99,12 @@ public sealed record PathResponse(
     IReadOnlyList<PathHopDto> Hops,
     int AlternativeCount,
     string RuleVersion,
-    string DataVersion);
+    string DataVersion,
+    IReadOnlyList<PathRouteDto> Alternatives,
+    string AlternativesRule);
+
+/// <summary>FR-050: one further shortest route, in the shape of the chosen one (nodes in walking order, one more than hops).</summary>
+public sealed record PathRouteDto(IReadOnlyList<ArtistSummaryDto> Nodes, IReadOnlyList<PathHopDto> Hops);
 
 // Outcome: found (target and distance set), isolated (nothing at distance 2–4 over the relation types) or budget_exceeded (out of time; try
 // again). Candidates: how many artists the seed chose among, before the less-explored half was taken. One-line summary: a multi-line one

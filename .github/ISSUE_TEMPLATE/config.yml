@@ -1,0 +1,13 @@
+# Issues are for bugs and concrete feature requests (the two forms next to this file). Questions and loose ideas go to Discussions,
+# security problems to private vulnerability reporting, wrong music data to its source (D-62, ADR 0020).
+blank_issues_enabled: false
+contact_links:
+  - name: Question, or an idea to talk over
+    url: https://github.com/RobertAgterhuis/sonstellation/discussions
+    about: Ask how something works, or float an idea before it becomes a feature request.
+  - name: Security problem
+    url: https://github.com/RobertAgterhuis/sonstellation/security/advisories/new
+    about: Report a vulnerability in private. Never in a public issue.
+  - name: Guides and installation manual
+    url: https://robertagterhuis.github.io/sonstellation/
+    about: The help guides, the installation manual, the architecture and the API reference.

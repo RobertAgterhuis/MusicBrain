@@ -16,7 +16,7 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206121528_AccountDeletionQueue";
+    public override string LastMigrationId => "20261208091433_RemoveInstallationAiKey";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -195,8 +195,8 @@ partial class AdminDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("RequestId")
                     .HasName("pk_ai_usage");
 
-                b.HasIndex("Month")
-                    .HasDatabaseName("ix_ai_usage_month");
+                b.HasIndex("Bucket", "Month")
+                    .HasDatabaseName("ix_ai_usage_bucket_month");
 
                 b.HasIndex("Bucket", "Day", "Kind")
                     .HasDatabaseName("ix_ai_usage_bucket_day_kind");

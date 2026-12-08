@@ -32,7 +32,7 @@ export async function actionToken(): Promise<string | null> {
 
 /** The API with the bearer token and the visitor's vouched address (NFR-05). Without a token: the anonymous client (shared maps). */
 export async function meApi(token: string | null) {
-  const ip = clientIpHeader((await headers()).get("x-forwarded-for"));
+  const ip = clientIpHeader(await headers());
   return apiClient(token ? { ...ip, Authorization: `Bearer ${token}` } : ip);
 }
 

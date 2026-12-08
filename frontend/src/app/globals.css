@@ -37,6 +37,15 @@
     -webkit-backdrop-filter: blur(14px);
   }
 
+  /* Design 03 (D-47): the side panel over the sky — denser glass so text stays readable over bright stars. */
+  .glass-strong {
+    background: linear-gradient(180deg, rgb(20 22 44 / 0.82), rgb(12 13 28 / 0.9));
+    border: 1px solid var(--color-glass-border);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.45);
+  }
+
   .eyebrow {
     font-size: 11px;
     font-weight: 600;
@@ -48,7 +57,8 @@
 /* Landing backdrop: CSS-only star dust and nebula, so the landing LCP never waits for WebGL. */
 .night-sky {
   background:
-    radial-gradient(ellipse 60% 45% at 50% 40%, rgba(110, 72, 160, 0.22), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(92, 64, 168, 0.38), transparent 72%),
+    radial-gradient(ellipse 35% 30% at 62% 22%, rgba(255, 138, 91, 0.07), transparent 70%),
     radial-gradient(ellipse 40% 30% at 70% 70%, rgba(255, 138, 91, 0.08), transparent 70%),
     radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.7), transparent 50%),
     radial-gradient(1px 1px at 82% 12%, rgba(255, 255, 255, 0.6), transparent 50%),
@@ -88,6 +98,40 @@
   }
 }
 
+/* A job step without a percentage (setup import, admin job rows): a moving band, never a bar frozen at a value. With reduced motion a
+   still, striped bar; the text beside it says that the step has no percentage. */
+.busy-bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-sky-800);
+}
+.busy-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--color-accent-starlight);
+  animation: busy-bar 1.6s ease-in-out infinite;
+}
+@keyframes busy-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-bar::before {
+    width: 100%;
+    animation: none;
+    background: repeating-linear-gradient(135deg, var(--color-accent-starlight) 0 6px, transparent 6px 12px);
+    opacity: 0.6;
+  }
+}
+
 /* FR-101 focus mode: the next neighbour slides in briefly (motion-safe only, FR-102). */
 @keyframes focus-in {
   from {
@@ -98,4 +142,53 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* Unlayered, so it wins over the sections' own padding utilities. */
+/* Inside the panel the sections are already on glass: no second card around them. */
+.panel-body > .rounded-panel.glass,
+.panel-body > section.glass {
+  background: none;
+  border: 0;
+  padding: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Design 06 (FR-100): the list view over the dimmed sky. The page behind is inert (modal dialog); the dimming is the dialog's own fill. */
+.list-view::backdrop {
+  background: transparent;
+}
+
+.list-view-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--color-glass-border);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--color-text-primary);
+  font: 600 10px/1 var(--font-family-ui);
+}
+
+/* The focused row carries the focus indicator: a gold ring round the whole row (the link inside drops its own). */
+.connections-overlay tr[data-row] {
+  border-radius: 12px;
+}
+.connections-overlay tr[data-row]:focus-within {
+  outline: 1.5px solid var(--color-accent-starlight);
+  outline-offset: -2px;
+  background: rgb(242 194 106 / 0.07);
+  box-shadow: 0 0 18px var(--color-accent-starlight-soft);
+}
+.connections-overlay tr[data-row]:focus-within a[data-row-link]:focus-visible {
+  box-shadow: none;
+}
+
+/* FR-093: the visitor's own links, dotted aurora, apart from the sourced relations. */
+.connections-overlay tr[data-personal] {
+  outline: 1px dashed color-mix(in srgb, var(--color-personal-aurora) 60%, transparent);
+  outline-offset: -2px;
 }

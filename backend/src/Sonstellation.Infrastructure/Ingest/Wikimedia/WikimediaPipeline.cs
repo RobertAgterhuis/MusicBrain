@@ -8,7 +8,7 @@ namespace Sonstellation.Infrastructure.Ingest.Wikimedia;
 
 /// <summary>
 /// ADR 0014: imports a <see cref="WikimediaSnapshot"/> — Wikidata influences (CC0) and Wikipedia lead sections (CC BY-SA 4.0) — onto the
-/// artists the catalog already has. Stages: stage → project → apply → finalise. Desired-state and idempotent like the MusicBrainz pipeline;
+/// artists the catalog already has. Stages: stage → project → apply → analyse → finalise. Desired-state and idempotent like the MusicBrainz pipeline;
 /// run it after a MusicBrainz import, because it resolves QIDs through the catalog's artists (R-04).
 /// </summary>
 public sealed partial class WikimediaPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<WikimediaPipeline> logger)
@@ -19,8 +19,15 @@ public sealed partial class WikimediaPipeline(NpgsqlDataSource dataSource, Impor
 
     private const long LockKey = 0x5345_4E47_574D; // "SENGWM"
 
-    public async Task<ImportResult> RunAsync(string snapshotDirectory, CancellationToken cancellationToken)
+    /// <summary>The catalogue tables the apply script writes; stage "analyse" vacuums and analyses exactly these (tested).</summary>
+    internal static readonly IReadOnlyList<string> CatalogTables = ["catalog.relation", "catalog.artist_text"];
+
+    public Task<ImportResult> RunAsync(string snapshotDirectory, CancellationToken cancellationToken) =>
+        RunAsync(snapshotDirectory, ImportOptions.Default, cancellationToken);
+
+    public async Task<ImportResult> RunAsync(string snapshotDirectory, ImportOptions options, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(options);
         var snapshot = await WikimediaSnapshot.ReadAsync(snapshotDirectory, cancellationToken).ConfigureAwait(false);
         var sourceVersion = $"{snapshot.Version}.{PipelineVersionHash()}";
 
@@ -43,8 +50,11 @@ public sealed partial class WikimediaPipeline(NpgsqlDataSource dataSource, Impor
             await IngestSql.ExecuteAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/project.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
-            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/apply.sql"), "wm_stage.apply_count", cancellationToken)
-                .ConfigureAwait(false);
+            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/Wikimedia/apply.sql"), "wm_stage.apply_count", options,
+                cancellationToken).ConfigureAwait(false);
+
+            await log.Run.StageAsync(runId, "analyse", cancellationToken).ConfigureAwait(false);
+            await IngestSql.AnalyseAsync(connection, CatalogTables, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var catalogVersion = await CatalogVersions.SetAsync(connection, SourceName, sourceVersion, cancellationToken).ConfigureAwait(false);

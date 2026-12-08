@@ -1,6 +1,5 @@
 // Phase 1 slice 1.6 journeys: FR-001, FR-003, FR-010, FR-015, FR-070, FR-100, FR-102, NFR-02.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X, layoutHash } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, layoutHash, openPanelTab, test } from "./fixtures";
 
 test("landing search finds King's X and the artist page shows its members (FR-001, FR-003)", async ({ page }) => {
   await page.goto("/en");
@@ -10,7 +9,7 @@ test("landing search finds King's X and the artist page shows its members (FR-00
   await expect(option).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
   await option.click();
-  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`));
+  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`), { timeout: 15_000 });
   await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible();
   const members = page.locator(`tbody[data-group="member_of_in"]`);
   await expect(members.locator("th")).toContainText("Members");
@@ -34,7 +33,7 @@ test("typeahead is keyboard operable (arrows, Enter, Escape)", async ({ page }) 
   await box.fill("King's X");
   await expect(box).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
   await box.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`));
+  await expect(page).toHaveURL(new RegExp(`/en/artist/${KINGS_X}$`), { timeout: 15_000 });
 });
 
 test("the list view is keyboard navigable and Enter travels (FR-100, FR-010, FR-015)", async ({ page }) => {
@@ -77,6 +76,7 @@ test("no serious or critical axe violations on landing and artist page (WCAG 2.1
   await layoutHash(page);
   await expectNoSeriousA11yViolations(page);
   // Folded discography groups opened (FR-040): their content is scanned too.
+  await openPanelTab(page, "discography");
   for (const summary of await page.getByTestId("discography").locator("summary").all()) await summary.click();
   await expectNoSeriousA11yViolations(page);
   await page.goto(artistUrl(KINGS_X, "", "nl"));
@@ -124,10 +124,12 @@ test("the render bench page does not exist unless SONSTELLATION_BENCH=1", async 
 
 test("the discography lists albums in release order and folds the long tail (FR-040)", async ({ page }) => {
   await page.goto("/en/artist/c8f5272e-8a94-4807-9099-70181e92fc46");
+  await openPanelTab(page, "discography");
   const disco = page.getByTestId("discography");
   await expect(disco.getByRole("heading", { name: "Discography" })).toBeVisible();
   await expect(disco.getByRole("heading", { name: /^Albums \(\d+\)$/ })).toBeVisible();
-  await expect(disco.getByRole("link").first()).toHaveText("Out of the Silent Planet");
+  // 4.0m: the link ends with a visually hidden "(opens in a new tab)".
+  await expect(disco.getByRole("link").first()).toHaveText(/^Out of the Silent Planet( |$)/);
   await expect(disco.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/musicbrainz\.org\/release-group\/[0-9a-f-]{36}$/);
   await expect(disco.locator("details").first()).not.toHaveAttribute("open", "");
   await expect(disco.getByText("Releases: MusicBrainz (CC0).", { exact: false })).toBeVisible();

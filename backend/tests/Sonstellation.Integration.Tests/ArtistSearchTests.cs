@@ -21,6 +21,25 @@ public sealed class ArtistSearchTests(CatalogDatabase db) : IClassFixture<Catalo
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    // NFR-02 (slice 4.0l): the normalise statement pins the trigram threshold for its transaction, whatever was set before.
+    [Fact]
+    public async Task The_normalise_statement_pins_the_trigram_threshold()
+    {
+        await using var connection = await db.Services.GetRequiredService<NpgsqlDataSource>().OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var skew = new NpgsqlCommand("SET LOCAL pg_trgm.similarity_threshold = 0.9", connection, transaction)) await skew.ExecuteNonQueryAsync();
+        await using (var normalise = new NpgsqlCommand(PostgresArtistSearch.NormaliseQuery, connection, transaction))
+        {
+            normalise.Parameters.AddWithValue("q", "King’s X");
+            await using var reader = await normalise.ExecuteReaderAsync();
+            await reader.ReadAsync();
+            Assert.Equal("kings x", reader.GetString(1));
+        }
+
+        await using var show = new NpgsqlCommand("SHOW pg_trgm.similarity_threshold", connection, transaction);
+        Assert.Equal("0.3", await show.ExecuteScalarAsync());
+    }
+
     [Theory]
     [InlineData("King's X")]   // ASCII apostrophe; MusicBrainz stores "King’s X" with U+2019
     [InlineData("King’s X")]

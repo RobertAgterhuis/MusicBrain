@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
+using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Ports;
 
 namespace Sonstellation.Infrastructure.Catalog;
@@ -12,13 +14,18 @@ public static class CatalogServiceCollectionExtensions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         services.AddNpgsqlDataSource(connectionString);
-        services.AddSingleton<IGraphReadModel, PostgresGraphReadModel>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<PostgresGraphReadModel>(sp => new(sp.GetRequiredService<NpgsqlDataSource>(), sp.GetRequiredService<CatalogDataVersion>()));
+        services.AddSingleton<IGraphReadModel>(sp => sp.GetRequiredService<PostgresGraphReadModel>());
+        // The raw read for the version cache: a second, uncached model so the cache never asks itself.
+        services.AddSingleton<CatalogDataVersion>(sp => new(new PostgresGraphReadModel(sp.GetRequiredService<NpgsqlDataSource>()), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IArtistSearch, PostgresArtistSearch>();
         services.AddSingleton<PostgresArtistDetails>();
         services.AddSingleton<IArtistDetails>(sp => sp.GetRequiredService<PostgresArtistDetails>());
         services.AddSingleton<IArtistLinks>(sp => sp.GetRequiredService<PostgresArtistDetails>());
         services.AddSingleton<IPathGraph, PostgresPathGraph>();
         services.AddSingleton<ICatalogLookup, PostgresCatalogLookup>();
+        services.AddSingleton<ICatalogStatistics, PostgresCatalogStatistics>();
         services.AddSingleton(new QueryOptions());
         services.AddSingleton<IQueryExecutor, PostgresQueryExecutor>();
         services.AddHealthChecks().AddCheck<CatalogHealthCheck>("catalog", tags: ["ready"]);

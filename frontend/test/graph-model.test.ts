@@ -1,7 +1,7 @@
 // FR-011 / FR-010 / FR-013 / FR-003: graph model and relation grouping.
 import { describe, expect, it } from "vitest";
 import { connectedCount, focusSequence, groupRelations, hiddenCounts } from "@/lib/relations";
-import { CLUSTER_PREFIX, toSkyGraph, TRAIL_EDGE_ID } from "@/sky/graph-model";
+import { CLUSTER_PREFIX, toSkyGraph, TRAIL_EDGE_ID, withLineupMarks } from "@/sky/graph-model";
 import { centre, DOUG, DREAM_THEATER, KINGS_X, neighborhood, TY } from "./fixtures/neighborhood";
 
 describe("toSkyGraph", () => {
@@ -74,5 +74,22 @@ describe("toSkyGraph under the time slider (FR-030)", () => {
     });
 
     expect(graph.edges.filter((e) => e.dateUnknown).map((e) => e.id)).toEqual([marked]);
+  });
+});
+
+describe("withLineupMarks (design 05)", () => {
+  const g = toSkyGraph({ centre, neighborhood, lens: "people", previous: null });
+
+  it("rings members who join or leave, never the centre, and joining wins", () => {
+    const marked = withLineupMarks(g, { joinIds: [TY.toUpperCase(), g.centre], leaveIds: [DOUG, TY] });
+    expect(marked.nodes.find((n) => n.id === TY)?.mark).toBe("joins");
+    expect(marked.nodes.find((n) => n.id === DOUG)?.mark).toBe("leaves");
+    expect(marked.nodes.find((n) => n.id === g.centre)?.mark).toBeUndefined();
+    expect(marked.edges).toBe(g.edges);
+  });
+
+  it("returns the same graph when nothing changes", () => {
+    expect(withLineupMarks(g, null)).toBe(g);
+    expect(withLineupMarks(g, { joinIds: [], leaveIds: [] })).toBe(g);
   });
 });

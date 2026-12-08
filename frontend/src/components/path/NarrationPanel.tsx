@@ -1,11 +1,12 @@
 "use client";
 
 // FR-052 / AI-07: the story of the route, told by a language model and grounded in the steps below. Nothing is called until the visitor
-// asks (every new narration costs money, NFR-08). fetch() streaming rather than EventSource: EventSource reconnects by itself after the
+// asks (every new narration costs the asker money: it runs on their own key, D-57; a story told before is shown to anyone). fetch() streaming rather than EventSource: EventSource reconnects by itself after the
 // stream ends, which would narrate — and pay — again. Text is rendered as text only; each part links to the steps it rests on.
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SseReader, type NarrationErrorCode, type NarrationSegment } from "@/lib/narration";
+import { isOwnKeyCode, ownKeyHref } from "@/lib/own-ai";
 
 type Step = { relationId: string; index: number };
 
@@ -185,6 +186,16 @@ export function NarrationPanel({ query, steps, locale }: { query: string; steps:
               <button type="button" onClick={narrate} className="rounded-pill glass px-3 py-1 text-caption">
                 {t("retry")}
               </button>
+            ) : null}
+            {/* D-57: nobody else's key is ever used, so the way on is the asker's own key (or signing in), not another try. */}
+            {isOwnKeyCode(state.code) ? (
+              <a
+                className="rounded-pill bg-accent-starlight px-4 py-1.5 text-small font-medium text-sky-950"
+                href={ownKeyHref(state.code, locale, `${window.location.pathname}${window.location.search}`)}
+                data-testid="narration-own-key"
+              >
+                {t(`ownKey.${state.code}`)}
+              </a>
             ) : null}
           </div>
         ) : null}

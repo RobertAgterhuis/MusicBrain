@@ -2,14 +2,17 @@
   "name": "@sonstellation/frontend",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/next-with-peer.cjs dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/next-with-peer.cjs start",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "help:sources": "node scripts/help-sources.mjs",
+    "help:sources:check": "node scripts/help-sources.mjs --check"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

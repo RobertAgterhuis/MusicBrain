@@ -4,8 +4,7 @@
 // streamed through the browser's request to the BFF exactly as the API would. FR-030, FR-050, FR-051, FR-052, FR-070, AI-07, NFR-02.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, layoutHash } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, layoutHash, test } from "./fixtures";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";

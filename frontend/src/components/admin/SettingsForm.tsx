@@ -14,7 +14,6 @@ const FIELDS = [
   { name: "narrationModel", label: "narrationModel", type: "text" },
   { name: "queryModel", label: "queryModel", type: "text" },
   { name: "openAiCompatibleBaseUrl", label: "baseUrl", type: "url", hint: "baseUrlHint" },
-  { name: "monthlyCapEur", label: "monthlyCap", type: "number", step: "0.01" },
   { name: "narrationsPerUserPerDay", label: "narrationsPerDay", type: "number", step: "1" },
   { name: "queriesPerUserPerDay", label: "queriesPerDay", type: "number", step: "1" },
 ] as const;
@@ -30,7 +29,11 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
   // After a refused save the submitted values; otherwise the stored ones (also after a conflict, when the page shows the newer version).
   const value = (name: string) => state.values?.[name] ?? (settings as Record<string, unknown>)[name]?.toString() ?? "";
   const message =
-    state.status === "idle" ? null : state.status === "saved" && state.keyCleared ? `${t("saved")} ${t("keyCleared")}` : t(state.status);
+    state.status === "idle"
+      ? null
+      : state.status === "saved" && state.endpointChanged
+        ? `${t("saved")} ${t("endpointChanged")}`
+        : t(state.status);
 
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2" aria-describedby={`${id}-status`} data-testid="settings-form">
@@ -38,7 +41,11 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
       <input type="hidden" name="version" value={settings.version} />
       <label className="text-small text-text-secondary">
         {t("provider")}
+        {/* Keyed on the stored value: after a save React resets the form, and a select then falls back to the option it was first
+            rendered with — the screen showed the old provider, and the next save would have sent it (and with it made every user's
+            own key unusable, D-57). A new key remounts it with the saved value. */}
         <select
+          key={value("provider")}
           name="provider"
           defaultValue={value("provider")}
           className={input}
@@ -90,23 +97,11 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
           </label>
         );
       })}
-      {/* FR-111 / ADR 0011 §6: without this confirmation nothing personal reaches a prompt; a new provider or base URL clears it. */}
-      <label className="flex items-start gap-2 text-small text-text-secondary md:col-span-2">
-        <input
-          type="checkbox"
-          name="providerDpaConfirmed"
-          defaultChecked={state.values ? state.values.providerDpaConfirmed === "on" : settings.providerDpaConfirmed}
-          className="mt-1"
-          aria-describedby={`${id}-dpa-hint`}
-          data-testid="settings-dpa"
-        />
-        <span>
-          {t("dpaLabel")}
-          <span id={`${id}-dpa-hint`} className="mt-1 block text-caption text-text-muted">
-            {t("dpaHint")}
-          </span>
-        </span>
-      </label>
+      <WikimediaContactField value={value("wikimediaContact")} invalid={invalid.has("wikimediaContact")} id={`${id}-wikimedia`} />
+      {/* D-57: there is no AI key, cap or agreement of the installation here — each user brings their own key and cap. */}
+      <p className="text-small text-text-secondary md:col-span-2" data-testid="settings-own-keys">
+        {t("ownKeys")}
+      </p>
       <PriceTable
         rows={
           state.prices ??
@@ -135,9 +130,40 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
   );
 }
 
+/** Slice 4.2 (ADR 0008): Wikimedia's contact, also asked for during setup. Its words live in the setup namespace (one owner per namespace). */
+function WikimediaContactField({ value, invalid, id }: { value: string; invalid: boolean; id: string }) {
+  const t = useTranslations("setup.adminForm");
+  return (
+    <label className="text-small text-text-secondary md:col-span-2">
+      {t("label")}
+      <input
+        name="wikimediaContact"
+        type="text"
+        inputMode="email"
+        defaultValue={value}
+        maxLength={200}
+        className={input}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-hint ${id}-error` : `${id}-hint`}
+        autoComplete="off"
+        spellCheck={false}
+        data-testid="settings-wikimedia-contact"
+      />
+      <span id={`${id}-hint`} className="mt-1 block text-caption text-text-muted">
+        {t("hint")}
+      </span>
+      {invalid ? (
+        <span id={`${id}-error`} className="mt-1 block text-caption text-state-danger">
+          {t("error")}
+        </span>
+      ) : null}
+    </label>
+  );
+}
+
 /**
- * NFR-08 price table (euro per million tokens). A model without a price is never called, so the monthly cap always has a number to work
- * with. A row emptied completely is removed on save. Plain inputs with repeated names: the server action reads them as parallel lists.
+ * NFR-08 price table (euro per million tokens). A model without a price is never called, so each user's monthly cap always has a number
+ * to work with. A row emptied completely is removed on save. Plain inputs with repeated names: the server action reads them as parallel lists.
  */
 function PriceTable({ rows, invalid, errorId }: { rows: readonly PriceRow[]; invalid: boolean; errorId: string }) {
   const t = useTranslations("admin.settings.prices");

@@ -4,13 +4,11 @@
 // PHASE3_VAULT_OUT=<file.zip> keeps the exported vault for opening in Obsidian; PHASE3_TIMINGS_OUT=<file.json> writes the timings measured
 // through the web tier (local indication for the gate report, not an SLO run).
 import { writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { ANONYMOUS, artistUrl, E2E_ORIGIN, expect, expectNoSeriousA11yViolations, openSignedIn, test } from "./fixtures";
 import { bytes, unzip, zip } from "./zip";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
-// Ronnie James Dio and three of his groups; no other spec writes to these artists.
+// Runs signed in as e2e-user (fixtures.ts, D-58). Ronnie James Dio and three of his groups; no other spec writes to these artists.
 const RJD = "fc4953aa-6bf4-4f1f-8e47-5ac79ca428e2";
 const ELF = "57e0e9f3-24b5-46a6-be00-be793ca26e21";
 const RAINBOW = "e3cb4543-210f-499a-b0d1-3882c312dfb9";
@@ -18,23 +16,6 @@ const DIO = "c55193fb-f5d2-4839-a263-4c044fca1456";
 const ARTISTS = [RJD, ELF, RAINBOW, DIO];
 const START = "<!-- sonstellation:note -->";
 const END = "<!-- /sonstellation:note -->";
-
-test.skip(
-  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
-  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
-);
-test.use({ baseURL: `http://localhost:${port}` });
-
-async function signIn(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
-}
 
 /** No notes or personal links on the demo artists (an aborted earlier run may have left some). */
 async function clean(page: Page) {
@@ -100,7 +81,7 @@ test("build a map with notes and a personal link, export it as a vault with work
   browser,
 }) => {
   test.setTimeout(120_000);
-  await signIn(page, artistUrl(RJD));
+  await openSignedIn(page, artistUrl(RJD));
   await clean(page);
 
   // Notes on the singer and on Rainbow; a personal link between his first and his last band.
@@ -161,9 +142,9 @@ test("build a map with notes and a personal link, export it as a vault with work
   // Shared read-only: a stranger sees the map, the notes and the link, nothing to edit.
   await page.getByRole("button", { name: "Create a read-only link" }).click();
   const shareUrl = await page.getByTestId("share-url").inputValue();
-  const strangerContext = await browser.newContext();
+  const strangerContext = await browser.newContext({ storageState: ANONYMOUS });
   const stranger = await strangerContext.newPage();
-  await stranger.goto(new URL(new URL(shareUrl).pathname, `http://localhost:${port}`).toString());
+  await stranger.goto(new URL(new URL(shareUrl).pathname, E2E_ORIGIN).toString());
   await expect(stranger.getByTestId("map-personal-links")).toContainText("“where it started and where it ended”");
   await expect(stranger.getByTestId("map-artists")).toContainText("Stargazer");
   await expect(stranger.getByTestId("vault-export")).toHaveCount(0);

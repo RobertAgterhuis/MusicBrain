@@ -16,7 +16,9 @@ namespace Sonstellation.Integration.Tests;
 /// <summary>
 /// FR-052 / AI-07 on the real pipeline: GET /api/v1/narration/path streams start, grounded segments and end as server-sent events; a second
 /// request replays the stored narration; refusals and failures arrive as one error event; the ledger records who paid, never an address.
-/// The language model is a fake that narrates every hop of the route it is given (no network, no key).
+/// The language model is a fake that narrates every hop of the route it is given (no network); it records the key each call came with.
+/// D-57: a new story is told only on the asker's own key; a stored one is shown to anyone. The same over a stubbed HTTP provider:
+/// <see cref="OwnAiKeyApiTests"/>.
 /// </summary>
 [Trait("Category", "Docker")]
 public sealed class NarrationApiTests : IClassFixture<ApiFactory>
@@ -36,6 +38,15 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
     }
 
     private sealed record Sse(string Event, JsonElement Data);
+
+    /// <summary>A signed-in user who has entered their own AI key (D-57).</summary>
+    private async Task<string> UserWithKeyAsync(string subject, string? key = null)
+    {
+        var token = TestTokens.User(subject);
+        var set = await Personal(token, HttpMethod.Put, "/api/v1/me/ai/key", new { key = key ?? "sk-test-own-key-of-" + subject });
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        return token;
+    }
 
     private async Task<(HttpResponseMessage Response, List<Sse> Events)> Narrate(string query, string? token = null)
     {
@@ -76,7 +87,8 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         var path = await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/v1/paths?from={KingsX}&to={target}&types=member_of,side_project,collaboration", UriKind.Relative));
         var hopIds = path.GetProperty("hops").EnumerateArray().Select(h => h.GetProperty("relation").GetProperty("id").GetString()).ToList();
 
-        var (response, events) = await Narrate($"from={KingsX}&to={target}&types=member_of,side_project,collaboration");
+        var teller = await UserWithKeyAsync("teller-" + Guid.NewGuid());
+        var (response, events) = await Narrate($"from={KingsX}&to={target}&types=member_of,side_project,collaboration", teller);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore, response.Headers.CacheControl?.ToString());
@@ -98,28 +110,64 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         Assert.Equal((hopIds.Count, 1, 1.0), (end.GetProperty("segmentsEmitted").GetInt32(), end.GetProperty("segmentsDropped").GetInt32(),
             end.GetProperty("evidenceCoverage").GetDouble()));
 
+        // D-57: the stored story is shown to anyone — a visitor who is not signed in, and a user without a key — with no model call.
         var calls = _model.Calls;
-        var (_, replay) = await Narrate($"from={KingsX}&to={target}&types=member_of,side_project,collaboration");
-        Assert.Equal(calls, _model.Calls);
-        Assert.True(replay[0].Data.GetProperty("cached").GetBoolean());
-        Assert.Equal(start.GetProperty("narrationId").GetString(), replay[0].Data.GetProperty("narrationId").GetString());
-        Assert.Equal(events.Skip(1).Select(e => e.Data.GetRawText()), replay.Skip(1).Select(e => e.Data.GetRawText()));
+        foreach (var listener in new[] { null, TestTokens.User("keyless-" + Guid.NewGuid()) })
+        {
+            var (_, replay) = await Narrate($"from={KingsX}&to={target}&types=member_of,side_project,collaboration", listener);
+            Assert.Equal(calls, _model.Calls);
+            Assert.True(replay[0].Data.GetProperty("cached").GetBoolean());
+            Assert.Equal(start.GetProperty("narrationId").GetString(), replay[0].Data.GetProperty("narrationId").GetString());
+            Assert.Equal(events.Skip(1).Select(e => e.Data.GetRawText()), replay.Skip(1).Select(e => e.Data.GetRawText()));
+        }
     }
 
     [Fact]
-    public async Task The_ledger_charges_users_by_subject_and_anonymous_callers_by_a_keyed_hash()
+    public async Task The_ledger_charges_the_asker_by_subject_and_an_anonymous_caller_gets_no_model_call_at_all()
     {
         var target = await TwoHopNeighbourAsync();
-        await Narrate($"from={KingsX}&to={target}&maxHops=5", TestTokens.User("ledger-user"));
-        await Narrate($"from={KingsX}&to={target}&maxHops=4");
+        await Narrate($"from={KingsX}&to={target}&maxHops=5", await UserWithKeyAsync("ledger-user"));
+        var calls = _model.Calls;
+
+        // The API refuses by itself: no sign-in wall is assumed in front of it.
+        var (response, events) = await Narrate($"from={KingsX}&to={target}&maxHops=4");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(("error", "sign_in_required"), (Assert.Single(events).Event, events[0].Data.GetProperty("code").GetString()));
+        Assert.Equal(calls, _model.Calls);
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var rows = await scope.ServiceProvider.GetRequiredService<AdminDbContext>().AiUsage.AsNoTracking().ToListAsync();
         Assert.Contains(rows, r => r.Bucket == "user:ledger-user" && r.Status == "settled" && r.CostEur > 0 && r.InputTokens == 1000);
-        var anonymous = rows.Where(r => !r.Bucket.StartsWith("user:", StringComparison.Ordinal)).ToList();
-        Assert.NotEmpty(anonymous);
-        Assert.All(anonymous, r => Assert.Matches("^anon:[0-9a-f]{32}$", r.Bucket));
+        Assert.All(rows, r => Assert.StartsWith("user:", r.Bucket, StringComparison.Ordinal));
         Assert.All(rows, r => Assert.Equal("path", r.Kind));
+    }
+
+    [Fact]
+    public async Task A_signed_in_user_without_a_key_is_told_to_add_one_and_nothing_is_called_or_charged()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var subject = "keyless-" + Guid.NewGuid();
+        var calls = _model.Calls;
+
+        var (_, events) = await Narrate($"from={KingsX}&to={target}&maxHops=6&types=member_of,side_project", TestTokens.User(subject));
+
+        Assert.Equal(("error", "no_key"), (Assert.Single(events).Event, events[0].Data.GetProperty("code").GetString()));
+        Assert.Equal(calls, _model.Calls);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<AdminDbContext>().AiUsage.AnyAsync(r => r.Bucket == "user:" + subject));
+    }
+
+    [Fact]
+    public async Task Each_call_reaches_the_model_with_the_key_of_the_user_who_asked()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var a = await UserWithKeyAsync("key-a-" + Guid.NewGuid(), "sk-key-of-user-a-0123456789");
+        var b = await UserWithKeyAsync("key-b-" + Guid.NewGuid(), "sk-key-of-user-b-0123456789");
+
+        await Narrate($"from={KingsX}&to={target}&maxHops=6&types=member_of", a);
+        Assert.Equal("sk-key-of-user-a-0123456789", _model.LastKey);
+        await Narrate($"from={KingsX}&to={target}&maxHops=6&types=member_of,collaboration", b);
+        Assert.Equal("sk-key-of-user-b-0123456789", _model.LastKey);
     }
 
     [Fact]
@@ -132,7 +180,7 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         try
         {
             var calls = _model.Calls;
-            var (response, events) = await Narrate($"from={KingsX}&to={target}&maxHops=3", TestTokens.User("quota-user"));
+            var (response, events) = await Narrate($"from={KingsX}&to={target}&maxHops=3", await UserWithKeyAsync("quota-user"));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var error = Assert.Single(events);
             Assert.Equal(("error", "quota_exceeded"), (error.Event, error.Data.GetProperty("code").GetString()));
@@ -149,9 +197,26 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
     {
         var target = await TwoHopNeighbourAsync();
         _model.Fail = true;
-        var (_, events) = await Narrate($"from={KingsX}&to={target}&maxHops=2");
+        var (_, events) = await Narrate($"from={KingsX}&to={target}&maxHops=2", await UserWithKeyAsync("outage-user"));
         Assert.Equal(["start", "error"], events.Select(e => e.Event));
         Assert.Equal("provider_unavailable", events[1].Data.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task A_cap_of_zero_stops_the_users_own_calls_and_nobody_elses()
+    {
+        var target = await TwoHopNeighbourAsync();
+        var capped = await UserWithKeyAsync("capped-" + Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.OK, (await Personal(capped, HttpMethod.Put, "/api/v1/me/ai/cap", new { monthlyCapEur = 0m })).StatusCode);
+        var calls = _model.Calls;
+
+        var (_, refused) = await Narrate($"from={KingsX}&to={target}&maxHops=6&types=side_project,collaboration", capped);
+        Assert.Equal("cap_reached", Assert.Single(refused).Data.GetProperty("code").GetString());
+        Assert.Equal(calls, _model.Calls);
+
+        var (_, told) = await Narrate($"from={KingsX}&to={target}&maxHops=6&types=side_project,collaboration", await UserWithKeyAsync("free-" + Guid.NewGuid()));
+        Assert.Equal("start", told[0].Event);
+        Assert.Equal(calls + 1, _model.Calls);
     }
 
     [Fact]
@@ -207,47 +272,51 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
     }
 
     /// <summary>
-    /// FR-111 / ADR 0011 end to end: with a confirmed agreement and the notes consent, the listener's note on an artist of the route reaches the
-    /// prompt, the start event says so and the narration is stored in the owner's store only; after revoking, the next request is public again.
+    /// FR-111 / ADR 0011 / D-57 end to end: with their own key and the notes consent, the listener's note on an artist of the route reaches
+    /// the prompt — on that listener's key —, the start event says so and the narration is stored in the owner's store only; after revoking,
+    /// the next request is public again.
     /// </summary>
     [Fact]
-    public async Task A_consented_note_reaches_the_prompt_stays_out_of_the_shared_cache_and_stops_after_revocation()
+    public async Task A_consented_note_reaches_the_prompt_on_the_owners_key_stays_out_of_the_shared_cache_and_stops_after_revocation()
     {
-        var admin = TestTokens.Admin();
-        var settings = await AdminGet(admin);
-        await AdminPut(admin, settings, quota: settings.GetProperty("narrationsPerUserPerDay").GetInt32(), dpa: true);
-        try
-        {
-            var user = TestTokens.User("narrating-" + Guid.NewGuid());
-            var target = await TwoHopNeighbourAsync();
-            const string query = "types=member_of,side_project,collaboration&maxHops=5"; // its own route id: other tests narrate the default
-            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, $"/api/v1/me/notes/artist/{KingsX}", new { body = "MY-PRIVATE-MARKER" })).StatusCode);
+        var subject = "narrating-" + Guid.NewGuid();
+        var user = await UserWithKeyAsync(subject, "sk-key-of-the-note-owner-0001");
+        var target = await TwoHopNeighbourAsync();
+        const string query = "types=member_of,side_project,collaboration&maxHops=5"; // its own route id: other tests narrate the default
+        Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, $"/api/v1/me/notes/artist/{KingsX}", new { body = "MY-PRIVATE-MARKER" })).StatusCode);
 
-            var (_, before) = await Narrate($"from={KingsX}&to={target}&{query}", user);
-            Assert.False(before[0].Data.GetProperty("personalDataIncluded").GetBoolean());
-            Assert.DoesNotContain("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
+        var (_, before) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+        Assert.False(before[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+        Assert.DoesNotContain("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
 
-            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, "/api/v1/me/consents/notes", null)).StatusCode);
-            var (_, mine) = await Narrate($"from={KingsX}&to={target}&{query}", user);
-            Assert.True(mine[0].Data.GetProperty("personalDataIncluded").GetBoolean());
-            Assert.Equal(NarrationPrompt.PersonalPathVersion, mine[0].Data.GetProperty("promptVersion").GetString());
-            Assert.Contains("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
-            Assert.Equal(1L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
-            Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM narration.narration_record WHERE kind = 'path-personal'"));
+        Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, "/api/v1/me/consents/notes", null)).StatusCode);
+        var (_, mine) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+        Assert.True(mine[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+        Assert.Equal(NarrationPrompt.PersonalPathVersion, mine[0].Data.GetProperty("promptVersion").GetString());
+        Assert.Contains("MY-PRIVATE-MARKER", _model.LastUserPrompt, StringComparison.Ordinal);
+        Assert.Equal("sk-key-of-the-note-owner-0001", _model.LastKey);
+        Assert.Equal(1L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
+        Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM narration.narration_record WHERE kind = 'path-personal'"));
 
-            // Another listener on the same route gets the public narration, never this one.
-            var (_, theirs) = await Narrate($"from={KingsX}&to={target}&{query}", TestTokens.User("other-" + Guid.NewGuid()));
-            Assert.False(theirs[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+        // Another listener on the same route gets the public narration, never this one.
+        var (_, theirs) = await Narrate($"from={KingsX}&to={target}&{query}", TestTokens.User("other-" + Guid.NewGuid()));
+        Assert.False(theirs[0].Data.GetProperty("personalDataIncluded").GetBoolean());
 
-            Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Delete, "/api/v1/me/consents/notes", null)).StatusCode);
-            Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
-            var (_, after) = await Narrate($"from={KingsX}&to={target}&{query}", user);
-            Assert.False(after[0].Data.GetProperty("personalDataIncluded").GetBoolean());
-        }
-        finally
-        {
-            await AdminPut(admin, await AdminGet(admin), quota: settings.GetProperty("narrationsPerUserPerDay").GetInt32(), dpa: false);
-        }
+        Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Delete, "/api/v1/me/consents/notes", null)).StatusCode);
+        Assert.Equal(0L, await ScalarAsync("SELECT count(*) FROM personal.narration"));
+        var (_, after) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+        Assert.False(after[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+
+        // Consent again, but the key is gone: the note stays home. The stored public story is shown; nothing personal is sent anywhere.
+        Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Put, "/api/v1/me/consents/notes", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Personal(user, HttpMethod.Delete, "/api/v1/me/ai/key", null)).StatusCode);
+        var calls = _model.Calls;
+        var (_, keyless) = await Narrate($"from={KingsX}&to={target}&{query}", user);
+        Assert.True(keyless[0].Data.GetProperty("cached").GetBoolean());
+        Assert.False(keyless[0].Data.GetProperty("personalDataIncluded").GetBoolean());
+        Assert.Equal(calls, _model.Calls);
+        var overview = await (await Personal(user, HttpMethod.Get, "/api/v1/me/consents", null)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(overview.GetProperty("ownKeyUsable").GetBoolean());
     }
 
     private async Task<HttpResponseMessage> Personal(string token, HttpMethod method, string path, object? body)
@@ -274,28 +343,26 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private async Task AdminPut(string token, JsonElement current, int quota, bool dpa = false)
+    private async Task AdminPut(string token, JsonElement current, int quota)
     {
         using var request = new HttpRequestMessage(HttpMethod.Put, new Uri("/api/v1/admin/settings", UriKind.Relative))
         {
-            Content = JsonContent.Create(Body(current, quota, null, dpa), options: Web),
+            Content = JsonContent.Create(Body(current, quota, null), options: Web),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         (await _client.SendAsync(request)).EnsureSuccessStatusCode();
     }
 
-    private static object Body(JsonElement s, int quota, object? prices, bool dpa = false) => new
+    private static object Body(JsonElement s, int quota, object? prices) => new
     {
         provider = s.GetProperty("provider").GetString(),
         narrationModel = s.GetProperty("narrationModel").GetString(),
         queryModel = s.GetProperty("queryModel").GetString(),
         openAiCompatibleBaseUrl = (string?)null,
-        monthlyCapEur = s.GetProperty("monthlyCapEur").GetDecimal(),
         narrationsPerUserPerDay = quota,
         queriesPerUserPerDay = s.GetProperty("queriesPerUserPerDay").GetInt32(),
         version = s.GetProperty("version").GetInt32(),
         prices,
-        providerDpaConfirmed = dpa,
     };
 
     /// <summary>Narrates each hop of the route in the prompt, citing that hop's relation, plus one invented citation (dropped).</summary>
@@ -309,10 +376,13 @@ public sealed class NarrationApiTests : IClassFixture<ApiFactory>
 
         public string LastUserPrompt { get; private set; } = "";
 
+        public string? LastKey { get; private set; }
+
         public async IAsyncEnumerable<ModelChunk> StreamAsync(LanguageModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _calls);
             LastUserPrompt = request.UserPrompt;
+            LastKey = request.Key.Reveal();
             await Task.Yield();
             if (Fail) throw new LanguageModelException(LanguageModelFailure.Unavailable, "fake outage");
             var json = request.UserPrompt[(request.UserPrompt.IndexOf("<route>\n", StringComparison.Ordinal) + 8)..request.UserPrompt.IndexOf("\n</route>", StringComparison.Ordinal)];

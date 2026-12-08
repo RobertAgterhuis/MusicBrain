@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { components } from "@sonstellation/api-client";
 import { NoteEditor } from "@/components/notes/NoteEditor";
+import { ExternalLink } from "@/components/ExternalLink";
 
 type Discography = components["schemas"]["DiscographyDto"];
 type Kind = "album" | "ep" | "single" | "broadcast" | "other";
@@ -27,13 +28,13 @@ export async function Discography({ discography }: { discography: Discography })
               {items.map((i) => (
                 <li key={i.mbid} className="flex flex-wrap gap-x-3 text-body">
                   <span className="w-12 shrink-0 tabular-nums text-text-muted">{i.firstReleased?.slice(0, 4) ?? "—"}</span>
-                  <a
+                  <ExternalLink
                     href={`https://musicbrainz.org/release-group/${i.mbid}`}
-                    rel="noopener"
+
                     className="text-text-primary underline-offset-2 hover:underline"
                   >
                     {i.title}
-                  </a>
+                  </ExternalLink>
                   <span className="ml-auto">
                     <NoteEditor kind="release-group" target={i.mbid.toLowerCase()} label={i.title} compact />
                   </span>

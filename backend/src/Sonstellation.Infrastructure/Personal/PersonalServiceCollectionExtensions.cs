@@ -29,6 +29,9 @@ public static class PersonalServiceCollectionExtensions
         services.AddScoped<IPersonalDataStore, PostgresPersonalDataStore>();
         services.AddScoped<IPersonalConsentStore, PostgresPersonalConsentStore>();
         services.AddScoped<IPersonalNarrationStore, PostgresPersonalNarrationStore>();
+        // D-57: a user's own AI key. Needs Data Protection (registered with the admin schema, which holds the key ring).
+        services.AddScoped<IOwnAiStore, PostgresOwnAiStore>();
+        services.AddScoped<ICallerAiKey, PostgresCallerAiKey>();
         return services;
     }
 }

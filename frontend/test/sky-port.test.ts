@@ -24,6 +24,10 @@ class FakeRenderer extends SkyRendererBase {
   protected onDispose() {
     this.disposed = true;
   }
+  insets: (number | number[])[] = [];
+  protected override onViewInset() {
+    this.insets.push(this.viewInsetLeft ? [this.viewInsetRight, this.viewInsetLeft] : this.viewInsetRight);
+  }
   select(id: string) {
     this.emit("select", { nodeId: id });
   }
@@ -97,5 +101,22 @@ describe("SkyRenderer port contract", () => {
     expect(order[0]).toBe(KINGS_X);
     expect([...order].sort()).toEqual(graph.nodes.map((n) => n.id).sort());
     expect(keyboardOrder(graph, layout)).toEqual(order);
+  });
+
+  it("keeps a panel inset as whole, non-negative pixels and re-projects only on a change (D-47)", () => {
+    const r = new FakeRenderer("full");
+    r.setViewInset(528);
+    r.setViewInset(528.2);
+    r.setViewInset(-5);
+    r.setViewInset(Number.NaN);
+    expect(r.insets).toEqual([528, 0]);
+  });
+
+  it("takes a left inset too, so a map between two panels is centred between them (design 08)", () => {
+    const r = new FakeRenderer("full");
+    r.setViewInset(492, 272);
+    r.setViewInset(492, 272.4);
+    r.setViewInset(492);
+    expect(r.insets).toEqual([[492, 272], 492]);
   });
 });

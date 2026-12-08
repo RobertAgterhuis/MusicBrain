@@ -1,37 +1,207 @@
 import createMiddleware from "next-intl/middleware";
+import { hasLocale } from "next-intl";
 import { NextResponse, type NextRequest } from "next/server";
+import en from "../messages/en.json";
+import nl from "../messages/nl.json";
 import { routing } from "./i18n/routing";
-import { authEnv, needsRefresh, readSession, refreshOrKeep, writeSession } from "./lib/auth/session";
+import { authEnv, cookieOptions, readSession, writeSession, type AuthEnv, type Session } from "./lib/auth/session";
+import { upkeep } from "./lib/auth/upkeep";
+import { problem } from "./lib/bff";
+import { setupGate, STARTING_RETRY_SECONDS, startingPage } from "./lib/setup-gate";
+import { installationPhase } from "./lib/setup-server";
+import { classify, entryReturnTo, signInPath, wallOutcome, type WallRoute } from "./lib/wall";
 
 // Locale negotiation and prefixing (ADR 0012).
 const intl = createMiddleware(routing);
 
-/** Pages that call the API with the visitor's access token (ADR 0004): the admin screen (FR-110), my maps and a map (FR-091). */
-const SIGNED_IN_PAGES = /^\/(?:en|nl)\/(?:admin|me|map)(?:\/|$)/;
+/**
+ * The paths next-intl and the setup gate handle: pages. Not route handlers, Next's own paths or anything with a dot (files) — the
+ * proxy's matcher before D-58, kept as it was so both behave exactly as before; the wall below runs on every path.
+ */
+const PAGE_PATH = /^\/(?!api|_next|_vercel|.*\..*).*$/;
+
+const DEV = process.env.NODE_ENV !== "production";
+
+const STARTING = { en: en.setup.starting, nl: nl.setup.starting };
+
+/** The locale of the path, else the first supported one the browser asks for, else the default. */
+function requestLocale(request: NextRequest): keyof typeof STARTING {
+  const fromPath = request.nextUrl.pathname.split("/")[1] ?? "";
+  if (hasLocale(routing.locales, fromPath)) return fromPath;
+  for (const part of (request.headers.get("accept-language") ?? "").split(",")) {
+    const tag = part.split(";")[0]?.trim().slice(0, 2).toLowerCase() ?? "";
+    if (hasLocale(routing.locales, tag)) return tag;
+  }
+  return routing.defaultLocale;
+}
 
 /**
- * ADR 0004 §8 / D-29: server components cannot write cookies, so a page load whose access token is about to expire is refreshed here and
- * answered with a redirect to the same URL; the browser repeats the request with the new session cookie. A refused refresh ends the session
- * once the access token has expired (see refreshOrKeep).
- * Server actions (POST) refresh themselves.
+ * D-49 / ADR 0018 "Slice 4.2" and "Review of 4.2": until the first-run setup is completed every page leads to it (the locale is negotiated
+ * on /setup; the visitor stays on the name they used, not the public URL — setup answers only under localhost). The API's public
+ * status decides; once it says completed this process never asks again. While the API cannot say, a page waits (503, reloads itself):
+ * the app is never served on a guess (C-L3, C-M3).
+ */
+async function setupResponse(request: NextRequest): Promise<Response | null> {
+  const outcome = setupGate(await installationPhase(), request.method, request.nextUrl.pathname);
+  if (outcome === "pass") return null;
+  if (outcome === "redirect") {
+    // Against the request's own URL: Next.js answers a same-host redirect with a relative Location.
+    const response = NextResponse.redirect(new URL("/setup", request.nextUrl), 307);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
+  const locale = requestLocale(request);
+  return new Response(request.method === "HEAD" ? null : startingPage(locale, STARTING[locale]), {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(STARTING_RETRY_SECONDS),
+      "X-Robots-Tag": "noindex",
+    },
+  });
+}
+
+type CookieWrite = [name: string, value: string, options: ReturnType<typeof cookieOptions>];
+
+/** The session cookie as writeSession would write it (sealed once), to put on the request going on and on the response. */
+async function sessionCookies(env: AuthEnv, session: Session | null): Promise<CookieWrite[]> {
+  const writes: CookieWrite[] = [];
+  await writeSession({ set: (name, value, options) => writes.push([name, value, options]) }, env, session);
+  return writes;
+}
+
+type Kept = { session: Session | null; forward: CookieWrite[]; answer: CookieWrite[] };
+const NO_SESSION: Kept = { session: null, forward: [], answer: [] };
+
+/**
+ * The request's session, kept fresh (ADR 0004 §8, D-58): server components cannot write cookies, so a token that is about to expire
+ * is refreshed here — once per refresh token in this process (lib/auth/upkeep.ts). `forward` goes onto the request as the page or
+ * route handler will see it, `answer` to the browser. An expired session whose refresh fails is no session.
+ */
+async function keptSession(request: NextRequest, env: AuthEnv): Promise<Kept> {
+  const current = await readSession(request.cookies, env);
+  if (!current) return NO_SESSION;
+  const { session, write } = await upkeep(current);
+  if (write === "new") {
+    const cookies = await sessionCookies(env, session);
+    return { session, forward: cookies, answer: cookies };
+  }
+  if (session) return { session, forward: [], answer: [] };
+  // No session any more: nothing downstream may read the stale cookie; the browser's copy goes only when the provider refused it.
+  const cleared = await sessionCookies(env, null);
+  return { session: null, forward: cleared, answer: write === "clear" ? cleared : [] };
+}
+
+function forwardCookies(request: NextRequest, writes: CookieWrite[]): void {
+  for (const [name, value, options] of writes) {
+    if (options.maxAge === 0) request.cookies.delete(name);
+    else request.cookies.set(name, value);
+  }
+}
+
+function answerCookies<T extends NextResponse>(response: T, writes: CookieWrite[]): T {
+  for (const [name, value, options] of writes) response.cookies.set(name, value, options);
+  return response;
+}
+
+/**
+ * Never in a search index, and a page never from a shared cache: what is behind the wall, and every answer of the wall itself. A BFF
+ * route keeps the Cache-Control it sets itself (each already answers private or no-store; the narration stream adds no-transform).
+ */
+function closedHeaders<T extends Response>(response: T, kind: WallRoute["kind"] = "page"): T {
+  if (kind === "page") response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+/** A redirect on the name the visitor used (Next.js answers a same-host redirect with a relative Location). */
+function redirectTo(request: NextRequest, path: string): NextResponse {
+  return closedHeaders(NextResponse.redirect(new URL(path, request.nextUrl), 307));
+}
+
+/** The request as it is now (cookies included) goes on to the page or route handler. */
+function goOn(request: NextRequest, route: WallRoute): NextResponse {
+  return route.kind === "page" && PAGE_PATH.test(request.nextUrl.pathname)
+    ? intl(request)
+    : NextResponse.next({ request: { headers: request.headers } });
+}
+
+/**
+ * The sign-in screen at the entry (D-58): the address stays /en or /nl, the page is /[locale]/sign-in. The entry has two faces, so
+ * neither is cached by anyone but the browser that asked; with a returnTo it is not for a search index either.
+ */
+function signInScreen(request: NextRequest, locale: string): NextResponse {
+  const target = new URL(`/${locale}/sign-in${request.nextUrl.search}`, request.url);
+  const response = NextResponse.rewrite(target, { request: { headers: request.headers } });
+  // next-intl remembers the language in a cookie; keep that for the screen it did not get to serve.
+  for (const cookie of intl(request).cookies.getAll()) response.cookies.set(cookie);
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Vary", "Cookie");
+  if (request.nextUrl.searchParams.size > 0) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+const SIGN_IN_PAGE = /^\/(en|nl)\/sign-in$/;
+
+/**
+ * Rule sign-in-wall-v1 (D-58, ADR 0004 amendment "Sign-in wall"), after the setup gate: every page and every BFF route needs a valid
+ * session unless lib/wall.ts names it. Without one a page request goes to the sign-in screen with the page as returnTo, anything else
+ * answers 401 problem+json. Nothing is rendered and no API call is made for a visitor the wall refuses.
  */
 export default async function proxy(request: NextRequest) {
-  const env = authEnv();
-  if (env && request.method === "GET" && SIGNED_IN_PAGES.test(request.nextUrl.pathname)) {
-    const session = await readSession(request.cookies, env);
-    if (session && needsRefresh(session)) {
-      // The same page on the public URL (behind a proxy or in the standalone server, nextUrl carries the internal host).
-      const target = new URL(request.nextUrl.pathname + request.nextUrl.search, env.publicUrl);
-      const response = NextResponse.redirect(target, 303);
-      response.headers.set("Cache-Control", "no-store");
-      await writeSession(response.cookies, env, await refreshOrKeep(session));
-      return response;
-    }
+  const { pathname } = request.nextUrl;
+  if (PAGE_PATH.test(pathname)) {
+    const setup = await setupResponse(request);
+    if (setup) return setup;
   }
 
-  return intl(request);
+  const route = classify(request.method, pathname, { dev: DEV });
+  if (route.kind === "asset") return NextResponse.next();
+  const signIn = route.access === "open" ? SIGN_IN_PAGE.exec(pathname) : null;
+  // Open pages and routes never look at the session — except the two that say who is signed in.
+  if (route.access === "open" && !signIn && pathname !== "/api/account") return goOn(request, route);
+
+  const env = authEnv();
+  const kept = env ? await keptSession(request, env) : NO_SESSION;
+  forwardCookies(request, kept.forward);
+  const respond = <T extends NextResponse>(response: T) => answerCookies(response, kept.answer);
+
+  if (signIn) {
+    // The screen under its own address: with a session there is nothing to sign in to.
+    const locale = signIn[1] as string;
+    if (kept.session) return respond(redirectTo(request, entryReturnTo(request.nextUrl.searchParams) ?? `/${locale}`));
+    return respond(goOn(request, route));
+  }
+  if (route.access === "open") return respond(goOn(request, route));
+
+  switch (wallOutcome(route, kept.session !== null)) {
+    case "unauthorized": {
+      // The same words for every closed path: the answer says nothing about what exists behind the wall.
+      const refused = problem(401, "Sign in first.");
+      const body = request.method === "HEAD" ? null : refused.body;
+      return respond(closedHeaders(new NextResponse(body, { status: 401, headers: refused.headers }), "api"));
+    }
+    case "to-sign-in":
+      return respond(redirectTo(request, signInPath(route.locale ?? requestLocale(request), pathname, request.nextUrl.search)));
+    case "sign-in-screen":
+      return respond(signInScreen(request, route.locale as string));
+    case "pass": {
+      if (route.access === "entry") {
+        // Signed in on the sign-in screen's address (another tab, the back button): on to the page sign-in was for.
+        const back = entryReturnTo(request.nextUrl.searchParams);
+        if (back) return respond(redirectTo(request, back));
+        const landing = goOn(request, route);
+        landing.headers.set("Cache-Control", "private, no-store");
+        landing.headers.set("Vary", "Cookie");
+        return respond(landing);
+      }
+      return respond(closedHeaders(goOn(request, route), route.kind));
+    }
+  }
 }
 
 export const config = {
-  matcher: "/((?!api|_next|_vercel|.*\\..*).*)",
+  // Everything but the build's static files: a path the proxy does not see is a path around the wall.
+  matcher: "/((?!_next/static/).*)",
 };

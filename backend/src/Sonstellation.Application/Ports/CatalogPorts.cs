@@ -78,3 +78,19 @@ public interface ICatalogLookup
 {
     Task<bool> ExistsAsync(EntityRef entity, CancellationToken cancellationToken);
 }
+
+/// <summary>Landing footer (design 01, D-48): exact catalogue counts, read in one snapshot together with the data version they belong to.</summary>
+public interface ICatalogStatistics
+{
+    /// <summary>Counts every row, so it costs a full scan: callers cache the answer per data version (<c>CatalogStatsReader</c>).</summary>
+    Task<CatalogCounts> CountAsync(CancellationToken cancellationToken);
+}
+
+/// <summary><see cref="Connections"/>: every relation the sky can show (all rows of the relation table the neighbourhood reads).</summary>
+public sealed record CatalogCounts(long Artists, long Connections, DataVersion DataVersion);
+
+/// <summary>The catalogue's data version straight from the store; read through <c>CatalogDataVersion</c>, which keeps it a few seconds.</summary>
+public interface IDataVersionSource
+{
+    Task<DataVersion> ReadDataVersionAsync(CancellationToken cancellationToken);
+}

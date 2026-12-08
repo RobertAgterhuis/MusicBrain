@@ -246,6 +246,172 @@ public sealed class MusicBrainzPipelineTests(CatalogDatabase db) : IClassFixture
         Directory.Delete(broken, recursive: true);
     }
 
+    // Review 4.1, M2: a dump that would delete more than 5 % of the relations rolls back whole unless an administrator allowed it.
+    [Fact]
+    public async Task A_dump_that_deletes_more_than_five_percent_is_rolled_back_unless_allowed()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var shrunk = Path.Combine(Path.GetTempPath(), "sonst-shrunk-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, shrunk);
+        try
+        {
+            var relations = Path.Combine(shrunk, "mbdump", "l_artist_artist");
+            var lines = await File.ReadAllLinesAsync(relations);
+            await File.WriteAllLinesAsync(relations, lines.Take(lines.Length / 2));
+
+            var refused = await Assert.ThrowsAsync<LargeDeleteRefusedException>(() => Pipeline.RunAsync(shrunk, CancellationToken.None));
+            Assert.Equal("catalog.relation", refused.Table);
+            Assert.True(refused.Deleted * 100 > refused.RowsBefore * 5);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash)); // nothing applied
+            Assert.Equal("Failed", await db.ScalarAsync<string>("SELECT state FROM ingest.import_run ORDER BY requested_at DESC LIMIT 1"));
+
+            var allowed = await Pipeline.RunAsync(shrunk, new ImportOptions(AllowLargeDelete: true), CancellationToken.None);
+            Assert.Equal(ImportRunState.Completed, allowed.State);
+            Assert.NotEqual(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(shrunk, recursive: true);
+            await Pipeline.RunAsync(Fixture, new ImportOptions(AllowLargeDelete: true), CancellationToken.None); // restore for the other tests
+        }
+
+        Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+    }
+
+    // Security review of 4.1: the guard counts per source. With Discogs credits the relation table is mostly other sources' rows, so half of
+    // MusicBrainz's own relations is far below 5 % of the whole table — it must still be refused.
+    [Fact]
+    public async Task The_guard_counts_one_sources_relations_not_the_whole_table()
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        await ExecuteSqlAsync("""
+            INSERT INTO catalog.relation (id, type, role, from_kind, from_id, to_kind, to_id, begin_year, begin_month, begin_day, end_year,
+                end_month, end_day, ended, source, source_record_id, license, confidence, evidence_rule_id, evidence_rule_version,
+                evidence_relation_ids, import_run_id)
+            SELECT gen_random_uuid(), type, role, from_kind, from_id, to_kind, to_id, begin_year, begin_month, begin_day, end_year, end_month,
+                end_day, ended, 'Discogs', source_record_id || '-pad-' || g, license, confidence, evidence_rule_id, evidence_rule_version,
+                evidence_relation_ids, import_run_id
+            FROM catalog.relation, generate_series(1, 200) AS g WHERE source = 'MusicBrainz'
+            """);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var shrunk = Path.Combine(Path.GetTempPath(), "sonst-shrunk-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, shrunk);
+        try
+        {
+            var relations = Path.Combine(shrunk, "mbdump", "l_artist_artist");
+            var lines = await File.ReadAllLinesAsync(relations);
+            await File.WriteAllLinesAsync(relations, lines.Take(lines.Length / 2));
+
+            var refused = await Assert.ThrowsAsync<LargeDeleteRefusedException>(() => Pipeline.RunAsync(shrunk, CancellationToken.None));
+            Assert.Equal("catalog.relation", refused.Table);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(shrunk, recursive: true);
+            await ExecuteSqlAsync("DELETE FROM catalog.relation WHERE source = 'Discogs' AND source_record_id LIKE '%-pad-%'");
+            await Pipeline.RunAsync(Fixture, new ImportOptions(AllowLargeDelete: true), CancellationToken.None);
+        }
+    }
+
+    [Theory]
+    [InlineData("artist")]
+    [InlineData("l_artist_artist")]
+    public async Task An_empty_core_table_is_refused_before_anything_is_applied(string table)
+    {
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+        var before = await db.ScalarAsync<string>(CatalogHash);
+        var emptied = Path.Combine(Path.GetTempPath(), "sonst-empty-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Fixture, emptied);
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(emptied, "mbdump", table), "");
+
+            var refused = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                Pipeline.RunAsync(emptied, new ImportOptions(AllowLargeDelete: true), CancellationToken.None));
+
+            Assert.Contains(table, refused.Message, StringComparison.Ordinal);
+            Assert.Equal(before, await db.ScalarAsync<string>(CatalogHash));
+        }
+        finally
+        {
+            Directory.Delete(emptied, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Copying_the_table_files_is_metered_in_bytes_of_those_files_and_the_later_stages_have_no_total()
+    {
+        // Clean-install rehearsal: the import showed only a changing raw step id; the long first stage reads files, so it has a percentage.
+        var readings = new List<ImportReading>();
+
+        var result = await Pipeline.RunAsync(Fixture, new ImportOptions { Meter = new ImportMeter(readings.Add) }, CancellationToken.None);
+
+        Assert.Equal(ImportRunState.Completed, result.State);
+        var staged = (await TablesAsync("mb_raw")).Sum(t => new FileInfo(Path.Combine(Fixture, "mbdump", t)).Length);
+        Assert.True(staged > 0);
+        Assert.Equal(new ImportReading(0, staged), readings[0]);
+        var reading = readings[..^1];
+        Assert.All(reading, r => Assert.Equal(staged, r.BytesTotal));
+        Assert.Equal(reading.Select(r => r.BytesDone).Order(), reading.Select(r => r.BytesDone));
+        Assert.True(reading.Select(r => r.BytesDone).Distinct().Count() > 10, "one step per table file at least");
+        Assert.Equal(new ImportReading(staged, staged), reading[^1]); // every byte of every table file, so the bar ends at 100 %
+        Assert.Equal(new ImportReading(0, null), readings[^1]); // prepare, project, derive, apply, finalise: no percentage
+    }
+
+    [Fact]
+    public async Task The_import_ends_by_vacuuming_and_analysing_every_catalogue_table_it_writes()
+    {
+        // D-56: setup may finish as soon as this import completed, long before the closing maintenance. Without statistics the planner
+        // guesses on three million new rows, and without a visibility map every index-only read fetches the row as well.
+        var before = await MaintenanceCountsAsync(db);
+
+        await Pipeline.RunAsync(Fixture, CancellationToken.None);
+
+        var after = await MaintenanceCountsAsync(db);
+        Assert.Equal(MusicBrainzPipeline.CatalogTables.Order(), ["catalog.artist", "catalog.artist_genre", "catalog.artist_release_group",
+            "catalog.artist_search_term", "catalog.external_link", "catalog.relation", "catalog.release_group"]);
+        Assert.All(MusicBrainzPipeline.CatalogTables, table => Assert.Equal((table, 1L, 1L),
+            (table, after[table].Vacuums - before[table].Vacuums, after[table].Analyses - before[table].Analyses)));
+        Assert.All(MusicBrainzPipeline.CatalogTables, table => Assert.True(after[table].Tuples >= 0, $"{table} has no planner statistics"));
+    }
+
+    /// <summary>Per catalogue table: the manual VACUUMs and ANALYZEs so far (autovacuum counts apart) and the planner's row estimate (−1: never analysed).</summary>
+    internal static async Task<Dictionary<string, (long Vacuums, long Analyses, float Tuples)>> MaintenanceCountsAsync(CatalogDatabase db)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT s.schemaname || '.' || s.relname, s.vacuum_count, s.analyze_count, c.reltuples
+            FROM pg_stat_user_tables s JOIN pg_class c ON c.oid = s.relid WHERE s.schemaname = 'catalog'
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var counts = new Dictionary<string, (long, long, float)>(StringComparer.Ordinal);
+        while (await reader.ReadAsync()) counts[reader.GetString(0)] = (reader.GetInt64(1), reader.GetInt64(2), reader.GetFloat(3));
+        return counts;
+    }
+
+    private async Task<List<string>> TablesAsync(string schema)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT table_name FROM information_schema.tables WHERE table_schema = @s", connection);
+        command.Parameters.AddWithValue("s", schema);
+        await using var reader = await command.ExecuteReaderAsync();
+        var tables = new List<string>();
+        while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
+        return tables;
+    }
+
+    private async Task ExecuteSqlAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static void CopyDirectory(string from, string to)
     {
         foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories)) Directory.CreateDirectory(dir.Replace(from, to, StringComparison.Ordinal));

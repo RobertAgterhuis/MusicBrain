@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# Key-ring certificate and other files infra/setup/new-env writes (slice 4.2); mounted read-only into the API and worker.
+infra/secrets/
+*.pfx
 appsettings.*.local.json
 *.pfx
 *.key
@@ -34,6 +37,8 @@ playwright-report/
 test-results/
 blob-report/
 playwright/.cache/
+# Saved sign-in sessions of the e2e accounts (session cookies; D-58)
+frontend/e2e/.auth/
 k6-results/
 
 # --- Editors / OS ---
@@ -46,3 +51,6 @@ Thumbs.db
 # --- Local tooling ---
 .remember/
 # .superdesign/tmp holds the design prototypes and IS kept in git (docs/design references them).
+
+# Playwright MCP snapshots, console logs and screenshots (local review only)
+.playwright-mcp/

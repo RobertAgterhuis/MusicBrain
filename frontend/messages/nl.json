@@ -14,7 +14,39 @@
     "lead": "Typ een band of artiest. Zie de leden, zijprojecten en verwante klanken over de hemel uitwaaieren — en reis verder.",
     "factsFrom": "Feiten van",
     "aiNote": "AI legt uit, verzint nooit.",
-    "askLink": "Of stel een vraag in gewone taal"
+    "counts": {
+      "artists": "{count, plural, one {# artiest} other {# artiesten}}",
+      "connections": "{count, number, ::compact-short .#} verbindingen"
+    },
+    "askLink": "Of stel een vraag in gewone taal",
+    "pageNav": "Op deze pagina",
+    "howLink": "Hoe het werkt",
+    "sourcesLink": "Bronnen",
+    "try": "Probeer",
+    "to": "naar",
+    "howTitle": "Hoe het werkt",
+    "how": {
+      "search": {
+        "title": "Typ een artiest",
+        "body": "Zoek in de volledige MusicBrainz-catalogus. De artiest wordt de heldere ster in het midden van een eigen hemel."
+      },
+      "travel": {
+        "title": "Reis langs de lijnen",
+        "body": "Leden, zijprojecten, credits en invloeden lichten eromheen op. Klik op een ster om te reizen, schuif door de jaren of vraag de route tussen twee artiesten."
+      },
+      "keep": {
+        "title": "Bewaar je reizen",
+        "body": "Log in om een spoor als kaart te bewaren, notities en eigen links te schrijven, en alles mee te nemen naar Obsidian."
+      }
+    },
+    "sourcesTitle": "Bronnen",
+    "sourcesBody": "Elk feit heeft een bron en een licentie. AI legt alleen uit wat deze bronnen zeggen en voegt nooit eigen feiten toe.",
+    "source": {
+      "musicbrainz": "artiesten, groepen, lidmaatschappen en uitgaven",
+      "wikidata": "invloeden en links",
+      "wikipedia": "korte introducties",
+      "discogs": "credits op uitgaven"
+    }
   },
   "search": {
     "label": "Zoek een artiest of band",
@@ -68,6 +100,7 @@
     "genres": "Genres",
     "about": "Over",
     "noBio": "Voor deze artiest is nog geen biografie beschikbaar.",
+    "noBioPending": "Nog geen biografie: de teksten van Wikimedia worden nog toegevoegd.",
     "bioAttribution": "Tekst: {source} ({licence}), revisie {revision}",
     "revisionLink": "bronrevisie",
     "licenceLink": "licentie",
@@ -154,7 +187,9 @@
     "listView": "Lijstweergave",
     "breadcrumbs": "Jouw spoor",
     "current": "huidige artiest",
-    "personalLink": "Je eigen link"
+    "personalLink": "Je eigen link",
+    "joins": "komt erbij",
+    "leaves": "vertrekt"
   },
   "edge": {
     "title": "{type}",
@@ -252,13 +287,37 @@
       "model": "model {model}",
       "errors": {
         "quota_exceeded": "Het aantal verhalen voor vandaag is op. Eerder vertelde routes blijven beschikbaar.",
-        "global_cap_reached": "Verhalen vertellen staat stil: het AI-budget van deze maand is op. Eerder vertelde routes blijven beschikbaar.",
+        "cap_reached": "Je eigen maandlimiet voor AI is bereikt, dus er wordt geen nieuw verhaal verteld. Eerder vertelde routes blijven beschikbaar.",
+        "price_unknown": "De beheerder heeft voor dit AI-model geen prijs ingesteld, dus het wordt niet aangeroepen.",
+        "sign_in_required": "Een nieuw verhaal wordt met je eigen AI-sleutel verteld. Log eerst in; eerder vertelde routes ziet iedereen.",
+        "no_key": "Een nieuw verhaal wordt met je eigen AI-sleutel verteld, en je hebt er nog geen toegevoegd. De sleutel van iemand anders wordt nooit gebruikt.",
+        "key_other_endpoint": "Je AI-sleutel is ingevoerd voor een andere AI-dienst dan de dienst die nu in gebruik is. Voer een sleutel voor deze dienst in.",
+        "key_refused": "De AI-dienst weigerde je sleutel. Controleer hem, of voer een nieuwe in.",
         "provider_unavailable": "Het AI-model was niet bereikbaar. Probeer het zo opnieuw.",
         "validation_failed": "Het AI-antwoord was niet aan de bronnen van de route te koppelen en wordt daarom niet getoond.",
         "path_not_found": "Er is geen route om te vertellen.",
         "network": "Het verhaal stopte voordat het af was."
       },
-      "personal": "Met je eigen notities — alleen voor jou bewaard"
+      "ownKey": {
+        "sign_in_required": "Inloggen",
+        "no_key": "Voeg je eigen AI-sleutel toe",
+        "key_other_endpoint": "Voer je AI-sleutel opnieuw in",
+        "key_refused": "Controleer je AI-sleutel",
+        "cap_reached": "Bekijk je gebruik en limiet"
+      },
+      "personal": "Met je eigen notities — alleen voor jou bewaard",
+      "routeOneOnly": "Het verhaal wordt verteld voor route 1, de gekozen route.",
+      "routeOneLink": "Toon route 1"
+    },
+    "panelLabel": "Het verhaal van deze route en de stappen",
+    "routeOf": "route {index} van {count}",
+    "otherRoutes": {
+      "title": "Andere routes van gelijke lengte",
+      "stepsEach": "{hops, plural, one {# stap} other {# stappen}} elk",
+      "via": "Via {name}",
+      "direct": "Direct · {type}",
+      "showing": "Getoond",
+      "show": "Toon"
     }
   },
   "admin": {
@@ -285,15 +344,15 @@
       "narrationModel": "Model voor vertellingen",
       "queryModel": "Model voor vragen",
       "baseUrl": "Adres van de OpenAI-compatibele dienst",
-      "baseUrlHint": "Alleen https, of http op deze computer. Wijzigen verwijdert de opgeslagen sleutel van die dienst.",
-      "monthlyCap": "AI-budget per maand (€)",
+      "baseUrlHint": "Alleen https, of http op deze computer. De eigen sleutel van elke gebruiker gaat naar dit adres; na een wijziging moet elke gebruiker zijn sleutel opnieuw invoeren.",
+      "ownKeys": "Deze installatie heeft geen eigen AI-sleutel en geen eigen AI-budget. Elke gebruiker voert zijn eigen sleutel in onder ‘AI en je sleutel’ en stelt zijn eigen maandlimiet in; een sleutel wordt nooit voor iemand anders gebruikt. Jij kiest de aanbieder, de modellen, de daglimieten en de prijzen waarmee de schattingen worden gemaakt.",
       "narrationsPerDay": "Vertellingen per gebruiker per dag",
       "queriesPerDay": "Vragen per gebruiker per dag",
       "save": "Instellingen opslaan",
       "saved": "Instellingen opgeslagen.",
       "unchanged": "Er is niets gewijzigd.",
       "conflict": "Iemand anders heeft de instellingen intussen opgeslagen. Het formulier toont nu die waarden; voer je wijziging opnieuw door.",
-      "keyCleared": "De opgeslagen sleutel van de OpenAI-compatibele dienst is verwijderd, omdat het adres is gewijzigd.",
+      "endpointChanged": "De AI-dienst is gewijzigd, dus de sleutels die gebruikers voor de oude dienst invoerden worden niet meer gebruikt: elke gebruiker moet opnieuw een sleutel invoeren.",
       "lastChange": "Laatst gewijzigd {when} door {who}.",
       "never": "Nog niet gewijzigd: de standaardwaarden gelden.",
       "invalid": "Controleer de gemarkeerde velden.",
@@ -304,13 +363,12 @@
         "narrationModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
         "queryModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
         "openAiCompatibleBaseUrl": "Een https-adres (http alleen op deze computer), zonder gebruikersnaam, query of fragment. Verplicht bij de OpenAI-compatibele aanbieder.",
-        "monthlyCapEur": "Een bedrag van 0 tot 10.000 met hoogstens twee decimalen.",
         "narrationsPerUserPerDay": "Een geheel getal van 0 tot 10.000.",
         "queriesPerUserPerDay": "Een geheel getal van 0 tot 10.000."
       },
       "prices": {
         "title": "Prijzen (euro per miljoen tokens)",
-        "hint": "Het maandbudget wordt met deze prijzen berekend. Een model zonder prijs wordt nooit aangeroepen. Maak een rij leeg om hem te verwijderen.",
+        "hint": "De geschatte kosten en de maandlimiet van elke gebruiker worden met deze prijzen berekend. Een model zonder prijs wordt nooit aangeroepen. Maak een rij leeg om hem te verwijderen.",
         "model": "Model",
         "input": "Invoer",
         "output": "Uitvoer",
@@ -318,16 +376,12 @@
         "inputRow": "Invoerprijs, rij {row}",
         "outputRow": "Uitvoerprijs, rij {row}",
         "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
-      },
-      "dpaLabel": "Er is een verwerkersovereenkomst met deze aanbieder bevestigd",
-      "dpaHint": "Nodig voordat notities of koppelingsnamen van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
+      }
     },
     "credentials": {
       "title": "Sleutels van externe diensten",
-      "intro": "Sleutels worden versleuteld opgeslagen en zijn nooit meer terug te lezen. Laat het veld leeg om de opgeslagen sleutel te houden.",
+      "intro": "Sleutels worden versleuteld opgeslagen en zijn nooit meer terug te lezen. Laat het veld leeg om de opgeslagen sleutel te houden. Een AI-sleutel staat hier niet: elke gebruiker voert zijn eigen sleutel in.",
       "kind": {
-        "anthropic": "Anthropic",
-        "openai-compatible": "OpenAI-compatibele dienst",
         "spotify": "Spotify",
         "youtube": "YouTube",
         "discogs": "Discogs",
@@ -357,7 +411,14 @@
         "setting_changed": "Instelling gewijzigd",
         "credential_set": "Sleutel ingesteld",
         "credential_cleared": "Sleutel verwijderd",
-        "account_deletion_handled": "Inlogaccount verwijderd"
+        "account_deletion_handled": "Inlogaccount verwijderd",
+        "job_cancel_requested": "Annuleren van taak gevraagd",
+        "data_update_requested": "Bijwerken van data gestart",
+        "update_check_requested": "Controle op nieuwe data gestart",
+        "maintenance_requested": "Onderhoud gestart",
+        "first_admin_requested": "Eerste beheerder aangevraagd in de installatie",
+        "setup_finished": "Installatie afgerond",
+        "installation_adopted": "Bestaande installatie overgenomen, installatie overgeslagen"
       },
       "hidden": "waarde niet getoond"
     },
@@ -373,6 +434,145 @@
         "signedOut": "Je sessie is verlopen. Log opnieuw in.",
         "error": "Dat is niet gelukt. Probeer het opnieuw."
       }
+    },
+    "dataStatus": {
+      "title": "Brondata",
+      "intro": "Sonstellation is gebouwd uit openbare datadumps. Elke dag kijkt de worker of een bron een nieuwere uitgave heeft; er wordt niets gedownload tot jij kiest voor bijwerken.",
+      "unavailable": "De status van de brondata kon niet worden gelezen. De rest van dit scherm werkt gewoon.",
+      "advice": {
+        "update_available": "Nieuwe data beschikbaar",
+        "up_to_date": "Actueel",
+        "not_installed": "Niet geïnstalleerd",
+        "unknown": "Nog niet gecontroleerd"
+      },
+      "installed": "Geïnstalleerd",
+      "fetched": "Laatst opgehaald",
+      "available": "Gepubliceerd",
+      "none": "nog niets",
+      "unknown": "nog niet bekend",
+      "checkError": "De laatste controle mislukte ({code}); de nieuwste uitgave van daarvoor staat er.",
+      "importError": "De laatste import mislukte ({code}).",
+      "deleteGuard": "De laatste import stopte omdat hij in één keer te veel data zou verwijderen (verwijderbeveiliging). Controleer de uitgave en sta het hieronder toe als het klopt.",
+      "lastCheck": "Laatste controle {when}",
+      "neverChecked": "Nog niet gecontroleerd",
+      "nextCheck": "volgende controle rond {when}",
+      "nextCheckDue": "volgende controle zodra de worker draait",
+      "busy": "Er loopt een reeks taken; wacht tot die klaar is.",
+      "checkNow": "Nu controleren",
+      "checkIntro": "Vraagt elke bron naar zijn nieuwste uitgave. Downloadt niets.",
+      "disks": {
+        "never": "De worker heeft zijn schijven nog niet gemeld. Draait de worker?",
+        "free": "{free} vrij",
+        "freeOf": "{free} vrij van {total}",
+        "shared": "Schijf van de worker: {space}.",
+        "apart": "Dataschijf: {data}. Databaseschijf: {database}.",
+        "stale": "Gemeten {when}: de worker heeft sindsdien niets gemeld. Draait hij?",
+        "virtual": "Docker Desktop en WSL 2 melden de vrije ruimte van hun virtuele schijf, niet van het station waar die op staat. Controleer dat station ook."
+      },
+      "disk": {
+        "data": "dataschijf",
+        "database": "databaseschijf",
+        "shared": "schijf"
+      },
+      "update": {
+        "title": "Bijwerken",
+        "choose": "Bronnen om bij te werken",
+        "now": "Nu bijwerken…",
+        "nothingChosen": "Kies minstens één bron.",
+        "sizeUnknown": "De grootte van een gekozen bron is nog niet bekend. Controleer eerst.",
+        "needs": "Download {download}; heeft ongeveer {need} vrije schijfruimte nodig.",
+        "fits": "Download {download}; heeft {need} nodig op de {disk}, {free} is vrij.",
+        "tooBig": "Niet genoeg ruimte: heeft {need} nodig op de {disk}, maar {free} is vrij. Maak eerst ruimte.",
+        "override": "Sta deze import toe meer te verwijderen dan de verwijderbeveiliging toelaat ({sources}). Alleen voor de uitgave die is geweigerd, en alleen als je hebt gecontroleerd dat die klopt."
+      },
+      "confirm": {
+        "title": "{sources} bijwerken?",
+        "download": "Downloadt {size}.",
+        "downloadUnknown": "De downloadgrootte is nog niet bekend.",
+        "duration": "Duurde de vorige keer ongeveer {hours, plural, =0 {} one {# uur } other {# uur }}{minutes, plural, one {# minuut} other {# minuten}}.",
+        "durationUnder": "Duurde de vorige keer minder dan een minuut.",
+        "durationUnknown": "De eerste keer bijwerken van deze bronnen: dat kan uren duren.",
+        "usable": "Sonstellation blijft bruikbaar: de import vervangt de data ter plekke, en bezoekers zien de oude data tot hij klaar is.",
+        "maintenance": "Direct na de import draait databaseonderhoud.",
+        "cancel": "Annuleren",
+        "start": "Bijwerken starten",
+        "override": "De verwijderbeveiliging wordt alleen opgeheven voor {releases}. Is er intussen een nieuwere uitgave verschenen, dan beoordeelt de beveiliging die gewoon.",
+        "overrideOff": "De verwijderbeveiliging blijft aan: {releases} is eerder geweigerd en wordt weer geweigerd, tenzij je het vakje aanvinkt."
+      },
+      "status": {
+        "started": "Bijwerken gestart. De voortgang staat hierboven.",
+        "checkStarted": "Controle gestart.",
+        "busy": "Er loopt nog een andere reeks taken. Probeer het opnieuw als die klaar is.",
+        "diskShort": "Niet genoeg vrije schijfruimte: heeft {need} nodig, {free} is vrij.",
+        "invalid": "Die combinatie is niet toegestaan.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "chain": {
+        "running": "Bezig, gestart door {by}:",
+        "ended": {
+          "succeeded": "Laatste reeks, gestart door {by}: klaar.",
+          "failed": "Laatste reeks, gestart door {by}: mislukt.",
+          "cancelled": "Laatste reeks, gestart door {by}: geannuleerd."
+        },
+        "kind": {
+          "download": "Download",
+          "downloadUnpack": "Downloaden en uitpakken",
+          "import": "Import",
+          "maintenance": "Onderhoud",
+          "updateCheck": "Controle op nieuwe data",
+          "other": "Taak"
+        },
+        "state": {
+          "queued": "wacht",
+          "running": "bezig",
+          "succeeded": "klaar",
+          "failed": "mislukt",
+          "cancelled": "geannuleerd"
+        },
+        "progress": "Voortgang",
+        "bytes": "{done} van {total}",
+        "noPercentage": "bezig, geen percentage voor deze stap"
+      }
+    },
+    "maintenance": {
+      "title": "Database",
+      "intro": "Na elke import werkt de worker de databasestatistieken bij, ruimt op en bouwt indexen die te groot zijn geworden opnieuw op. Je kunt het ook nu laten draaien.",
+      "unavailable": "De status van de database kon niet worden gelezen. De rest van dit scherm werkt gewoon.",
+      "size": "Grootte van de database: {size}",
+      "lastTitle": "Laatste onderhoud",
+      "never": "Nog niet gedraaid.",
+      "last": {
+        "succeeded": "Klaar {when}, gestart door {by}.",
+        "failed": "Mislukt {when} ({code}), gestart door {by}.",
+        "cancelled": "Geannuleerd {when}, gestart door {by}."
+      },
+      "took": "duurde {hours, plural, =0 {} one {# uur } other {# uur }}{minutes, plural, one {# minuut} other {# minuten}}",
+      "tookUnder": "duurde minder dan een minuut",
+      "summary": "{tables, plural, one {# tabel} other {# tabellen}} opgeschoond en geanalyseerd; {indexes, plural, one {# index} other {# indexen}} gecontroleerd, {rebuilt} opnieuw opgebouwd (drempel: {percent} % opzwelling en minstens {min}).",
+      "rebuilt": "opnieuw opgebouwd: {before} → {after}",
+      "skipped": "niet opnieuw opgebouwd ({size}): {reason}",
+      "leftovers": "{count, plural, one {# restant van een onderbroken herbouw verwijderd.} other {# restanten van onderbroken herbouw verwijderd.}}",
+      "runNow": "Onderhoud nu uitvoeren",
+      "runIntro": "Duurt minuten; Sonstellation blijft bruikbaar.",
+      "busy": "Er loopt een reeks taken; onderhoud wacht tot die klaar is.",
+      "status": {
+        "started": "Onderhoud gestart.",
+        "busy": "Er loopt nog een andere reeks taken. Probeer het opnieuw als die klaar is.",
+        "signedOut": "Je sessie is verlopen. Log opnieuw in.",
+        "error": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "skipReason": {
+        "disk_space": "te weinig vrije schijfruimte voor de herbouw (tweemaal de index, het write-ahead log en een reserve)",
+        "database_disk_unknown": "de schijf van de database is niet bekend",
+        "rebuild_failed": "de herbouw is mislukt; de oude index is nog in gebruik"
+      },
+      "warning": {
+        "suspect_index_name": "<index></index> is een geldige index met de naam van een kopie van een onderbroken herbouw. Hij is met rust gelaten en wordt nooit opnieuw opgebouwd; controleer hem met de hand.",
+        "database_disk_unknown": "Geen index opnieuw opgebouwd: de worker kent de schijf van de database niet (Worker__DatabaseDiskPath) en kan dus niet zien of een herbouw past.",
+        "rebuild_failed": "<index></index> kon niet opnieuw worden opgebouwd. De half gebouwde kopie is verwijderd; de oude index is nog in gebruik.",
+        "other": "Waarschuwing {code}"
+      }
     }
   },
   "time": {
@@ -380,9 +580,11 @@
     "allYears": "Alle jaren",
     "allYearsShort": "Alle",
     "hint": "Schuif door de jaren: relaties waarvan de datums het jaar uitsluiten verdwijnen; ongedateerde blijven staan, gemarkeerd met „datum onbekend”.",
-    "joins": "{names} komt erbij",
-    "leaves": "{names} vertrekt",
-    "undatedKept": "{count, plural, one {# relatie zonder aantoonbare datum blijft staan, gemarkeerd} other {# relaties zonder aantoonbare datum blijven staan, gemarkeerd}}"
+    "joins": "{count, plural, one {{names} komt erbij} other {{names} komen erbij}}",
+    "leaves": "{count, plural, one {{names} vertrekt} other {{names} vertrekken}}",
+    "undatedKept": "{count, plural, one {# relatie zonder aantoonbare datum blijft staan, gemarkeerd} other {# relaties zonder aantoonbare datum blijven staan, gemarkeerd}}",
+    "play": "Speel door de tijd",
+    "pause": "Pauze"
   },
   "lineup": {
     "title": "Bezetting door de jaren",
@@ -394,7 +596,8 @@
     "dateUnknown": "datum onbekend",
     "noDates": "Nog geen enkel lidmaatschap heeft een bekend beginjaar.",
     "undatedNote": "{count, plural, one {# lidmaatschap heeft geen bekend beginjaar; het staat alleen in de tabel.} other {# lidmaatschappen hebben geen bekend beginjaar; ze staan alleen in de tabel.}}",
-    "source": "Bron: MusicBrainz (CC0)"
+    "source": "Bron: MusicBrainz (CC0)",
+    "stripTitle": "Bezetting in {year}"
   },
   "filters": {
     "title": "Filters",
@@ -441,10 +644,10 @@
     "since": "Je account bestaat sinds {date}.",
     "keepsNoName": "Sonstellation bewaart geen naam of e-mailadres: alleen het kenmerk van de inlogdienst.",
     "exportTitle": "Download je gegevens",
-    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik.",
+    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik. Je AI-sleutel zelf zit er nooit in: alleen of er een is ingesteld, en sinds wanneer.",
     "exportButton": "Mijn gegevens downloaden (.zip)",
     "deleteTitle": "Verwijder je account",
-    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags en favorieten en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
+    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags, favorieten en je AI-sleutel en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
     "deleteOpen": "Mijn account verwijderen…",
     "deleteConfirm": "Ik begrijp dat mijn kaarten, notities en al het andere dat ik hier bewaar definitief worden verwijderd.",
     "deleteButton": "Ja, verwijder mijn account",
@@ -456,7 +659,7 @@
     "goodbyeTitle": "Je account is verwijderd",
     "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
     "goodbyeHome": "Terug naar het begin",
-    "aiLink": "AI en je notities"
+    "aiLink": "AI en je sleutel"
   },
   "maps": {
     "metaTitle": "Mijn kaarten — Sonstellation",
@@ -468,16 +671,16 @@
     "signIn": "Inloggen",
     "unavailable": "Je kaarten zijn nu niet beschikbaar. Probeer het zo opnieuw.",
     "mapsTitle": "Kaarten",
-    "noMaps": "Nog geen kaarten. Bewaar hieronder een route, of gebruik ‘Aan kaart toevoegen’ op een artiestpagina.",
+    "noMaps": "Nog geen kaarten. Bewaar hieronder een spoor, of gebruik ‘Aan kaart toevoegen’ op een artiestpagina.",
     "mapMeta": "{count, plural, one {# artiest} other {# artiesten}} · gewijzigd {updated}",
     "shared": "gedeeld via link",
     "private": "privé",
-    "trailsTitle": "Recente routes",
-    "trailsHint": "Elke artiestpagina die je ingelogd opent, wordt een stap. Na 30 minuten pauze begint een nieuwe route. Routes die je niet bewaart, worden na 90 dagen verwijderd.",
-    "noTrails": "Nog geen routes. Open ingelogd een artiestpagina.",
+    "trailsTitle": "Recente sporen",
+    "trailsHint": "Elke artiestpagina die je ingelogd opent, wordt een stap. Na 30 minuten pauze begint een nieuw spoor. Sporen die je niet bewaart, worden na 90 dagen verwijderd.",
+    "noTrails": "Nog geen sporen. Open ingelogd een artiestpagina.",
     "trailMeta": "{steps, plural, one {# stap} other {# stappen}} · begonnen {started}",
     "keptAs": "Bewaard als kaart — open hem",
-    "trailDefaultName": "Route van {date}",
+    "trailDefaultName": "Spoor van {date}",
     "mapName": "Naam van de kaart",
     "keep": "Bewaar als kaart",
     "artistsTitle": "{count, plural, one {# artiest} other {# artiesten}}",
@@ -596,7 +799,20 @@
         "signedOut": "Log opnieuw in om te importeren.",
         "failed": "Importeren is nu niet beschikbaar."
       }
-    }
+    },
+    "breadcrumbLabel": "Waar je bent",
+    "sharedByLink": "Gedeeld via link",
+    "privateOnlyYou": "Privé · alleen jij",
+    "exportToObsidian": "Exporteer naar Obsidian",
+    "startedOn": "Mijn kaart · begonnen {date}",
+    "yourMaps": "Je kaarten",
+    "onThisMap": "Op deze kaart",
+    "legendSourced": "Verbinding met bron",
+    "legendLink": "Jouw link",
+    "legendNote": "Heeft jouw notitie",
+    "panelLabel": "Notities, artiesten en feiten op deze kaart",
+    "trailStrip": "Je spoor",
+    "toolsTitle": "Kaartgereedschap"
   },
   "notes": {
     "summaryAdd": "Voeg je notitie over {label} toe",
@@ -678,7 +894,14 @@
     "exampleBands": "Krautrockbands uit Duitsland",
     "exampleDrummers": "Drummers die in metalbands speelden",
     "exampleJazz": "Jazzmusici geboren voor 1930",
-    "costNote": "Elke vraag telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "costNote": "Elke vraag wordt met je eigen AI-sleutel uitgewerkt en telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "ownKey": {
+      "sign_in_required": "Inloggen",
+      "no_key": "Voeg je eigen AI-sleutel toe",
+      "key_other_endpoint": "Voer je AI-sleutel opnieuw in",
+      "key_refused": "Controleer je AI-sleutel",
+      "cap_reached": "Bekijk je gebruik en limiet"
+    },
     "busy": "Je vraag wordt uitgezocht…",
     "outcome": {
       "found": "Je vraag als zoekopdracht",
@@ -688,7 +911,12 @@
     },
     "error": {
       "quota_exceeded": "Je AI-vragen van vandaag zijn op. Een aangepaste zoekopdracht werkt nog wel.",
-      "global_cap_reached": "Het AI-budget van deze maand is op. Een aangepaste zoekopdracht werkt nog wel.",
+      "cap_reached": "Je eigen maandlimiet voor AI is bereikt. Een aangepaste zoekopdracht werkt nog wel.",
+      "price_unknown": "De beheerder heeft voor dit AI-model geen prijs ingesteld, dus het wordt niet aangeroepen. Een aangepaste zoekopdracht werkt nog wel.",
+      "sign_in_required": "Een vraag in gewone taal wordt met je eigen AI-sleutel uitgewerkt. Log eerst in.",
+      "no_key": "Een vraag in gewone taal wordt met je eigen AI-sleutel uitgewerkt, en je hebt er nog geen toegevoegd. De sleutel van iemand anders wordt nooit gebruikt.",
+      "key_other_endpoint": "Je AI-sleutel is ingevoerd voor een andere AI-dienst dan de dienst die nu in gebruik is. Voer een sleutel voor deze dienst in.",
+      "key_refused": "De AI-dienst weigerde je sleutel. Controleer hem, of voer een nieuwe in.",
       "provider_unavailable": "De AI is nu niet bereikbaar. Probeer het later opnieuw.",
       "rate_limited": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
       "failed": "Er ging iets mis. Probeer het opnieuw.",
@@ -780,29 +1008,26 @@
     }
   },
   "consent": {
-    "metaTitle": "AI en je notities · Sonstellation",
     "title": "AI en je notities",
     "intro": "Als je om het verhaal van een route vraagt, kan Sonstellation de AI laten gebruiken wat je zelf schreef. Dit staat uit tenzij je het aanzet, per soort inhoud, en je zet het op elk moment weer uit.",
-    "signInFirst": "Log in om te kiezen of de AI je notities en koppelingen mag gebruiken.",
     "signIn": "Inloggen",
-    "unavailable": "Je keuzes zijn nu niet beschikbaar. Probeer het zo opnieuw.",
     "provider": "Je inhoud zou gaan naar: {provider}.",
     "providerName": {
-      "anthropic": "Anthropic (Claude), onder de commerciële API-voorwaarden: er wordt niet op je inhoud getraind",
-      "openai-compatible": "het zelf gehoste of Azure-model dat de beheerder instelde"
+      "anthropic": "Anthropic (Claude), met je eigen sleutel en onder de voorwaarden van je eigen Anthropic-account",
+      "openai-compatible": "de AI-dienst die de beheerder koos, met je eigen sleutel en onder de voorwaarden van je eigen account daar"
     },
-    "inactive": "Nog niet actief: de beheerder heeft nog geen verwerkersovereenkomst met deze aanbieder bevestigd. Tot dan wordt er niets van jou verstuurd, wat je hier ook kiest.",
+    "inactive": "Nog niet actief: je hebt geen bruikbare eigen AI-sleutel. Een verhaal wordt alleen met je eigen sleutel verteld, dus tot je er een toevoegt wordt er niets van jou verstuurd, wat je hier ook kiest.",
     "scope": {
       "notes": {
         "title": "Je notities",
         "what": "De laatste tekst van je notities over de artiesten van een route waarvan je het verhaal vraagt (hoogstens 2.000 tekens per notitie)."
       },
       "personalLinks": {
-        "title": "Je eigen koppelingen",
-        "what": "De namen die je je eigen koppelingen tussen twee artiesten van die route gaf."
+        "title": "Je eigen links",
+        "what": "De namen die je je eigen links tussen twee artiesten van die route gaf."
       }
     },
-    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
+    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt, en alleen via je eigen AI-sleutel. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
     "thirdParties": "Je bent zelf verantwoordelijk voor wat je schrijft: houd persoonsgegevens van anderen buiten je notities.",
     "on": "Aan sinds {date}",
     "off": "Uit",
@@ -816,5 +1041,504 @@
       "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
     },
     "back": "Je gegevens en account"
+  },
+  "ownAi": {
+    "metaTitle": "AI en je sleutel · Sonstellation",
+    "title": "AI en je sleutel",
+    "intro": "De verhalen bij routes en de vragen in gewone taal worden door een AI-model gemaakt. Sonstellation heeft geen eigen AI-sleutel: wat jij vraagt draait op je eigen sleutel, en je sleutel wordt nooit voor iemand anders gebruikt. Een verhaal dat al eens is verteld over openbare muziekgegevens ziet iedereen, ook zonder sleutel.",
+    "signInFirst": "Log in om je eigen AI-sleutel in te voeren, je gebruik te zien en te kiezen of de AI je notities en eigen links mag gebruiken.",
+    "unavailable": "Je AI-instellingen zijn nu niet beschikbaar. Probeer het zo opnieuw.",
+    "outcome": {
+      "keySaved": "Je sleutel is opgeslagen. Hij wordt gebruikt vanaf je volgende verhaal of vraag.",
+      "keyRemoved": "Je sleutel is verwijderd. Er wordt geen nieuw verhaal of antwoord voor je gemaakt tot je er een toevoegt.",
+      "capSaved": "Je maandlimiet is opgeslagen.",
+      "keyInvalid": "Die sleutel is niet opgeslagen. Controleer het veld hieronder.",
+      "capInvalid": "Die limiet is niet opgeslagen. Controleer het veld hieronder.",
+      "failed": "Dat lukte niet. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
+    },
+    "key": {
+      "title": "Je AI-sleutel",
+      "provider": {
+        "anthropic": "Deze installatie gebruikt Anthropic (Claude): model {narrationModel} voor verhalen en {queryModel} voor vragen. Je sleutel gaat alleen naar Anthropic.",
+        "openai-compatible": "Deze installatie gebruikt een OpenAI-compatibele AI-dienst op {address}: model {narrationModel} voor verhalen en {queryModel} voor vragen. Je sleutel gaat alleen naar dat adres."
+      },
+      "usable": "Er is een sleutel ingesteld, sinds {date} (UTC).",
+      "otherEndpoint": "Je sleutel is ingevoerd voor een andere AI-dienst dan de dienst die deze installatie nu gebruikt. Hij wordt niet gebruikt en nergens heen gestuurd: voer een sleutel voor de huidige dienst in, of verwijder hem.",
+      "notSet": "Geen sleutel ingesteld.",
+      "hint": "Hij eindigt op {hint}.",
+      "label": "Je sleutel",
+      "labelReplace": "Een nieuwe sleutel, die de opgeslagen sleutel vervangt",
+      "writeOnly": "Versleuteld opgeslagen voor alleen jouw account en nooit meer getoond — niet aan jou, niet aan een beheerder. 1 tot 500 tekens, zonder spaties.",
+      "invalid": "Een sleutel is 1 tot 500 letters, cijfers en leestekens, zonder spaties.",
+      "save": "Sleutel opslaan",
+      "replace": "Sleutel vervangen",
+      "remove": "Sleutel verwijderen",
+      "onlyYours": "Alleen je eigen verhalen en vragen gebruiken deze sleutel. Geen andere gebruiker, geen beheerder en geen achtergrondtaak doet dat ooit.",
+      "youPay": "De AI-dienst rekent rechtstreeks met jou af voor wat je gebruikt. De bedragen hieronder zijn schattingen.",
+      "whereAnthropic": "Een sleutel maak je aan in je eigen Anthropic-account:",
+      "whereOther": "Vraag de beheerder van deze installatie waar je een sleutel voor deze dienst krijgt.",
+      "without": "Zonder sleutel werkt al het andere: verkennen, routes, kaarten, notities en de verhalen die al zijn verteld."
+    },
+    "usage": {
+      "title": "Je gebruik in {month}",
+      "spent": "Geschatte kosten tot nu toe: {spent} van je limiet van {cap}.",
+      "meter": "Deel van je maandlimiet dat is gebruikt",
+      "caption": "Je AI-aanroepen per soort: vandaag tegenover de daglimiet, en deze maand met tokens en geschatte kosten",
+      "kind": "Soort",
+      "today": "Vandaag",
+      "thisMonth": "Deze maand",
+      "tokens": "Tokens (in / uit)",
+      "cost": "Geschatte kosten",
+      "kinds": {
+        "path": "Verhalen bij routes",
+        "query": "Vragen in gewone taal"
+      },
+      "ofLimit": "{used} van {limit}",
+      "inOut": "{input} / {output}",
+      "estimate": "Geteld in UTC met de prijzen die de beheerder voor deze modellen invoerde. Het is een schatting: de factuur van je AI-dienst is leidend. Een verhaal uit de gedeelde verzameling kost niets en wordt niet geteld."
+    },
+    "cap": {
+      "title": "Je maandlimiet",
+      "what": "Als de geschatte kosten van deze maand boven je limiet zouden komen, wordt er geen nieuw verhaal of antwoord voor je gemaakt tot de volgende maand of tot je de limiet verhoogt. Een limiet van 0 stopt elke aanroep.",
+      "label": "Limiet in euro per maand",
+      "isDefault": "Je hebt nog geen limiet gekozen: de standaard van 5 euro geldt.",
+      "isChosen": "Deze limiet heb je zelf gekozen.",
+      "invalid": "Een bedrag van 0 tot {max} euro met hoogstens twee decimalen.",
+      "save": "Limiet opslaan"
+    }
+  },
+  "panel": {
+    "label": "Artiestgegevens",
+    "tabs": "Onderdelen van de artiestgegevens",
+    "close": "Paneel sluiten",
+    "open": "Details tonen",
+    "tab": {
+      "listen": "Luisteren",
+      "about": "Over",
+      "facts": "Feiten",
+      "lineup": "Bezetting",
+      "discography": "Discografie",
+      "links": "Links"
+    },
+    "sheetOpen": "Toon de details",
+    "sheetClose": "Verberg de details"
+  },
+  "facts": {
+    "title": "Feiten",
+    "yearsActive": "Actief",
+    "lived": "Leefde",
+    "origin": "Herkomst",
+    "type": "Soort",
+    "genres": "Genres",
+    "prominence": "Bekendheid",
+    "prominenceHint": "Hoe breed deze artiest verbonden en vermeld is, van 0 tot 1 (maat v1).",
+    "externalLinks": "Elders"
+  },
+  "listView": {
+    "dialog": "Lijstweergave van de verbindingen van {name}",
+    "eyebrow": "Lijstweergave · je bent bij",
+    "lensLine": "lens <b>{lens}</b>",
+    "miniMap": "Minikaart · gemarkeerd: geselecteerde rij",
+    "show": "Toon",
+    "chipCount": "{count, plural, one {# verbinding} other {# verbindingen}}",
+    "subtitle": "{shown} van {total, plural, one {# verbinding} other {# verbindingen}} · gegroepeerd per soort · {years}",
+    "allYears": "alle jaren",
+    "inYear": "in {year}",
+    "back": "Terug naar de hemel",
+    "keysMove": "verplaatsen",
+    "keysTravel": "reis naar die ster",
+    "keysBack": "terug naar de hemel",
+    "keysOr": "of",
+    "keysLegend": "Toetsen",
+    "yourLinks": "Je eigen links",
+    "onlyYou": "alleen zichtbaar voor jou",
+    "onlyYouSource": "Alleen zichtbaar voor jou",
+    "yours": "van jou",
+    "empty": "Voor deze lens zijn nog geen verbindingen bekend."
+  },
+  "header": {
+    "listView": "Lijstweergave",
+    "listViewHint": "Toon de verbindingen als lijst (L)",
+    "menu": "Menu",
+    "lens": "Lens: {lens}",
+    "help": "Help"
+  },
+  "common": {
+    "newTab": "(opent in een nieuw tabblad)"
+  },
+  "signIn": {
+    "metaTitle": "Inloggen · Sonstellation",
+    "lead": "Leden, zijprojecten, credits en verwante klanken, getekend als een nachthemel waar je doorheen reist. Log in om te verkennen.",
+    "continue": "Log in om de gevraagde pagina te openen.",
+    "action": "Inloggen",
+    "invite": "Accounts zijn op uitnodiging. Vraag de beheerder van deze Sonstellation om een account.",
+    "help": "Hoe Sonstellation werkt"
+  },
+  "additions": {
+    "adding": "Er worden nog gegevens toegevoegd: {list}.",
+    "what": {
+      "wikimedia": "teksten van Wikimedia",
+      "discogs": "credits van Discogs"
+    },
+    "usable": "Je kunt al verkennen; artiestpagina’s en routes worden rijker zodra het klaar is.",
+    "progress": "Bekijk de voortgang",
+    "dismiss": "Melding sluiten"
+  },
+  "help": {
+    "metaTitle": "{guide} — Help — Sonstellation",
+    "metaIndexTitle": "Help — Sonstellation",
+    "eyebrow": "Help",
+    "title": "Help",
+    "lead": "Hoe Sonstellation werkt, stap voor stap: elke functie, je account, beheer en de architectuur, met een woordenlijst en de releasenotes.",
+    "guidesNav": "Handleidingen",
+    "onThisPage": "Op deze pagina",
+    "contents": "Inhoud",
+    "openContents": "Handleidingen en inhoud",
+    "print": "Afdrukken of opslaan als pdf",
+    "printNote": "Afgedrukt uit de help van Sonstellation.",
+    "groups": {
+      "start": "Begin hier",
+      "functions": "Handleidingen per functie",
+      "reference": "Naslag"
+    },
+    "guide": {
+      "howto": "Hoe doe ik",
+      "explore": "De hemel verkennen",
+      "lenses": "Lenzen en filters",
+      "time": "Tijd en bezetting",
+      "paths": "Routes en verhalen",
+      "ask": "Stel een vraag",
+      "maps": "Kaarten, sporen en delen",
+      "notes": "Notities, links en tags",
+      "obsidian": "Obsidian",
+      "listen": "Luisteren",
+      "privacy": "Je gegevens en privacy",
+      "ai": "AI en je notities",
+      "account": "Je account",
+      "administration": "Beheer",
+      "architecture": "Architectuur",
+      "glossary": "Woordenlijst",
+      "releases": "Releasenotes"
+    },
+    "glossarySummary": "Elk begrip dat Sonstellation gebruikt, wat het betekent en waar het wordt uitgelegd.",
+    "releasesSummary": "Wat er nieuw, verbeterd en opgelost is in elke release.",
+    "search": {
+      "label": "Zoeken in de help",
+      "placeholder": "Zoek in alle handleidingen…",
+      "hint": "↑↓ om te kiezen · Enter om te openen · Esc om te sluiten",
+      "loading": "De index wordt geladen…",
+      "results": "{count, plural, =0 {Niets gevonden} one {# resultaat} other {# resultaten}}",
+      "error": "Zoeken is nu niet beschikbaar."
+    },
+    "helpWith": "Help: {topic}",
+    "topic": {
+      "artist": "de artiestpagina",
+      "path": "routes en verhalen",
+      "admin": "de instellingen",
+      "time": "het tijdpaneel",
+      "adminDataUpdates": "het bijwerken van brondata",
+      "adminMaintenance": "databaseonderhoud"
+    },
+    "diagramText": "Het diagram in woorden",
+    "glossary": {
+      "filter": "Begrippen filteren",
+      "filterPlaceholder": "Typ een woord…",
+      "letters": "Letters",
+      "explainedIn": "Uitgelegd in",
+      "seeAlso": "Zie ook",
+      "shown": "{shown} van {total} begrippen",
+      "none": "Geen begrip gevonden."
+    },
+    "releases": {
+      "all": "Alle releases",
+      "version": "Versie",
+      "date": "Datum",
+      "highlights": "Hoogtepunten",
+      "group": {
+        "new": "Nieuw",
+        "improved": "Verbeterd",
+        "fixed": "Opgelost"
+      }
+    }
+  },
+  "jobs": {
+    "steps": {
+      "resolve": "De nieuwste release opzoeken",
+      "diskCheck": "De vrije schijfruimte controleren",
+      "fetchFile": "{name} downloaden",
+      "verifyFile": "{name} controleren met de gepubliceerde checksum",
+      "extractFile": "{name} uitpakken",
+      "wikimediaArtists": "De artiesten kiezen om op te halen",
+      "wikimediaFetch": "Ophalen bij Wikidata en Wikipedia",
+      "wikimediaInfluences": "Wikidata vragen wie wie heeft beïnvloed",
+      "wikimediaSitelinks": "De Wikipedia-pagina’s van de artiesten opzoeken",
+      "wikimediaTexts": "De teksten bij Wikipedia ophalen",
+      "importStart": "Starten",
+      "importStage": "De gedownloade bestanden lezen",
+      "importPrepare": "Het gelezene voorbereiden",
+      "importProject": "Artiesten en verbindingen koppelen",
+      "importDerive": "Verbindingen afleiden",
+      "importApply": "De wijzigingen wegschrijven",
+      "importAnalyse": "De databasestatistieken bijwerken",
+      "importFinalise": "Afronden",
+      "leftovers": "Onafgemaakte indexopbouw opruimen",
+      "vacuumTable": "{name} opruimen",
+      "estimate": "De indexen meten",
+      "reindexIndex": "{name} opnieuw opbouwen",
+      "checkSource": "{name} controleren",
+      "done": "Klaar"
+    },
+    "phases": {
+      "downloading": "Downloaden",
+      "checking": "Controleren",
+      "unpacking": "Uitpakken"
+    },
+    "counted": {
+      "artists": "{done} van {total} artiesten",
+      "pages": "{done} van {total} pagina’s"
+    }
+  },
+  "setup": {
+    "metaTitle": "Sonstellation instellen",
+    "eyebrow": "Eerste start",
+    "title": "Sonstellation instellen",
+    "stepsLabel": "Stappen van de installatie",
+    "stepOf": "Stap {current} van {total}",
+    "steps": {
+      "welcome": "Welkom",
+      "disk": "Schijfruimte",
+      "sources": "Bronnen",
+      "import": "Import",
+      "keys": "Sleutels",
+      "admin": "Beheerder",
+      "done": "Afronden"
+    },
+    "back": "Terug",
+    "next": "Volgende",
+    "save": "Opslaan",
+    "saved": "Opgeslagen.",
+    "failed": "Dat lukte niet. Probeer het opnieuw.",
+    "unreachable": "De server is niet bereikbaar. Controleer of Sonstellation draait en probeer het opnieuw.",
+    "remote": {
+      "title": "De installatie loopt",
+      "text": "Sonstellation wordt ingesteld. Rond de installatie af op de computer waarop Sonstellation draait, via http://localhost:3000.",
+      "help": "Hoe de installatie werkt"
+    },
+    "exposed": {
+      "title": "Installeren kan alleen op deze computer",
+      "text": "Het webadres van deze installatie is buiten deze computer gepubliceerd (SONSTELLATION_BIND_ADDRESS in .env is niet 127.0.0.1). Zolang dat zo is, kunnen andere machines in het netwerk deze pagina bereiken en zien ze er hetzelfde uit als jij; daarom blijft de installatie voor iedereen gesloten.",
+      "fix": "Zet SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start de stack opnieuw met docker compose up -d en open http://localhost:3000 op de computer waarop Sonstellation draait. Wijzig het adres pas weer als de installatie is afgerond."
+    },
+    "proxy": {
+      "title": "De installatie is gesloten achter een reverse proxy",
+      "text": "Deze installatie geeft aan dat er een reverse proxy voor staat (SONSTELLATION_TRUSTED_PROXY_HOPS in .env is niet 0). Via een proxy ziet elke bezoeker eruit als deze computer; daarom blijft de installatie voor iedereen gesloten.",
+      "fix": "Zet SONSTELLATION_TRUSTED_PROXY_HOPS=0 in .env, start de stack opnieuw met docker compose up -d en open http://localhost:3000 op de computer waarop Sonstellation draait. Zet de proxy er pas voor als de installatie is afgerond."
+    },
+    "forwarded": {
+      "title": "Installeren kan niet via een proxy of tunnel",
+      "text": "Dit verzoek is doorgegeven door een ander programma (een reverse proxy, een tunnel of een CDN). Wie daarachter zit, ziet eruit als deze computer; daarom antwoordt de installatie er niet op.",
+      "fix": "Open http://localhost:3000 rechtstreeks in een browser op de computer waarop Sonstellation draait. Zet er pas een proxy of tunnel voor als de installatie is afgerond."
+    },
+    "no_peer": {
+      "title": "De installatie kan niet zien wie er vraagt",
+      "text": "Deze webserver is gestart op een manier die het adres van de bezoeker verbergt. De installatie kan dus niet weten dat je op deze computer zit en blijft gesloten.",
+      "fix": "Start de weblaag met npm run dev of npm start (niet met alleen next dev), of gebruik de Docker-image, en open http://localhost:3000 opnieuw."
+    },
+    "host": {
+      "title": "Open de installatie via localhost",
+      "text": "Je zit op de computer waarop Sonstellation draait, maar onder een andere naam dan localhost. Zolang de installatie openstaat, antwoordt ze alleen op localhost of een loopback-adres.",
+      "fix": "Open http://localhost:3000 in deze browser."
+    },
+    "api_host": {
+      "title": "De weblaag bereikt de API onder een naam die de installatie niet accepteert",
+      "text": "De API weigerde de hostnaam waarmee de weblaag haar aanroept (de host van SONSTELLATION_API_URL). Dit is een configuratiefout, niet iets wat je in de browser hebt gedaan.",
+      "fix": "Voeg die hostnaam toe aan Setup__AllowedHosts in de instellingen van de API (in Docker Compose is dat api), of laat SONSTELLATION_API_URL naar een loopback-naam wijzen, en start de stack opnieuw."
+    },
+    "starting": {
+      "title": "Sonstellation start op",
+      "text": "De server kan nog niet antwoorden: hij start op, werkt zijn database bij of draait niet.",
+      "retry": "Deze pagina probeert het om de paar seconden opnieuw. Blijft het zo, controleer dan de containers met docker compose ps en het log van de api.",
+      "reload": "Laad deze pagina zo opnieuw. Blijft het zo, controleer dan de containers met docker compose ps en het log van de api."
+    },
+    "welcome": {
+      "title": "Welkom",
+      "intro": "Hiermee stel je in een paar stappen je eigen Sonstellation in. De open muziekdatabases worden gedownload en geïmporteerd, en je beheerdersaccount wordt aangemaakt.",
+      "what": "Wat er gebeurt",
+      "items": {
+        "measure": "Controleren of er genoeg schijfruimte is voor de databases.",
+        "choose": "De bronnen kiezen: MusicBrainz (verplicht), Wikimedia en Discogs (optioneel).",
+        "import": "Downloaden en importeren. Dat duurt een tijd: de import loopt op de achtergrond, dus je kunt intussen verder met de volgende stappen.",
+        "keys": "Sleutels voor externe diensten invullen, als je die hebt. Dit kun je overslaan.",
+        "admin": "Het eerste beheerdersaccount aanmaken en afronden."
+      },
+      "local": "De installatie is alleen op deze computer beschikbaar. Na het afronden verdwijnt dit scherm voorgoed.",
+      "start": "Installatie starten"
+    },
+    "disk": {
+      "title": "Schijfruimte",
+      "intro": "De worker meet de nieuwste versie van elke bron en de vrije ruimte waar hij downloads en de database bewaart.",
+      "measuring": "Bezig met meten…",
+      "measureFailed": "Het meten mislukte ({code}). Controleer of de worker-container draait en meet opnieuw.",
+      "again": "Opnieuw meten",
+      "measuredAt": "Gemeten {when}.",
+      "sourcesCaption": "Nieuwste versies",
+      "colSource": "Bron",
+      "colRelease": "Versie",
+      "colSize": "Download",
+      "estimated": "ongeveer {size} (schatting)",
+      "unavailable": "Niet bereikbaar ({code})",
+      "freeData": "Vrij op de dataschijf: {size}",
+      "freeDatabase": "Vrij op de databaseschijf: {size}",
+      "sharedDisk": "Downloads en de database staan op dezelfde schijf.",
+      "dockerTitle": "Gebruik je Docker Desktop?",
+      "docker": "Bij Docker Desktop is dit de vrije ruimte in Dockers eigen virtuele schijf, niet op de schijf waarop die staat. Op macOS, Linux en Windows met Hyper-V heeft die schijf een eigen grens (Settings › Resources › Advanced › Disk usage limit; het tabblad heet Resources of VM resources): zorg dat die groot genoeg is. Met de WSL 2-backend, de standaard op Windows, groeit de virtuele schijf mee. Controleer in beide gevallen dat de schijf waarop het schijfbestand staat echt zoveel ruimte heeft: Docker doet dat niet."
+    },
+    "sources": {
+      "title": "Bronnen",
+      "intro": "Kies wat er gedownload wordt. Een bron toevoegen kan later ook via het beheerscherm.",
+      "legend": "Te importeren bronnen",
+      "required": "Verplicht",
+      "musicbrainz": "MusicBrainz",
+      "musicbrainzText": "Artiesten, groepen, leden, releases en hun verbanden. De kaart is erop gebouwd.",
+      "wikimedia": "Wikimedia",
+      "wikimediaText": "Invloeden voor de lens Klank en de korte beschrijvingen op het tabblad Over.",
+      "wikimediaLoss": "Zonder: geen invloeden in de lens Klank en geen beschrijvingen.",
+      "discogs": "Discogs",
+      "discogsText": "Credits (producer, technicus, schrijver, muzikant). Routes tussen artiesten worden veel korter.",
+      "discogsLoss": "Zonder: geen creditverbanden; veel routes zijn langer of worden niet gevonden.",
+      "contact": "Je contactgegevens voor Wikimedia",
+      "contactHint": "Wikimedia vraagt elk programma dat zijn data downloadt om een manier om de beheerder te bereiken: een e-mailadres of een https-webadres. Het gaat mee in de User-Agent van de verzoeken en nergens anders heen.",
+      "contactInvalid": "Vul een e-mailadres of een https-adres in, hoogstens 200 tekens.",
+      "contactMissing": "Wikimedia heeft eerst je contactgegevens nodig.",
+      "need": "Deze keuze heeft ongeveer {required} nodig op de {disk}schijf; er is {free} vrij.",
+      "enough": "Er is genoeg ruimte.",
+      "notEnough": "Er is niet genoeg ruimte. Maak ruimte vrij, vergroot de Docker-schijf of kies minder bronnen, en meet opnieuw.",
+      "disks": {
+        "data": "data",
+        "database": "database",
+        "shared": "gedeelde "
+      },
+      "noEstimate": "Meet eerst de schijfruimte.",
+      "musicBrainzUnavailable": "MusicBrainz is nu niet bereikbaar, dus de import kan niet starten. Meet later opnieuw.",
+      "start": "Import starten",
+      "busy": "Er loopt al een import."
+    },
+    "import": {
+      "title": "Import",
+      "intro": "De worker downloadt en importeert de bronnen na elkaar. Met de volledige databases kan dat uren duren; je kunt intussen verder met de volgende stappen en deze pagina sluiten: de import gaat door.",
+      "none": "Er is nog geen import gestart.",
+      "jobs": {
+        "download": "{source} downloaden",
+        "downloadUnpack": "{source} downloaden en uitpakken",
+        "import": "{source} importeren",
+        "maintenance": "Databaseonderhoud"
+      },
+      "sourceNames": {
+        "musicbrainz": "MusicBrainz",
+        "wikimedia": "Wikimedia",
+        "discogs": "Discogs"
+      },
+      "states": {
+        "queued": "Wacht",
+        "running": "Bezig",
+        "succeeded": "Klaar",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd"
+      },
+      "progress": "{done} van {total}",
+      "phase": "{job} · {phase}",
+      "noPercentage": "Bezig. Deze stap kan geen percentage tonen.",
+      "rows": "{rows, plural, one {# rij} other {# rijen}}",
+      "speed": "{speed}/s",
+      "eta": "nog ongeveer {eta}",
+      "step": "Stap: {step}",
+      "log": "Laatste logregels",
+      "failed": "De import is gestopt: {reason}",
+      "retry": "Bronnen kiezen en opnieuw proberen",
+      "continue": "Verder terwijl het importeert",
+      "allDone": "Alle bronnen zijn geïmporteerd.",
+      "announceJob": "Nu: {job}.",
+      "announcePercent": "{job}: {percent} %.",
+      "errors": {
+        "source_unavailable": "de bron was niet bereikbaar",
+        "host_not_allowed": "het adres van de bron is niet toegestaan",
+        "checksum_mismatch": "een download klopte niet met de gepubliceerde controlesom",
+        "checksum_missing": "de bron publiceert geen controlesom voor dit bestand",
+        "disk_space": "er is niet genoeg schijfruimte",
+        "archive_invalid": "een gedownload archief is beschadigd",
+        "configuration_missing": "er ontbreekt een instelling",
+        "delete_guard": "de nieuwe data zou te veel van de oude verwijderen",
+        "import_failed": "de import mislukte",
+        "earlier_job_failed": "een eerdere stap mislukte",
+        "file_too_large": "een bestand is groter dan toegestaan",
+        "other": "fout {code}"
+      }
+    },
+    "keys": {
+      "title": "AI-sleutels",
+      "intro": "Hier valt niets in te vullen. Deze installatie bewaart geen eigen AI-sleutel.",
+      "own": "Elke gebruiker voert na het inloggen zijn eigen AI-sleutel in, onder ‘AI en je sleutel’. Een sleutel wordt alleen gebruikt voor de verhalen en vragen van wie hem invoerde.",
+      "missing": "Zonder eigen sleutel krijgt een gebruiker geen nieuw verhaal bij een route en kan hij geen vraag in gewone taal stellen. Al het andere werkt, en een verhaal dat al is verteld ziet iedereen.",
+      "provider": "De AI-aanbieder is Anthropic, tenzij je na de installatie op het beheerscherm een OpenAI-compatibele dienst kiest (bijvoorbeeld Ollama op deze computer of Azure OpenAI)."
+    },
+    "admin": {
+      "title": "Beheerdersaccount",
+      "intro": "Met dit account beheer je Sonstellation: instellingen, sleutels, data-updates en onderhoud. Je logt in met het e-mailadres.",
+      "email": "E-mailadres",
+      "password": "Wachtwoord",
+      "passwordHint": "Minstens 12 tekens, en niet je e-mailadres.",
+      "confirmation": "Wachtwoord nogmaals",
+      "create": "Account aanmaken",
+      "creating": "Account wordt aangemaakt…",
+      "created": "Het beheerdersaccount is klaar.",
+      "errors": {
+        "required": "Verplicht.",
+        "invalid": "Vul een geldig e-mailadres in.",
+        "too_short": "Minstens 12 tekens.",
+        "too_long": "Hoogstens 128 tekens.",
+        "invalid_characters": "Gebruik tekens die je kunt typen.",
+        "same_as_email": "Het wachtwoord mag niet je e-mailadres zijn.",
+        "mismatch": "De wachtwoorden zijn niet gelijk."
+      },
+      "jobFailed": {
+        "user_exists": "Er bestaat al een account met dit e-mailadres. Kies een ander e-mailadres.",
+        "password_policy": "De inlogdienst weigerde het wachtwoord. Kies een langer wachtwoord.",
+        "identity_refused": "De inlogdienst weigerde de gegevens van de installatie. Controleer of SONSTELLATION_SETUP_CLIENT_SECRET in .env de waarde is waarmee de stack voor het eerst is gestart.",
+        "identity_unavailable": "De inlogdienst was niet bereikbaar. Controleer of Keycloak draait en probeer het opnieuw.",
+        "configuration_missing": "De worker kan niet bij de inlogdienst. Controleer de instellingen van de worker (docs/install.md).",
+        "other": "Het account kon niet worden aangemaakt ({code}). Probeer het opnieuw.",
+        "setup_access_not_revoked": "Het account is klaar, maar de installatie kon haar eigen toegang tot de inlogdienst niet opgeven. Probeer het opnieuw; blijft het zo, verwijder dan in de Keycloak-console de realm-management-rollen van de client sonstellation-setup.",
+        "setup_closed": "De installatie is afgerond: beheerders beheer je nu in Keycloak.",
+        "payload_expired": "Het verzoek heeft meer dan een uur op de worker gewacht; het wachtwoord is daarom weggegooid. Controleer of de worker draait en vul het account opnieuw in."
+      }
+    },
+    "done": {
+      "title": "Afronden",
+      "intro": "Afronden sluit de installatie voorgoed af. Daarna beheer je alles via het beheerscherm.",
+      "missingTitle": "Nog te doen",
+      "neededTitle": "Nodig voordat je kunt afronden",
+      "adminRow": "Beheerdersaccount",
+      "adminTodo": "Nog te doen",
+      "backgroundTitle": "Gaat op de achtergrond verder",
+      "backgroundText": "Deze gaan door nadat je hebt afgerond. Je kunt Sonstellation intussen gebruiken; sommige teksten en credits verschijnen later. De voortgang staat op het beheerscherm, onder Brondata.",
+      "missing": {
+        "catalogue": "De MusicBrainz-import moet klaar zijn.",
+        "admin": "Maak het beheerdersaccount aan."
+      },
+      "ready": "Alles is klaar.",
+      "readyBackground": "Je kunt nu afronden. Wat nog loopt, gaat op de achtergrond verder.",
+      "finish": "Installatie afronden",
+      "finished": "De installatie is klaar.",
+      "finishedBackground": "Op de achtergrond wordt nog toegevoegd: {list}.",
+      "finishedProgress": "De voortgang staat op het beheerscherm, onder Brondata.",
+      "signIn": "Inloggen als beheerder",
+      "explore": "De kaart openen"
+    },
+    "adminForm": {
+      "label": "Contactgegevens voor Wikimedia",
+      "hint": "Een e-mailadres of een https-adres, meegestuurd in de User-Agent van verzoeken aan Wikimedia (beleid van Wikimedia). Zonder kan de Wikimedia-download niet draaien. Maak het veld leeg om het te verwijderen.",
+      "error": "Een e-mailadres of een https-adres, hoogstens 200 tekens."
+    }
   }
 }

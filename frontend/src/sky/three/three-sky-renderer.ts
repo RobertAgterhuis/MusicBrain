@@ -18,6 +18,9 @@ export interface ThreeSkyOptions {
   labels: {
     cameFrom: string;
     more: (relationType: string, count: number) => string;
+    /** Words on the joins/leaves rings of the time view (design 05). */
+    joins?: string;
+    leaves?: string;
     /** Label the centre too (the path page has no heading on the star). */ centre?: boolean;
   };
 }
@@ -37,6 +40,13 @@ const PICK_EDGE_PX = 6;
 const STARLIGHT = tokens.color.accent.starlight;
 /** FR-093: user-made content only (design system: aurora pink, dotted). */
 const AURORA = tokens.color.personal.aurora;
+/** Half-width of the soft band under the centre's rays and under a route (world units; the sky spans about ±1). */
+const RAY_WIDTH = 0.016;
+const MARK_JOINS = "#6EE7B7";
+const MARK_LEAVES = "#F27A93";
+const ROUTE_WIDTH = 0.05;
+
+type Ribbon = { a: number[]; b: number[]; col: THREE.Color; tint?: number; width?: number };
 const SKY_950 = tokens.color.sky["950"];
 
 const easeOutExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
@@ -156,6 +166,10 @@ class ThreeSkyRenderer extends SkyRendererBase {
 
   protected onTier(): void {
     this.configureTier();
+  }
+
+  protected override onViewInset(): void {
+    this.resize();
   }
 
   protected animateTravel(nodeId: string): Promise<void> {
@@ -284,7 +298,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       c.set(node.role === "cluster" ? tokens.color.text.muted : genreColour(node.genreFamily));
       col.set([c.r, c.g, c.b], i * 3);
       const base = 3 + Math.pow(node.prominence, 2) * 12;
-      size[i] = node.role === "centre" ? 22 : node.role === "cluster" ? 2.5 : node.role === "previous" ? base * 0.85 : base;
+      size[i] = node.role === "centre" ? 42 : node.role === "cluster" ? 2.5 : node.role === "previous" ? base * 0.85 : base;
       spike[i] = node.role === "centre" || node.prominence > 0.92 ? 1 : 0;
       ring[i] = node.kind === "group" || node.kind === "orchestra" || node.kind === "choir" ? 1 : 0;
       alpha[i] = node.role === "previous" ? 0.45 : node.role === "cluster" ? 0.6 : 1;
@@ -319,7 +333,9 @@ class ThreeSkyRenderer extends SkyRendererBase {
         uniform float u_pixelRatio; uniform float u_t; uniform float u_time; uniform float u_spikes; uniform float u_breath;
         uniform float u_bloomMs; uniform float u_breathMs;
         varying vec3 v_color; varying float v_spike; varying float v_depth; varying float v_ring; varying float v_alpha; varying float v_k;
+        varying float v_centre;
         void main() {
+          v_centre = a_breath;
           float k = clamp((u_t - a_delay) / u_bloomMs, 0.0, 1.0);
           float e = k >= 1.0 ? 1.0 : 1.0 - pow(2.0, -10.0 * k);
           vec4 mv = modelViewMatrix * vec4(position * e, 1.0);
@@ -327,21 +343,25 @@ class ThreeSkyRenderer extends SkyRendererBase {
           v_depth = clamp((4.0 - dist) / 1.2, 0.0, 1.0);
           v_color = color; v_spike = a_spike * u_spikes; v_ring = a_ring; v_alpha = a_alpha * e;
           float breathe = 1.0 + a_breath * u_breath * 0.06 * sin(u_time * 6.2831853 / u_breathMs);
-          v_k = v_spike > 0.5 ? 4.5 : 2.6;
+          v_k = a_breath > 0.5 ? 7.0 : v_spike > 0.5 ? 4.5 : 2.6;
           gl_PointSize = a_size * v_k * u_pixelRatio * (3.4 / dist) * 0.72 * breathe;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 v_color; varying float v_spike; varying float v_depth; varying float v_ring; varying float v_alpha; varying float v_k;
+        varying float v_centre;
         void main() {
           vec2 q = (gl_PointCoord - 0.5) * 2.0 * v_k;
           float d = length(q);
           float blur = mix(0.9, 0.15, v_depth);
           float core = 1.0 - smoothstep(1.0 - blur, 1.0, d);
-          float halo = exp(-d * 1.1) * 0.55;
+          // D-47, design 02: the centre is a sun — a wide warm glow around a white-hot core.
+          float halo = exp(-d * 1.1) * 0.55 + v_centre * exp(-d * 0.42) * 0.7;
           float spikes = v_spike * (exp(-abs(q.y) * 7.0) * exp(-abs(q.x) * 0.45) + exp(-abs(q.x) * 7.0) * exp(-abs(q.y) * 0.45)) * 0.8;
           float ring = v_ring * (1.0 - smoothstep(0.0, 0.12, abs(d - 1.55))) * 0.7;
-          float a = clamp(core + halo + spikes + ring, 0.0, 1.0) * mix(0.3, 1.0, v_depth) * v_alpha;
+          // Fade everything out before the sprite's edge so a wide glow never shows the square it is drawn in.
+          float window = 1.0 - smoothstep(v_k * 0.6, v_k * 0.98, d);
+          float a = clamp(core + halo + spikes + ring, 0.0, 1.0) * mix(0.3, 1.0, v_depth) * v_alpha * window;
           vec3 c = mix(v_color, vec3(1.0), (1.0 - smoothstep(0.0, 0.7, d)) * 0.85);
           gl_FragColor = vec4(c * a, a);
         }`,
@@ -368,7 +388,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       bucket.p.push(...a, ...b);
       bucket.c.push(col.r, col.g, col.b, col.r, col.g, col.b);
     };
-    const ribbons: { a: number[]; b: number[]; col: THREE.Color }[] = [];
+    const ribbons: Ribbon[] = [];
     const factual: { a: number[]; b: number[] }[] = [];
 
     for (const edge of graph.edges) {
@@ -378,7 +398,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
       // Spokes of the centre are the primary reading; edges between neighbours stay in the background.
       const touchesCentre = edge.from === graph.centre || edge.to === graph.centre || edge.style === "trail";
       // FR-030: a relation the selected year cannot be proven for is drawn at less than half strength ("date unknown").
-      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.3) * (edge.dateUnknown ? 0.4 : 1));
+      const col = this.endColour(edge).multiplyScalar((touchesCentre ? 1 : 0.14) * (edge.dateUnknown ? 0.4 : 1));
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;
@@ -387,7 +407,11 @@ class ThreeSkyRenderer extends SkyRendererBase {
       switch (edge.style) {
         case "solid":
           push("solid", a, b, col);
-          if (touchesCentre) factual.push({ a, b });
+          if (touchesCentre) {
+            factual.push({ a, b });
+            // D-47, design 02: the centre's rays have body — a soft band under the line.
+            ribbons.push({ a, b, col: col.clone().multiplyScalar(0.55), tint: 0, width: RAY_WIDTH });
+          }
           break;
         case "branching": {
           // Solid stem that forks into two tines near the target: "grew out of" (design system §6).
@@ -396,7 +420,10 @@ class ThreeSkyRenderer extends SkyRendererBase {
           push("branch", a, fork, col);
           push("branch", fork, [b[0] - uy * off, b[1] + ux * off, b[2]], col);
           push("branch", fork, [b[0] + uy * off, b[1] - ux * off, b[2]], col);
-          if (touchesCentre) factual.push({ a, b });
+          if (touchesCentre) {
+            factual.push({ a, b });
+            ribbons.push({ a, b: fork, col: col.clone().multiplyScalar(0.4), tint: 0, width: RAY_WIDTH * 0.8 });
+          }
           break;
         }
         case "dashed":
@@ -427,6 +454,14 @@ class ThreeSkyRenderer extends SkyRendererBase {
         case "trail":
           push("trail", a, b, new THREE.Color(STARLIGHT));
           break;
+        case "route": {
+          // D-47, design 04: the route is a glowing golden band with a bright core and photons walking it.
+          const gold = new THREE.Color(STARLIGHT);
+          push("solid", a, b, gold);
+          ribbons.push({ a, b, col: gold.clone().multiplyScalar(2.4), tint: 0, width: ROUTE_WIDTH });
+          factual.push({ a, b });
+          break;
+        }
         case "personal":
           push("personal", a, b, new THREE.Color(AURORA));
           break;
@@ -491,16 +526,18 @@ class ThreeSkyRenderer extends SkyRendererBase {
   }
 
   /** similar_to as an aurora ribbon (FR-011): soft gaussian across, shimmering along — an opinion, never a hard line. */
-  private buildRibbons(ribbons: { a: number[]; b: number[]; col: THREE.Color }[]): void {
+  private buildRibbons(ribbons: Ribbon[]): void {
     const pos = new Float32Array(ribbons.length * 12);
     const uv = new Float32Array(ribbons.length * 8);
     const col = new Float32Array(ribbons.length * 12);
+    const tints = new Float32Array(ribbons.length * 4);
     const idx: number[] = [];
-    ribbons.forEach(({ a, b, col: c }, k) => {
+    ribbons.forEach(({ a, b, col: c, tint = 1, width = 0.03 }, k) => {
       const dx = b[0]! - a[0]!;
       const dy = b[1]! - a[1]!;
       const l = Math.hypot(dx, dy) || 1;
-      const w = 0.03;
+      const w = width;
+      tints.fill(tint, k * 4, k * 4 + 4);
       const nx = (-dy / l) * w;
       const ny = (dx / l) * w;
       pos.set(
@@ -516,6 +553,7 @@ class ThreeSkyRenderer extends SkyRendererBase {
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geo.setAttribute("a_tint", new THREE.BufferAttribute(tints, 1));
     geo.setIndex(idx);
     this.ribbonMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -523,12 +561,14 @@ class ThreeSkyRenderer extends SkyRendererBase {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: { u_time: { value: 0 }, u_shimmer: { value: 1 }, u_fade: { value: 1 } },
-      vertexShader: /* glsl */ `attribute vec3 color; varying vec2 v_uv; varying vec3 v_color;
-        void main(){ v_uv = uv; v_color = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      vertexShader: /* glsl */ `attribute vec3 color; attribute float a_tint; varying vec2 v_uv; varying vec3 v_color; varying float v_tint;
+        void main(){ v_uv = uv; v_color = color; v_tint = a_tint; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      // a_tint 1: the aurora of "sounds like" (shimmers, drifts to cyan); 0: a ray or the route (steady, keeps its colour).
       fragmentShader: /* glsl */ `uniform float u_time; uniform float u_shimmer; uniform float u_fade; varying vec2 v_uv; varying vec3 v_color;
-        void main(){ float s = mix(1.0, 0.65 + 0.35 * sin(v_uv.x * 18.0 - u_time * 1.6), u_shimmer);
+        varying float v_tint;
+        void main(){ float s = mix(1.0, 0.65 + 0.35 * sin(v_uv.x * 18.0 - u_time * 1.6), u_shimmer * v_tint);
           float a = exp(-v_uv.y * v_uv.y * 3.0) * 0.26 * s * u_fade;
-          vec3 c = mix(v_color, vec3(0.36, 0.88, 0.9), v_uv.x * 0.5); gl_FragColor = vec4(c * a, a); }`,
+          vec3 c = mix(v_color, vec3(0.36, 0.88, 0.9), v_uv.x * 0.5 * v_tint); gl_FragColor = vec4(c * a, a); }`,
     });
     const mesh = new THREE.Mesh(geo, this.ribbonMat);
     mesh.renderOrder = 0;
@@ -707,6 +747,13 @@ class ThreeSkyRenderer extends SkyRendererBase {
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
     this.camera.aspect = w / h;
+    // D-47: with a panel over the right edge, shift the view so the centre sits in the middle of the visible part. Projection, picking
+    // and labels all go through the camera, so they follow.
+    const right = Math.min(this.viewInsetRight, w * 0.6);
+    const left = Math.min(this.viewInsetLeft, w * 0.3);
+    const shift = (right - left) / 2;
+    if (shift !== 0) this.camera.setViewOffset(w, h, shift, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
     this.nebulaMat.uniforms.u_aspect!.value = w / h;
@@ -900,6 +947,28 @@ class ThreeSkyRenderer extends SkyRendererBase {
         ctx.fillStyle = STARLIGHT;
         ctx.strokeText(this.labels.cameFrom, lx, ly + 14);
         ctx.fillText(this.labels.cameFrom, lx, ly + 14);
+      }
+    }
+
+    // Design 05: members who join or leave in the chosen year get a ring and a word (the time panel says the same in text).
+    ctx.globalAlpha = progress;
+    for (const node of graph.nodes) {
+      if (!node.mark) continue;
+      const s = this.project(node.id);
+      if (!s) continue;
+      const colour = node.mark === "joins" ? MARK_JOINS : MARK_LEAVES;
+      const word = node.mark === "joins" ? this.labels.joins : this.labels.leaves;
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(s[0], s[1], 34, 0, Math.PI * 2);
+      ctx.stroke();
+      if (word) {
+        ctx.font = "600 11px Inter, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = colour;
+        ctx.fillText(word, s[0], s[1] - 22);
+        ctx.textAlign = "start";
       }
     }
 

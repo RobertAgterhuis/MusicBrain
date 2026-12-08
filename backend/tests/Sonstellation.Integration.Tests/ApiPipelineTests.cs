@@ -16,6 +16,22 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     private const string Unknown = "c3b3f3b0-1d6b-4e6c-9a0a-2b1f6d7e8a9b";
     private readonly HttpClient _client = factory.CreateClient();
 
+    [Fact]
+    public void In_production_the_api_does_not_log_every_sql_command()
+    {
+        // Found by the clean-install rehearsal (slice 4.6): the API container wrote each SQL statement at Information — also for its own
+        // health check every five seconds — into a container log that Docker Engine's default driver never rotates. As the worker (4.2).
+        var folder = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
+        var settings = Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(
+            Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder(), Path.Combine(folder, "appsettings.json"), optional: false),
+            Path.Combine(folder, "appsettings.Production.json"), optional: false).Build();
+
+        Assert.Equal("Warning", settings["Logging:LogLevel:Npgsql"]);
+        Assert.Equal("Warning", settings["Logging:LogLevel:Microsoft.EntityFrameworkCore"]);
+        Assert.Equal("Information", settings["Logging:LogLevel:Default"]);
+    }
+
     [Theory]
     [InlineData("/health/live")]
     [InlineData("/health/ready")]
@@ -444,6 +460,30 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Other_routes_of_equal_length_come_after_the_chosen_one_path_alternatives_v1()
+    {
+        // Melvins → Nirvana with writer credits: two one-hop credits, so one alternative in the shape of the chosen route.
+        const string melvins = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
+        const string nirvana = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
+        var query = $"/api/v1/paths?from={melvins}&to={nirvana}&types=credit&maxHops=1";
+
+        var without = await _client.GetFromJsonAsync<JsonElement>(new Uri(query, UriKind.Relative));
+        var with = await _client.GetFromJsonAsync<JsonElement>(new Uri(query + "&writerCredits=true", UriKind.Relative));
+        var again = await _client.GetFromJsonAsync<JsonElement>(new Uri(query + "&writerCredits=true", UriKind.Relative));
+
+        Assert.Equal("path-alternatives-v1", with.GetProperty("alternativesRule").GetString());
+        Assert.Empty(without.GetProperty("alternatives").EnumerateArray());
+        var alternative = Assert.Single(with.GetProperty("alternatives").EnumerateArray());
+        Assert.Equal([melvins, nirvana], alternative.GetProperty("nodes").EnumerateArray().Select(n => n.GetProperty("mbid").GetString()));
+        var hop = Assert.Single(alternative.GetProperty("hops").EnumerateArray());
+        Assert.Equal(0, hop.GetProperty("index").GetInt32());
+        Assert.NotEqual(
+            with.GetProperty("hops")[0].GetProperty("relation").GetProperty("id").GetString(),
+            hop.GetProperty("relation").GetProperty("id").GetString());
+        Assert.Equal(with.GetProperty("alternatives").GetRawText(), again.GetProperty("alternatives").GetRawText());
+    }
+
+    [Fact]
     public async Task A_path_to_a_two_hop_neighbour_walks_from_start_to_target_fr_050()
     {
         var target = await TwoHopNeighbourAsync();
@@ -535,6 +575,46 @@ public sealed class ApiPipelineTests(ApiFactory factory) : IClassFixture<ApiFact
         again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
 
         Assert.Equal(HttpStatusCode.NotModified, (await _client.SendAsync(again)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Catalog_stats_count_every_artist_and_relation_of_the_data_version_d48()
+    {
+        using var response = await _client.GetAsync(new Uri("/api/v1/catalog/stats", UriKind.Relative));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        await using var connection = new Npgsql.NpgsqlConnection(factory.Database.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new Npgsql.NpgsqlCommand(
+            "SELECT (SELECT count(*) FROM catalog.artist), (SELECT count(*) FROM catalog.relation), (SELECT value FROM catalog.data_version WHERE id = 1)",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(reader.GetInt64(0) > 0 && reader.GetInt64(1) > 0);
+        Assert.Equal(reader.GetInt64(0), body.GetProperty("artists").GetInt64());
+        Assert.Equal(reader.GetInt64(1), body.GetProperty("connections").GetInt64());
+        Assert.Equal(reader.GetString(2), body.GetProperty("dataVersion").GetString());
+        Assert.Equal(["artists", "connections", "dataVersion"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("public, max-age=3600", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task Catalog_stats_answer_304_for_the_etag_of_the_current_data_version()
+    {
+        var uri = new Uri("/api/v1/catalog/stats", UriKind.Relative);
+        using var first = await _client.GetAsync(uri);
+        using var second = await _client.GetAsync(uri);
+        Assert.NotNull(first.Headers.ETag);
+        Assert.Equal(first.Headers.ETag, second.Headers.ETag);
+
+        using var again = new HttpRequestMessage(HttpMethod.Get, uri);
+        again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var notModified = await _client.SendAsync(again);
+
+        Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
+        Assert.Equal("public, max-age=3600", notModified.Headers.CacheControl?.ToString());
     }
 
     /// <summary>The smallest MBID in King's X's depth-2 neighbourhood that is not directly related to King's X.</summary>

@@ -1,29 +1,11 @@
 // Slice 3.4 journeys: FR-093 personal links (listed apart, dotted aurora, on a shared map), FR-094 favourites and tags with the map filter,
-// axe en/nl. Needs the local Keycloak and the AUTH_* / E2E_* values from .env; skipped without them (CI has no Keycloak, D-34).
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+// axe en/nl. Runs signed in as e2e-user (fixtures.ts, D-58: without a session an artist page is the sign-in screen — wall.spec.ts);
+// skipped without the local Keycloak (CI has none, D-34).
+import type { Page } from "@playwright/test";
+import { ANONYMOUS, artistUrl, E2E_ORIGIN, expect, expectNoSeriousA11yViolations, openPanelTab, openSignedIn, test } from "./fixtures";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
 const MELVINS = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
 const NIRVANA = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
-
-test.skip(
-  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
-  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
-);
-test.use({ baseURL: `http://localhost:${port}` });
-
-async function signIn(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn");
-}
 
 /** Leave the artist without marks or links (an aborted earlier run may have left some). */
 async function clean(page: Page) {
@@ -41,20 +23,13 @@ async function clean(page: Page) {
   );
 }
 
-test("signed out, no personal panels are offered", async ({ page }) => {
-  await page.goto(artistUrl(MELVINS));
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedOut");
-  await expect(page.getByTestId("artist-marks")).toHaveCount(0);
-  await expect(page.getByTestId("personal-links")).toHaveCount(0);
-});
-
 test("favourite, tags and a personal link show on the artist page and on a filtered, shared map (FR-093, FR-094)", async ({
   page,
   browser,
 }) => {
   // A long journey (two languages, a map, a share link); under the full parallel suite it takes 25–35 s, alone about 9 s.
   test.setTimeout(60_000);
-  await signIn(page, artistUrl(MELVINS));
+  await openSignedIn(page, artistUrl(MELVINS));
   await clean(page);
   await page.reload();
 
@@ -68,6 +43,7 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   await marks.getByRole("button", { name: "Add", exact: true }).click();
   await expect(marks.getByTestId("marks-status")).toHaveAttribute("data-status", "invalid");
 
+  await openPanelTab(page, "links");
   const links = page.getByTestId("personal-links");
   await links.getByRole("combobox", { name: "Other artist" }).fill("Nirvana");
   await links.getByRole("option").filter({ hasText: "Nirvana" }).first().click();
@@ -113,8 +89,8 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   await page.goto(mapUrl);
   await page.getByRole("button", { name: "Create a read-only link" }).click();
   const shareUrl = await page.getByTestId("share-url").inputValue();
-  const stranger = await (await browser.newContext()).newPage();
-  await stranger.goto(new URL(new URL(shareUrl).pathname, `http://localhost:${port}`).toString());
+  const stranger = await (await browser.newContext({ storageState: ANONYMOUS })).newPage();
+  await stranger.goto(new URL(new URL(shareUrl).pathname, E2E_ORIGIN).toString());
   await expect(stranger.getByTestId("map-personal-links")).toContainText("“Aberdeen”");
   await expect(stranger.getByTestId("map-favourite")).toHaveCount(0);
   await expect(stranger.getByTestId("map-artists")).not.toContainText("#Sludge");
@@ -126,7 +102,7 @@ test("favourite, tags and a personal link show on the artist page and on a filte
   await page.waitForURL("**/en/me/maps");
 
   // Dutch, then delete the link and clear the marks.
-  await page.goto(artistUrl(MELVINS, "", "nl"));
+  await page.goto(artistUrl(MELVINS, "?tab=links", "nl"));
   const nl = page.getByTestId("personal-links");
   await expect(nl.getByRole("heading", { name: "Je eigen links" })).toBeVisible();
   await expectNoSeriousA11yViolations(page);

@@ -14,10 +14,29 @@ public sealed class AdminSettingsTests
         Assert.Equal(AiProvider.Anthropic, D.Provider);
         Assert.Equal("claude-sonnet-5-5", D.NarrationModel);
         Assert.Equal("claude-haiku-5-5", D.QueryModel);
-        Assert.Equal(25m, D.MonthlyCapEur);
         Assert.Equal(50, D.NarrationsPerUserPerDay);
         Assert.Equal(20, D.QueriesPerUserPerDay);
         Assert.Empty(D.Validate());
+    }
+
+    /// <summary>D-57: no installation key and no global cap — neither is a setting, a credential kind or an audited field any more.</summary>
+    [Fact]
+    public void There_is_no_installation_ai_key_and_no_global_cap()
+    {
+        Assert.DoesNotContain(AdminWireNames.AllKinds.Select(k => k.WireName()), k => k is "anthropic" or "openai-compatible");
+        var fields = typeof(AdminSettings.Fields).GetFields().Select(f => (string)f.GetRawConstantValue()!).ToList();
+        Assert.DoesNotContain("monthlyCapEur", fields);
+        Assert.DoesNotContain("providerDpaConfirmed", fields);
+    }
+
+    [Fact]
+    public void A_users_key_is_bound_to_the_provider_and_only_for_openai_compatible_to_its_base_url()
+    {
+        Assert.Equal(new Sonstellation.Domain.Personal.AiKeyBinding("anthropic", ""), D.KeyBinding);
+        // A base URL left in the settings while the provider is Anthropic is not part of the binding: the key goes to Anthropic.
+        Assert.Equal(new Sonstellation.Domain.Personal.AiKeyBinding("anthropic", ""), (D with { OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" }).KeyBinding);
+        Assert.Equal(new Sonstellation.Domain.Personal.AiKeyBinding("openai-compatible", "http://localhost:11434/v1"),
+            (D with { Provider = AiProvider.OpenAiCompatible, OpenAiCompatibleBaseUrl = "http://localhost:11434/v1" }).KeyBinding);
     }
 
     public static TheoryData<AdminSettings, string> Invalid => new()
@@ -34,9 +53,6 @@ public sealed class AdminSettingsTests
         { D with { OpenAiCompatibleBaseUrl = "https://ollama.local/v1#x" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
         { D with { OpenAiCompatibleBaseUrl = "/v1" }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
         { D with { OpenAiCompatibleBaseUrl = "https://ollama.local/" + new string('a', 500) }, AdminSettings.Fields.OpenAiCompatibleBaseUrl },
-        { D with { MonthlyCapEur = -0.01m }, AdminSettings.Fields.MonthlyCapEur },
-        { D with { MonthlyCapEur = AdminSettings.MaxMonthlyCapEur + 0.01m }, AdminSettings.Fields.MonthlyCapEur },
-        { D with { MonthlyCapEur = 1.005m }, AdminSettings.Fields.MonthlyCapEur },
         { D with { NarrationsPerUserPerDay = -1 }, AdminSettings.Fields.NarrationsPerUserPerDay },
         { D with { NarrationsPerUserPerDay = AdminSettings.MaxDailyQuota + 1 }, AdminSettings.Fields.NarrationsPerUserPerDay },
         { D with { QueriesPerUserPerDay = -1 }, AdminSettings.Fields.QueriesPerUserPerDay },
@@ -49,7 +65,23 @@ public sealed class AdminSettingsTests
         { D with { Prices = [new("m", 1m, AdminSettings.MaxPricePerMillion + 0.0001m)] }, AdminSettings.Fields.Prices },
         { D with { Prices = [new("m", 0.00001m, 1m)] }, AdminSettings.Fields.Prices },
         { D with { Prices = [.. Enumerable.Range(0, AdminSettings.MaxPrices + 1).Select(i => new ModelPrice($"m{i}", 1m, 1m))] }, AdminSettings.Fields.Prices },
+        { D with { WikimediaContact = "not a contact" }, AdminSettings.Fields.WikimediaContact },
+        { D with { WikimediaContact = "http://example.org/contact" }, AdminSettings.Fields.WikimediaContact },
     };
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("https://example.org/contact")]
+    [InlineData("robert@example.org")]
+    public void A_wikimedia_contact_is_optional_and_empty_means_none(string? contact) =>
+        Assert.Empty((D with { WikimediaContact = contact }).Validate());
+
+    [Fact]
+    public void A_changed_wikimedia_contact_is_in_the_diff() =>
+        Assert.Equal([new SettingChange(AdminSettings.Fields.WikimediaContact, null, "robert@example.org")],
+            AdminSettings.Diff(D, D with { WikimediaContact = "robert@example.org" }));
 
     [Fact]
     public void Price_table_defaults_sorts_and_looks_up_by_exact_model()
@@ -91,11 +123,10 @@ public sealed class AdminSettingsTests
             OpenAiCompatibleBaseUrl = "http://localhost:11434/v1",
             NarrationModel = "llama3.1:8b-instruct",
             QueryModel = "org/model_v2-q4",
-            MonthlyCapEur = AdminSettings.MaxMonthlyCapEur,
             NarrationsPerUserPerDay = 0,
             QueriesPerUserPerDay = AdminSettings.MaxDailyQuota,
         }).Validate());
-        Assert.Empty((D with { MonthlyCapEur = 0m, OpenAiCompatibleBaseUrl = "https://example.openai.azure.com/openai" }).Validate());
+        Assert.Empty((D with { OpenAiCompatibleBaseUrl = "https://example.openai.azure.com/openai" }).Validate());
         Assert.Empty((D with { OpenAiCompatibleBaseUrl = "http://127.0.0.1:11434/v1" }).Validate());
         Assert.Empty((D with { OpenAiCompatibleBaseUrl = "http://[::1]:11434/v1" }).Validate());
     }
@@ -103,17 +134,17 @@ public sealed class AdminSettingsTests
     [Fact]
     public void Several_broken_rules_come_back_in_the_fixed_field_order()
     {
-        var errors = (D with { QueriesPerUserPerDay = -1, NarrationModel = "", MonthlyCapEur = -1 }).Validate();
+        var errors = (D with { QueriesPerUserPerDay = -1, NarrationModel = "", NarrationsPerUserPerDay = -1 }).Validate();
 
         Assert.Equal(
-            [AdminSettings.Fields.NarrationModel, AdminSettings.Fields.MonthlyCapEur, AdminSettings.Fields.QueriesPerUserPerDay],
+            [AdminSettings.Fields.NarrationModel, AdminSettings.Fields.NarrationsPerUserPerDay, AdminSettings.Fields.QueriesPerUserPerDay],
             errors.Select(e => e.Field));
     }
 
     [Fact]
     public void Diff_lists_every_changed_field_in_order_as_invariant_text()
     {
-        var after = new AdminSettings(AiProvider.OpenAiCompatible, "n2", "q2", "http://localhost:11434/v1", 12.5m, 51, 21);
+        var after = new AdminSettings(AiProvider.OpenAiCompatible, "n2", "q2", "http://localhost:11434/v1", 51, 21);
 
         var changes = AdminSettings.Diff(D, after);
 
@@ -123,17 +154,15 @@ public sealed class AdminSettingsTests
             new SettingChange(AdminSettings.Fields.NarrationModel, "claude-sonnet-5-5", "n2"),
             new SettingChange(AdminSettings.Fields.QueryModel, "claude-haiku-5-5", "q2"),
             new SettingChange(AdminSettings.Fields.OpenAiCompatibleBaseUrl, null, "http://localhost:11434/v1"),
-            new SettingChange(AdminSettings.Fields.MonthlyCapEur, "25.00", "12.50"),
             new SettingChange(AdminSettings.Fields.NarrationsPerUserPerDay, "50", "51"),
             new SettingChange(AdminSettings.Fields.QueriesPerUserPerDay, "20", "21"),
         ], changes);
     }
 
     [Fact]
-    public void Diff_of_equal_settings_is_empty_even_when_the_cap_is_written_differently()
+    public void Diff_of_equal_settings_is_empty()
     {
         Assert.Empty(AdminSettings.Diff(D, D with { }));
-        Assert.Empty(AdminSettings.Diff(D, D with { MonthlyCapEur = 25.00m }));
         Assert.Throws<ArgumentNullException>(() => AdminSettings.Diff(null!, D));
         Assert.Throws<ArgumentNullException>(() => AdminSettings.Diff(D, null!));
     }
@@ -153,8 +182,9 @@ public sealed class AdminSettingsTests
             Assert.Equal(provider, parsed);
         }
 
-        Assert.Equal(["anthropic", "openai-compatible", "spotify", "youtube", "discogs", "lastfm"], AdminWireNames.AllKinds.Select(k => k.WireName()));
-        Assert.False(AdminWireNames.TryParseKind("Anthropic", out _));
+        Assert.Equal(["spotify", "youtube", "discogs", "lastfm"], AdminWireNames.AllKinds.Select(k => k.WireName()));
+        Assert.False(AdminWireNames.TryParseKind("Spotify", out _));
+        Assert.False(AdminWireNames.TryParseKind("anthropic", out _));
         Assert.False(AdminWireNames.TryParseKind(null, out _));
         Assert.False(AdminWireNames.TryParseProvider("openai", out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => ((CredentialKind)99).WireName());
@@ -165,10 +195,10 @@ public sealed class AdminSettingsTests
     public void Audit_entries_for_credentials_never_carry_values()
     {
         var actor = new Actor("sub-1", null);
-        var set = AuditEntry.Credential(Guid.Empty, DateTimeOffset.UnixEpoch, actor, CredentialKind.Anthropic, cleared: false);
+        var set = AuditEntry.Credential(Guid.Empty, DateTimeOffset.UnixEpoch, actor, CredentialKind.Spotify, cleared: false);
         var cleared = AuditEntry.Credential(Guid.Empty, DateTimeOffset.UnixEpoch, actor, CredentialKind.LastFm, cleared: true);
 
-        Assert.Equal((AuditAction.CredentialSet, "anthropic", (string?)null, (string?)null), (set.Action, set.Target, set.OldValue, set.NewValue));
+        Assert.Equal((AuditAction.CredentialSet, "spotify", (string?)null, (string?)null), (set.Action, set.Target, set.OldValue, set.NewValue));
         Assert.Equal((AuditAction.CredentialCleared, "lastfm"), (cleared.Action, cleared.Target));
         Assert.Equal("sub-1", actor.Display);
         Assert.Equal("robert", new Actor("sub-1", "robert").Display);

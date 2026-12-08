@@ -14,7 +14,7 @@ public sealed record ApplyCount(string Target, string? Scope, long Inserted, lon
 
 /// <summary>
 /// ADR 0014: the MusicBrainz pipeline. Stages: stage (COPY into mb_raw) → prepare → project (desired state) → derive → apply (diff into
-/// catalog, one transaction) → finalise (data version). Desired-state and idempotent: the same dump twice gives the same catalog and an
+/// catalog, one transaction) → analyse (VACUUM ANALYZE of what was written, D-56) → finalise (data version). Desired-state and idempotent: the same dump twice gives the same catalog and an
 /// empty second diff (R-03). One run at a time, guarded by a PostgreSQL advisory lock that is always released explicitly.
 /// </summary>
 public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, ImportRunLogFactory runs, ILogger<MusicBrainzPipeline> logger)
@@ -29,8 +29,26 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
 
     private const long LockKey = 0x5345_4E47_4D42; // "SENGMB": one MusicBrainz ingest at a time.
 
-    public async Task<ImportResult> RunAsync(string dumpDirectory, CancellationToken cancellationToken)
+    /// <summary>
+    /// The tables catalogue tables are projected from (artists, relations, release groups, discographies, external links). An empty one would
+    /// make the apply delete what it projects, so it is refused before anything is staged (review 4.1, M2).
+    /// </summary>
+    internal static readonly IReadOnlyList<string> CoreTables =
+        ["artist", "artist_credit", "artist_credit_name", "l_artist_artist", "l_artist_url", "link", "link_type", "release_group", "url"];
+
+    /// <summary>The catalogue tables the apply script writes (apply.sql); stage "analyse" vacuums and analyses exactly these (tested).</summary>
+    internal static readonly IReadOnlyList<string> CatalogTables =
+    [
+        "catalog.artist", "catalog.relation", "catalog.release_group", "catalog.artist_release_group", "catalog.artist_genre",
+        "catalog.artist_search_term", "catalog.external_link",
+    ];
+
+    public Task<ImportResult> RunAsync(string dumpDirectory, CancellationToken cancellationToken) =>
+        RunAsync(dumpDirectory, ImportOptions.Default, cancellationToken);
+
+    public async Task<ImportResult> RunAsync(string dumpDirectory, ImportOptions options, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(options);
         var dump = MusicBrainzDump.Open(dumpDirectory);
         var dataVersion = DataVersionFor(dump);
 
@@ -46,7 +64,7 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         try
         {
             await log.Run.MoveAsync(runId, ImportRunState.Processing, "stage", null, null, cancellationToken).ConfigureAwait(false);
-            await StageAsync(connection, dump, cancellationToken).ConfigureAwait(false);
+            await StageAsync(connection, dump, options.Meter, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "prepare", cancellationToken).ConfigureAwait(false);
             await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/prepare.sql"), cancellationToken).ConfigureAwait(false);
@@ -60,8 +78,12 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
             await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/derive.sql"), cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "apply", cancellationToken).ConfigureAwait(false);
-            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/apply.sql"), "ingest_stage.apply_count", cancellationToken)
-                .ConfigureAwait(false);
+            var counts = await IngestSql.ApplyAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/apply.sql"), "ingest_stage.apply_count", options,
+                cancellationToken).ConfigureAwait(false);
+
+            // Before the run is recorded as completed: a completed MusicBrainz import means a catalogue that is ready to use (setup-finish-v2).
+            await log.Run.StageAsync(runId, "analyse", cancellationToken).ConfigureAwait(false);
+            await IngestSql.AnalyseAsync(connection, CatalogTables, cancellationToken).ConfigureAwait(false);
 
             await log.Run.StageAsync(runId, "finalise", cancellationToken).ConfigureAwait(false);
             var catalogVersion = await CatalogVersions.SetAsync(connection, SourceName, dataVersion, cancellationToken).ConfigureAwait(false);
@@ -91,14 +113,36 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
         return "mb-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..16];
     }
 
-    private static async Task StageAsync(NpgsqlConnection connection, MusicBrainzDump dump, CancellationToken cancellationToken)
+    /// <summary>Copies the dump's table files into <c>mb_raw</c>. The <paramref name="meter"/> counts the bytes read of all those files together: the only stage of this pipeline with a percentage.</summary>
+    private static async Task StageAsync(NpgsqlConnection connection, MusicBrainzDump dump, ImportMeter? meter, CancellationToken cancellationToken)
     {
         await ExecuteAsync(connection, EmbeddedSql.Read("Ingest/MusicBrainz/mb_raw.sql"), cancellationToken).ConfigureAwait(false);
         var columns = await MbRawColumnsAsync(connection, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            // A missing file is refused where it is read (TablePath); here it only counts for nothing.
+            meter?.Begin(columns.Sum(c => new FileInfo(Path.Combine(dump.Root, "mbdump", c.Table)) is { Exists: true } file ? file.Length : 0));
+            await CopyTablesAsync(connection, dump, columns, meter, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            meter?.End();
+        }
+    }
+
+    private static async Task CopyTablesAsync(
+        NpgsqlConnection connection, MusicBrainzDump dump, IReadOnlyList<(string Table, int Columns)> columns, ImportMeter? meter,
+        CancellationToken cancellationToken)
+    {
         foreach (var (table, columnCount) in columns)
         {
             var path = dump.TablePath(table);
             var found = MusicBrainzDump.ColumnCount(path);
+            if (found == 0 && CoreTables.Contains(table))
+            {
+                throw new InvalidDataException($"mbdump/{table} is empty: a core table, so the import would delete the catalogue rows made from it.");
+            }
+
             if (found != 0 && found != columnCount)
             {
                 throw new InvalidDataException(
@@ -109,10 +153,15 @@ public sealed partial class MusicBrainzPipeline(NpgsqlDataSource dataSource, Imp
             using (var reader = new StreamReader(path, Encoding.UTF8))
             {
                 var buffer = new char[1 << 16];
+                long counted = 0;
                 int read;
                 while ((read = await reader.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    // The file's position is what the reader has taken from disk (it reads ahead a little): bytes, not characters.
+                    var position = reader.BaseStream.Position;
+                    meter?.Add(position - counted);
+                    counted = position;
                 }
             }
 

@@ -1,0 +1,23 @@
+{
+  "name": "@sonstellation/site",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "The Sonstellation GitHub Pages site, generated from the repository's own help guides, release notes, docs and API contract (ADR 0020).",
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node --test test/",
+    "e2e": "playwright test",
+    "og": "node tools/og-image.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "marked": "18.4.1"
+  }
+}

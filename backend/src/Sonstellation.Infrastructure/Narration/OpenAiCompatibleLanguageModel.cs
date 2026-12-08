@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sonstellation.Application.Ports;
-using Sonstellation.Domain.Admin;
 
 namespace Sonstellation.Infrastructure.Narration;
 
@@ -12,9 +11,11 @@ namespace Sonstellation.Infrastructure.Narration;
 /// ADR 0007 §2 / D-09: adapter 2, any endpoint that speaks the OpenAI chat-completions protocol (Ollama, Azure OpenAI's v1 API, vLLM).
 /// The base URL is the API root, e.g. <c>http://localhost:11434/v1</c>; the call is <c>POST {base}/chat/completions</c> with streaming and a
 /// strict JSON schema. SSRF guard (ADR 0009 follow-up): the host must be loopback or on the configured allow-list
-/// (<c>Ai__OpenAiCompatibleAllowedHosts</c>), redirects are not followed, and the key is only sent to that host.
+/// (<c>Ai__OpenAiCompatibleAllowedHosts</c>), redirects are not followed, and the key is only sent to that host. D-57: the key is the one
+/// of the request — the asker's own, entered for exactly this base URL (rule own-ai-key-v1); the adapter has no credential store and keeps
+/// no key. The base URL and the allow-list stay with the administrator and the operator: a user never chooses where their key is sent.
 /// </summary>
-public sealed class OpenAiCompatibleLanguageModel(ICredentialStore credentials, IHttpClientFactory http, OpenAiCompatibleEndpointPolicy policy)
+public sealed class OpenAiCompatibleLanguageModel(IHttpClientFactory http, OpenAiCompatibleEndpointPolicy policy)
     : ILanguageModel
 {
     public const string HttpClientName = "openai-compatible";
@@ -27,12 +28,11 @@ public sealed class OpenAiCompatibleLanguageModel(ICredentialStore credentials, 
             throw new LanguageModelException(LanguageModelFailure.NotConfigured, "The openai-compatible base URL is missing or not on the allow-list.");
         }
 
-        var key = await credentials.GetAsync(CredentialKind.OpenAiCompatible, cancellationToken).ConfigureAwait(false);
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "chat/completions"))
         {
             Content = new StringContent(Body(request), Encoding.UTF8, "application/json"),
         };
-        if (key is not null) message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Reveal());
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", request.Key.Reveal());
         message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
         HttpResponseMessage response;
@@ -48,6 +48,12 @@ public sealed class OpenAiCompatibleLanguageModel(ICredentialStore credentials, 
 
         using (response)
         {
+            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
+            {
+                // D-57: the asker's own key was refused; the endpoint's answer is not read or passed on.
+                throw new LanguageModelException(LanguageModelFailure.KeyRefused, "The openai-compatible endpoint refused the key.");
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 throw new LanguageModelException(LanguageModelFailure.Unavailable,

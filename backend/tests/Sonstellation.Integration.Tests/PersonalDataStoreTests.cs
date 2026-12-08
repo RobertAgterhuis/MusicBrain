@@ -17,6 +17,7 @@ public sealed class PersonalDataStoreTests(PersonalDatabase database) : IClassFi
     private static readonly DateTimeOffset T0 = new(2026, 12, 6, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid A = Guid.Parse("07b8e8a3-3d0c-4b63-9a13-e5a10a6a6b0f");
     private static readonly Guid B = Guid.Parse("9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb");
+    private const string OwnKey = "sk-test-export-own-key-QZJX";
 
     [Fact]
     public async Task The_export_holds_every_personal_table_with_only_the_owners_rows()
@@ -34,6 +35,27 @@ public sealed class PersonalDataStoreTests(PersonalDatabase database) : IClassFi
         }
 
         Assert.Equal(tables.Select(t => t.RowsJson), (await Data(s => s.ExportAsync(me, default))).Select(t => t.RowsJson));
+    }
+
+    // D-57: the export says that a key is set, for which provider and since when — never the key, its hint or its ciphertext (useless
+    // outside this installation, and a risk in a file that gets mailed around).
+    [Fact]
+    public async Task The_export_says_a_key_is_set_but_carries_neither_the_key_nor_its_ciphertext_nor_its_hint()
+    {
+        var me = await FilledUserAsync();
+        var tables = await Data(s => s.ExportAsync(me, default));
+
+        using var key = JsonDocument.Parse(tables.Single(t => t.Name == "ai_key").RowsJson);
+        var row = Assert.Single(key.RootElement.EnumerateArray());
+        Assert.Equal(["endpoint", "owner_id", "provider", "set_at"], row.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("anthropic", row.GetProperty("provider").GetString());
+        Assert.All(tables, t =>
+        {
+            Assert.DoesNotContain(OwnKey, t.RowsJson, StringComparison.Ordinal);
+            Assert.DoesNotContain(OwnKey[^4..], t.RowsJson, StringComparison.Ordinal);
+            Assert.DoesNotContain("ciphertext", t.RowsJson, StringComparison.Ordinal);
+        });
+        Assert.Contains("7.5", tables.Single(t => t.Name == "ai_budget").RowsJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -73,6 +95,9 @@ public sealed class PersonalDataStoreTests(PersonalDatabase database) : IClassFi
             "path-personal", "path-1", "anthropic", "claude-sonnet-5-5", "narration-personal-v1", "mb-1", "en", new string('e', 64),
             [new NarrationSegment(0, "Alpha and Beta.", [new Sonstellation.Domain.Catalog.RelationId(Guid.NewGuid())])], 0, 1.0, 100, 20, 900, T0),
             [consent.Id], default);
+        var ownAi = sp.GetRequiredService<IOwnAiStore>();
+        await ownAi.SetKeyAsync(me, AiKeyBinding.For("anthropic", null), Sonstellation.Domain.Common.Secret.Create(OwnKey), T0, default);
+        await ownAi.SetMonthlyCapAsync(me, 7.5m, T0, default);
         return me;
     }
 

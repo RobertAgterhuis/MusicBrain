@@ -1,27 +1,23 @@
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Sonstellation.Application.Ports;
-using Sonstellation.Domain.Admin;
 
 namespace Sonstellation.Infrastructure.Narration;
 
 /// <summary>
-/// ADR 0007 §2 / D-09: adapter 1, the official Anthropic SDK. Streams a structured-output Messages call; the key comes from the write-only
-/// credential store (ADR 0009), never from configuration. Low effort: narration restates given facts, it needs no deep reasoning.
+/// ADR 0007 §2 / D-09 / D-57: adapter 1, the official Anthropic SDK. Streams a structured-output Messages call with the key of the request
+/// — the asker's own. The adapter has no credential store, reads no key from configuration or the environment, and keeps none between
+/// calls. Low effort: narration restates given facts, it needs no deep reasoning.
 /// </summary>
-public sealed class AnthropicLanguageModel(ICredentialStore credentials, AnthropicClientCache clients) : ILanguageModel
+public sealed class AnthropicLanguageModel(AnthropicClients clients) : ILanguageModel
 {
     public async IAsyncEnumerable<ModelChunk> StreamAsync(LanguageModelRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var key = await credentials.GetAsync(CredentialKind.Anthropic, cancellationToken).ConfigureAwait(false)
-            ?? throw new LanguageModelException(LanguageModelFailure.NotConfigured, "No Anthropic API key is stored (admin screen).");
-        var client = clients.For(key.Reveal());
+        var client = clients.For(request.Key.Reveal());
         var parameters = new MessageCreateParams
         {
             Model = request.Model,
@@ -42,6 +38,12 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
             {
                 if (!await events.MoveNextAsync().ConfigureAwait(false)) break;
                 e = events.Current;
+            }
+            catch (Exception ex) when (ex is AnthropicUnauthorizedException or AnthropicForbiddenException)
+            {
+                // D-57: the asker's own key was refused. The inner exception is not kept: nothing of the provider's answer about a key
+                // travels further than this line.
+                throw new LanguageModelException(LanguageModelFailure.KeyRefused, "The Anthropic API refused the key.");
             }
             catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
             {
@@ -103,39 +105,22 @@ public sealed class AnthropicLanguageModel(ICredentialStore credentials, Anthrop
 }
 
 /// <summary>
-/// One SDK client per key (its HTTP connections are reused); a new key replaces it. Only a fingerprint of the key is kept for comparing.
-/// Tests pass their own HTTP client and base URL (a stub server); production uses the SDK's defaults.
+/// D-57: one SDK client per call, made for the key of that call and forgotten with it — no client, key or fingerprint of a key is kept
+/// between calls, so one user's key can never be the one another user's call goes out with. (Before D-57 one client was cached for the
+/// installation key.) Only the HTTP connections are shared: the SDK puts the key on each request, not on the shared
+/// <see cref="HttpClient"/> (LanguageModelAdapterTests proves both). Tests pass their own HTTP client and base URL (a stub server).
 /// </summary>
-public sealed class AnthropicClientCache(HttpClient? httpClient = null, string? baseUrl = null) : IDisposable
+public sealed class AnthropicClients(HttpClient? httpClient = null, string? baseUrl = null) : IDisposable
 {
-    private readonly Lock gate = new();
-    private string? fingerprint;
-    private AnthropicClient? client;
+    private readonly bool ownsHttp = httpClient is null;
+    private readonly HttpClient http = httpClient ?? new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 
-    public AnthropicClient For(string apiKey)
-    {
-        var print = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(apiKey)));
-        lock (gate)
-        {
-            if (client is null || print != fingerprint)
-            {
-                client?.Dispose();
-                client = httpClient is null
-                    ? new AnthropicClient { ApiKey = apiKey, MaxRetries = 2, Timeout = TimeSpan.FromSeconds(60) }
-                    : new AnthropicClient { ApiKey = apiKey, MaxRetries = 0, Timeout = TimeSpan.FromSeconds(10), HttpClient = httpClient, BaseUrl = baseUrl! };
-                fingerprint = print;
-            }
-
-            return client;
-        }
-    }
+    public AnthropicClient For(string apiKey) => baseUrl is null
+        ? new AnthropicClient { ApiKey = apiKey, MaxRetries = 2, Timeout = TimeSpan.FromSeconds(60), HttpClient = http }
+        : new AnthropicClient { ApiKey = apiKey, MaxRetries = 0, Timeout = TimeSpan.FromSeconds(10), HttpClient = http, BaseUrl = baseUrl };
 
     public void Dispose()
     {
-        lock (gate)
-        {
-            client?.Dispose();
-            client = null;
-        }
+        if (ownsHttp) http.Dispose();
     }
 }

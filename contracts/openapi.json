@@ -390,6 +390,91 @@
         }
       }
     },
+    "/api/v1/catalog/stats": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "How many artists and connections the catalogue holds (landing footer); counted once per data version.",
+        "operationId": "getCatalogStats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogStatsResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/additions": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Which sources are still being added to the catalogue after setup (names only), for the notice every visitor sees.",
+        "operationId": "getCatalogAdditions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogAdditionsResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/paths": {
       "get": {
         "tags": [
@@ -730,7 +815,7 @@
         "tags": [
           "Query"
         ],
-        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call.",
+        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results. A question is read on your own AI key (D-57); an edited query runs without a model call.",
         "operationId": "query",
         "requestBody": {
           "content": {
@@ -759,6 +844,26 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2720,7 +2825,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active.",
+        "summary": "Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether you have a usable key of your own.",
         "operationId": "getAiConsents",
         "responses": {
           "200": {
@@ -2729,6 +2834,248 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConsentOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your own AI key's state (never the key), your monthly cap and this month's usage and estimated cost (D-57, own-ai-key-v1).",
+        "operationId": "getOwnAi",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai/key": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Store or replace your own AI key for the provider this installation uses (D-57); write-only, encrypted, never returned.",
+        "operationId": "setOwnAiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnAiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Remove your own AI key (D-57); from then on no model is called for you. Repeating it is harmless.",
+        "operationId": "removeOwnAiKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai/cap": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Set your own monthly AI cap in euro (D-57): 0 to 1000 in whole cents; 0 stops every model call.",
+        "operationId": "setOwnAiCap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnAiCapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -3474,6 +3821,1033 @@
           }
         }
       }
+    },
+    "/api/v1/admin/jobs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Recent job chains (setup, update) with each job's state and progress, newest chain first (ADR 0018).",
+        "operationId": "listJobs",
+        "parameters": [
+          {
+            "name": "chains",
+            "in": "query",
+            "schema": {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JobChainDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One job with its last log lines (ADR 0018).",
+        "operationId": "getJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/jobs/{jobId}/cancel": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Ask the worker to cancel a queued or running job; the rest of its chain is cancelled with it (ADR 0018).",
+        "operationId": "cancelJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data-status": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Source data: installed against newest published release per source, the worker's disks and what an update needs (slice 4.3).",
+        "operationId": "getDataStatus",
+        "parameters": [
+          {
+            "name": "sources",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data-updates": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Update the named sources now: download, import, maintenance. 409 while a chain runs; 422 when the disks are too small.",
+        "operationId": "requestDataUpdate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskSpaceProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/data-status/check": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check the sources for new releases now instead of waiting for the daily check. 409 while a chain runs.",
+        "operationId": "checkForDataUpdates",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Database: size, the worker's disks and the last maintenance run with what it did (slice 4.4).",
+        "operationId": "getDatabaseStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/database/maintenance": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Run database maintenance now (VACUUM ANALYZE, rebuild bloated indexes). 409 while a chain runs.",
+        "operationId": "runDatabaseMaintenance",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnqueuedChainResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "The installation's phase: not_started, in_progress or completed. Answers anyone (D-49, rule setup-access-v3).",
+        "operationId": "getSetupStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatusDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/progress": {
+      "get": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Setup progress for the local setup screen: probe, disk estimates, the data chain with its log, the first administrator (D-49).",
+        "operationId": "getSetupProgress",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupProgressDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/probe": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Measure the sources' sizes and the worker's free disk space (a probe job; a running or recent one is reused).",
+        "operationId": "probeSetupSources",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupJobAcceptedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/start": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Queue the download and import of the chosen sources (MusicBrainz required). 409 while a data chain runs.",
+        "operationId": "startSetupImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupChainAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/wikimedia-contact": {
+      "put": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "The contact Wikimedia asks for in the User-Agent: an e-mail address or an https URL (audited as setup).",
+        "operationId": "setSetupWikimediaContact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupWikimediaContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/admin": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Queue the first administrator's account in Keycloak (D-51); e-mail and password are encrypted until the job ends.",
+        "operationId": "createSetupAdmin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupAdminAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupJobAcceptedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/setup/finish": {
+      "post": {
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Complete setup for good (rule setup-finish-v2: MusicBrainz imported and the administrator created; Wikimedia, Discogs and maintenance go on afterwards); 409 names what is missing. Afterwards every setup endpoint answers 404.",
+        "operationId": "finishSetup",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupMissingDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3510,7 +4884,6 @@
           "narrationModel",
           "queryModel",
           "openAiCompatibleBaseUrl",
-          "monthlyCapEur",
           "narrationsPerUserPerDay",
           "queriesPerUserPerDay",
           "version"
@@ -3531,14 +4904,6 @@
               "null",
               "string"
             ]
-          },
-          "monthlyCapEur": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           },
           "narrationsPerUserPerDay": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3573,10 +4938,12 @@
               "$ref": "#/components/schemas/ModelPriceDto"
             }
           },
-          "providerDpaConfirmed": {
-            "type": "boolean",
-            "description": "Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.",
-            "default": false
+          "wikimediaContact": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Left out = keep the stored contact; empty = clear it (rule wikimedia-contact-v1)."
           }
         },
         "description": "FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table."
@@ -3587,14 +4954,13 @@
           "narrationModel",
           "queryModel",
           "openAiCompatibleBaseUrl",
-          "monthlyCapEur",
           "narrationsPerUserPerDay",
           "queriesPerUserPerDay",
           "version",
           "updatedBy",
           "updatedAt",
           "prices",
-          "providerDpaConfirmed"
+          "wikimediaContact"
         ],
         "type": "object",
         "properties": {
@@ -3612,14 +4978,6 @@
               "null",
               "string"
             ]
-          },
-          "monthlyCapEur": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           },
           "narrationsPerUserPerDay": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -3664,12 +5022,15 @@
               "$ref": "#/components/schemas/ModelPriceDto"
             }
           },
-          "providerDpaConfirmed": {
-            "type": "boolean",
-            "description": "FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt."
+          "wikimediaContact": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run."
           }
         },
-        "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
+        "description": "FR-110 / D-57: the AI settings an admin changes at run time: provider, models, address, daily limits and prices. There is no installation key and no installation cap: every user brings their own. version 0 = defaults, nothing saved yet."
       },
       "ArtistDetailDto": {
         "required": [
@@ -3919,6 +5280,51 @@
         },
         "description": "FR-110 audit: who, when, what, old → new. Credential rows never carry values."
       },
+      "CatalogAdditionsResponse": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "D-56 (rule data-additions-v1): the sources still being added after setup was finished, in chain order: musicbrainz | wikimedia | discogs. Names only; empty when nothing is being added, before setup completed, and while an installed source is only updated."
+      },
+      "CatalogStatsResponse": {
+        "required": [
+          "artists",
+          "connections",
+          "dataVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "artists": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "connections": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "dataVersion": {
+            "type": "string"
+          }
+        },
+        "description": "Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show."
+      },
       "ClusterDto": {
         "required": [
           "relationType",
@@ -3943,7 +5349,7 @@
         "required": [
           "scopes",
           "provider",
-          "providerDpaConfirmed",
+          "ownKeyUsable",
           "rule"
         ],
         "type": "object",
@@ -3959,16 +5365,16 @@
             "type": "string",
             "description": "The configured AI provider: anthropic or openai-compatible."
           },
-          "providerDpaConfirmed": {
+          "ownKeyUsable": {
             "type": "boolean",
-            "description": "False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent."
+            "description": "True when you have your own AI key for the provider and address in use; personal content only ever travels on your own key."
           },
           "rule": {
             "type": "string",
-            "description": "The rule that decides: personal-data-consent-v1."
+            "description": "The rule that decides: personal-data-consent-v2."
           }
         },
-        "description": "FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement)."
+        "description": "FR-111 / D-57: your AI consent per scope, the provider your content would go to, and whether you have a usable key of your own (without one nothing personal is sent)."
       },
       "ConsentStateDto": {
         "required": [
@@ -4063,6 +5469,136 @@
         },
         "description": "ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters."
       },
+      "DataStatusResponse": {
+        "required": [
+          "sources",
+          "disk",
+          "estimate",
+          "nextCheckAt",
+          "lastCheckAt",
+          "chain",
+          "chainRunning",
+          "guardFailures"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceStatusDto"
+            }
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiskProbeDto"
+              }
+            ]
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/UpdateEstimateDto"
+          },
+          "nextCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "chain": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobChainDto"
+              }
+            ]
+          },
+          "chainRunning": {
+            "type": "boolean"
+          },
+          "guardFailures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefusedImportDto"
+            }
+          }
+        },
+        "description": "Slice 4.3 \"Source data\" card: the sources, the worker's disks, the estimate for the chosen sources, the daily check (next and last), the newest chain and whether it is unfinished, and the sources whose last import rule delete-guard-v1 refused, each with the release it refused."
+      },
+      "DataUpdateRequest": {
+        "required": [
+          "sources",
+          "allowLargeDelete"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowLargeDelete": {
+            "type": "boolean"
+          }
+        },
+        "description": "Start a data update of these sources (musicbrainz | wikimedia | discogs); allowLargeDelete lifts rule delete-guard-v1, only for a chosen source whose last import it refused and only for the release it refused (rule large-delete-override-v2, see guardFailures)."
+      },
+      "DatabaseStatusResponse": {
+        "required": [
+          "databaseBytes",
+          "disk",
+          "lastMaintenance",
+          "chainRunning"
+        ],
+        "type": "object",
+        "properties": {
+          "databaseBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DiskProbeDto"
+              }
+            ]
+          },
+          "lastMaintenance": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MaintenanceRunDto"
+              }
+            ]
+          },
+          "chainRunning": {
+            "type": "boolean"
+          }
+        },
+        "description": "Slice 4.4 \"Database\" card: the database's size, the worker's disks, the last maintenance run, and whether a chain is unfinished."
+      },
       "DiscographyDto": {
         "required": [
           "items",
@@ -4086,6 +5622,130 @@
           }
         },
         "description": "FR-040: release groups (MusicBrainz, CC0) in discography order: albums, EPs, singles, broadcasts, other; each by first release date."
+      },
+      "DiskProbeDto": {
+        "required": [
+          "probedAt",
+          "fresh",
+          "dataFreeBytes",
+          "dataTotalBytes",
+          "databaseFreeBytes",
+          "databaseTotalBytes",
+          "shared",
+          "virtualDisk"
+        ],
+        "type": "object",
+        "properties": {
+          "probedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fresh": {
+            "type": "boolean"
+          },
+          "dataFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "dataTotalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseTotalBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "virtualDisk": {
+            "type": "boolean"
+          }
+        },
+        "description": "The worker's last look at its disks (rule disk-check-v2): fresh when measured in the last 5 minutes; shared when data and database are one file system; virtualDisk under Docker Desktop or WSL 2, whose disk image hides the host drive's free space (ADR 0018, review 4.1 M3)."
+      },
+      "DiskSpaceProblem": {
+        "required": [
+          "title",
+          "status",
+          "detail",
+          "requiredBytes",
+          "freeBytes",
+          "disk"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "requiredBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "type": "string"
+          }
+        },
+        "description": "422 of a data update (application/problem+json): the disks cannot hold it by rule disk-check-v2 on the worker's last measurement; disk is data | database | shared."
+      },
+      "EnqueuedChainResponse": {
+        "required": [
+          "chainId"
+        ],
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The chain a request enqueued (follow it in the job list)."
       },
       "ExternalLinkDto": {
         "required": [
@@ -4179,6 +5839,210 @@
         "type": "string",
         "format": "binary"
       },
+      "JobChainDto": {
+        "required": [
+          "chainId",
+          "state",
+          "requestedBy",
+          "createdAt",
+          "jobs"
+        ],
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobDto"
+            }
+          }
+        },
+        "description": "A chain of jobs in chain order (rule job-chain-v2). State: failed or cancelled when a job ended so, running while one runs, succeeded when all did, else queued."
+      },
+      "JobDetailDto": {
+        "required": [
+          "job",
+          "log"
+        ],
+        "type": "object",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobDto"
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobLogLineDto"
+            }
+          }
+        },
+        "description": "A job with its last log lines, oldest first."
+      },
+      "JobDto": {
+        "required": [
+          "id",
+          "chainId",
+          "chainOrder",
+          "kind",
+          "source",
+          "state",
+          "step",
+          "bytesDone",
+          "bytesTotal",
+          "rows",
+          "attempt",
+          "errorCode",
+          "requestedBy",
+          "createdAt",
+          "startedAt",
+          "finishedAt",
+          "cancelRequested"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chainOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "step": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytesDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "bytesTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "rows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "attempt": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          }
+        },
+        "description": "D-50 / ADR 0018: a worker job. Kind download | import | maintenance | update-check, or probe | first-admin (setup, slice 4.2); source musicbrainz | wikimedia | discogs (none for maintenance, update-check and the setup kinds); state queued | running | succeeded | failed | cancelled; step as the worker reports it (e.g. fetch:mbdump.tar.bz2, import:apply, done); errorCode a stable code (disk_space, checksum_mismatch, …), never a message; cancelRequested once an administrator asked to cancel."
+      },
+      "JobLogLineDto": {
+        "required": [
+          "sequence",
+          "at",
+          "level",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "description": "One line of a job's log (the worker keeps the last 500); level info | warning | error."
+      },
       "JsonElement": { },
       "KeepTrailRequest": {
         "required": [
@@ -4246,6 +6110,147 @@
           }
         },
         "description": "FR-031: members of a group over the years, in order `OrderRule` (earliest known start first, then name, then id)."
+      },
+      "MaintenanceRunDto": {
+        "required": [
+          "jobId",
+          "state",
+          "errorCode",
+          "requestedBy",
+          "startedAt",
+          "finishedAt",
+          "durationMilliseconds",
+          "tablesVacuumed",
+          "indexesEstimated",
+          "rebuilt",
+          "skipped",
+          "droppedLeftovers",
+          "thresholdPercent",
+          "thresholdBytes",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "durationMilliseconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "tablesVacuumed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "indexesEstimated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rebuilt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebuiltIndexDto"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedIndexDto"
+            }
+          },
+          "droppedLeftovers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thresholdPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "thresholdBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWarningDto"
+            }
+          }
+        },
+        "description": "A maintenance run (rule maintenance-v2): state, error code, times, and what it did; the report fields are null for a run that stored none."
+      },
+      "MaintenanceWarningDto": {
+        "required": [
+          "code",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Something for the administrator to look at after maintenance: code suspect_index_name (a valid index named like a rebuild copy, left alone), database_disk_unknown (no index rebuilt: Worker__DatabaseDiskPath is not set) or rebuild_failed; subject is the index, null for the whole run."
       },
       "MapCreatedResponse": {
         "required": [
@@ -4537,7 +6542,7 @@
             "format": "double"
           }
         },
-        "description": "NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called."
+        "description": "NFR-08: the price of one model in euro per million tokens; each user's own monthly cap is computed with these. A model without a price is not called."
       },
       "NeighborhoodResponse": {
         "required": [
@@ -4758,6 +6763,222 @@
         },
         "description": "FR-092: one saved version of a note, newest first."
       },
+      "OwnAiCapRequest": {
+        "required": [
+          "monthlyCapEur"
+        ],
+        "type": "object",
+        "properties": {
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "D-57: your own monthly cap in euro, 0 to 1000 in whole cents."
+      },
+      "OwnAiKeyDto": {
+        "required": [
+          "state",
+          "hint",
+          "setAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "D-57: write-only. state = not_set, usable, or other_endpoint (entered for another provider or address than the one in use now: enter a key again). hint = the last 4 characters of a key of 20 or more."
+      },
+      "OwnAiKeyRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "D-57: your own AI key. It is stored encrypted for your account only and never returned."
+      },
+      "OwnAiResponse": {
+        "required": [
+          "provider",
+          "baseUrl",
+          "narrationModel",
+          "queryModel",
+          "key",
+          "monthlyCapEur",
+          "capIsDefault",
+          "month",
+          "spentEur",
+          "usage",
+          "narrationsPerDay",
+          "queriesPerDay",
+          "prices",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "The AI provider this installation uses: anthropic or openai-compatible. Set by an administrator."
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For openai-compatible: the address your key is sent to; null for anthropic."
+          },
+          "narrationModel": {
+            "type": "string"
+          },
+          "queryModel": {
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/OwnAiKeyDto"
+          },
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Your own monthly cap in euro; model calls stop when this month's estimated cost would pass it.",
+            "format": "double"
+          },
+          "capIsDefault": {
+            "type": "boolean",
+            "description": "True while you have not chosen a cap yourself (the default of 5 euro applies)."
+          },
+          "month": {
+            "type": "string",
+            "description": "The month the usage is for, yyyy-MM (UTC)."
+          },
+          "spentEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "This month's estimated cost in euro, from the installation's price table; your provider's invoice decides.",
+            "format": "double"
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnAiUsageDto"
+            }
+          },
+          "narrationsPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "queriesPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that binds a key to a provider and address: own-ai-key-v1."
+          }
+        },
+        "description": "D-57: your own AI use: where your key goes, its state (never the key), your cap, this month's usage, and the installation's limits and prices."
+      },
+      "OwnAiUsageDto": {
+        "required": [
+          "kind",
+          "callsToday",
+          "callsThisMonth",
+          "inputTokens",
+          "outputTokens",
+          "costEur"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "callsToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "callsThisMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "inputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "costEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "D-57: your model calls of one kind (narration, query): today (UTC) against the daily limit, and this month with tokens and estimated cost."
+      },
       "PathHopDto": {
         "required": [
           "index",
@@ -4788,7 +7009,9 @@
           "hops",
           "alternativeCount",
           "ruleVersion",
-          "dataVersion"
+          "dataVersion",
+          "alternatives",
+          "alternativesRule"
         ],
         "type": "object",
         "properties": {
@@ -4831,9 +7054,40 @@
           },
           "dataVersion": {
             "type": "string"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathRouteDto"
+            }
+          },
+          "alternativesRule": {
+            "type": "string"
           }
         },
-        "description": "FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least)."
+        "description": "FR-050: shortest path, deterministic tie-break (ruleVersion). outcome: found, no_path (exhaustive within the hop limit) or budget_exceeded (a path may exist). nodes: walking order, one more than hops. alternativeCount: other paths of the same length (2147483647 = at least). alternatives: up to 3 of them after the chosen one, in order alternativesRule; fewer when the selection ran out of budget."
+      },
+      "PathRouteDto": {
+        "required": [
+          "nodes",
+          "hops"
+        ],
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSummaryDto"
+            }
+          },
+          "hops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathHopDto"
+            }
+          }
+        },
+        "description": "FR-050: one further shortest route, in the shape of the chosen one (nodes in walking order, one more than hops)."
       },
       "PeriodDto": {
         "required": [
@@ -5123,6 +7377,61 @@
         },
         "description": "FR-080: outcome found, cannot_express, invalid (errors say why; nothing ran) or timed_out. The interpreted query (contracts/query-schema.json, canonical form) is shown to the visitor and can be edited; null when none was read. Of the model's answer only the validated query (its values included) is returned, never its reason."
       },
+      "RebuiltIndexDto": {
+        "required": [
+          "index",
+          "bytesBefore",
+          "bytesAfter",
+          "estimatedBloatBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "bytesBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "bytesAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "estimatedBloatBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "An index maintenance rebuilt: size before and after and the estimated bloat that triggered it."
+      },
+      "RefusedImportDto": {
+        "required": [
+          "source",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A source whose last import rule delete-guard-v1 refused, and the release it refused: a lift of the guard counts for that release only."
+      },
       "RelationDto": {
         "required": [
           "id",
@@ -5299,6 +7608,340 @@
           }
         }
       },
+      "SetupAdminAccountRequest": {
+        "required": [
+          "email",
+          "password",
+          "passwordConfirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "passwordConfirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The first administrator (rule first-admin-v1): e-mail address (the sign-in name), password and its confirmation. Never stored in the clear and never returned."
+      },
+      "SetupChainAcceptedDto": {
+        "required": [
+          "chainId"
+        ],
+        "type": "object",
+        "properties": {
+          "chainId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "The data chain setup queued (rule job-chain-v1)."
+      },
+      "SetupEstimateDto": {
+        "required": [
+          "sources",
+          "dataBytes",
+          "databaseBytes",
+          "allowed",
+          "requiredBytes",
+          "freeBytes",
+          "disk"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "requiredBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "type": "string"
+          }
+        },
+        "description": "Rule setup-disk-estimate-v1 for one selection of sources: bytes written to the data disk and the database's growth; allowed when the free space holds it (rule disk-check-v2), with the bytes required and free on the deciding disk (data | database | shared)."
+      },
+      "SetupJobAcceptedDto": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A job setup queued."
+      },
+      "SetupMissingDto": {
+        "required": [
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "What still keeps setup from finishing (rule setup-finish-v2): catalogue | admin."
+      },
+      "SetupProbeDto": {
+        "required": [
+          "sources",
+          "dataFreeBytes",
+          "databaseFreeBytes",
+          "sharedDisk",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupProbeSourceDto"
+            }
+          },
+          "dataFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseFreeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "sharedDisk": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The worker's measurement for the disk check: sources, free bytes on the data disk and (when known) the database disk, whether both are one disk, when it was measured."
+      },
+      "SetupProbeSourceDto": {
+        "required": [
+          "source",
+          "version",
+          "bytes",
+          "errorCode"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One source as the probe found it: the newest release and its exact compressed size in bytes, or a stable errorCode (source_unavailable, host_not_allowed, …). Wikimedia has no file: its size is the fixed estimate."
+      },
+      "SetupProgressDto": {
+        "required": [
+          "phase",
+          "probeJob",
+          "probe",
+          "estimates",
+          "chain",
+          "log",
+          "adminJob",
+          "adminCreated",
+          "wikimediaContactSet",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          },
+          "probeJob": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobDto"
+              }
+            ]
+          },
+          "probe": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SetupProbeDto"
+              }
+            ]
+          },
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupEstimateDto"
+            }
+          },
+          "chain": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobDto"
+            }
+          },
+          "log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobLogLineDto"
+            }
+          },
+          "adminJob": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JobDto"
+              }
+            ]
+          },
+          "adminCreated": {
+            "type": "boolean"
+          },
+          "wikimediaContactSet": {
+            "type": "boolean"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | admin; rule setup-finish-v2: the jobs of Wikimedia, Discogs and maintenance do not)."
+      },
+      "SetupStartRequest": {
+        "required": [
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Sources to download and import: musicbrainz (required), wikimedia and discogs (optional)."
+      },
+      "SetupStatusDto": {
+        "required": [
+          "phase"
+        ],
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string"
+          }
+        },
+        "description": "D-49: the installation's phase (rule installation-v2): not_started | in_progress | completed. Answered to anyone, also after setup completed."
+      },
+      "SetupWikimediaContactRequest": {
+        "required": [
+          "contact"
+        ],
+        "type": "object",
+        "properties": {
+          "contact": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Wikimedia's contact for the User-Agent (rule wikimedia-contact-v1): an e-mail address or an https URL."
+      },
       "ShareResponse": {
         "required": [
           "token"
@@ -5391,6 +8034,126 @@
           }
         },
         "description": "FR-093 / D-41: a personal link on a shared map, as anyone with the link sees it."
+      },
+      "SkippedIndexDto": {
+        "required": [
+          "index",
+          "bytes",
+          "estimatedBloatBytes",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "estimatedBloatBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "An index at the threshold that was not rebuilt, and why: disk_space (rule reindex-space-v1), database_disk_unknown or rebuild_failed."
+      },
+      "SourceStatusDto": {
+        "required": [
+          "source",
+          "installedVersion",
+          "installedReleasedAt",
+          "importedAt",
+          "availableVersion",
+          "availableReleasedAt",
+          "availableBytes",
+          "checkedAt",
+          "checkError",
+          "advice",
+          "lastImportError"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "installedVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "installedReleasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "importedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "availableVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "availableReleasedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "availableBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "checkedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "checkError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "advice": {
+            "type": "string"
+          },
+          "lastImportError": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Slice 4.3: one source on the admin screen; advice not_installed | up_to_date | update_available | unknown (rule source-release-v2: unknown also when the installed release cannot be dated); versions as the source names them; checkError (source_unavailable, check_failed, …) and lastImportError are stable codes."
       },
       "SurpriseResponse": {
         "required": [
@@ -5595,6 +8358,95 @@
           }
         }
       },
+      "UpdateEstimateDto": {
+        "required": [
+          "sources",
+          "downloadBytes",
+          "filesBytes",
+          "databaseGrowthBytes",
+          "fits",
+          "requiredBytes",
+          "freeBytes",
+          "disk",
+          "lastDurationSeconds"
+        ],
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "downloadBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "filesBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "databaseGrowthBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "fits": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "requiredBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "disk": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastDurationSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "What updating the named sources needs (rule disk-check-v2 summed over the sources): the download, the files on the data disk, the database's growth, whether it fits the worker's last fresh probe (null when unknown), and how long the same update took last time."
+      },
       "VaultImportItemDto": {
         "required": [
           "path",
@@ -5710,6 +8562,9 @@
       "name": "Artists"
     },
     {
+      "name": "Catalog"
+    },
+    {
       "name": "Discovery"
     },
     {
@@ -5726,6 +8581,9 @@
     },
     {
       "name": "Search"
+    },
+    {
+      "name": "Setup"
     }
   ]
 }

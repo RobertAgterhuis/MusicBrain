@@ -7,7 +7,7 @@ export const SKY_TIERS: readonly SkyTier[] = ["full", "reduced", "flat", "static
 export type SkyNodeRole = "centre" | "previous" | "neighbour" | "cluster";
 
 /** Edge styles of FR-011 plus the golden "you came from here" trail (FR-010) and the user's own links (FR-093: aurora, dotted). */
-export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail" | "personal";
+export type SkyEdgeStyle = "solid" | "branching" | "dashed" | "thin" | "glow" | "arrow" | "trail" | "personal" | "route";
 
 export interface SkyNode {
   id: string;
@@ -19,6 +19,8 @@ export interface SkyNode {
   prominence: number;
   /** For cluster nodes: the relation type and how many artists are hidden behind "+N more" (FR-013). */
   cluster?: { relationType: string; hiddenCount: number };
+  /** FR-030/FR-031, design 05: this member joins or leaves the group in the chosen year — a ring with a word in the sky. */
+  mark?: "joins" | "leaves";
 }
 
 export interface SkyEdge {
@@ -72,6 +74,11 @@ export interface SkyRenderer {
   /** Glide towards a node before the page travels there; resolves at once in the static tier. */
   travelTo(nodeId: string): Promise<void>;
   setTier(tier: SkyTier): void;
+  /**
+   * CSS pixels covered by panels on the right and (design 08) the left (D-47, design 03): the centre is drawn in the middle of what stays
+   * visible.
+   */
+  setViewInset(right: number, left?: number): void;
   on<K extends SkyEventName>(event: K, listener: SkyListener<K>): () => void;
   dispose(): void;
 }
@@ -127,6 +134,22 @@ export abstract class SkyRendererBase implements SkyRenderer {
   getTier(): SkyTier {
     return this.tier;
   }
+
+  protected viewInsetRight = 0;
+  protected viewInsetLeft = 0;
+
+  setViewInset(right: number, left = 0): void {
+    const clean = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
+    const r = clean(right);
+    const l = clean(left);
+    if (r === this.viewInsetRight && l === this.viewInsetLeft) return;
+    this.viewInsetRight = r;
+    this.viewInsetLeft = l;
+    this.onViewInset();
+  }
+
+  /** Renderers that draw re-project here; the default does nothing. */
+  protected onViewInset(): void {}
 
   on<K extends SkyEventName>(event: K, listener: SkyListener<K>): () => void {
     const set = this.listeners[event] as Set<SkyListener<K>>;

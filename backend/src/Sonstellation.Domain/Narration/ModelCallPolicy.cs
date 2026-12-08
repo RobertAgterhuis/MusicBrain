@@ -13,7 +13,9 @@ public sealed record ModelPrice(string Model, decimal InputEurPerMillion, decima
     }
 }
 
-/// <summary>Usage that counts against the limits: model calls of this caller today and money spent or reserved this calendar month.</summary>
+/// <summary>
+/// Usage that counts against the limits, of this caller alone (D-57): their model calls today and what they spent or reserved this calendar month.
+/// </summary>
 public sealed record UsageSnapshot(int CallsToday, decimal SpentThisMonthEur);
 
 public enum CallDecision
@@ -23,17 +25,17 @@ public enum CallDecision
     /// <summary>The model has no price in the admin settings: fail closed, a call of unknown cost is never made.</summary>
     PriceUnknown,
 
-    /// <summary>This caller's daily quota is used up (per user, or per anonymous bucket).</summary>
+    /// <summary>This caller's daily quota is used up (the installation's guard against a runaway loop).</summary>
     QuotaReached,
 
-    /// <summary>The call would take this month's spend over the global cap.</summary>
+    /// <summary>The call would take the caller's spend this month over their own monthly cap (D-57; there is no installation-wide cap).</summary>
     CapReached,
 }
 
 /// <summary>
 /// ADR 0007 §7, named <c>MayCallModel</c> there: deterministic code decides before every model call; a model never decides about its own budget.
-/// Order: an unknown price first (nothing to reserve), then the caller's quota, then the global cap including this call's reservation.
-/// Critical tier: MC/DC tests and mutation testing.
+/// Order: an unknown price first (nothing to reserve), then the caller's daily quota, then the caller's own monthly cap including this
+/// call's reservation. Critical tier: MC/DC tests and mutation testing.
 /// </summary>
 public static class ModelCallPolicy
 {

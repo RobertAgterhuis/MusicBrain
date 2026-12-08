@@ -14,7 +14,39 @@
     "lead": "Type a band or an artist. Watch its members, side projects and kindred sounds bloom across the sky — then keep travelling.",
     "factsFrom": "Facts from",
     "aiNote": "AI explains, never invents.",
-    "askLink": "Or ask a question in plain language"
+    "counts": {
+      "artists": "{count, plural, one {# artist} other {# artists}}",
+      "connections": "{count, number, ::compact-short .#} connections"
+    },
+    "askLink": "Or ask a question in plain language",
+    "pageNav": "On this page",
+    "howLink": "How it works",
+    "sourcesLink": "Sources",
+    "try": "Try",
+    "to": "to",
+    "howTitle": "How it works",
+    "how": {
+      "search": {
+        "title": "Type an artist",
+        "body": "Search the full MusicBrainz catalogue. The artist becomes the bright star in the middle of its own sky."
+      },
+      "travel": {
+        "title": "Travel along the lines",
+        "body": "Members, side projects, credits and influences glow around it. Click a star to travel; scrub through the years; ask for the route between any two artists."
+      },
+      "keep": {
+        "title": "Keep your journeys",
+        "body": "Sign in to keep a trail as a map, write notes and your own links, and take it all to Obsidian."
+      }
+    },
+    "sourcesTitle": "Sources",
+    "sourcesBody": "Every fact carries its source and licence. AI only explains what these sources say, and never adds facts of its own.",
+    "source": {
+      "musicbrainz": "artists, groups, memberships and releases",
+      "wikidata": "influences and links",
+      "wikipedia": "short introductions",
+      "discogs": "credits on releases"
+    }
   },
   "search": {
     "label": "Search an artist or band",
@@ -68,6 +100,7 @@
     "genres": "Genres",
     "about": "About",
     "noBio": "No biography is available for this artist yet.",
+    "noBioPending": "No biography yet: the texts from Wikimedia are still being added.",
     "bioAttribution": "Text: {source} ({licence}), revision {revision}",
     "revisionLink": "source revision",
     "licenceLink": "licence",
@@ -154,7 +187,9 @@
     "listView": "List view",
     "breadcrumbs": "Your trail",
     "current": "current artist",
-    "personalLink": "Your link"
+    "personalLink": "Your link",
+    "joins": "joins",
+    "leaves": "leaves"
   },
   "edge": {
     "title": "{type}",
@@ -252,13 +287,37 @@
       "model": "model {model}",
       "errors": {
         "quota_exceeded": "Today's number of stories is used up. Routes told before are still available.",
-        "global_cap_reached": "Story-telling is paused: this month's AI budget is used up. Routes told before are still available.",
+        "cap_reached": "Your own monthly AI cap is reached, so no new story is told. Routes told before are still available.",
+        "price_unknown": "The administrator has set no price for this AI model, so it is not called.",
+        "sign_in_required": "A new story is told with your own AI key. Sign in first; routes told before are shown to everyone.",
+        "no_key": "A new story is told with your own AI key, and you have not added one yet. Nobody else's key is ever used.",
+        "key_other_endpoint": "Your AI key was entered for another AI service than the one in use now. Enter a key for this one.",
+        "key_refused": "The AI service refused your key. Check it, or enter a new one.",
         "provider_unavailable": "The AI model could not be reached. Try again in a moment.",
         "validation_failed": "The AI answer could not be tied to the route's sources, so it is not shown.",
         "path_not_found": "There is no route to tell.",
         "network": "The story stopped before it was finished."
       },
-      "personal": "Includes your own notes — kept for you only"
+      "ownKey": {
+        "sign_in_required": "Sign in",
+        "no_key": "Add your own AI key",
+        "key_other_endpoint": "Enter your AI key again",
+        "key_refused": "Check your AI key",
+        "cap_reached": "See your usage and cap"
+      },
+      "personal": "Includes your own notes — kept for you only",
+      "routeOneOnly": "The story is told for route 1, the chosen route.",
+      "routeOneLink": "Show route 1"
+    },
+    "panelLabel": "The story of this route and its steps",
+    "routeOf": "route {index} of {count}",
+    "otherRoutes": {
+      "title": "Other routes of equal length",
+      "stepsEach": "{hops, plural, one {# step} other {# steps}} each",
+      "via": "Via {name}",
+      "direct": "Direct · {type}",
+      "showing": "Showing",
+      "show": "Show"
     }
   },
   "admin": {
@@ -285,15 +344,15 @@
       "narrationModel": "Model for narration",
       "queryModel": "Model for questions",
       "baseUrl": "Endpoint of the OpenAI-compatible service",
-      "baseUrlHint": "Only https, or http on this machine. Changing it removes the stored key for that service.",
-      "monthlyCap": "Monthly AI budget (€)",
+      "baseUrlHint": "Only https, or http on this machine. Every user's own key is sent to this address; after a change each user must enter their key again.",
+      "ownKeys": "This installation has no AI key and no AI budget of its own. Every user enters their own key under “AI and your key” and sets their own monthly cap; nobody's key is ever used for someone else. You choose the provider, the models, the daily limits and the prices the estimates are made with.",
       "narrationsPerDay": "Narrations per user per day",
       "queriesPerDay": "Questions per user per day",
       "save": "Save settings",
       "saved": "Settings saved.",
       "unchanged": "Nothing changed.",
       "conflict": "Someone else saved the settings in the meantime. The form now shows their values; apply your change again.",
-      "keyCleared": "The stored key for the OpenAI-compatible service was removed because its endpoint changed.",
+      "endpointChanged": "The AI service changed, so the keys users entered for the old one are no longer used: each user must enter a key again.",
       "lastChange": "Last changed {when} by {who}.",
       "never": "Not changed yet: the defaults apply.",
       "invalid": "Check the marked fields.",
@@ -304,13 +363,12 @@
         "narrationModel": "1 to 100 characters: letters, digits and . _ : / -",
         "queryModel": "1 to 100 characters: letters, digits and . _ : / -",
         "openAiCompatibleBaseUrl": "An https address (http only on this machine), without user name, query or fragment. Required for the OpenAI-compatible provider.",
-        "monthlyCapEur": "An amount from 0 to 10,000 with at most two decimals.",
         "narrationsPerUserPerDay": "A whole number from 0 to 10,000.",
         "queriesPerUserPerDay": "A whole number from 0 to 10,000."
       },
       "prices": {
         "title": "Prices (euro per million tokens)",
-        "hint": "The monthly cap is counted with these prices. A model without a price is never called. Empty a row to remove it.",
+        "hint": "Each user's estimated cost and monthly cap are counted with these prices. A model without a price is never called. Empty a row to remove it.",
         "model": "Model",
         "input": "Input",
         "output": "Output",
@@ -318,16 +376,12 @@
         "inputRow": "Input price, row {row}",
         "outputRow": "Output price, row {row}",
         "error": "Each row needs a model name (letters, digits and . _ : / -) and two prices from 0 to 1,000 with at most four decimals; at most 20 models, each once."
-      },
-      "dpaLabel": "A data processing agreement with this provider is confirmed",
-      "dpaHint": "Required before any listener's notes or link labels may be sent (FR-111). Changing the provider or its base URL clears it."
+      }
     },
     "credentials": {
       "title": "Keys for external services",
-      "intro": "Keys are stored encrypted and can never be read back. Leave the field empty to keep the stored key.",
+      "intro": "Keys are stored encrypted and can never be read back. Leave the field empty to keep the stored key. There is no AI key here: every user enters their own.",
       "kind": {
-        "anthropic": "Anthropic",
-        "openai-compatible": "OpenAI-compatible service",
         "spotify": "Spotify",
         "youtube": "YouTube",
         "discogs": "Discogs",
@@ -357,7 +411,14 @@
         "setting_changed": "Setting changed",
         "credential_set": "Key set",
         "credential_cleared": "Key removed",
-        "account_deletion_handled": "Sign-in account removed"
+        "account_deletion_handled": "Sign-in account removed",
+        "job_cancel_requested": "Job cancel requested",
+        "data_update_requested": "Data update started",
+        "update_check_requested": "Update check started",
+        "maintenance_requested": "Maintenance started",
+        "first_admin_requested": "First administrator requested in setup",
+        "setup_finished": "Setup finished",
+        "installation_adopted": "Existing installation adopted, setup skipped"
       },
       "hidden": "value not shown"
     },
@@ -373,6 +434,145 @@
         "signedOut": "Your session ended. Sign in again.",
         "error": "That did not work. Try again."
       }
+    },
+    "dataStatus": {
+      "title": "Source data",
+      "intro": "Sonstellation is built from public data dumps. Each day the worker checks whether a source has published a newer release; nothing is downloaded until you choose to update.",
+      "unavailable": "The source data status could not be read. The rest of this screen still works.",
+      "advice": {
+        "update_available": "New data available",
+        "up_to_date": "Up to date",
+        "not_installed": "Not installed",
+        "unknown": "Not checked yet"
+      },
+      "installed": "Installed",
+      "fetched": "Last fetched",
+      "available": "Published",
+      "none": "nothing yet",
+      "unknown": "not known yet",
+      "checkError": "The last check failed ({code}); the newest release seen before is shown.",
+      "importError": "The last import failed ({code}).",
+      "deleteGuard": "The last import stopped because it would have removed too much data at once (delete guard). Check the release, then allow it below if it is right.",
+      "lastCheck": "Last check {when}",
+      "neverChecked": "Not checked yet",
+      "nextCheck": "next check around {when}",
+      "nextCheckDue": "next check as soon as the worker runs",
+      "busy": "A job chain is running; wait until it has finished.",
+      "checkNow": "Check now",
+      "checkIntro": "Asks every source for its newest release. Downloads nothing.",
+      "disks": {
+        "never": "The worker has not reported its disks yet. Is the worker running?",
+        "free": "{free} free",
+        "freeOf": "{free} free of {total}",
+        "shared": "Worker disk: {space}.",
+        "apart": "Data disk: {data}. Database disk: {database}.",
+        "stale": "Measured {when}: the worker has not reported since. Is it running?",
+        "virtual": "Docker Desktop and WSL 2 report the free space of their virtual disk, not of the drive that holds it. Check that drive too."
+      },
+      "disk": {
+        "data": "data disk",
+        "database": "database disk",
+        "shared": "disk"
+      },
+      "update": {
+        "title": "Update",
+        "choose": "Sources to update",
+        "now": "Update now…",
+        "nothingChosen": "Choose at least one source.",
+        "sizeUnknown": "The size of a chosen source is not known yet. Check now first.",
+        "needs": "Download {download}; needs about {need} of free disk.",
+        "fits": "Download {download}; needs {need} on the {disk}, {free} is free.",
+        "tooBig": "Not enough room: needs {need} on the {disk}, only {free} is free. Free some space first.",
+        "override": "Allow this import to remove more than the delete guard permits ({sources}). Only for the release that was refused, and only when you have checked that it is right."
+      },
+      "confirm": {
+        "title": "Update {sources}?",
+        "download": "Downloads {size}.",
+        "downloadUnknown": "The download size is not known yet.",
+        "duration": "Took about {hours, plural, =0 {} one {# hour } other {# hours }}{minutes, plural, one {# minute} other {# minutes}} last time.",
+        "durationUnder": "Took less than a minute last time.",
+        "durationUnknown": "The first update of these sources: it can take hours.",
+        "usable": "Sonstellation stays usable: the import replaces the data in place, and visitors see the old data until it is done.",
+        "maintenance": "Database maintenance runs right after the import.",
+        "cancel": "Cancel",
+        "start": "Start update",
+        "override": "The delete guard is lifted only for {releases}. If a newer release has been published since, the guard judges it as usual.",
+        "overrideOff": "The delete guard stays on: {releases} was refused before and will be refused again unless you tick the box."
+      },
+      "status": {
+        "started": "Update started. Progress shows above.",
+        "checkStarted": "Check started.",
+        "busy": "Another job chain is still running. Try again when it has finished.",
+        "diskShort": "Not enough free disk: needs {need}, {free} is free.",
+        "invalid": "That combination is not allowed.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      },
+      "chain": {
+        "running": "Running, started by {by}:",
+        "ended": {
+          "succeeded": "Last run, started by {by}: finished.",
+          "failed": "Last run, started by {by}: failed.",
+          "cancelled": "Last run, started by {by}: cancelled."
+        },
+        "kind": {
+          "download": "Download",
+          "downloadUnpack": "Download and unpack",
+          "import": "Import",
+          "maintenance": "Maintenance",
+          "updateCheck": "Update check",
+          "other": "Job"
+        },
+        "state": {
+          "queued": "waiting",
+          "running": "running",
+          "succeeded": "done",
+          "failed": "failed",
+          "cancelled": "cancelled"
+        },
+        "progress": "Progress",
+        "bytes": "{done} of {total}",
+        "noPercentage": "working, no percentage for this step"
+      }
+    },
+    "maintenance": {
+      "title": "Database",
+      "intro": "After every import the worker updates the database statistics, cleans up and rebuilds indexes that have grown too large. You can also run it now.",
+      "unavailable": "The database status could not be read. The rest of this screen still works.",
+      "size": "Database size: {size}",
+      "lastTitle": "Last maintenance",
+      "never": "Not run yet.",
+      "last": {
+        "succeeded": "Finished {when}, started by {by}.",
+        "failed": "Failed {when} ({code}), started by {by}.",
+        "cancelled": "Cancelled {when}, started by {by}."
+      },
+      "took": "took {hours, plural, =0 {} one {# hour } other {# hours }}{minutes, plural, one {# minute} other {# minutes}}",
+      "tookUnder": "took less than a minute",
+      "summary": "{tables, plural, one {# table} other {# tables}} vacuumed and analysed; {indexes, plural, one {# index} other {# indexes}} checked, {rebuilt} rebuilt (threshold: {percent} % bloat and at least {min}).",
+      "rebuilt": "rebuilt: {before} → {after}",
+      "skipped": "not rebuilt ({size}): {reason}",
+      "leftovers": "{count, plural, one {Removed # leftover of an interrupted rebuild.} other {Removed # leftovers of interrupted rebuilds.}}",
+      "runNow": "Run maintenance now",
+      "runIntro": "Takes minutes; Sonstellation stays usable.",
+      "busy": "A job chain is running; maintenance waits until it has finished.",
+      "status": {
+        "started": "Maintenance started.",
+        "busy": "Another job chain is still running. Try again when it has finished.",
+        "signedOut": "Your session ended. Sign in again.",
+        "error": "That did not work. Try again."
+      },
+      "skipReason": {
+        "disk_space": "not enough free disk for the rebuild (twice the index, the write-ahead log and a reserve)",
+        "database_disk_unknown": "the database’s disk is not known",
+        "rebuild_failed": "the rebuild failed; the old index is still in use"
+      },
+      "warning": {
+        "suspect_index_name": "<index></index> is a valid index named like the copy of an interrupted rebuild. It was left alone and is never rebuilt; check it by hand.",
+        "database_disk_unknown": "No index was rebuilt: the worker does not know the database’s disk (Worker__DatabaseDiskPath), so it cannot tell whether a rebuild fits.",
+        "rebuild_failed": "<index></index> could not be rebuilt. Its half-built copy was removed; the old index is still in use.",
+        "other": "Warning {code}"
+      }
     }
   },
   "time": {
@@ -380,9 +580,11 @@
     "allYears": "All years",
     "allYearsShort": "All",
     "hint": "Scrub through the years: relations whose dates exclude the year disappear; undated ones stay, marked “date unknown”.",
-    "joins": "{names} joins",
-    "leaves": "{names} leaves",
-    "undatedKept": "{count, plural, one {# relation without a provable date is kept, marked} other {# relations without a provable date are kept, marked}}"
+    "joins": "{count, plural, one {{names} joins} other {{names} join}}",
+    "leaves": "{count, plural, one {{names} leaves} other {{names} leave}}",
+    "undatedKept": "{count, plural, one {# relation without a provable date is kept, marked} other {# relations without a provable date are kept, marked}}",
+    "play": "Play through time",
+    "pause": "Pause"
   },
   "lineup": {
     "title": "Line-up through the years",
@@ -394,7 +596,8 @@
     "dateUnknown": "date unknown",
     "noDates": "No membership has a known start year yet.",
     "undatedNote": "{count, plural, one {# membership has no known start year; it is listed in the table only.} other {# memberships have no known start year; they are listed in the table only.}}",
-    "source": "Source: MusicBrainz (CC0)"
+    "source": "Source: MusicBrainz (CC0)",
+    "stripTitle": "Line-up in {year}"
   },
   "filters": {
     "title": "Filters",
@@ -441,10 +644,10 @@
     "since": "Your account exists since {date}.",
     "keepsNoName": "Sonstellation keeps no name or e-mail address: only the sign-in service's identifier.",
     "exportTitle": "Download your data",
-    "exportHint": "A ZIP with every row Sonstellation keeps for you (maps, trails, notes and their history, links, tags, favourites), your notes as Markdown and your AI usage.",
+    "exportHint": "A ZIP with every row Sonstellation keeps for you (maps, trails, notes and their history, links, tags, favourites), your notes as Markdown and your AI usage. Your AI key itself is never in it: only whether one is set, and since when.",
     "exportButton": "Download my data (.zip)",
     "deleteTitle": "Delete your account",
-    "deleteHint": "Removes your maps, trails, notes, links, tags and favourites at once and signs you out; shared links stop working. Your AI usage stays only as anonymous costs. An administrator then removes your sign-in.",
+    "deleteHint": "Removes your maps, trails, notes, links, tags, favourites and your AI key at once and signs you out; shared links stop working. Your AI usage stays only as anonymous costs. An administrator then removes your sign-in.",
     "deleteOpen": "Delete my account…",
     "deleteConfirm": "I understand that my maps, notes and everything else I keep here are deleted for good.",
     "deleteButton": "Yes, delete my account",
@@ -456,7 +659,7 @@
     "goodbyeTitle": "Your account is deleted",
     "goodbyeText": "Everything you kept in Sonstellation is gone and you are signed out. An administrator removes your sign-in shortly; if you sign in again before that, you start an empty account that is deleted with it.",
     "goodbyeHome": "Back to the start",
-    "aiLink": "AI and your notes"
+    "aiLink": "AI and your key"
   },
   "maps": {
     "metaTitle": "My maps — Sonstellation",
@@ -596,7 +799,20 @@
         "signedOut": "Sign in again to import.",
         "failed": "The import is not available right now."
       }
-    }
+    },
+    "breadcrumbLabel": "Where you are",
+    "sharedByLink": "Shared by link",
+    "privateOnlyYou": "Private · only you",
+    "exportToObsidian": "Export to Obsidian",
+    "startedOn": "My map · started {date}",
+    "yourMaps": "Your maps",
+    "onThisMap": "On this map",
+    "legendSourced": "Sourced connection",
+    "legendLink": "Your link",
+    "legendNote": "Has your note",
+    "panelLabel": "Notes, artists and facts on this map",
+    "trailStrip": "Your trail",
+    "toolsTitle": "Map tools"
   },
   "notes": {
     "summaryAdd": "Add your note on {label}",
@@ -678,7 +894,14 @@
     "exampleBands": "Krautrock bands from Germany",
     "exampleDrummers": "Drummers who played in metal bands",
     "exampleJazz": "Jazz musicians born before 1930",
-    "costNote": "Each question counts towards your daily AI questions. Running a changed query is free.",
+    "costNote": "Each question is worked out with your own AI key and counts towards your daily AI questions. Running a changed query is free.",
+    "ownKey": {
+      "sign_in_required": "Sign in",
+      "no_key": "Add your own AI key",
+      "key_other_endpoint": "Enter your AI key again",
+      "key_refused": "Check your AI key",
+      "cap_reached": "See your usage and cap"
+    },
     "busy": "Working out your question…",
     "outcome": {
       "found": "Your question as a query",
@@ -688,7 +911,12 @@
     },
     "error": {
       "quota_exceeded": "You have used today's AI questions. A changed query still runs.",
-      "global_cap_reached": "This month's AI budget is used up. A changed query still runs.",
+      "cap_reached": "Your own monthly AI cap is reached. A changed query still runs.",
+      "price_unknown": "The administrator has set no price for this AI model, so it is not called. A changed query still runs.",
+      "sign_in_required": "A question in plain language is worked out with your own AI key. Sign in first.",
+      "no_key": "A question in plain language is worked out with your own AI key, and you have not added one yet. Nobody else's key is ever used.",
+      "key_other_endpoint": "Your AI key was entered for another AI service than the one in use now. Enter a key for this one.",
+      "key_refused": "The AI service refused your key. Check it, or enter a new one.",
       "provider_unavailable": "The AI is not available right now. Try again later.",
       "rate_limited": "Too many requests. Wait a moment and try again.",
       "failed": "Something went wrong. Try again.",
@@ -780,18 +1008,15 @@
     }
   },
   "consent": {
-    "metaTitle": "AI and your notes · Sonstellation",
     "title": "AI and your notes",
     "intro": "When you ask for the story of a route, Sonstellation can let the AI use what you wrote yourself. This is off unless you turn it on, per kind of content, and you can turn it off again at any moment.",
-    "signInFirst": "Sign in to choose whether the AI may use your notes and links.",
     "signIn": "Sign in",
-    "unavailable": "Your choices are unavailable right now. Try again in a moment.",
     "provider": "Your content would go to: {provider}.",
     "providerName": {
-      "anthropic": "Anthropic (Claude), under its commercial API terms: no training on your content",
-      "openai-compatible": "the self-hosted or Azure model the administrator configured"
+      "anthropic": "Anthropic (Claude), with your own key and under the terms of your own Anthropic account",
+      "openai-compatible": "the AI service the administrator chose, with your own key and under the terms of your own account there"
     },
-    "inactive": "Not active yet: the administrator has not confirmed a data processing agreement with this provider. Until then nothing of yours is sent, whatever you choose here.",
+    "inactive": "Not active yet: you have no usable AI key of your own. A story is only ever told with your own key, so until you add one nothing of yours is sent, whatever you choose here.",
     "scope": {
       "notes": {
         "title": "Your notes",
@@ -802,7 +1027,7 @@
         "what": "The labels you gave your own links between two artists of that route."
       }
     },
-    "how": "Only for routes you ask to narrate while signed in. Such a story is kept for you alone, never shared with other listeners, and deleted when you turn this off or delete your account. Your name, e-mail and account are never sent.",
+    "how": "Only for routes you ask to narrate while signed in, and only through your own AI key. Such a story is kept for you alone, never shared with other listeners, and deleted when you turn this off or delete your account. Your name, e-mail and account are never sent.",
     "thirdParties": "You are responsible for what you write: please keep other people's personal details out of your notes.",
     "on": "On since {date}",
     "off": "Off",
@@ -816,5 +1041,504 @@
       "signedOut": "Your session ended. Sign in again and retry."
     },
     "back": "Your data and account"
+  },
+  "ownAi": {
+    "metaTitle": "AI and your key · Sonstellation",
+    "title": "AI and your key",
+    "intro": "The stories of routes and the questions in plain language are made by an AI model. Sonstellation has no AI key of its own: what you ask for runs on your own key, and your key is never used for anybody else. A story that was already told about public music data is shown to everyone without a key.",
+    "signInFirst": "Sign in to enter your own AI key, see your usage and choose whether the AI may use your notes and links.",
+    "unavailable": "Your AI settings are unavailable right now. Try again in a moment.",
+    "outcome": {
+      "keySaved": "Your key is saved. It is used from your next story or question.",
+      "keyRemoved": "Your key is removed. No new story or question is made for you until you add one.",
+      "capSaved": "Your monthly cap is saved.",
+      "keyInvalid": "That key was not saved. Check the field below.",
+      "capInvalid": "That cap was not saved. Check the field below.",
+      "failed": "That did not work. Try again.",
+      "signedOut": "Your session ended. Sign in again and retry."
+    },
+    "key": {
+      "title": "Your AI key",
+      "provider": {
+        "anthropic": "This installation uses Anthropic (Claude): model {narrationModel} for stories and {queryModel} for questions. Your key is sent only to Anthropic.",
+        "openai-compatible": "This installation uses an OpenAI-compatible AI service at {address}: model {narrationModel} for stories and {queryModel} for questions. Your key is sent only to that address."
+      },
+      "usable": "A key is set, since {date} (UTC).",
+      "otherEndpoint": "Your key was entered for another AI service than the one this installation uses now. It is not used and not sent anywhere: enter a key for the current service, or remove it.",
+      "notSet": "No key set.",
+      "hint": "It ends in {hint}.",
+      "label": "Your key",
+      "labelReplace": "A new key, to replace the stored one",
+      "writeOnly": "Stored encrypted for your account alone and never shown again — not to you, not to an administrator. 1 to 500 characters, no spaces.",
+      "invalid": "A key is 1 to 500 letters, digits and punctuation marks, without spaces.",
+      "save": "Save key",
+      "replace": "Replace key",
+      "remove": "Remove key",
+      "onlyYours": "Only your own stories and questions use this key. No other user, no administrator and no background task ever does.",
+      "youPay": "The AI service bills you directly for what you use. The amounts below are estimates.",
+      "whereAnthropic": "You create a key in your own Anthropic account:",
+      "whereOther": "Ask the administrator of this installation where you get a key for this service.",
+      "without": "Without a key everything else works: exploring, routes, maps, notes and the stories that were already told."
+    },
+    "usage": {
+      "title": "Your usage in {month}",
+      "spent": "Estimated cost so far: {spent} of your cap of {cap}.",
+      "meter": "Share of your monthly cap used",
+      "caption": "Your AI calls per kind: today against the daily limit, and this month with tokens and estimated cost",
+      "kind": "Kind",
+      "today": "Today",
+      "thisMonth": "This month",
+      "tokens": "Tokens (in / out)",
+      "cost": "Estimated cost",
+      "kinds": {
+        "path": "Stories of routes",
+        "query": "Questions in plain language"
+      },
+      "ofLimit": "{used} of {limit}",
+      "inOut": "{input} / {output}",
+      "estimate": "Counted in UTC with the prices the administrator entered for these models. It is an estimate: the invoice of your AI service decides. A story from the shared collection costs nothing and is not counted."
+    },
+    "cap": {
+      "title": "Your monthly cap",
+      "what": "When this month's estimated cost would pass your cap, no new story or question is made for you until next month or until you raise it. A cap of 0 stops every call.",
+      "label": "Cap in euro per month",
+      "isDefault": "You have not chosen a cap yet: the default of 5 euro applies.",
+      "isChosen": "You chose this cap yourself.",
+      "invalid": "An amount from 0 to {max} euro with at most two decimals.",
+      "save": "Save cap"
+    }
+  },
+  "panel": {
+    "label": "Artist details",
+    "tabs": "Artist details sections",
+    "close": "Close the panel",
+    "open": "Show details",
+    "tab": {
+      "listen": "Listen",
+      "about": "About",
+      "facts": "Facts",
+      "lineup": "Line-up",
+      "discography": "Discography",
+      "links": "Links"
+    },
+    "sheetOpen": "Show the details",
+    "sheetClose": "Hide the details"
+  },
+  "facts": {
+    "title": "Facts",
+    "yearsActive": "Years active",
+    "lived": "Lived",
+    "origin": "Origin",
+    "type": "Type",
+    "genres": "Genres",
+    "prominence": "Prominence",
+    "prominenceHint": "How widely this artist is connected and listed, from 0 to 1 (metric v1).",
+    "externalLinks": "Elsewhere"
+  },
+  "listView": {
+    "dialog": "List view of the connections of {name}",
+    "eyebrow": "List view · you are at",
+    "lensLine": "lens <b>{lens}</b>",
+    "miniMap": "Mini map · highlighted: focused row",
+    "show": "Show",
+    "chipCount": "{count, plural, one {# connection} other {# connections}}",
+    "subtitle": "{shown} of {total, plural, one {# connection} other {# connections}} · grouped by type · {years}",
+    "allYears": "all years",
+    "inYear": "in {year}",
+    "back": "Back to the sky",
+    "keysMove": "move",
+    "keysTravel": "travel to that star",
+    "keysBack": "back to the sky",
+    "keysOr": "or",
+    "keysLegend": "Keys",
+    "yourLinks": "Your links",
+    "onlyYou": "only visible to you",
+    "onlyYouSource": "Only visible to you",
+    "yours": "yours",
+    "empty": "No connections are known for this lens yet."
+  },
+  "header": {
+    "listView": "List view",
+    "listViewHint": "Show the connections as a list (L)",
+    "menu": "Menu",
+    "lens": "Lens: {lens}",
+    "help": "Help"
+  },
+  "common": {
+    "newTab": "(opens in a new tab)"
+  },
+  "signIn": {
+    "metaTitle": "Sign in · Sonstellation",
+    "lead": "Members, side projects, credits and kindred sounds, drawn as a night sky you can travel. Sign in to explore.",
+    "continue": "Sign in to open the page you asked for.",
+    "action": "Sign in",
+    "invite": "Accounts are by invitation. Ask the administrator of this Sonstellation for one.",
+    "help": "How Sonstellation works"
+  },
+  "additions": {
+    "adding": "Still adding data: {list}.",
+    "what": {
+      "wikimedia": "texts from Wikimedia",
+      "discogs": "credits from Discogs"
+    },
+    "usable": "You can explore already; artist pages and routes get richer when it is done.",
+    "progress": "See the progress",
+    "dismiss": "Close this notice"
+  },
+  "help": {
+    "metaTitle": "{guide} — Help — Sonstellation",
+    "metaIndexTitle": "Help — Sonstellation",
+    "eyebrow": "Help",
+    "title": "Help",
+    "lead": "How Sonstellation works, step by step: every function, your account, administration and the architecture, with a glossary and the release notes.",
+    "guidesNav": "Guides",
+    "onThisPage": "On this page",
+    "contents": "Contents",
+    "openContents": "Guides and contents",
+    "print": "Print or save as PDF",
+    "printNote": "Printed from the Sonstellation help.",
+    "groups": {
+      "start": "Start here",
+      "functions": "Guides per function",
+      "reference": "Reference"
+    },
+    "guide": {
+      "howto": "How to",
+      "explore": "Exploring the sky",
+      "lenses": "Lenses and filters",
+      "time": "Time and line-up",
+      "paths": "Routes and stories",
+      "ask": "Ask a question",
+      "maps": "Maps, trails and sharing",
+      "notes": "Notes, links and tags",
+      "obsidian": "Obsidian",
+      "listen": "Listening",
+      "privacy": "Your data and privacy",
+      "ai": "AI and your notes",
+      "account": "Your account",
+      "administration": "Administration",
+      "architecture": "Architecture",
+      "glossary": "Glossary",
+      "releases": "Release notes"
+    },
+    "glossarySummary": "Every term Sonstellation uses, what it means and where it is explained.",
+    "releasesSummary": "What is new, improved and fixed in each release.",
+    "search": {
+      "label": "Search the help",
+      "placeholder": "Search all guides…",
+      "hint": "↑↓ to choose · Enter to open · Esc to close",
+      "loading": "Loading the index…",
+      "results": "{count, plural, =0 {Nothing found} one {# result} other {# results}}",
+      "error": "The search is unavailable right now."
+    },
+    "helpWith": "Help: {topic}",
+    "topic": {
+      "artist": "the artist page",
+      "path": "routes and stories",
+      "admin": "the settings",
+      "time": "the time panel",
+      "adminDataUpdates": "source data updates",
+      "adminMaintenance": "database maintenance"
+    },
+    "diagramText": "The diagram in words",
+    "glossary": {
+      "filter": "Filter the terms",
+      "filterPlaceholder": "Type a word…",
+      "letters": "Letters",
+      "explainedIn": "Explained in",
+      "seeAlso": "See also",
+      "shown": "{shown} of {total} terms",
+      "none": "No term matches."
+    },
+    "releases": {
+      "all": "All releases",
+      "version": "Version",
+      "date": "Date",
+      "highlights": "Highlights",
+      "group": {
+        "new": "New",
+        "improved": "Improved",
+        "fixed": "Fixed"
+      }
+    }
+  },
+  "jobs": {
+    "steps": {
+      "resolve": "Finding the newest release",
+      "diskCheck": "Checking the free disk space",
+      "fetchFile": "Downloading {name}",
+      "verifyFile": "Checking {name} against its published checksum",
+      "extractFile": "Unpacking {name}",
+      "wikimediaArtists": "Choosing the artists to fetch",
+      "wikimediaFetch": "Fetching from Wikidata and Wikipedia",
+      "wikimediaInfluences": "Asking Wikidata who influenced whom",
+      "wikimediaSitelinks": "Looking up the Wikipedia pages of the artists",
+      "wikimediaTexts": "Fetching the texts from Wikipedia",
+      "importStart": "Starting",
+      "importStage": "Reading the downloaded files",
+      "importPrepare": "Preparing what was read",
+      "importProject": "Matching artists and connections",
+      "importDerive": "Deriving connections",
+      "importApply": "Writing the changes",
+      "importAnalyse": "Updating the database statistics",
+      "importFinalise": "Finishing",
+      "leftovers": "Clearing up unfinished index rebuilds",
+      "vacuumTable": "Cleaning up {name}",
+      "estimate": "Measuring the indexes",
+      "reindexIndex": "Rebuilding {name}",
+      "checkSource": "Checking {name}",
+      "done": "Done"
+    },
+    "phases": {
+      "downloading": "Downloading",
+      "checking": "Checking",
+      "unpacking": "Unpacking"
+    },
+    "counted": {
+      "artists": "{done} of {total} artists",
+      "pages": "{done} of {total} pages"
+    }
+  },
+  "setup": {
+    "metaTitle": "Set up Sonstellation",
+    "eyebrow": "First run",
+    "title": "Set up Sonstellation",
+    "stepsLabel": "Setup steps",
+    "stepOf": "Step {current} of {total}",
+    "steps": {
+      "welcome": "Welcome",
+      "disk": "Disk space",
+      "sources": "Sources",
+      "import": "Import",
+      "keys": "Keys",
+      "admin": "Administrator",
+      "done": "Finish"
+    },
+    "back": "Back",
+    "next": "Next",
+    "save": "Save",
+    "saved": "Saved.",
+    "failed": "That did not work. Try again.",
+    "unreachable": "The server could not be reached. Check that Sonstellation is running and try again.",
+    "remote": {
+      "title": "Setup is in progress",
+      "text": "Sonstellation is being set up. Finish the setup on the computer that runs Sonstellation, at http://localhost:3000.",
+      "help": "How setup works"
+    },
+    "exposed": {
+      "title": "Setup opens only on this computer",
+      "text": "This installation's web address is published beyond this computer (SONSTELLATION_BIND_ADDRESS in .env is not 127.0.0.1). While that is so, other machines on the network could reach this page and would look the same as you, so setup stays closed for everyone.",
+      "fix": "Set SONSTELLATION_BIND_ADDRESS=127.0.0.1 in .env, start the stack again with docker compose up -d, and open http://localhost:3000 on the computer that runs Sonstellation. Change the address again only after setup is finished."
+    },
+    "proxy": {
+      "title": "Setup is closed behind a reverse proxy",
+      "text": "This installation says that a reverse proxy stands in front of it (SONSTELLATION_TRUSTED_PROXY_HOPS in .env is not 0). Through a proxy every visitor looks like this computer, so setup stays closed for everyone.",
+      "fix": "Set SONSTELLATION_TRUSTED_PROXY_HOPS=0 in .env, start the stack again with docker compose up -d, and open http://localhost:3000 on the computer that runs Sonstellation. Put the proxy in front only after setup is finished."
+    },
+    "forwarded": {
+      "title": "Setup does not open through a proxy or tunnel",
+      "text": "This request was passed on by another program (a reverse proxy, a tunnel or a CDN). Whoever is behind it looks like this computer, so setup does not answer it.",
+      "fix": "Open http://localhost:3000 directly in a browser on the computer that runs Sonstellation. Put a proxy or tunnel in front only after setup is finished."
+    },
+    "no_peer": {
+      "title": "Setup cannot tell who is asking",
+      "text": "This web server was started in a way that hides the visitor's address, so setup cannot know that you are on this computer and stays closed.",
+      "fix": "Start the web tier with npm run dev or npm start (not a bare next dev), or use the Docker image, and open http://localhost:3000 again."
+    },
+    "host": {
+      "title": "Open setup at localhost",
+      "text": "You are on the computer that runs Sonstellation, but under another name than localhost. While setup is open it answers only to localhost or a loopback address.",
+      "fix": "Open http://localhost:3000 in this browser."
+    },
+    "api_host": {
+      "title": "The web tier reaches the API under a name setup does not accept",
+      "text": "The API refused the host name the web tier calls it by (the host of SONSTELLATION_API_URL). This is a configuration error, not something you did in the browser.",
+      "fix": "Add that host name to Setup__AllowedHosts in the API's settings (in Docker Compose it is api), or point SONSTELLATION_API_URL at a loopback name, and start the stack again."
+    },
+    "starting": {
+      "title": "Sonstellation is starting",
+      "text": "The server is not ready to answer yet: it is starting, updating its database, or not running.",
+      "retry": "This page tries again every few seconds. If it stays, check the containers with docker compose ps and the api's log.",
+      "reload": "Reload this page in a moment. If it stays, check the containers with docker compose ps and the api's log."
+    },
+    "welcome": {
+      "title": "Welcome",
+      "intro": "This sets up your own Sonstellation in a few steps. It downloads the open music databases, imports them, and creates your administrator account.",
+      "what": "What happens",
+      "items": {
+        "measure": "Check that there is enough disk space for the databases.",
+        "choose": "Choose the sources: MusicBrainz (required), Wikimedia and Discogs (optional).",
+        "import": "Download and import them. This takes a while: the import runs in the background, so you can go on with the next steps.",
+        "keys": "Enter keys for external services, if you have them. You can skip this.",
+        "admin": "Create the first administrator account, then finish."
+      },
+      "local": "Setup is only available on this computer. Once it is finished, this screen is gone for good.",
+      "start": "Start setup"
+    },
+    "disk": {
+      "title": "Disk space",
+      "intro": "The worker measures the newest releases of each source and the free space where it stores downloads and the database.",
+      "measuring": "Measuring…",
+      "measureFailed": "The measurement failed ({code}). Check that the worker container is running, then measure again.",
+      "again": "Measure again",
+      "measuredAt": "Measured {when}.",
+      "sourcesCaption": "Newest releases",
+      "colSource": "Source",
+      "colRelease": "Release",
+      "colSize": "Download",
+      "estimated": "about {size} (estimate)",
+      "unavailable": "Not reachable ({code})",
+      "freeData": "Free on the data disk: {size}",
+      "freeDatabase": "Free on the database disk: {size}",
+      "sharedDisk": "Downloads and the database share one disk.",
+      "dockerTitle": "Using Docker Desktop?",
+      "docker": "On Docker Desktop these numbers are the free space inside Docker's own virtual disk, not on the drive that holds it. On macOS, Linux and Windows with Hyper-V that disk has a limit of its own (Settings › Resources › Advanced › Disk usage limit; the tab is named Resources or VM resources): make sure it is large enough. With the WSL 2 backend, the default on Windows, the virtual disk grows as it fills. Either way, check that the drive holding the disk image really has that much room: Docker does not."
+    },
+    "sources": {
+      "title": "Sources",
+      "intro": "Choose what to download. You can add a source later from the admin screen.",
+      "legend": "Sources to import",
+      "required": "Required",
+      "musicbrainz": "MusicBrainz",
+      "musicbrainzText": "Artists, groups, members, releases and their relations. The map is built from it.",
+      "wikimedia": "Wikimedia",
+      "wikimediaText": "Influences for the Sound lens and the short artist descriptions on the About tab.",
+      "wikimediaLoss": "Without it: no influences in the Sound lens and no descriptions.",
+      "discogs": "Discogs",
+      "discogsText": "Credits (producer, engineer, writer, performer). Routes between artists get much shorter.",
+      "discogsLoss": "Without it: no credit relations; many routes are longer or not found.",
+      "contact": "Your contact for Wikimedia",
+      "contactHint": "Wikimedia asks every tool that downloads its data for a way to reach its operator: an e-mail address or an https web address. It is sent in the requests' User-Agent and nowhere else.",
+      "contactInvalid": "Enter an e-mail address or an https address, at most 200 characters.",
+      "contactMissing": "Wikimedia needs your contact first.",
+      "need": "This selection needs about {required} on the {disk} disk; {free} is free.",
+      "enough": "There is enough room.",
+      "notEnough": "There is not enough room. Free up space, enlarge the Docker disk, or choose fewer sources, then measure again.",
+      "disks": {
+        "data": "data",
+        "database": "database",
+        "shared": "shared"
+      },
+      "noEstimate": "Measure the disk space first.",
+      "musicBrainzUnavailable": "MusicBrainz cannot be reached right now, so the import cannot start. Measure again later.",
+      "start": "Start the import",
+      "busy": "An import is already running."
+    },
+    "import": {
+      "title": "Import",
+      "intro": "The worker downloads and imports the sources one after the other. This can take hours on the full databases; you can go on with the next steps meanwhile, and close this page: the import continues.",
+      "none": "No import has started yet.",
+      "jobs": {
+        "download": "Download {source}",
+        "downloadUnpack": "Download and unpack {source}",
+        "import": "Import {source}",
+        "maintenance": "Database maintenance"
+      },
+      "sourceNames": {
+        "musicbrainz": "MusicBrainz",
+        "wikimedia": "Wikimedia",
+        "discogs": "Discogs"
+      },
+      "states": {
+        "queued": "Waiting",
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "progress": "{done} of {total}",
+      "phase": "{job} · {phase}",
+      "noPercentage": "Working. This step cannot show a percentage.",
+      "rows": "{rows, plural, one {# row} other {# rows}}",
+      "speed": "{speed}/s",
+      "eta": "about {eta} left",
+      "step": "Step: {step}",
+      "log": "Latest log lines",
+      "failed": "The import stopped: {reason}",
+      "retry": "Choose sources and try again",
+      "continue": "Continue while it imports",
+      "allDone": "Every source is imported.",
+      "announceJob": "Now: {job}.",
+      "announcePercent": "{job}: {percent} %.",
+      "errors": {
+        "source_unavailable": "the source could not be reached",
+        "host_not_allowed": "the source's address is not allowed",
+        "checksum_mismatch": "a download did not match its published checksum",
+        "checksum_missing": "the source publishes no checksum for this file",
+        "disk_space": "there is not enough disk space",
+        "archive_invalid": "a downloaded archive is damaged",
+        "configuration_missing": "a setting is missing",
+        "delete_guard": "the new data would delete too much of the old",
+        "import_failed": "the import failed",
+        "earlier_job_failed": "an earlier step failed",
+        "file_too_large": "a file is larger than allowed",
+        "other": "error {code}"
+      }
+    },
+    "keys": {
+      "title": "AI keys",
+      "intro": "There is nothing to fill in here. This installation keeps no AI key of its own.",
+      "own": "Every user enters their own AI key after signing in, under “AI and your key”. A key is only ever used for the stories and questions of the person who entered it.",
+      "missing": "Without an own key a user gets no new story of a route and cannot ask a question in plain language. Everything else works, and a story that was already told is shown to everyone.",
+      "provider": "The AI provider is Anthropic unless you choose an OpenAI-compatible service (for example Ollama on this computer or Azure OpenAI) on the admin screen after setup."
+    },
+    "admin": {
+      "title": "Administrator account",
+      "intro": "This account manages Sonstellation: settings, keys, data updates and maintenance. You sign in with its e-mail address.",
+      "email": "E-mail address",
+      "password": "Password",
+      "passwordHint": "At least 12 characters, and not your e-mail address.",
+      "confirmation": "Password again",
+      "create": "Create the account",
+      "creating": "Creating the account…",
+      "created": "The administrator account is ready.",
+      "errors": {
+        "required": "Required.",
+        "invalid": "Enter a valid e-mail address.",
+        "too_short": "At least 12 characters.",
+        "too_long": "At most 128 characters.",
+        "invalid_characters": "Use characters you can type.",
+        "same_as_email": "The password may not be your e-mail address.",
+        "mismatch": "The passwords are not the same."
+      },
+      "jobFailed": {
+        "user_exists": "An account with this e-mail address exists already. Choose another e-mail address.",
+        "password_policy": "The sign-in service refused the password. Choose a longer one.",
+        "identity_refused": "The sign-in service refused the setup's credentials. Check that SONSTELLATION_SETUP_CLIENT_SECRET in .env is the value the stack was first started with.",
+        "identity_unavailable": "The sign-in service could not be reached. Check that Keycloak is running, then try again.",
+        "configuration_missing": "The worker has no access to the sign-in service. Check the worker's settings (docs/install.md).",
+        "other": "The account could not be created ({code}). Try again.",
+        "setup_access_not_revoked": "The account is ready, but setup could not give up its own access to the sign-in service. Try again; if it stays, remove the realm-management roles of the client sonstellation-setup in the Keycloak console.",
+        "setup_closed": "Setup is finished: administrators are managed in Keycloak now.",
+        "payload_expired": "The request waited more than an hour for the worker, so the password was thrown away. Check that the worker is running, then enter the account again."
+      }
+    },
+    "done": {
+      "title": "Finish",
+      "intro": "Finishing locks setup for good. After that, everything is managed from the admin screen.",
+      "missingTitle": "Still to do",
+      "neededTitle": "Needed before you can finish",
+      "adminRow": "Administrator account",
+      "adminTodo": "Still to do",
+      "backgroundTitle": "Continues in the background",
+      "backgroundText": "These go on after you finish. You can use Sonstellation meanwhile; some texts and credits appear later. Their progress is on the admin screen, under Source data.",
+      "missing": {
+        "catalogue": "The MusicBrainz import has to complete.",
+        "admin": "Create the administrator account."
+      },
+      "ready": "Everything is ready.",
+      "readyBackground": "You can finish now. What still runs goes on in the background.",
+      "finish": "Finish setup",
+      "finished": "Setup is complete.",
+      "finishedBackground": "Still being added in the background: {list}.",
+      "finishedProgress": "The progress is on the admin screen, under Source data.",
+      "signIn": "Sign in as administrator",
+      "explore": "Open the map"
+    },
+    "adminForm": {
+      "label": "Contact for Wikimedia",
+      "hint": "An e-mail address or an https address, sent in the User-Agent of Wikimedia requests (Wikimedia's policy). Without it the Wikimedia download cannot run. Empty it to remove it.",
+      "error": "An e-mail address or an https address, at most 200 characters."
+    }
   }
 }

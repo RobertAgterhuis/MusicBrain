@@ -37,6 +37,8 @@ only the first word of a title capitalised.
 | Hop | Step | Stap | `hop` | One relation in a path. |
 | Narration | Story | Verhaal | `narration` | AI-written explanation of a path or relation, grounded in evidence (AI-02). |
 | Evidence | Source | Bron | `evidence` / `evidenceRelationIds` | The relations (and their sources) a narration segment is based on. |
+| Own AI key | Your AI key | Je AI-sleutel | `ownAiKey` | The key a user enters for the AI service of the installation. Only that user's own stories and questions use it; the installation has no AI key (D-57). |
+| Monthly cap | Your monthly cap | Je maandlimiet | `monthlyCapEur` | The amount a user sets for their own AI calls in a month; calls stop when the estimated cost would pass it (D-57). |
 | Source | Source | Bron | `source` | The dataset a fact comes from (MusicBrainz, Wikidata, …). |
 | Attribution | Attribution | Bronvermelding | `attribution` | The visible credit to a source, with its licence (NFR-07). |
 | Licence | Licence | Licentie | `license` | The terms a source's data is published under (CC0, CC BY-SA, …). |
@@ -45,6 +47,9 @@ only the first word of a title capitalised.
 | Data version | Data version | Dataversie | `dataVersion` | The set of import runs a response is computed from (NFR-02). |
 | Surprise me | Surprise me | Verras me | `surprise` (with `seed`) | A seeded jump to a less-explored region (FR-060). |
 | Breadcrumbs | Your path | Je spoor | `breadcrumbs` | The exploration path of this session (FR-015). |
+| Derived | Derived | Afgeleid | `derived` | A connection Sonstellation works out from MusicBrainz memberships (a side project shared by members); marked as derived, never shown as a source fact. |
+| Writer credits | Writer credits | Schrijverscredits | `writerCredits` | Songwriter credits from Discogs; left out of routes unless switched on, because a cover links its writer to every act that recorded it (`path-rule-v2`). |
+| Rule | Rule | Regel | `rule` | A named, versioned rule that decides an outcome the same way every time (`path-rule-v2`, `time-filter-v1`); named where its effect is visible. |
 
 ## Personal layer
 
@@ -57,6 +62,9 @@ only the first word of a title capitalised.
 | Tag | Tag | Tag | `tag` | The user's own label on a node (FR-094). |
 | Favourite | Favourite | Favoriet | `favorite` | A starred node (FR-094). |
 | AI consent | Use my notes for AI | Mijn notities gebruiken voor AI | `aiConsent` | Permission to put the user's notes and personal links into AI prompts (FR-111). |
+| Share link | Read-only link | Alleen-lezen link | `shareToken` | A secret, revocable link that shows one map without an account and without changes (D-41). |
+| Listening list | Listen along | Meeluisteren | `playlist` | A map as a list per streaming service of links to each artist's page, in map order (FR-095). |
+| Vault | Obsidian vault | Obsidian-vault | `vault` | A ZIP of Markdown notes, one per artist of a map, that opens as an Obsidian vault and can bring edited notes back (FR-096, FR-097). |
 
 ## General screens
 

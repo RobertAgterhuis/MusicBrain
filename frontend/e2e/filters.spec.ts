@@ -1,6 +1,8 @@
 // Slice 2.6 journeys: FR-020 (lenses), FR-021 (filters), FR-070 (all of it in the URL), NFR-02, WCAG 2.1 AA.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, layoutHash } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, layoutHash, test } from "./fixtures";
+
+// The URL is written when the server render commits; under the full parallel suite, with the sky drawing, that can pass 5 s (4.0b).
+const URL_SETTLE = { timeout: 15_000 };
 
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 const rows = (page: import("@playwright/test").Page) => page.locator("#connections a[data-row-link]");
@@ -12,13 +14,13 @@ test("a genre filter narrows the neighbours and lives in the URL (FR-021, FR-070
   await panel.locator("summary").click();
   const genre = panel.getByRole("group", { name: "Genre" }).getByRole("checkbox").first();
   await genre.check();
-  await expect(page).toHaveURL(/[?&]genre=[a-z]+/);
+  await expect(page).toHaveURL(/[?&]genre=[a-z]+/, URL_SETTLE);
   await expect(panel.locator("summary")).toHaveText("Filters (1 active)");
   await expect(genre).toBeChecked();
   expect(await rows(page).count()).toBeLessThanOrEqual(before);
 
   await panel.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page).not.toHaveURL(/genre=/);
+  await expect(page).not.toHaveURL(/genre=/, URL_SETTLE);
   await expect(rows(page)).toHaveCount(before);
 });
 
@@ -26,9 +28,9 @@ test("a filter that matches nobody shows the empty state; the lens switch keeps 
   await page.goto(artistUrl(DEEP_PURPLE, "?country=AQ&types=member_of"));
   await expect(page.getByTestId("relations-empty")).toHaveText("No relations in this lens with these filters.");
   await page.getByRole("navigation", { name: "Lens" }).getByRole("link", { name: "Credits" }).click();
-  await expect(page).toHaveURL(/lens=credits/);
-  await expect(page).toHaveURL(/country=AQ/);
-  await expect(page).not.toHaveURL(/types=/);
+  await expect(page).toHaveURL(/lens=credits/, URL_SETTLE);
+  await expect(page).toHaveURL(/country=AQ/, URL_SETTLE);
+  await expect(page).not.toHaveURL(/types=/, URL_SETTLE);
 });
 
 test("relation types narrow to the chosen ones; the last one cannot be switched off", async ({ page }) => {
@@ -37,7 +39,7 @@ test("relation types narrow to the chosen ones; the last one cannot be switched 
   await expect(types.getByRole("checkbox", { name: "Member of" })).toBeDisabled();
   await expect(page.locator(`tbody[data-group^="side_project"]`)).toHaveCount(0);
   await types.getByRole("checkbox", { name: "Side project" }).check();
-  await expect(page).toHaveURL(/types=member_of,side_project/);
+  await expect(page).toHaveURL(/types=member_of,side_project/, URL_SETTLE);
 });
 
 test("the same filtered URL gives the same layout (NFR-02) and the panel passes axe, in Dutch too", async ({ page, browser }) => {

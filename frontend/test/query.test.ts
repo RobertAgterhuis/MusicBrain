@@ -4,6 +4,8 @@ import {
   parseValue,
   queryBody,
   queryFromParam,
+  queryRefusal,
+  QUERY_REFUSALS,
   questionText,
   removeAt,
   setValueAt,
@@ -67,6 +69,27 @@ describe("queryBody (BFF check, FR-080)", () => {
     expect(queryFromParam("{")).toBeNull();
     expect(queryFromParam('{"question":"x"}')).toBeNull();
     expect(queryFromParam(JSON.stringify({ ...drummers, pad: "x".repeat(9000) }))).toBeNull();
+  });
+
+  it("passes on only the refusals it knows for a status (D-57: own key, own cap)", () => {
+    expect(queryRefusal(401, "sign_in_required")).toBe("sign_in_required");
+    expect(queryRefusal(401, "anything")).toBe("sign_in_required");
+    expect(queryRefusal(409, "no_key")).toBe("no_key");
+    expect(queryRefusal(409, "key_other_endpoint")).toBe("key_other_endpoint");
+    expect(queryRefusal(409, "key_refused")).toBe("key_refused");
+    expect(queryRefusal(409, "cap_reached")).toBeNull();
+    expect(queryRefusal(409, undefined)).toBeNull();
+    expect(queryRefusal(429, "quota_exceeded")).toBe("quota_exceeded");
+    expect(queryRefusal(429, "cap_reached")).toBe("cap_reached");
+    expect(queryRefusal(429, "global_cap_reached")).toBe("rate_limited");
+    expect(queryRefusal(429, null)).toBe("rate_limited");
+    expect(queryRefusal(503, "price_unknown")).toBe("price_unknown");
+    expect(queryRefusal(503, "busy")).toBe("busy");
+    expect(queryRefusal(503, "provider_unavailable")).toBe("provider_unavailable");
+    expect(queryRefusal(503, { code: "x" })).toBe("provider_unavailable");
+    expect(queryRefusal(400, "no_key")).toBeNull();
+    expect(queryRefusal(500, "no_key")).toBeNull();
+    expect(QUERY_REFUSALS).not.toContain("global_cap_reached");
   });
 });
 

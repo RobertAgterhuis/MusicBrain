@@ -5,17 +5,30 @@ using Sonstellation.Domain.Paths;
 
 namespace Sonstellation.Application.Paths;
 
-/// <summary>Limits of one path search (NFR-05): visited nodes on both sides, adjacency rows read, wall-clock time.</summary>
-public sealed record PathBudget(int Nodes, long AdjacencyRows, TimeSpan Time);
+/// <summary>
+/// Limits of one path search (NFR-05): visited nodes on both sides, adjacency rows read, wall-clock time, and the candidate chains the
+/// selection of alternative routes may build (data-only, so the same query always gets the same alternatives).
+/// </summary>
+public sealed record PathBudget(int Nodes, long AdjacencyRows, TimeSpan Time, int AlternativeCandidates = 250_000);
 
-/// <summary>FR-050 result: the chosen shortest path (relations and nodes in walking order) and how many other shortest paths tie on hops.</summary>
+/// <summary>One shortest route: relations and nodes in walking order (one more node than relations).</summary>
+public sealed record PathRoute(IReadOnlyList<Relation> Hops, IReadOnlyList<Artist> Nodes);
+
+/// <summary>
+/// FR-050 result: the chosen shortest path (relations and nodes in walking order), how many other shortest paths tie on hops, and up to
+/// <see cref="PathAlternatives.MaxAlternatives"/> of them in rule order (<see cref="PathAlternatives.Version"/>).
+/// </summary>
 public sealed record PathResult(
     PathId Id,
     PathOutcome Outcome,
     IReadOnlyList<Relation> Hops,
     IReadOnlyList<Artist> Nodes,
     long AlternativeCount,
-    DataVersion DataVersion);
+    DataVersion DataVersion)
+{
+    /// <summary>Further shortest routes after the chosen one, best first; empty when there are none or their selection ran out of budget.</summary>
+    public IReadOnlyList<PathRoute> Alternatives { get; init; } = [];
+}
 
 /// <summary>
 /// FR-050 / ADR 0002 §4: bidirectional breadth-first search in application code, expanding the smaller frontier one full level at a time in
@@ -57,7 +70,7 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
                 var meeting = side.Frontier.Where(other.Level.ContainsKey).ToList();
                 if (meeting.Count > 0)
                 {
-                    return await BuildAsync(id, version, search.Forward, search.Backward, meeting, linked.Token).ConfigureAwait(false);
+                    return await BuildAsync(id, version, search.Forward, search.Backward, meeting, limits, linked.Token).ConfigureAwait(false);
                 }
             }
         }
@@ -100,7 +113,7 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
     }
 
     private async Task<PathResult> BuildAsync(
-        PathId id, DataVersion version, Side forward, Side backward, List<Guid> meeting, CancellationToken cancellationToken)
+        PathId id, DataVersion version, Side forward, Side backward, List<Guid> meeting, PathBudget budget, CancellationToken cancellationToken)
     {
         PathChain? best = null;
         long count = 0;
@@ -115,14 +128,16 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
             count = SaturatingAdd(count, SaturatingMultiply(prefixCount, suffixCount));
         }
 
-        var relationIds = best!.Hops.Select(h => h.Relation).ToList();
-        var nodeIds = new List<Guid> { forward.Origin };
-        nodeIds.AddRange(best.Hops.Select(h => h.Node));
-
+        var alternatives = count > 1 ? new Alternatives(forward, backward, budget.AlternativeCandidates).Select(meeting, best!) : [];
+        var chains = alternatives.Prepend(best!).ToList();
+        var relationIds = chains.SelectMany(c => c.Hops).Select(h => h.Relation).Distinct().ToList();
+        var nodeIds = chains.SelectMany(c => c.Hops).Select(h => h.Node).Prepend(forward.Origin).Distinct().ToList();
         var relations = (await graph.GetRelationsAsync(relationIds, cancellationToken).ConfigureAwait(false)).ToDictionary(r => r.Id.Value);
         var artists = (await graph.GetArtistsAsync(nodeIds, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Id.Value);
-        return new PathResult(id, PathOutcome.Found, [.. relationIds.Select(r => relations[r])], [.. nodeIds.Select(n => artists[n])],
-            count - 1, version);
+        var routes = chains.Select(c => new PathRoute(
+            [.. c.Hops.Select(h => relations[h.Relation])],
+            [artists[forward.Origin], .. c.Hops.Select(h => artists[h.Node])])).ToList();
+        return new PathResult(id, PathOutcome.Found, routes[0].Hops, routes[0].Nodes, count - 1, version) { Alternatives = routes[1..] };
     }
 
     /// <summary>Best chain from the origin of the forward side to <paramref name="node"/>, and how many shortest chains reach it.</summary>
@@ -166,6 +181,82 @@ public sealed class PathFinder(IPathGraph graph, IGraphReadModel readModel, Time
     private static long SaturatingAdd(long a, long b) => a > long.MaxValue - b ? long.MaxValue : a + b;
 
     private static long SaturatingMultiply(long a, long b) => b != 0 && a > long.MaxValue / b ? long.MaxValue : a * b;
+
+    /// <summary>
+    /// Rule path-alternatives-v1: the k best chains per node (k = <see cref="PathAlternatives.Routes"/>), built from the k best of the nodes
+    /// one level closer to each origin, then combined at the meeting nodes. Never enumerates every shortest route: the work is at most
+    /// k per link plus k² per meeting node, and stops (no alternatives) once <c>maxCandidates</c> chains have been built.
+    /// </summary>
+    private sealed class Alternatives(Side forward, Side backward, int maxCandidates)
+    {
+        private const int K = PathAlternatives.Routes;
+        private readonly Dictionary<Guid, List<PathChain>> _prefixes = [];
+        private readonly Dictionary<Guid, List<PathChain>> _suffixes = [];
+        private int _candidates;
+
+        /// <summary>Up to <see cref="PathAlternatives.MaxAlternatives"/> routes after <paramref name="chosen"/>; none when out of budget.</summary>
+        public IReadOnlyList<PathChain> Select(List<Guid> meeting, PathChain chosen)
+        {
+            var best = new List<PathChain>();
+            foreach (var m in meeting)
+            {
+                var prefixes = Prefixes(m);
+                var suffixes = Suffixes(m);
+                if (prefixes is null || suffixes is null) return [];
+                foreach (var prefix in prefixes)
+                {
+                    foreach (var suffix in suffixes)
+                    {
+                        if (!Spend()) return [];
+                        PathAlternatives.Keep(best, prefix.Concat(suffix), K);
+                    }
+                }
+            }
+
+            return [.. best.Where(c => PathRules.Compare(c, chosen) != 0).Take(PathAlternatives.MaxAlternatives)];
+        }
+
+        private List<PathChain>? Prefixes(Guid node)
+        {
+            if (node == forward.Origin) return [PathChain.Empty];
+            if (_prefixes.TryGetValue(node, out var known)) return known;
+            var best = new List<PathChain>();
+            foreach (var link in forward.Links[node])
+            {
+                var before = Prefixes(link.From);
+                if (before is null) return null;
+                foreach (var prefix in before)
+                {
+                    if (!Spend()) return null;
+                    PathAlternatives.Keep(best, prefix.Append(new PathHop(link.Relation, node, link.Cost)), K);
+                }
+            }
+
+            return _prefixes[node] = best;
+        }
+
+        private List<PathChain>? Suffixes(Guid node)
+        {
+            if (node == backward.Origin) return [PathChain.Empty];
+            if (_suffixes.TryGetValue(node, out var known)) return known;
+            var best = new List<PathChain>();
+            foreach (var link in backward.Links[node])
+            {
+                var after = Suffixes(link.From);
+                if (after is null) return null;
+                var hop = PathChain.Empty.Append(new PathHop(link.Relation, link.From, link.Cost));
+                foreach (var suffix in after)
+                {
+                    if (!Spend()) return null;
+                    PathAlternatives.Keep(best, hop.Concat(suffix), K);
+                }
+            }
+
+            return _suffixes[node] = best;
+        }
+
+        private bool Spend() => ++_candidates <= maxCandidates;
+    }
 
     /// <summary>A link to a node from the node one level closer to this side's origin.</summary>
     private readonly record struct Link(Guid From, Guid Relation, int Cost);

@@ -99,7 +99,21 @@
           "required": ["type", "code"],
           "properties": {
             "type": { "const": "error" },
-            "code": { "enum": ["quota_exceeded", "global_cap_reached", "provider_unavailable", "validation_failed", "path_not_found"] },
+            "code": {
+              "description": "D-57: a new story is told on the asker's own AI key only. sign_in_required, no_key, key_other_endpoint (the key was entered for another provider or address) and key_refused (the provider rejected it) say why not; cap_reached is the asker's own monthly cap.",
+              "enum": [
+                "quota_exceeded",
+                "cap_reached",
+                "price_unknown",
+                "sign_in_required",
+                "no_key",
+                "key_other_endpoint",
+                "key_refused",
+                "provider_unavailable",
+                "validation_failed",
+                "path_not_found"
+              ]
+            },
             "detail": { "type": "string", "maxLength": 300 }
           }
         }

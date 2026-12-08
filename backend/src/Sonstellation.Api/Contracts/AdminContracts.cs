@@ -1,22 +1,21 @@
 namespace Sonstellation.Api.Contracts;
 
-/// <summary>FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet.</summary>
+/// <summary>FR-110 / D-57: the AI settings an admin changes at run time: provider, models, address, daily limits and prices. There is no installation key and no installation cap: every user brings their own. version 0 = defaults, nothing saved yet.</summary>
 public sealed record AdminSettingsResponse(
     string Provider,
     string NarrationModel,
     string QueryModel,
     string? OpenAiCompatibleBaseUrl,
-    decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
     int Version,
     string? UpdatedBy,
     DateTimeOffset? UpdatedAt,
     IReadOnlyList<ModelPriceDto> Prices,
-    [property: System.ComponentModel.Description("FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt.")]
-    bool ProviderDpaConfirmed);
+    [property: System.ComponentModel.Description("ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run.")]
+    string? WikimediaContact);
 
-/// <summary>NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called.</summary>
+/// <summary>NFR-08: the price of one model in euro per million tokens; each user's own monthly cap is computed with these. A model without a price is not called.</summary>
 public sealed record ModelPriceDto(string Model, decimal InputEurPerMillion, decimal OutputEurPerMillion);
 
 /// <summary>FR-110: the full settings plus the version they were based on (a stale version answers 409). Prices left out = keep the stored table.</summary>
@@ -25,13 +24,12 @@ public sealed record AdminSettingsRequest(
     string NarrationModel,
     string QueryModel,
     string? OpenAiCompatibleBaseUrl,
-    decimal MonthlyCapEur,
     int NarrationsPerUserPerDay,
     int QueriesPerUserPerDay,
     int Version,
     IReadOnlyList<ModelPriceDto>? Prices = null,
-    [property: System.ComponentModel.Description("Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.")]
-    bool ProviderDpaConfirmed = false);
+    [property: System.ComponentModel.Description("Left out = keep the stored contact; empty = clear it (rule wikimedia-contact-v1).")]
+    string? WikimediaContact = null);
 
 /// <summary>ADR 0009: write-only. The stored value is never returned; hint = last 4 characters of a secret of 20 or more characters.</summary>
 public sealed record CredentialStatusDto(string Kind, bool IsSet, string? Hint, string? UpdatedBy, DateTimeOffset? UpdatedAt);

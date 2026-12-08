@@ -6,8 +6,9 @@ updates:
     schedule: { interval: weekly, day: monday }
     groups:
       nuget: { patterns: ["*"] }
+  # "/" is the workspace (frontend, packages); "/site" is the website generator, which has a lock file of its own (ADR 0020).
   - package-ecosystem: npm
-    directory: /
+    directories: ["/", "/site"]
     schedule: { interval: weekly, day: monday }
     groups:
       npm: { patterns: ["*"] }

@@ -1,0 +1,107 @@
+using Npgsql;
+using Sonstellation.Application.Ports;
+using Sonstellation.Domain.Catalog;
+using Sonstellation.Domain.Common;
+using Sonstellation.Infrastructure.Catalog;
+
+namespace Sonstellation.Integration.Tests.Oracles;
+
+/// <summary>
+/// Slice 4.0l oracle: the artist-detail read as it was before it became one batch (six sequential round trips), kept verbatim so the
+/// batched read can be compared with it on the fixture.
+/// </summary>
+internal sealed class LegacyArtistDetails(NpgsqlDataSource dataSource, IGraphReadModel graph)
+{
+    private const int MaxGenres = PostgresArtistDetails.MaxGenres;
+    private const int MaxDiscography = PostgresArtistDetails.MaxDiscography;
+
+    public async Task<ArtistDetail?> GetAsync(Mbid id, string language, CancellationToken cancellationToken)
+    {
+        var artist = await graph.FindArtistAsync(id, cancellationToken).ConfigureAwait(false);
+        if (artist is null) return null;
+        var version = await graph.GetDataVersionAsync(cancellationToken).ConfigureAwait(false);
+
+        var genres = new List<GenreVote>();
+        await using (var command = dataSource.CreateCommand(
+            "SELECT genre, family, votes, license FROM catalog.artist_genre WHERE artist_mbid = @id ORDER BY votes DESC, genre COLLATE \"C\" LIMIT @max"))
+        {
+            command.Parameters.AddWithValue("id", id.Value);
+            command.Parameters.AddWithValue("max", MaxGenres);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                genres.Add(new GenreVote(reader.GetString(0), Enum.Parse<GenreFamily>(reader.GetString(1)), reader.GetInt32(2), CatalogMapping.License(reader.GetString(3))));
+            }
+        }
+
+        var links = new List<ExternalLink>();
+        await using (var command = dataSource.CreateCommand(
+            "SELECT kind, url, source FROM catalog.external_link WHERE subject_id = @id ORDER BY kind, url COLLATE \"C\""))
+        {
+            command.Parameters.AddWithValue("id", id.Value);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!Enum.TryParse<LinkKind>(reader.GetString(0), out var kind)) kind = LinkKind.Other;
+                if (SafeUrl.TryCreate(reader.GetString(1), out var url))
+                {
+                    links.Add(new ExternalLink(new EntityRef(EntityKind.Artist, id.Value), kind, url!, Enum.Parse<SourceId>(reader.GetString(2))));
+                }
+            }
+        }
+
+        TextSnippet? bio = null;
+        await using (var command = dataSource.CreateCommand(
+            "SELECT language, title, revision_id, text, url, retrieved_at FROM catalog.artist_text WHERE artist_mbid = @id AND language IN (@lang, 'en') "
+            + "ORDER BY (language = @lang) DESC LIMIT 1"))
+        {
+            command.Parameters.AddWithValue("id", id.Value);
+            command.Parameters.AddWithValue("lang", language);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && SafeUrl.TryCreate(reader.GetString(4), out var url))
+            {
+                bio = new TextSnippet(new EntityRef(EntityKind.Artist, id.Value), SourceId.Wikipedia, reader.GetString(0), reader.GetString(1),
+                    reader.GetString(2), reader.GetString(3), url!, reader.GetFieldValue<DateTimeOffset>(5));
+            }
+        }
+
+        var discography = new List<ReleaseGroup>();
+        var total = 0;
+        await using (var command = dataSource.CreateCommand(DiscographySql))
+        {
+            command.Parameters.AddWithValue("id", id.Value);
+            command.Parameters.AddWithValue("max", MaxDiscography);
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                total = reader.GetInt32(7);
+                discography.Add(new ReleaseGroup(new Mbid(reader.GetGuid(0)), reader.GetString(1), Enum.Parse<ReleaseKind>(reader.GetString(2)),
+                    FirstReleased(reader), reader.GetString(6)));
+            }
+        }
+
+        return new ArtistDetail(artist with { Genres = [.. genres.Select(g => new GenreRef(g.Name, g.Family))] }, genres, links, bio, version)
+        {
+            Discography = discography,
+            DiscographyTotal = total,
+        };
+    }
+
+    private const string DiscographySql = """
+        SELECT g.mbid, g.title, g.kind, g.first_year, g.first_month, g.first_day, g.artist_credit,
+               (SELECT coalesce(max(m.position), 0) FROM catalog.artist_release_group m WHERE m.artist_mbid = @id) AS total
+        FROM catalog.artist_release_group a JOIN catalog.release_group g ON g.mbid = a.release_group_mbid
+        WHERE a.artist_mbid = @id
+        ORDER BY a.position
+        LIMIT @max
+        """;
+
+    private static PartialDate? FirstReleased(NpgsqlDataReader r)
+    {
+        if (r.IsDBNull(3)) return null;
+        var year = (int)r.GetInt16(3);
+        int? month = r.IsDBNull(4) ? null : r.GetInt16(4);
+        int? day = month is null || r.IsDBNull(5) ? null : r.GetInt16(5);
+        return year is >= 1 and <= 9999 && month is null or (>= 1 and <= 12) && day is null or (>= 1 and <= 31) ? new PartialDate(year, month, day) : null;
+    }
+}

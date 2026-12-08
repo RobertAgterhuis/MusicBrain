@@ -2,7 +2,7 @@
 
 // Artist typeahead (FR-001): ARIA 1.2 combobox with a listbox popup, debounced, cancellable, keyboard first
 // (↑/↓ choose, Enter travels, Esc closes then clears). Calls the same-origin BFF route /api/search (CSP connect-src 'self').
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { components } from "@sonstellation/api-client";
 import { useRouter } from "@/i18n/navigation";
@@ -26,9 +26,19 @@ export interface SearchBoxProps {
   initialText?: string;
   /** Instead of navigating: hand the chosen artist to the caller and show its name in the box (FR-093 link form). */
   onChoose?: (hit: { mbid: string; name: string }) => void;
+  /** Shown inside the bar on the right (design 01: the landing's Surprise me button). */
+  trailing?: ReactNode;
 }
 
-export function SearchBox({ variant = "hero", hrefFor = artistHref, label, placeholder, initialText = "", onChoose }: SearchBoxProps) {
+export function SearchBox({
+  variant = "hero",
+  hrefFor = artistHref,
+  label,
+  placeholder,
+  initialText = "",
+  onChoose,
+  trailing,
+}: SearchBoxProps) {
   const t = useTranslations("search");
   const tk = useTranslations("kind");
   const tg = useTranslations("genre");
@@ -138,7 +148,9 @@ export function SearchBox({ variant = "hero", hrefFor = artistHref, label, place
       </label>
       <div
         className={`flex items-center gap-3 rounded-pill border bg-sky-800/80 ${
-          hero ? "h-16 border-accent-starlight/70 px-6 shadow-[0_0_32px_rgba(245,198,107,0.18)]" : "h-11 border-glass-border px-4"
+          hero
+            ? `h-16 border-accent-starlight/70 pl-6 shadow-[0_0_32px_rgba(245,198,107,0.18)] ${trailing ? "pr-2" : "pr-6"}`
+            : "h-11 border-glass-border px-4"
         } focus-within:border-accent-starlight focus-within:shadow-[0_0_0_2px_var(--color-accent-starlight),0_0_16px_var(--color-accent-starlight-soft)]`}
       >
         <svg
@@ -183,6 +195,7 @@ export function SearchBox({ variant = "hero", hrefFor = artistHref, label, place
             {t("loading")}
           </span>
         ) : null}
+        {trailing}
       </div>
       <p id={`${id}-hint`} className="sr-only">
         {t("hint")}

@@ -21,6 +21,7 @@ export async function MapContents({
   filter = null,
   filterHref,
   artistAction,
+  stacked = false,
 }: {
   artists: readonly ArtistSummary[];
   relations: readonly Relation[];
@@ -37,8 +38,11 @@ export async function MapContents({
   filterHref?: (filter: MarkFilter) => string;
   /** The owner's per-artist control (remove); absent on a shared map. */
   artistAction?: (artist: ArtistSummary) => ReactNode;
+  /** One column (the map page's side panel, design 08) instead of two. */
+  stacked?: boolean;
 }) {
   const t = await getTranslations("maps");
+  const tc = await getTranslations("common");
   const tr = await getTranslations("relations");
   const tp = await getTranslations("period");
   const names = new Map(artists.map((a) => [a.mbid.toLowerCase(), a.name]));
@@ -54,7 +58,7 @@ export async function MapContents({
   ];
   const current = !filter ? "all" : "only" in filter ? "fav" : `tag:${filter.tag.toLowerCase()}`;
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className={`grid gap-8 ${stacked ? "" : "md:grid-cols-2"}`}>
       <section aria-labelledby="map-artists">
         <h2 id="map-artists" className="font-display text-h3 text-text-primary">
           {t("artistsTitle", { count: artists.length })}
@@ -116,7 +120,7 @@ export async function MapContents({
                   role="note"
                   aria-label={t("noteOn", { name: a.name })}
                 >
-                  <NoteMarkdown body={noteOf.get(a.mbid.toLowerCase())!} />
+                  <NoteMarkdown body={noteOf.get(a.mbid.toLowerCase())!} newTabLabel={tc("newTab")} />
                 </div>
               ) : null}
             </li>

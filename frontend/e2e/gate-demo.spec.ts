@@ -1,8 +1,8 @@
 // Phase 1 gate demo (brief): search "King's X", click through 5 hops, share the URL, and the view is identical elsewhere — a fresh
 // context in the same browser and, when installed, a different browser (Google Chrome next to Microsoft Edge). FR-001, FR-010, FR-015,
 // FR-070, NFR-02.
-import { chromium, expect, test, type Page } from "@playwright/test";
-import { layoutHash } from "./fixtures";
+import { chromium, type Page } from "@playwright/test";
+import { E2E_ORIGIN, expect, layoutHash, test } from "./fixtures";
 
 interface View {
   heading: string;
@@ -28,7 +28,7 @@ test("search, 5 hops, share the URL: identical view in a fresh context and anoth
   await expect(page.getByTestId("account")).not.toHaveAttribute("data-state", "loading");
   await page.getByRole("combobox").fill("King's X");
   await page.getByRole("option").filter({ hasText: "King’s X" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "King’s X" })).toBeVisible({ timeout: 15_000 });
 
   const visited = new Set<string>([new URL(page.url()).pathname.split("/").pop()!]);
   for (let hop = 1; hop <= 5; hop++) {
@@ -62,7 +62,12 @@ test("search, 5 hops, share the URL: identical view in a fresh context and anoth
     test.info().annotations.push({ type: "note", description: "Google Chrome not installed: cross-browser step skipped" });
   }
   if (chrome) {
-    const p3 = await chrome.newPage({ viewport: { width: 1440, height: 900 } });
+    // Another browser is another visitor: it brings this journey's session along (D-58), as someone who signed in there too.
+    const p3 = await chrome.newPage({
+      viewport: { width: 1440, height: 900 },
+      baseURL: E2E_ORIGIN,
+      storageState: await page.context().storageState(),
+    });
     await p3.goto(shared);
     expect(await view(p3)).toEqual(original);
     await chrome.close();

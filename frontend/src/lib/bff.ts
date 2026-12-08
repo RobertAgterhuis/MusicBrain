@@ -38,7 +38,7 @@ export function mapUpstreamStatus(status: number): number {
  * chain vouches for (see client-ip.ts) — never the caller's X-Forwarded-For as sent.
  */
 export function forwardHeaders(request: Request): Record<string, string> {
-  const out: Record<string, string> = { ...clientIpHeader(request.headers.get("x-forwarded-for")) };
+  const out: Record<string, string> = { ...clientIpHeader(request.headers) };
   const inm = request.headers.get("if-none-match");
   if (inm && inm.length <= 256) out["If-None-Match"] = inm;
   return out;

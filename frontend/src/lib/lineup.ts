@@ -63,15 +63,57 @@ export function lineupChart(lineup: Lineup, now: number): LineupChart {
   return { rows, span: Number.isFinite(first) ? { first, last } : null };
 }
 
+export interface LineupChanges {
+  joins: string[];
+  leaves: string[];
+  /** The same members by MBID (lower case), for the joins/leaves rings in the sky (design 05). */
+  joinIds: string[];
+  leaveIds: string[];
+}
+
 /** Who joins and who leaves in `at` (known start or end year equal to it): the caption under the slider (design 05). */
-export function changesIn(chart: LineupChart, at: number): { joins: string[]; leaves: string[] } {
-  const joins: string[] = [];
-  const leaves: string[] = [];
+export function changesIn(chart: LineupChart, at: number): LineupChanges {
+  const out: LineupChanges = { joins: [], leaves: [], joinIds: [], leaveIds: [] };
   for (const row of chart.rows) {
-    if (row.bars.some((b) => b.from === at)) joins.push(row.name);
-    if (row.bars.some((b) => !b.stillGoing && !b.endUnknown && b.to === at && b.from !== at)) leaves.push(row.name);
+    if (row.bars.some((b) => b.from === at)) {
+      out.joins.push(row.name);
+      out.joinIds.push(row.mbid);
+    }
+    if (row.bars.some((b) => !b.stillGoing && !b.endUnknown && b.to === at && b.from !== at)) {
+      out.leaves.push(row.name);
+      out.leaveIds.push(row.mbid);
+    }
   }
-  return { joins, leaves };
+  return out;
+}
+
+export interface LineupEvent {
+  year: number;
+  joins: number;
+  leaves: number;
+}
+
+/** Every year in which someone joins or leaves, in year order: the event dots on the time panel's axis (design 05). */
+export function lineupEvents(chart: LineupChart): LineupEvent[] {
+  const years = new Set<number>();
+  for (const row of chart.rows)
+    for (const b of row.bars) {
+      years.add(b.from);
+      if (!b.stillGoing && !b.endUnknown && b.to !== b.from) years.add(b.to);
+    }
+  return [...years]
+    .sort((p, q) => p - q)
+    .map((year) => {
+      const c = changesIn(chart, year);
+      return { year, joins: c.joins.length, leaves: c.leaves.length };
+    })
+    .filter((e) => e.joins + e.leaves > 0);
+}
+
+/** Play through time: the year after `at` (from the first year when none is chosen), or null at the end. */
+export function nextPlayYear(at: number | null, first: number, last: number): number | null {
+  if (at === null || at >= last) return at === null ? first : null;
+  return Math.max(first, at + 1);
 }
 
 /** Decade ticks inside a span, e.g. 1968–2023 → 1970, 1980, …, 2020. */

@@ -2,7 +2,10 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
+using Sonstellation.Api.Caching;
 using Sonstellation.Api.Contracts;
+using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Catalog;
 using Sonstellation.Domain.Common;
@@ -44,8 +47,44 @@ internal static class CatalogEndpoints
         api.MapGet("/groups/{mbid:guid}/lineup", GetLineup).WithName("getLineup").WithTags("Artists")
             .WithSummary("Members of a group over the years: every membership period, deterministically ordered.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
+        api.MapGet("/catalog/stats", GetStats).WithName("getCatalogStats").WithTags("Catalog")
+            .WithSummary("How many artists and connections the catalogue holds (landing footer); counted once per data version.")
+            .Produces(StatusCodes.Status304NotModified);
+        api.MapGet("/catalog/additions", GetAdditions).WithName("getCatalogAdditions").WithTags("Catalog")
+            .WithSummary("Which sources are still being added to the catalogue after setup (names only), for the notice every visitor sees.");
         return api;
     }
+
+    /// <summary>
+    /// D-56 (rule data-additions-v1): names only — no job, no progress, no error — so it answers anyone. A state of the job queue, not of the
+    /// catalogue: never in the result cache (keyed by the data version); the reader keeps it five seconds, clients fifteen.
+    /// </summary>
+    private static async Task<Ok<CatalogAdditionsResponse>> GetAdditions(
+        Sonstellation.Application.Ops.DataAdditionsReader additions, HttpContext context, CancellationToken cancellationToken = default)
+    {
+        var pending = await additions.GetAsync(cancellationToken);
+        context.Response.Headers.CacheControl = AdditionsCacheControl;
+        return TypedResults.Ok(new CatalogAdditionsResponse([.. pending.Select(Sonstellation.Infrastructure.Ops.OpsWireNames.Name)]));
+    }
+
+    internal const string AdditionsCacheControl = "public, max-age=15";
+
+    /// <summary>Design 01 / D-48: the landing footer counts. The counts change only with the data version, so clients may keep them an hour.</summary>
+    private static async Task<Results<Ok<CatalogStatsResponse>, StatusCodeHttpResult>> GetStats(
+        CatalogStatsReader stats, IGraphReadModel graph, HttpContext context, CancellationToken cancellationToken = default)
+    {
+        var version = await graph.GetDataVersionAsync(cancellationToken);
+        var notModified = Etag.NotModified(context, Etag.For(version.Value, context.Request));
+        context.Response.Headers.CacheControl = StatsCacheControl;
+        if (notModified) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+
+        var counts = await stats.GetAsync(cancellationToken);
+        // An import may have finished between the two reads: the ETag follows the version the counts belong to.
+        if (counts.DataVersion != version) context.Response.Headers.ETag = Etag.For(counts.DataVersion.Value, context.Request);
+        return TypedResults.Ok(new CatalogStatsResponse(counts.Artists, counts.Connections, counts.DataVersion.Value));
+    }
+
+    internal const string StatsCacheControl = "public, max-age=3600";
 
     /// <summary>FR-001. Ordered by score, then prominence, then MBID (deterministic).</summary>
     private static async Task<Results<Ok<SearchResponse>, ValidationProblem>> Search(
@@ -65,31 +104,36 @@ internal static class CatalogEndpoints
     /// <summary>FR-003 / FR-040 / FR-042.</summary>
     private static async Task<Results<Ok<ArtistDetailDto>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetArtist(
         [Description("The MusicBrainz id of the artist.")] Guid mbid, IArtistDetails details, IGraphReadModel graph, LicensingSettings licensing,
-        HttpContext context,
+        ResultCache cache, HttpContext context,
         [Description("Bio language: en (default) or nl; falls back to English.")][RegularExpression(LangPattern)] string? lang = null,
         CancellationToken cancellationToken = default)
     {
         if (lang is not (null or "en" or "nl")) return PhaseZero.Invalid("lang", "en or nl.");
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        var d = await details.GetAsync(new Mbid(mbid), lang ?? "en", cancellationToken);
-        if (d is null) return NotFound(mbid);
-        // R-05: genres are CC BY-NC-SA; the policy drops them (and their attribution) in commercial mode.
-        var genres = d.Genres.Where(g => CatalogMappers.Allowed(SourceId.MusicBrainz, g.License, licensing.CommercialMode)).Select(g => g.Name).ToList();
-        return TypedResults.Ok(new ArtistDetailDto(
-            CatalogMappers.Summary(d.Artist),
-            genres,
-            d.Artist.CountryCode,
-            CatalogMappers.Bio(d.Bio, licensing.CommercialMode),
-            [.. d.Links.Select(l => new ExternalLinkDto(l.Kind.ToString().ToLowerInvariant(), l.Url))],
-            CatalogMappers.Attributions(d, genres.Count > 0, licensing.CommercialMode),
-            d.DataVersion.Value,
-            new DiscographyDto([.. d.Discography.Select(CatalogMappers.ReleaseGroup)], d.DiscographyTotal)));
+        var language = lang ?? "en";
+        var dto = await cache.GetOrComputeAsync("artist", version, $"{mbid:D}|{language}|{licensing.CommercialMode}", async ct =>
+        {
+            var d = await details.GetAsync(new Mbid(mbid), language, ct);
+            if (d is null) return null;
+            // R-05: genres are CC BY-NC-SA; the policy drops them (and their attribution) in commercial mode.
+            var genres = d.Genres.Where(g => CatalogMappers.Allowed(SourceId.MusicBrainz, g.License, licensing.CommercialMode)).Select(g => g.Name).ToList();
+            return new ArtistDetailDto(
+                CatalogMappers.Summary(d.Artist),
+                genres,
+                d.Artist.CountryCode,
+                CatalogMappers.Bio(d.Bio, licensing.CommercialMode),
+                [.. d.Links.Select(l => new ExternalLinkDto(l.Kind.ToString().ToLowerInvariant(), l.Url))],
+                CatalogMappers.Attributions(d, genres.Count > 0, licensing.CommercialMode),
+                d.DataVersion.Value,
+                new DiscographyDto([.. d.Discography.Select(CatalogMappers.ReleaseGroup)], d.DiscographyTotal));
+        }, a => a.DataVersion == version.Value, cancellationToken);
+        return dto is null ? NotFound(mbid) : TypedResults.Ok(dto);
     }
 
     /// <summary>FR-002 / FR-010 / FR-011 / FR-013 / FR-030. NFR-01: p95 &lt; 200 ms warm, &lt; 800 ms cold.</summary>
     private static async Task<Results<Ok<NeighborhoodResponse>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetNeighborhood(
-        [Description("The MusicBrainz id of the centre artist.")] Guid mbid, IGraphReadModel graph, HttpContext context,
+        [Description("The MusicBrainz id of the centre artist.")] Guid mbid, IGraphReadModel graph, ResultCache cache, HttpContext context,
         [Description("1 or 2 hops.")][Range(1, 2)] int depth = 1,
         [Description("Comma-separated relation types, e.g. member_of,side_project. Empty = the lens default.")][RegularExpression(TypesPattern)] string? types = null,
         [Description("people (default), sound or credits.")][RegularExpression(LensPattern)] string? lens = null,
@@ -121,23 +165,35 @@ internal static class CatalogEndpoints
 
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        if (await graph.FindArtistAsync(new Mbid(mbid), cancellationToken) is null) return NotFound(mbid);
 
-        var result = await graph.GetNeighborhoodAsync(new NeighborhoodQuery(new Mbid(mbid), depth, typeSet, at, limit, parsedLens, filter), cancellationToken);
-        return TypedResults.Ok(new NeighborhoodResponse(
-            mbid,
-            [CatalogMappers.Summary(result.Center), .. result.Nodes.Select(CatalogMappers.Summary)],
-            [.. result.Edges.Select(CatalogMappers.Relation)],
-            [.. result.Clusters.Select(c => new ClusterDto(c.Type.WireName(), c.HiddenCount))],
-            at,
-            result.DataVersion.Value,
-            result.Years is { } y ? new YearRangeDto(y.First, y.Last, y.StillGoing) : null,
-            Period.TimeFilterRule,
-            at is { } year ? [.. result.Edges.Where(e => e.Period.StatusIn(year) == TimeStatus.DateUnknown).Select(e => e.Id.Value)] : [],
-            NeighbourFilter.RuleVersion,
-            [.. (result.Facets ?? []).Select(f => new FacetDto(f.Dimension, f.Dimension == "genre" ? f.Value.ToLowerInvariant() : f.Value, f.Count))],
-            [.. typeSet.OrderBy(Lenses.CapPriority).Select(t => t.WireName())]));
+        var orderedTypes = typeSet.OrderBy(Lenses.CapPriority).Select(t => t.WireName()).ToList();
+        var dto = await cache.GetOrComputeAsync("neighborhood", version, NeighborhoodKey(mbid, depth, orderedTypes, parsedLens, at, limit, filter), async ct =>
+        {
+            if (await graph.FindArtistAsync(new Mbid(mbid), ct) is null) return null;
+            var result = await graph.GetNeighborhoodAsync(new NeighborhoodQuery(new Mbid(mbid), depth, typeSet, at, limit, parsedLens, filter), ct);
+            return new NeighborhoodResponse(
+                mbid,
+                [CatalogMappers.Summary(result.Center), .. result.Nodes.Select(CatalogMappers.Summary)],
+                [.. result.Edges.Select(CatalogMappers.Relation)],
+                [.. result.Clusters.Select(c => new ClusterDto(c.Type.WireName(), c.HiddenCount))],
+                at,
+                result.DataVersion.Value,
+                result.Years is { } y ? new YearRangeDto(y.First, y.Last, y.StillGoing) : null,
+                Period.TimeFilterRule,
+                at is { } year ? [.. result.Edges.Where(e => e.Period.StatusIn(year) == TimeStatus.DateUnknown).Select(e => e.Id.Value)] : [],
+                NeighbourFilter.RuleVersion,
+                [.. (result.Facets ?? []).Select(f => new FacetDto(f.Dimension, f.Dimension == "genre" ? f.Value.ToLowerInvariant() : f.Value, f.Count))],
+                orderedTypes);
+        }, n => n.DataVersion == version.Value, cancellationToken);
+        return dto is null ? NotFound(mbid) : TypedResults.Ok(dto);
     }
+
+    /// <summary>Slice 4.0l: the result-cache key of a neighbourhood, built from the validated query only (sets in a fixed order).</summary>
+    internal static string NeighborhoodKey(Guid mbid, int depth, IEnumerable<string> orderedTypes, Lens lens, int? at, int limit, NeighbourFilter filter) =>
+        string.Join('|', $"{mbid:D}", depth, string.Join(',', orderedTypes), lens, at?.ToString(CultureInfo.InvariantCulture) ?? "-", limit,
+            string.Join(',', filter.GenreFamilies.Select(f => f.ToString()).Order(StringComparer.Ordinal)),
+            string.Join(',', filter.Countries.Order(StringComparer.Ordinal)),
+            filter.Era is { } era ? $"{era.From}-{era.To}" : "-");
 
     /// <summary>FR-031.</summary>
     private static async Task<Results<Ok<LineupResponse>, ProblemHttpResult, StatusCodeHttpResult>> GetLineup(

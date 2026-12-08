@@ -23,7 +23,7 @@ export function PathPicker({
       label={label}
       placeholder={placeholder}
       initialText={initialText}
-      hrefFor={(mbid) => pathHref({ ...view, [field]: mbid })}
+      hrefFor={(mbid) => pathHref({ ...view, [field]: mbid, route: 1 })}
     />
   );
 }

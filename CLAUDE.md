@@ -11,23 +11,27 @@ Requirement IDs (FR-xxx, NFR-xx, R-xx, AI-xx) come from the brief and are stable
 
 Show this list at the start of every session. Only remove an item when it is done; add new open items here.
 
-1. **Phase 4** — ready for a public demo (D-45): write `docs/plans/phase-4.md`, starting with the hosting decision (D-20, open topic 3).
-   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46).
+1. **Phase 4** — branch `phase-4`, plan `docs/plans/phase-4.md`. First **4.0 design fidelity** (D-47, D-48: slices 4.0h–4.0k in lanes),
+   then the **self-hosted Docker variant** (D-49): docs/how-to, first-run setup with data download, data updates, maintenance, first admin.
+   Phase 3 approved (D-44, `docs/reports/phase-3-gate.md`) and merged to `main` via PR (D-46). Slices 4.1–4.6 approved (D-61).
+   **Open in Phase 4:** 4.7 AI keys per user (D-57), 4.8 sign-in wall (D-58), 4.9 rights matrix and invitations (D-60), and the
+   Azure hosting on a budget (D-59: the user named the subscription, tenant and resource group `rg-sonstellation`; every deployment
+   still needs the user's confirmation at that moment; the ids are never written into the repository).
 2. Trademark check of *Sonstellation* in EUIPO / BOIP before any public launch; register a domain (RDAP on 2026-12-04: `.com`, `.app`, `.nl`,
    `.io`, `.fm` not found — probably free, unconfirmed).
-3. Hosting target and region: local through Phase 2; choose before the first public demo (D-20). At that decision also SonarQube/Sigrid
+3. Public hosting target and region → **BACKLOG** (D-49); revisit before any public demo (D-20). At that decision also SonarQube/Sigrid
    tokens (OQ-14, D-35).
 
 ## Relation to the FabricSuite kit
 
-Sonstellation is **not a FabricSuite product** (user, 2026-12-04: *"dit is geen product voor de fabric suite maar wij gebruiken wel de werkwijze,
-de code patterns … de frontend en database zullen naar alle waarschijnlijkheid afwijken. We maken ook niet een fabric-suite frontend."*).
+Sonstellation is **not a FabricSuite product** (user decision, 2026-12-04): it uses the kit's way of working and its code
+patterns; the frontend and the database will most probably differ, and it gets no FabricSuite frontend.
 
-- The kit `fabric-suite-rules` is a **reference, not a submodule** (D-10). Snapshot used: `fabric-suite-rules@e0405e6`, local copy
-  `G:/PERSONAL/REPOS/ClaudePersonalSkillKit/plugins/fabricsuite/kit` (`S:\fabric-suite` does not exist on this machine).
+- The kit `fabric-suite-rules` is a **reference, not a submodule** (D-10). Snapshot used: `fabric-suite-rules@e0405e6`, read from
+  a local copy outside this repository.
 - Which kit rules apply, which are adapted and which do not apply: **`docs/fabricsuite-kit-summary.md`**. Where this file or an ADR says
   otherwise, this file / the ADR wins.
-- No FabricSuite branding, introduction, help system, manuals, workspaces or shared Entra app.
+- No FabricSuite branding, introduction, workspaces or shared Entra app. The help system and manuals **do** apply since D-55 (adapted).
 
 ## Phase 0 decisions (2026-12-04, question round with the user)
 
@@ -53,12 +57,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-16 | API contract | **OpenAPI code-first** (kit rule 14): generated from the .NET endpoints, committed as `contracts/openapi.json` (OpenAPI 3.1, JSON as the build-time generator emits it — ADR 0010), CI fails on drift; TS client generated from that file | Deviates from the brief (§6.1 contract-first) |
 | D-17 | Visual direction | **"v3 extreme"** (2026-12-04, after v1 was rejected as not spectacular and v2/v3 were compared): night-sky nebula tinted by the centre's genre, 3D depth with parallax and slow orbit, depth of field, bloom + diffraction spikes, particles along factual edges, aurora ribbon for *sounds like*, beat-reactive centre star with spectrum ring, cinematic intro (skippable, first visit), warp on travel, golden *you came from here* trail | Renderer reopened (ADR 0005 amendment, OQ-16); effect tiers; everything off with reduced motion |
 | D-18 | Renderer | **three.js** (user, 2026-12-04, after the spike; Claude recommended Sigma.js) | Deviates from brief §6.2; ADR 0016 supersedes the renderer part of ADR 0005; OQ-16 closed |
-| D-19 | Phase 1 gate | **Approved** (user, 2026-12-05: *"fase 1 akkoord"*), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
+| D-19 | Phase 1 gate | **Approved** (user, 2026-12-05), with Claude's recommendations G-1..G-7 of `docs/reports/phase-1-gate.md` | |
 | D-20 | Hosting (G-2, OQ-01) | **Local through Phase 2**; target chosen before the first public demo | D-02 continues |
 | D-21 | SLOs (G-3, G-4; OQ-09, OQ-13) | Typeahead p95 < 100 ms, search < 150 ms, paths < 1.5 s, narration first segment **median < 3 s, p95 < 6 s** (revised by the user 2026-12-05 after the live measurement; was p95 < 3 s), availability 99.5 % once hosted. NFR-01 "cold" = first touch of an artist on a running service | The slowest narrations wait on the provider's first token; Haiku 5.5 is compared in slice 2.4 with the evals |
 | D-22 | Licences and embeds (G-5, G-6; OQ-10, OQ-11) | Genre data CC BY-NC-SA accepted under D-01; Spotify embed kept as one of three click-to-load players, never a cross-provider queue or combined player (RK-18) | |
 | D-23 | BPM (G-7, OQ-15) | Default pulse; no BPM source for now | |
-| D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05: *"upgrade!"*) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
+| D-24 | Runtime upgrade | **.NET 11** (GA Nov 2026, STS to Nov 2028 — same end date as .NET 10 LTS) and **PostgreSQL 19** (user, 2026-12-05) | Local DB upgraded with `pg_upgrade --link`, not re-created; ADR 0002 amendment |
 | D-25 | Phase 2 order | **Risk first**: paths → admin → narration → evals → time/line-up → lenses/filters → *Surprise me* → sources (user, 2026-12-05) | Claude proposed quick wins first |
 | D-26 | ListenBrainz | **Allowed** (user, 2026-12-05, revised: no e-mail): the ListenBrainz "Open source" statement on listenbrainz.org ("the music and listen data that our users contribute is all open source … copy and modify it for their own use") is taken as permission under D-01 | No formal licence found in docs or dumps (checked 2026-12-05); attribution to ListenBrainz shown; re-review before any commercial launch |
 | D-27 | Discogs | **In Phase 2 as the last data slice**: CC0 dumps, credits aggregated to artist level; no API | ADR 0008 |
@@ -66,7 +70,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-29 | OIDC in the web tier | **openid-client v6** + own small session module (user, 2026-12-05) instead of Auth.js v5, which is still beta | ADR 0004 amendment; own security review of the session code |
 | D-30 | Dated side projects | **side-project-v2** (user, 2026-12-05): a derived side project holds from the first year a shared member had been in both groups; unknown when a shared member's start is unknown | ADR 0014 amendment; time slider hides it before that year |
 | D-31 | ListenBrainz in Phase 2 | **Not now** (user, 2026-12-05): no downloadable similar-artists dataset exists (only the labs endpoint, not declared ready for external use); Discogs goes ahead alone in slice 2.8 | BACKLOG until MetaBrainz publishes a dump or a stable API; the Sound lens stays at Wikidata influences |
-| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06: answered "Akkoord" on the gate questions) | `docs/reports/phase-2-gate.md` |
+| D-32 | Phase 2 gate (G2-1) | **Approved** (user, 2026-12-06, on the gate questions) | `docs/reports/phase-2-gate.md` |
 | D-33 | Discogs credits in routes (G2-2) | **Writer credits out of routes by default** (`path-rule-v2`); performer, producer and engineer credits stay; the user can switch writer credits on | Claude recommended this; with all credits 46 of 50 pairs connect, without credits 13 |
 | D-34 | e2e in CI (G2-3) | **Local only** (user, 2026-12-06): Playwright + axe stay local on the full dump and run at every slice and gate; the CI job stays a notice | Claude recommended a fixture-based subset in CI; recorded as a known limitation |
 | D-35 | SonarQube / Sigrid (G2-4, OQ-14) | **Deferred to the hosting decision** (D-20) | CI steps stay in place and skip without tokens |
@@ -81,6 +85,24 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-44 | Phase 3 gate (G3-1, G3-2) | **Approved** (user, 2026-12-06); the user checked the demo vault in Obsidian: wikilinks resolve, graph view shows the five notes connected | `docs/reports/phase-3-gate.md` |
 | D-45 | Phase 4 scope (G3-3) | **Ready for a public demo** (gate report §6, slices 4.1–4.7): hosting, least-privilege DB login, SonarQube/Sigrid, data refresh + backups, legal | Claude recommended this; feature phase and stopping rejected |
 | D-46 | Merge and CI per phase (G3-4) | `phase-3` merged to `main` via PR once CI is green (Claude merges); from Phase 4 on a **draft PR per phase branch from its first slice**, so every push runs CI | CI had not run on `phase-3` after slice 3.3 |
+| D-47 | Design fidelity (Phase 4.0) | **Fix the UI to match the design screens first** (user, 2026-12-06, after opening the app: no side panel, no landing sky), before hosting; gap list `docs/design/gap-2026-12-06.md`; a screenshot-vs-design comparison joins the definition of done for UI slices | Not caught at three gates: tests checked function and a11y, never the look |
+| D-48 | Phase 4.0 finish (gate 4.0g) | **Finish everything before 4.1** (user, 2026-12-06): list view 06 restyle, one-row mobile header, landing footer counts (new API read), "other routes" on the path page (the API lists alternatives) | Claude recommended 06 + header only, counts and other routes to the BACKLOG |
+| D-49 | Phase 4 scope (revises D-45) | **Self-hosted Docker variant first; public hosting → BACKLOG** (user, 2026-12-06): full how-to and documentation as the FabricSuite kit prescribes (rules 09/12, adapted), a first-run setup screen before the app (download and import the full databases with visible progress, external-service keys explained with what is missing without them, skippable), a check for new source data with local updates, database maintenance, and the first admin account with a password set at first run (`e2e-admin` stays as the break-glass account) | Revises the kit summary for rules 09 and 12 (help system and manuals now apply, adapted); details per question round |
+| D-50 | Setup engine (D-49) | **Worker container**: `Sonstellation.Ingest` becomes a long-running worker with a job queue in Postgres; the API enqueues jobs and reads progress; the setup and admin screens show steps, speed, ETA and log lines | Claude recommended this; ADR in slice 4.1 |
+| D-51 | First admin account (D-49) | **The setup worker creates it in Keycloak** with the bootstrap Keycloak admin from `.env`, only during setup; afterwards setup is locked. The API keeps no Keycloak rights (D-42 stands). `e2e-admin` stays as the break-glass account (password only in `.env`) | Claude recommended this |
+| D-52 | Setup access (D-49) | **Localhost only**: setup is served only to a loopback client (checked on the vouched client IP, not only the port binding); docs warn against exposing the port before setup is done | Claude recommended a one-time setup code from the log as well; the user chose localhost only |
+| D-53 | Data updates (D-49) | **Notify, the admin clicks**: the worker checks daily for new MusicBrainz / Discogs / Wikimedia data; the admin screen shows "new data available" and an "Update now" button; free-disk check before every download | Claude recommended automatic updates in a night window |
+| D-54 | Database maintenance (D-49) | **Automatic after every import/update + admin card**: ANALYZE, REINDEX of indexes above a bloat threshold; the admin card shows database size, free disk, last run and "Run maintenance now" | Claude recommended this |
+| D-55 | Documentation (D-49) | **In-app help per kit rule 09 (adapted) + `release.md` en/nl; PDF manuals (kit rule 12) at the first version bump**: `/help` with How-to (Playwright screenshots, dark theme only), a guide per function, Your account, Administration (setup, keys, updates, maintenance, break-glass), Architecture, Glossary (from `docs/Terminology.md`), Release notes, search, print; en/nl | Claude recommended this; revises the kit summary rows 09 and 12 |
+| D-56 | Finishing setup during imports (revises the finish rule of D-49) | **Setup can be finished once MusicBrainz is imported and usable and the first admin exists** (user, 2026-12-08, during their own 4.6 run): Wikimedia and Discogs go on in the background; every visitor sees a notice naming what is still being added; the Finish step shows visual progress rows, not a sentence | Rule `setup-finish-v2`; ADR 0018 section D-56 |
+| D-57 | AI keys per user (revises D-07, D-08, FR-110) | **Every user enters their own AI key; the installation key is removed, also for self-hosting; the solution never uses another user's key** (user, 2026-12-08). Without an own key there is no narration and no natural-language question; anonymous AI ends. **The cache of narrations over public data stays shared** (user): a cached story is shown to anyone, a new one is made only with the asker's key | Claude proposed it this way; the global monthly cap goes, limits become the user's own; installation-level settings (Wikimedia contact, allowed providers and hosts) stay with the admin |
+| D-58 | Sign-in wall (revises the open browsing of Phases 1–3) | **The app is behind sign-in; shared-map links (D-41) and the help pages stay open** (user, 2026-12-08), fitting invite-only accounts (D-36) | Claude proposed the exceptions; setup, sign-in/out and health stay reachable as they must |
+| D-59 | Azure budget and cold start | **At most €45 per month** if it is ever hosted in Azure (user, 2026-12-08); with scale to zero a free static front page shows "waking up" and forwards once the app answers | Prepared in lane `lane-azure` (note 60, ADR 0019). **The user chose the sleeping variant (Container Apps at zero), starting on the small database B1ms and scaling the SKU up when it does not perform** (2026-12-08; whether €45 is incl. or excl. VAT the user does not know). The product work it needs comes after 4.7–4.9; setup behind a cloud address needs a new decision (D-52) |
+| D-60 | Rights matrix (revises D-42 for the worker; replaces the single admin role of FR-110) | **Roles and rights are kept in the app's own database and assigned on a screen "Users and rights"; three roles: Administrator, Data manager (data updates and maintenance, no users or settings), User; an administrator invites people from the app** (user, 2026-12-08: data updates may only be run by the product's administrator; the user is the admin and can appoint admins). The worker gets a lasting scoped Keycloak client to create invited accounts; the API still gets no Keycloak rights. Keycloak only signs people in; its role `sonstellation-admin` remains for the break-glass account | Claude proposed app-side rights (the kit's rights matrix pattern) and two roles; the user chose three. The first administrator is whoever setup creates — no address in code or in the repository |
+| D-61 | 4.6 gate | **Approved** (user, 2026-12-08) after the user's own clean install with the D-56 flow: Finish pressed while Wikimedia and Discogs still ran | Slices 4.1–4.6 done; 4.7–4.9 follow from D-57, D-58, D-60 |
+| D-62 | Repository and public site | **Code licence AGPL-3.0; repository renamed `sonstellation`** (was `MusicBrain`, the name rejected in D-04; the local folder keeps its name); README, CONTRIBUTING and the other community files; **release notes only, no GitHub Releases or version tags yet**; a **GitHub Pages site for end users and developers, rebuilt after every deployment** (user, 2026-12-08) | Claude recommended AGPL-3.0 and the rename, and a release workflow without a first version — the user chose release notes only. The data keeps its own licences (ADR on licensing, D-01) |
+| D-63 | Setup behind a cloud address (revises D-52 for hosted installations) | **A setup code kept in Key Vault** (the user's proposal, 2026-12-08): the deployment stores a generated code as a Key Vault secret, the app receives it through its managed identity as configuration, the administrator reads it from Key Vault and types it on the setup screen; never printed to a log. Self-hosted keeps localhost only (D-52) | Claude had proposed a code printed in the container log; the vault is better (access control and audit, nothing in 30 days of logs). The app stays provider-neutral: it only knows "a setup code from configuration" |
+| D-64 | Sign-in provider (revises D-03) | **In Azure: Microsoft Entra External ID instead of Keycloak; self-hosted and the tests keep Keycloak; one user list and rights matrix in the app for both** (user, 2026-12-08, after asking whether the kit's sign-in could replace Keycloak and wanting to invite people without an Entra organisation). Anyone with an e-mail address can be invited (one-time code or password, or Google / Microsoft sign-in); the app's user list is the gate — being able to sign in at the provider gives no access by itself. The web tier's OIDC port stays provider-neutral | Claude proposed it; the kit's own pattern (a multi-tenant Entra app: organisation and personal Microsoft accounts only) and Keycloak everywhere were the alternatives. The external tenant and the app registration are tenant changes: only with the user's confirmation at that moment |
 
 ## Requirements added after the brief
 
@@ -97,7 +119,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 - Never print secrets; never commit them. Commit only when asked; branch first when on `main`.
 - Tests and checks run on throwaway databases (Testcontainers / local Docker), never on a shared or remote database unless asked.
 - Definition of done (per slice): builds; tests pass (new behaviour has a test, tier rules of brief §7); browser check (Playwright + axe) where
-  UI changed; no pending migrations; this file has a numbered working note.
+  UI changed; **side-by-side screenshot against `docs/design/screenshots` for every design screen touched (D-47)**; no pending migrations; this file has a numbered working note.
 
 ## Working notes
 
@@ -113,7 +135,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
    ADR 0013 gates, `quality/tiers.json`. Verified locally: 90 .NET tests (architecture rules mutation-checked), 39 JS tests, lint/typecheck/build,
    full Compose stack healthy with traces arriving in Tempo. Not verified: CI on GitHub (no remote yet), SonarQube/Sigrid (no tokens).
 5. 2026-12-04 — ⛔ Phase 0 gate report given to the user. Nothing committed (user commits on request; branch first, `main` has no commits).
-6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user ("fase 0 akkoord"). ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
+6. 2026-12-04 — ⛔ Phase 0 gate **approved** by the user. ADRs 0001–0015 → Accepted. GitHub owner `RobertAgterhuis`
    (CODEOWNERS). Committed on branch `phase-0-foundations`.
 7. 2026-12-04 — Phase 1, branch `phase-1-explore`. Slice 1.2 (MusicBrainz ingest) and 1.4 (search) committed: pipeline on the real fixture,
    idempotent, search tests on real data. Found RK-17 (membership dates often missing in MB). Slice 1.1 spike done: user chose three.js
@@ -162,8 +184,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     CI and the web image (#7; `engines` `>=22 <27` because this machine still has Node 22). Dependabot: #1–#3 superseded and closed,
     #4 (CodeQL action) and #8 (TypeScript 7.0, OpenTelemetry API 1.10, Tailwind 4.3.5) merged after green CI; workspaces use TS 7,
     `openapi-typescript` and `typescript-eslint` keep their own TS 5.9 for the JS compiler API. No open PRs.
-16. 2026-12-05 — Node 26 locally via **fnm** (per user, winget; default `system` = Node 22 for other projects; PowerShell profile and
-    Git Bash `~/.bashrc` switch on `cd` from `.nvmrc`). `engines` tightened to `>=26 <27`.
+16. 2026-12-05 — Node 26 locally through a version manager that follows `.nvmrc`. `engines` tightened to `>=26 <27`.
 17. 2026-12-05 — Phase 2 plan `docs/plans/phase-2.md` (decisions D-25..D-28). Checked on the full dump: Bo Diddley → QOTSA shortest path
     4 hops (via The Louisiana Gator Boys and derived side-project edges; 7 hops over facts only); memberships fully dated for Yes, Deep
     Purple, Fleetwood Mac, Black Sabbath, Genesis (demo band for the time slider), King's X 0 of 3.
@@ -301,8 +322,8 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       surprise 355, paths 215 ms. Contract unchanged.
     - Routes get shorter: Bo Diddley → QOTSA is now 2 hops via a writer credit on a Dwarves cover. The e2e demo story pins the relation
       types without credits; a new test checks the shorter route names Discogs. Cost model for covers → BACKLOG, question for the gate.
-    - **Disk incident:** the second v2 run filled C: (Docker's VHDX, 458 GB), Postgres and Docker died; moving the disk image was cut off by a
-      hard power-off, which corrupted Docker's network db. The user discarded the Docker disk (now `D:\DockerDisk`); Claude rebuilt the
+    - **Disk incident:** the second v2 run filled the drive that holds Docker's disk image, Postgres and Docker died, and the
+      image was damaged while it was being moved. The user discarded the Docker disk and gave it another drive; Claude rebuilt the
       stack: compose up, migrate, MusicBrainz (8.3 min, same `mb-5b87831217831ed6`), Wikimedia top 10 k (7,801 influences, 14,482 texts),
       Discogs, Keycloak dev users. The admin settings and the encrypted Anthropic key are gone: re-enter the key on the admin screen.
       Lesson: check free space on the Docker disk's drive before an import; never run two big imports back to back.
@@ -544,3 +565,290 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       47668979858 on `a766ecd` green.
 42. 2026-12-06 — Phase 3 gate answered by the user: approved (D-44), Obsidian check passed, Phase 4 = ready for a public demo (D-45), merge
     via PR and a draft PR per phase branch from now on (D-46).
+43. 2026-12-06 — PR #11 merged (`edf6bd1`), `phase-3` deleted, branch `phase-4`. The user opened the app and found the UI far from the design
+    (stacked artist page instead of the side panel, landing without sky): **D-47**, Phase 4.0 design fidelity first. `e2e/design-gap.spec.ts`
+    (`DESIGN_GAP=1`) photographs every design screen into `artifacts/design-gap/`; gap list `docs/design/gap-2026-12-06.md`.
+44. 2026-12-06 — **Slice 4.0a artist page: side panel + sky (D-47, design 02/03).**
+    - `ArtistPanel` (client): right-hand glass panel from `lg` (480 px) over a full-height sky, tabs Listen · About · Facts · Line-up ·
+      Discography · Links (WAI-ARIA tabs, `?tab=` via `history.replaceState`, every tab server-rendered), close/open; below `lg` an ordinary
+      block under the sky. `ArtistSections`: About, **Facts** with a source chip per fact (from the API's attributions) and a prominence bar,
+      Sources, external links. Surprise me moved to the header; filters under the title; breadcrumbs and time slider at the bottom of the sky.
+    - Sky: port `setViewInset(right)` (camera view offset, so the centre sits left of the panel; `PANEL_TOGGLED` re-centres when closed);
+      **`sky-layout-v2`**: ForceAtlas2 gives only the angle, the ring radius comes from the relation type (members inner); larger centre
+      sun with a wide glow (sprite windowed so no square shows); edges between neighbours at 14 % instead of 30 %. Thick rays → BACKLOG.
+    - e2e: `openPanelTab` fixture; discography, listen, line-up and personal-link journeys open their tab. **`.env` sets
+      `SONSTELLATION_API_URL=` empty, which beats the Playwright default** — export `SONSTELLATION_API_URL=http://127.0.0.1:8080` before e2e.
+    - Verified: Vitest 274; Playwright + axe 75 passed, 8 skipped (opt-in); screenshot next to design 02/03 (`artifacts/design-gap/`).
+45. 2026-12-06 — **Slice 4.0b landing (D-47, design 01).** `LandingSky`: a 2D canvas (not WebGL, started when idle so the title stays the
+    LCP) with seeded twinkling dust, faint constellation lines and twelve named stars of well-known artists (`lib/landing-stars.ts`, real
+    MBIDs; names are links out of the tab order), pointer parallax, one still frame under reduced motion. *Surprise me* inside the hero
+    search (`SearchBox.trailing`; random named start chosen at the click), "Try" chips (King's X, Bo Diddley → QOTSA, Björk), header links
+    How it works / Sources (`SiteHeader.links`) to two new sections, Discogs in the footer; en/nl. Not done: the artist/connection counts in
+    the footer (need a new API read) — question for 4.0g. Filter panel on the artist page widened to 560 px.
+    - e2e `landing.spec.ts`; URL and vault-import checks get 15 s under the full suite, and the vault upload waits for hydration.
+    - Verified: Vitest 274; Playwright + axe 77 passed, 8 skipped, twice in a row; screenshot next to design 01.
+46. 2026-12-06 — **Slice 4.0c path page (D-47, design 04).** Pickers in the header; the route fills the screen under it; travel-via chips,
+    title and summary over the sky top left; a right-hand panel (same inset as the artist panel) holds the narration and the sourced steps
+    with notes; a step strip along the bottom. Renderer: edge style **`route`** (gold core line + a wide gold band + photons) and soft bands
+    under the centre's rays on the artist page (ribbons got a per-band tint/width; the aurora keeps its shimmer) — this closes the "thick
+    rays" BACKLOG item of 4.0a. **`path-layout-v2`**: narrower (span 1.6) and on a baseline at −0.2, so the route stays clear of the title.
+    Not done: the "other routes" card (the API only counts alternatives) and numbered badges in the sky (BACKLOG).
+    - Verified: Vitest 274; Playwright + axe 77 passed; screenshot next to design 04.
+47. 2026-12-06 — **Slice 4.0d time panel (D-47, design 05).** `TimeSlider` is now the time panel at the bottom of the sky: *Play through
+    time* (one year per 1.2 s after the previous render, stops at the last year; `nextPlayYear`), the year large, the joins/leaves caption,
+    event dots per year with a line-up change (`lineupEvents`; green joins, rose leaves, gold both; pointer shortcut out of the tab order —
+    caption and Line-up table carry the same), and with a year chosen the server-rendered `LineupStrip`. Sky: `SkyNode.mark` +
+    `withLineupMarks` ring the members who join or leave, with the word (renderer overlay; not part of the layout, NFR-02). Captions use
+    ICU plurals ("… join", "… komen erbij").
+    - Found: the panel's text runs together in `textContent` ("joinAll years"), so assert on `time-caption`, not on the panel.
+    - Verified: Vitest 278; Playwright + axe 78 passed (three runs in a row); screenshot next to design 05.
+48. 2026-12-06 — **Slice 4.0e mobile (D-47, design 07).** Phones now get the sky too (Claude's choice, to match the design; slice 1.7 had
+    left it out): tier `reduced` (no spikes, no photons; `static` under reduced motion), sky 52 svh with a fade, title centred under it,
+    the focus card right below the title. The card steers the sky's focus ring through the window event `SKY_FOCUS` (remembered, so a
+    renderer that starts later still rings it). `ArtistPanel` below `md` is a bottom sheet (`data-sheet`): only the handle and tabs until a
+    tab or the handle opens it (≤ 85 svh), Escape closes it. Mobile breadcrumbs at the top of the sky. Not done: the one-row header (4.0g).
+    - Found: the page scrolled sideways on phones (scrollWidth 645 at 390): the relations table's `sr-only` spans are `absolute` and escaped
+      the unpositioned `overflow-x-auto` wrapper — wrapper now `relative`; the mobile spec asserts no sideways scrolling.
+    - Verified: Vitest 278; Playwright + axe 79 passed (twice); screenshot next to design 07 at 390×844.
+49. 2026-12-06 — **Slice 4.0f map page (D-47, design 08).** Header: "Your maps › name", private/shared chip, *Export to Obsidian* (the same
+    form post as the vault section). From `lg` the sky fills the screen between a left card (your maps, current one marked; legend with
+    counts of sourced connections, your links, notes) and a right panel (444 px; `MapContents` stacked); the trail kept as this map runs
+    along the bottom (`/me/trails`, `keptMapId`). Map tools (rename, share, vault, playlist) below. Port: `setViewInset(right, left)`, so a
+    map is centred between both panels. Maps list and trails are extras: if they fail, the page works without them. Replay trail → BACKLOG.
+    - Found: on desktop the hidden mobile focus card still sent `SKY_FOCUS`, which could pre-empt the keyboard's first focus (explore spec);
+      the sky now honours it only on phones. The map page re-render after share/revoke takes longer (four reads) → 15 s in `maps.spec`.
+    - The dev overlay's "1 Issue" was a hydration warning for `caret-color: transparent`, which Playwright injects when it takes a
+      screenshot — not an app bug.
+    - Verified: Vitest 279; Playwright + axe 79 passed (three runs in a row); screenshot next to design 08.
+50. 2026-12-06 — **CI red since slice 4.0a, found at 4.0g:** `git add -A` had committed the Playwright MCP folder `.playwright-mcp/` (page
+    snapshots, console logs, screenshots of the local app, never signed in; checked: no personal data, gitleaks clean) and Prettier failed on
+    its YAML. Untracked and git-ignored; history left as is (nothing sensitive, public repo). Lesson: after each push check `gh pr checks`,
+    not only local tests; `npm run format:check` from the repo root is what CI runs.
+51. 2026-12-06 — **Slices 4.0h–4.0k in three parallel lanes (D-48; the user asked for several agents).** Worktrees `MusicBrain-wt/lane-a|b|c`,
+    merged `--no-ff` into `phase-4` (B, C, A); then an independent + security review of the merged diff.
+    - 4.0h list view (06): modal `<dialog>` over the sky at `?view=list` (header icon or `L`), mini map, "Show" chips, key legend, gold focus
+      ring; the table stays at `#connections` without JavaScript. 4.0i: one-row phone header with lens and menu popovers (`<details>`).
+    - 4.0j: `GET /api/v1/catalog/stats` (every `catalog.relation` row = 13,507,047 connections, 3,058,617 artists on the full dump; counted
+      once per data version, ~2.2 s cold, then ms) and the landing footer counts en/nl. No Privacy link (no page yet).
+    - 4.0k: `alternatives` on `GET /paths` (`path-alternatives-v1`, Domain `PathAlternatives`, Critical tier + Stryker), `?route=N`, the
+      "other routes" card, narration on route 1 only; **`path-layout-v3`** (zigzag 0.18, baseline −0.02) keeps the start clear of the card.
+      k6-style 50 pairs: p95 first call 215 ms, warm 117 ms (unchanged main routes, path ids and counts).
+    - Integration (Claude): `route-label-v1` names a route by the artist that sets it apart, plus the relation where routes over the same
+      artists differ (Discogs producer/performer twins); `?route=N` beyond the answer redirects to the canonical URL.
+    - Review fixes: the stats count is shared and no longer runs on the request's token (aborted requests restarted the full scan); ETags
+      include the API build's module version id (a deploy that changes a response shape never revalidates an old body); `L` ignores held
+      keys and ARIA text fields and closes open header popovers; the dialog's native `close` keeps state, URL and focus in step.
+      `PathFinder` 500 when an import swaps data mid-request and the doubled connections payload on the artist page → BACKLOG.
+    - e2e under the heavier suite: signed-in waits get 15 s; the vault import reloads the map page after the export download (the page
+      sometimes never hydrated after the form-post download under load).
+    - The running API locks `bin/Release`: stop it before `dotnet build`, restart after.
+    - User request (2026-12-06): adopt FabricSuite SQL patterns for speed. Research found GeoFabric's version-keyed cache with single-flight,
+      a dedicated size-limited cache and one-round-trip reads; slice **4.0l** runs in lane `lane-perf` (see the plan).
+52. 2026-12-06 — **Slices 4.0l backend speed and 4.0m external links (user requests), two more lanes merged into `phase-4`.**
+    - 4.0l (`docs/reports/perf-4.0l.md`): `CatalogDataVersion` (5 s, single-flight), artist detail in one batch, neighbourhood node set once
+      (old SQL kept in the tests as an oracle; full responses compared), search and `PersonalSession` round trips trimmed (`set_config('role',
+      …, true)` = `SET LOCAL ROLE`), `ResultCache` in the Api (64 MB, 10 min sliding, single-flight; never personal, narration, query,
+      search, 404 or `budget_exceeded`; `Caching__Enabled`, `Caching__SizeLimitMegabytes`); Postgres `jit=off`, `random_page_cost=1.1`,
+      `effective_cache_size=4GB`, `work_mem=16MB` in compose. Cache off: artist p95 19.6 → 11.4 ms, neighbourhood 29.5 → 23.4; cache on:
+      artist 4.9, neighbourhood 7.1, repeated paths 1.7. The Postgres settings gave little (kept). Measure old code from a worktree under
+      the same conditions — the first baseline, taken while lanes built, was ~2× too high. A cached k6 run needs the rate limit at 10^8/min.
+    - 4.0m: `ExternalLink` / `ExternalAnchor` (`target="_blank"`, `rel="noopener noreferrer"`, hidden "(opens in a new tab)", G201) on every
+      link to another website (sources, licences, MusicBrainz, listen links, external-link chips, note Markdown; mailto stays); e2e guard
+      `external-links.spec.ts` over landing, artist tabs and path page, incl. a popup click without `window.opener`.
+    - Verified: .NET Domain 636, Application 319, Architecture 10, Integration 409; Vitest 328; Playwright + axe 93 passed twice in a row.
+53. 2026-12-06 — Phase 4.0 approved by the user after the last side-by-side check. Next: 4.1 worker and job
+    queue (ADR 0018) in lane `lane-worker`, with 4.5 help system in parallel in lane `lane-help` (frontend only; the setup, update and
+    maintenance guides follow once 4.2–4.4 exist).
+54. 2026-12-07 — **Slices 4.1 worker + job queue and 4.5 help (part 1), two lanes merged into `phase-4`** (handed over to Claude up to 4.6, with the
+    rule: never the choice that is merely easier to build).
+    - 4.1 (ADR 0018): schema `ops` (job, job_log, installation; own EF context), rules `job-state-v1`, `job-chain-v1`, `disk-check-v2`,
+      `checksum-file-v1`, `installation-v1`, `delete-guard-v1` (Critical, Stryker 100 %); lease on the database clock plus a session advisory
+      lock per running job; download with allow-list, manual redirects, range resume, SHA-256; MusicBrainz extraction (SharpZipLib 1.4.2,
+      MIT); compose `worker` service under `profiles: [worker]`. Independent review: 4 Medium (heartbeat died on one DB error, mass delete
+      from a short dump, disk check blind under Docker Desktop, no clean-up) + 8 Low — all fixed test-first.
+    - After the merge: the automated security review found `delete-guard-v1` compared one source's deletes with the whole relation table
+      (with 12 M Discogs credits MusicBrainz could lose all its relations unguarded) → counted per source. Migrating the local DB found
+      every `Ingest` command but `worker` failing DI validation (payload protector without key ring) → it now lives with the key ring;
+      composition tests build both graphs. Local DB migrated (`ops` schema; installation still `not_started` until 4.2 adopts it).
+    - 4.5 part 1: `/help` (How-to with screenshots, 11 guides, account, administration, architecture SVGs, glossary from
+      `docs/Terminology.md` + new `Terminology.nl.md`, release notes from `release.md`/`release.nl.md`, search, print), own small Markdown
+      parser (no new dependency). Review: help screenshots missing from the Docker image (`public/` not copied) + Lows (link schemes,
+      search caps, reserved ids, focus after search) fixed. Dutch wording settled: trail = "spoor", personal link = "eigen link".
+    - e2e: at 12 workers the shared `next start` starved (server renders 8–9 s; a filter navigation never committed in 15 s although its
+      RSC answered in 0.2 s — trace network timings). Local workers capped at 6 (`PW_WORKERS`); suite 1.8 → 1.4 min.
+    - Verified: .NET Domain 735, Application 361, Architecture 10, Integration 483; Vitest 367; Playwright + axe 101 passed twice in a
+      row; CI green. Next: 4.2 setup (lane `lane-setup`) and 4.3 + 4.4 (lane `lane-ops`) in parallel.
+55. 2026-12-07 — **Slices 4.3 data updates and 4.4 maintenance, lane `lane-ops` merged into `phase-4`** (ADR 0018 "Slices 4.3 and 4.4" and
+    "Review of 4.3 and 4.4").
+    - 4.3: daily `update-check` from an `ops.schedule` row in the worker loop (rule `update-check-schedule-v1`; **no Quartz**, deviation from
+      kit rule 17 — the queue's own transaction and lock already give "once"), `ops.source_status` (a failed check keeps the last good
+      answer; one source failing never stops the others), `ops.disk_probe` from the worker; admin endpoints data status, data updates
+      (409 while a chain runs, typed 422 with the shortfall), check now; "Source data" card en/nl.
+    - 4.4: rule `maintenance-v2` on schema `catalog` only: invalid `_ccnew`/`_ccold` leftovers dropped on every attempt, `VACUUM (ANALYZE)`
+      (never FULL), statistics-based bloat estimate (no extension), `REINDEX INDEX CONCURRENTLY` at >= 30 % and >= 64 MiB; "Database" card.
+    - Independent review (no High): the delete-guard lift applied to whatever dump came next -> bound to the refused release
+      (`large-delete-override-v2`; the dialog names the version); the reindex disk check had no room for WAL -> `reindex-space-v1`
+      (2 x index + `max_wal_size` + max(2 GiB, 5 %); no rebuild when the database disk is unknown — the note 27 incident); five Lows fixed.
+    - The user's `next dev` on port 3000 died once while lanes ran (cause not proven; lanes now stop only the exact PID on their own port).
+    - Journeys that start jobs are opt-in (`OPS_E2E=1`) so they never enqueue real work on the local stack. The daily check only runs while
+      the worker runs and only once the installation is `completed` (4.2 adopts the existing one).
+    - Verified after the merge: .NET Domain 840, Application 385, Architecture 10, Integration 525; Vitest 391; Playwright + axe 104 passed
+      twice in a row; local DB migrated (`UpdatesAndMaintenance`). Coverage gate and Stryker 100 % ran in the lane on the same code.
+56. 2026-12-07 — **Slice 4.2 first-run setup, lane `lane-setup` merged into `phase-4`** (ADR 0018 "Slice 4.2" and "Review of 4.2").
+    - Setup wizard `/setup` before the app (data download and import with progress, keys explained and skippable, first admin), rules
+      `installation-v2`, `job-lane-v1` (data and control lanes), `setup-finish-v1`, `setup-disk-estimate-v1`; `docs/install.md`,
+      `infra/setup/new-env.ps1|.sh`, `infra/setup/break-glass`; compose defaults to Production with `COMPOSE_PROFILES=app,worker`.
+    - **D-51 refined by Claude (the user still has to confirm):** the worker never holds the master Keycloak admin. A scoped client
+      `sonstellation-setup` (`manage-users` only) creates the first admin and then revokes its own right; the worker revokes again at
+      every start once the phase is `completed`. Alternative not taken: the bootstrap admin from `.env` as D-51 says.
+    - **D-52 stands (localhost only, no setup code).** Rules `setup-access-v3` / `setup-host-v2` / `setup-origin-v2`: loopback bind, no
+      declared proxy (hops > 0 closes setup for everyone), no forwarding headers, loopback Host, same origin incl. port. Residual risk: a
+      header-less local proxy that rewrites Host, and any local process — a one-time setup code is on the BACKLOG for the user to reconsider.
+    - Two independent reviews (code + security). High: `new-env` would have turned an existing developer `.env` into a self-hosted stack
+      → it never sets `SONSTELLATION_ENVIRONMENT` / `COMPOSE_PROFILES` in an existing `.env`, keeps a timestamped backup and every line;
+      `-Developer` / `--dev` adds only `SONSTELLATION_SETUP_CLIENT_SECRET`. Mediums: permanent lock when revocation succeeded but the job
+      failed (`first-admin-run-v1`: account recorded on `ops.installation.admin_created_at` first), any 404 on status cached as completed
+      (status always answers 200 with the phase; otherwise a 503 "starting" page), setup unusable under `next dev`.
+    - **Start the web tier with `npm run dev` / `npm start`** (`frontend/scripts/next-with-peer.cjs` stamps the peer address); a bare
+      `next dev` shows "Setup cannot tell who is asking". The API container's health check is `/health/startup`.
+    - After the merge (Claude): `new-env.ps1 -Developer` run on the local `.env` (one key added, a timestamped backup kept,
+      nothing else changed); `Ingest migrate` adopted the existing installation as `completed`. A `next dev` whose shell was stopped kept
+      answering on port 3000 with no listener in `netstat` — find it by command line (`Win32_Process`) and stop that process tree.
+    - Verified after the merge: .NET Domain 1049, Application 466, Architecture 10, Integration 651; Vitest 540; Playwright + axe 104
+      passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker Critical 100 %, oasdiff no breaking change,
+      the setup journey twice on a fresh isolated stack.
+57. 2026-12-07 — **Slice 4.5 part 2 (help) and the 4.6 rehearsal: a real clean install on an isolated stack** (compose project
+    `sonst-clean`, own ports and volumes; the user's own run of 4.6 is still open — ⛔).
+    - 4.5: `e2e/help-screenshots-signed-in.spec.ts` (`HELP_SCREENSHOTS=1`; `E2E_BASE_URL` points it at another installation) photographs
+      My maps, a map, Your data, AI and your notes, the settings, and the Source data and Database cards (taken on the rehearsal stack:
+      a card without a worker is no example); names and addresses masked. Found: the Source data card said "next check around 1 Jan
+      1970" before the first check → "as soon as the worker runs" (`nextCheck`, server-passed `now`). Release notes en/nl name the
+      self-hosted install, source data and database.
+    - Rehearsal, `docs/install.md` followed literally, real downloads: MusicBrainz 20261205 (8.3 GB) + Discogs (11.4 GB) downloaded,
+      imported and maintained in **55 min**; Docker disk peak 119 GB; 3,061,239 artists, 13,501,910 connections; Bo Diddley → QOTSA 2
+      steps. Worker killed mid-download (resumed at the same byte) and mid-import (re-run). Setup closed to a non-loopback client, a
+      foreign Host and a spoofed `X-Forwarded-For`; after Finish the scoped Keycloak client holds no role. **Not rehearsed:** Wikimedia
+      (needs the user's contact address), the keys step with a real key, a cold image build.
+    - **A second checkout started with the guide's literal commands is the same Compose project (`sonstellation`) and the same volumes
+      as the development stack** — it would take that stack over. `docs/install.md` "A second installation on the same computer":
+      `COMPOSE_PROJECT_NAME`, ports, `Site__PublicUrl` and the subnet in that `.env` before the first `up`. A shell that exports
+      `POSTGRES_*`, `KEYCLOAK_*`, `AUTH_*` beats `.env` in Compose: start from a clean shell.
+    - Fixed (test first where behaviour changed): extraction progress inside an archive member (the bar stood still for 4 min);
+      `break-glass.ps1` reported a refusal after success (PowerShell's trailing CRLF reached bash); the API logged every SQL command in
+      Production (`appsettings.Production.json`); OTel host ports settable (`OTEL_GRPC_PORT`, `OTEL_HTTP_PORT`).
+    - Follow-up (Claude's choices, ADR 0018 "Slice 4.6 follow-up", ADR 0004 amendment): imports report bytes read (`ImportMeter`,
+      Discogs sat 9 min without a percentage) and steps are shown in words en/nl (`lib/job-steps.ts`; no percentage → a moving band);
+      the download row names its phase (downloading / checking / unpacking; no new job kind, so `job-chain-v1` and the contract stay);
+      **decimal units everywhere** (`formatBytes`, `ByteSize.Format`; a binary threshold is shown as what it is); the Playwright
+      redirect `localhost:3100` left the realm file — `provision-dev-users.sh` adds it for developers and no longer overwrites other
+      addresses (an existing realm keeps its entries until re-imported); site icon; the Docker Desktop disk setting named as Docker
+      names it. Unverified: the import meter on the full dumps (fixtures only), the WSL 2 wording of the disk setting.
+    - Docker's disk image grew 35 GB and does not shrink by itself (compacting needs Docker and WSL stopped — left to the user).
+    - Verified after the merges: .NET Domain 1049, Application 487, Architecture 10, Integration 660; Vitest 566; Playwright + axe 105
+      passed twice in a row; format, lint, typecheck, help sources clean; CI green on the rehearsal merge.
+58. 2026-12-08 — **The user's own 4.6 run (stopped by the user after MusicBrainz) and D-56, lane `finish-early` merged into `phase-4`.**
+    - The user clicked through setup on the isolated stack `sonst-clean` (all three sources, their own Wikimedia contact): MusicBrainz
+      download + unpack 21 min, import 4 min, first admin 1 s, no errors, no 403/429. The Wikimedia fetch then ran 34 min with unchanged
+      progress fields and one log line. The user's remarks: the Finish step needs visual progress, and Discogs/Wikimedia need not block
+      Finish (**D-56**). Discogs, maintenance and everything after Finish were not reached in that run.
+    - Rules `setup-finish-v2` (catalogue usable + admin; `missing` codes are now `catalogue` and `admin`) and `data-additions-v1`. "Usable"
+      (Claude): every import ends with a stage `analyse` (`VACUUM (ANALYZE)` of the tables it wrote) instead of waiting for the closing
+      maintenance job. Nothing is cancelled at Finish; the chain keeps its order and shows on the Source data card.
+    - `GET /api/v1/catalog/additions` (source names only, empty before `completed`, never in `ResultCache`) → BFF `/api/additions` →
+      `AdditionsNotice` on every page (fixed overlay so nothing shifts, `role="status"`, dismissible per session, admin link);
+      only sources never installed count, so updates show no notice. The About tab says texts are still being added.
+    - Finish step: job rows in two groups (needed before Finish / goes on in the background). Wikimedia fetch: a step and an "x of n"
+      counter per phase in the existing progress fields, a log line per phase. The realm description names no developer port.
+    - Found by the journey: the web tier kept "nothing pending" from before Finish for 10 s → it keeps nothing before `completed`.
+    - Not verified: the duration of `analyse` and the import meter on the full dumps, Wikimedia in the fixture journey (unit and
+      integration tests only). Open (BACKLOG): the other empty states, the notice over the landing tagline on phones.
+    - Lanes twice edited files with `sed`/heredoc against the rule and damaged two regexes (repaired with Edit) — keep it in briefs.
+    - Never run `npm ci` in the main checkout while `npm run dev` runs: it fails on a locked file and leaves `node_modules` half removed
+      (port 3000 then answers 500). Stop the dev server's process tree first.
+    - Verified after the merge: .NET Domain 1071, Application 493, Architecture 10, Integration 665; Vitest 597; Playwright + axe 105
+      passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker 100 % (`SetupRules.cs`), oasdiff no
+      breaking change (additive: `/catalog/additions`), the setup journey twice on a fresh isolated stack. No migration.
+59. 2026-12-08 — **4.6 gate approved by the user (D-61)** after their own clean install on `sonst-clean` with the D-56 flow: MusicBrainz
+    download + unpack 23 min, import incl. `analyse` 4 min 51 s, first admin < 1 s, Finish pressed 6 min after the import while the
+    Wikimedia fetch ran (counter moving: 2,000 of 15,016 pages after 10 min; a log line per phase) and Discogs waited; `/api/additions`
+    named both sources. New user decisions the same morning: **D-57** AI keys per user (slice 4.7, lane `lane-keys`), **D-58** sign-in
+    wall (slice 4.8, lane `lane-wall`), **D-59** Azure within €45 per month (estimate, Bicep and the "waking up" page prepared in lane
+    `lane-azure`; nothing deployed), **D-60** rights matrix with three roles and invitations from the app (slice 4.9, after 4.7 and 4.8
+    because it touches the same admin code).
+60. 2026-12-08 — **Azure within €45 (D-59), lane `lane-azure` merged; ADR 0019 Proposed; nothing deployed, no call to the subscription.**
+    - Estimate `docs/azurecosts` (prices retrieved 2026-12-08, Sweden Central, **excl. VAT**): Container Apps at zero + PostgreSQL
+      Burstable B2s (version 18, 64 GiB) + Static Web Apps Free = **€41.88** at 60 awake hours a month (the limit is 78 hours); with B1ms
+      €28.64; one VM running Compose €40.65 (4 GiB, probably too small) or €66.54 (8 GiB). Incl. 21 % VAT only B1ms fits — **open
+      question for the user: is €45 incl. or excl. VAT, and the sleeping variant or the VM**.
+    - `infra/bicep`: subscription scope, creates `rg-sonstellation`, a module per concern, one identity with Key Vault Secrets User, no
+      VNet, a budget alert at €45; secrets through `readEnvironmentVariable`; the apps only once image parameters exist. Build and lint
+      clean; never applied. The owner's steps are in `infra/bicep/README.md`; the ids go in at run time, never into the repository.
+    - `hosting/wake`: the static "waking up" page (no build, no third parties, en/nl, strict CSP, noindex); it forwards only to the
+      configured app origin plus its own path (no open redirect); 11 unit tests, 9 Playwright + axe checks.
+    - **The product cannot be installed there yet** (all on the BACKLOG): setup does not answer behind a cloud ingress (D-52), the
+      worker never stops by itself (a job needs a run-once mode), CI publishes no images, PostgreSQL 19 is not offered in Europe, the
+      Data Protection certificate is a file path. Unexplained on Learn: a price meter "Environment Management Hour" (€66.54 a month) —
+      check the first invoice lines. Cold starts and the import duration on B2s are unmeasured.
+61. 2026-12-08 — **Slice 4.8 sign-in wall (D-58), lane `lane-wall` merged into `phase-4`** (ADR 0004 amendment "Sign-in wall").
+    - Rule `sign-in-wall-v1`: one pure classifier (`lib/wall.ts`), deny by default, in `proxy.ts` after the setup gate; a page without a
+      session → 307 to `/[l]?returnTo=…`, a BFF route → 401 problem+json. Open: help, shared maps, setup, the auth routes, goodbye,
+      health, `/api/account` (200 `signedIn:false`), static files; `/_next/image` and `/api/additions` closed. The entry has two faces:
+      the sign-in screen (by rewrite; sky and title of design 01, one button, "accounts are by invitation", a help link) or the landing.
+    - Session upkeep on every request behind the wall: one refresh per refresh token per process (the realm rotates them).
+    - e2e runs signed in: `test` from `e2e/fixtures.ts` with a `role` option, one Keycloak sign-in per role **per worker** in
+      `e2e/.auth/` (rotation rules out one global sign-in); a stranger needs `storageState: ANONYMOUS`; the suite uses `localhost`,
+      not 127.0.0.1. Signed in, note editors join a page once the account is known: read text after `signedInHeader` (`path.spec`).
+    - Security self-review in the lane: path tricks, `_next/data`, RSC, server actions on open pages, the middleware-bypass headers,
+      forged cookies and hosts — all closed; one finding fixed (`/_next/image` was classed as an open asset).
+    - Known limitation (BACKLOG): the API itself is not behind the wall; Compose publishes no API port, but anything on the Compose
+      network reads the catalogue without a token. The signed-out states inside pages are no longer reachable through the web tier.
+    - Verified after the merge on the full dump: Vitest 820; Playwright + axe 118 passed twice in a row (22 opt-in skipped); format,
+      lint, typecheck clean. Not run: `setup.spec.ts` (own container stack; adapted to the wall in the lane).
+    - Two more races found by repeated runs: `path.spec` "same URL in another context" (same cause, fixed the same way) and axe
+      reporting `document-title` right after a server action (the helper now waits for a title first).
+62. 2026-12-08 — **Public repository, licence and site (D-62, ADR 0020 Proposed), lane `lane-repo` merged into `phase-4`.**
+    - `LICENSE` = the unmodified AGPL v3 text; SPDX `AGPL-3.0-only` in every `package.json` and `Directory.Build.props` (Claude: "only",
+      not "or later"). `NOTICE.md` keeps code, music data (ADR 0008) and third-party software apart; `THIRD-PARTY-NOTICES.md` is
+      generated by `tools/third-party-notices.mjs` (891 packages; it stops on a licence outside its accepted list; nothing incompatible
+      found). Regenerate it after a dependency change (`--check` is not in CI yet → BACKLOG).
+    - Community files: README rewritten (developer notes live under "Developing"), CONTRIBUTING (DCO sign-off, no CLA), Contributor
+      Covenant 3.0 with a contact placeholder for the owner, SECURITY (private vulnerability reporting), SUPPORT, issue forms, PR template.
+    - Site `site/` (its own package, not a workspace): own generator that imports the app's help parser, so guides, glossary and
+      release notes cannot drift from the app; `marked` 18.4.1 for plain Markdown; 75 pages en/nl, strict CSP, no third-party
+      requests, a broken link fails the build, byte-identical builds. `.github/workflows/pages.yml` checks PRs, deploys from `main`
+      and is callable (`workflow_call`) after a deployment. The workflow has never run on GitHub.
+    - Not done (BACKLOG): the AGPL §13 "Source" link in the app, licence texts inside the container images, the help diagrams and
+      Mermaid on the site.
+    - GitHub settings applied on 2026-12-08, each confirmed by the user: Pages source = GitHub Actions (only `main` deploys),
+      Discussions on, private vulnerability reporting on, About (description, site, topics). Code of conduct reports go through the
+      private reporting form; no e-mail address is published (user's choice).
+    - Verified after the merge: site tests and build exit 0, site Playwright + axe 35 passed (1440 and 390), notices up to date,
+      format clean. `dotnet build` ran in the lane only (the merge adds licence metadata; no backend change came in with the wall).
+    - First run on GitHub: CodeQL flagged the generator (entities decoded in two passes, slash-trimming regexes, a scheme check in
+      a test) → `site/lib/text.mjs` (one-pass decode, loop trims) with a test; `pages` check green, deploy waits for `main`.
+63. 2026-12-08 — **Slice 4.7 AI keys per user (D-57), lane `lane-keys` merged into `phase-4`** (ADR 0007, 0009, 0011 amendments 4.7;
+    ADR 0010 amendment).
+    - Rule `own-ai-key-v1` (states not_set / usable / other_endpoint; default monthly cap €5, max €1,000) and
+      `personal-data-consent-v2` (an own usable key replaces `providerDpaConfirmed`). `personal.ai_key` + `personal.ai_budget` under
+      forced RLS; the ciphertext is bound to owner, provider and endpoint (`OwnAiKeyCipher`). Port `ICallerAiKey` has no user
+      parameter; only `PathNarrator` and `QueryService` may use it (architecture rules 9, 9b).
+    - Removed: the installation AI key (migration `RemoveInstallationAiKey` deletes the `anthropic` / `openai-compatible` rows of
+      `admin.credential` — irreversible; applied to the local database), the global monthly cap, the anonymous bucket and
+      `Narration__ClientBucketKey`. Refusals: `sign_in_required`, `no_key`, `key_other_endpoint`, `key_refused`, `cap_reached`,
+      `price_unknown`. The shared cache is looked up before the key.
+    - Web: `/[locale]/me/ai` "AI and your key" (key, usage, cap, consent), BFF `POST /api/me/ai` (own Origin required), admin
+      without AI kinds, the setup keys step is explanation only. Evals `record` take the key from `SONSTELLATION_EVAL_AI_KEY`.
+    - Claude's choices (lane): a key is always required, also for a key-less local model; no "test this key" button; daily quotas
+      stay installation settings; a user's key is kept but unusable after the admin changes the service; own-key changes are not in
+      the admin audit; the export lists the key without ciphertext or hint. Found: nothing reads the remaining admin credential
+      kinds (`spotify`, `youtube`, `discogs`, `lastfm`) → BACKLOG. Open for the owner: controller or processor for personal content
+      sent on a user's own key (register §5).
+    - Fixed in the lane: the admin provider select showed the previous provider after a save. A `const decimal` never counts as
+      covered (inlined) — use a static property in Critical code.
+    - At the merge: `sign-in-wall-v1`'s route inventory test refused the new `/api/me/ai` until listed (closed by default, as
+      meant); `SetupRules.ProjectUrl` now names the renamed repository.
+    - Verified after the merge on the full dump: .NET Domain 1095, Application 540, Architecture 12, Integration 690; Vitest 835;
+      Playwright + axe 118 passed twice in a row (29 opt-in skipped); format, lint, typecheck, help sources, notices, site build
+      clean. In the lane: coverage gate, Stryker 100 %, oasdiff no errors (the breaking removals ignored per D-57), eval checks,
+      `own-key.spec.ts` 7/7 twice on a throwaway stack (opt-in `OWN_KEY_E2E=1`: it replaces the price table).
+    - Not run: `setup.spec.ts` (adapted in 4.7 and 4.8); help screenshots `ai-consent` and `admin-settings` are outdated.

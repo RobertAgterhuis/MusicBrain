@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Sonstellation.Api.Caching;
 using Sonstellation.Api.Contracts;
 using Sonstellation.Application.Exploration;
 using Sonstellation.Application.Narration;
@@ -36,7 +37,8 @@ internal static class DiscoveryEndpoints
             .WithSummary("Seeded jump to a less-explored region at graph distance 2–4.")
             .ProducesProblem(StatusCodes.Status404NotFound).Produces(StatusCodes.Status304NotModified);
         api.MapPost("/query", Query).WithName("query").WithTags("Query")
-            .WithSummary("Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call.")
+            .WithSummary("Natural-language question → interpreted query (shown and editable) → deterministic results. A question is read on your own AI key (D-57); an edited query runs without a model call.")
+            .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests).ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             // Security review 3.7: its own, tighter window (an edited query costs no AI but real database time) and a small body.
             .RequireRateLimiting(QueryRateLimit.Policy)
@@ -46,7 +48,7 @@ internal static class DiscoveryEndpoints
 
     /// <summary>FR-050 / FR-051. Deterministic: bidirectional breadth-first search, tie-break on hops, then cost, then id sequence (PathRules).</summary>
     private static async Task<Results<Ok<PathResponse>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> GetPath(
-        PathFinder finder, IGraphReadModel graph, HttpContext context,
+        PathFinder finder, IGraphReadModel graph, ResultCache cache, HttpContext context,
         [Description("MBID of the start artist.")] Guid from,
         [Description("MBID of the target artist.")] Guid to,
         [Description("Comma-separated relation types, e.g. member_of,collaboration. Empty = every type.")]
@@ -65,27 +67,50 @@ internal static class DiscoveryEndpoints
 
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        foreach (var (name, id) in new[] { ("from", from), ("to", to) })
+        var key = $"{from:D}|{to:D}|{TypesKey(typeSet)}|{maxHops}|{writerCredits}";
+        var lookup = await cache.GetOrComputeAsync("paths", version, key, async ct =>
         {
-            if (await graph.FindArtistAsync(new Mbid(id), cancellationToken) is null)
+            foreach (var (name, id) in new[] { ("from", from), ("to", to) })
             {
-                return TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {id} ({name}) in the current data version.",
-                    statusCode: StatusCodes.Status404NotFound);
+                if (await graph.FindArtistAsync(new Mbid(id), ct) is null) return new PathLookup(null, name, id);
             }
-        }
 
-        var result = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), cancellationToken);
-        return TypedResults.Ok(new PathResponse(
-            result.Id.Value,
-            result.Outcome switch { PathOutcome.Found => "found", PathOutcome.NoPath => "no_path", _ => "budget_exceeded" },
-            from,
-            to,
-            [.. result.Nodes.Select(CatalogMappers.Summary)],
-            [.. result.Hops.Select((r, i) => new PathHopDto(i, CatalogMappers.Relation(r)))],
-            (int)Math.Min(result.AlternativeCount, int.MaxValue),
-            PathRules.Version,
-            result.DataVersion.Value));
+            var result = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), ct);
+            return new PathLookup(new PathResponse(
+                result.Id.Value,
+                result.Outcome switch { PathOutcome.Found => "found", PathOutcome.NoPath => "no_path", _ => BudgetExceeded },
+                from,
+                to,
+                [.. result.Nodes.Select(CatalogMappers.Summary)],
+                [.. result.Hops.Select((r, i) => new PathHopDto(i, CatalogMappers.Relation(r)))],
+                (int)Math.Min(result.AlternativeCount, int.MaxValue),
+                PathRules.Version,
+                result.DataVersion.Value,
+                [.. result.Alternatives.Select(a => new PathRouteDto(
+                    [.. a.Nodes.Select(CatalogMappers.Summary)],
+                    [.. a.Hops.Select((r, i) => new PathHopDto(i, CatalogMappers.Relation(r)))]))],
+                PathAlternatives.Version), null, null);
+        }, l => Cacheable(l, version), cancellationToken);
+
+        if (lookup!.Response is { } response) return TypedResults.Ok(response);
+        return TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {lookup.MissingId} ({lookup.MissingName}) in the current data version.",
+            statusCode: StatusCodes.Status404NotFound);
     }
+
+    internal const string BudgetExceeded = "budget_exceeded";
+
+    /// <summary>Slice 4.0l: a path search that reached a budget (its time limit among them) is not stored; found and no_path depend on the data alone.</summary>
+    internal static bool Cacheable(PathLookup lookup, DataVersion version) =>
+        lookup.Response is { } r && r.Outcome != BudgetExceeded && r.DataVersion == version.Value;
+
+    /// <summary>Slice 4.0l: surprise-v1 stops only on its time limit with budget_exceeded; that answer is not stored.</summary>
+    internal static bool Cacheable(SurpriseResponse response, DataVersion version) => response.Outcome != BudgetExceeded && response.DataVersion == version.Value;
+
+    /// <summary>The relation types of a validated query in a fixed order, for result-cache keys.</summary>
+    internal static string TypesKey(IReadOnlySet<RelationType> types) => string.Join(',', types.Select(t => t.WireName()).Order(StringComparer.Ordinal));
+
+    /// <summary>The answer of a path lookup: the response, or which artist was not found (shared by concurrent identical requests).</summary>
+    internal sealed record PathLookup(PathResponse? Response, string? MissingName, Guid? MissingId);
 
     /// <summary>
     /// FR-052 / AI-02 / AI-07: the same query as GET /paths; the path found is narrated. Event types start, segment, end and error
@@ -93,7 +118,7 @@ internal static class DiscoveryEndpoints
     /// event (path_not_found); an unknown artist answers 404 before the stream starts.
     /// </summary>
     private static async Task<IResult> StreamPathNarration(
-        PathFinder finder, IGraphReadModel graph, PathNarrator narrator, NarrationCallers callers, ICurrentUser user, HttpContext context,
+        PathFinder finder, IGraphReadModel graph, PathNarrator narrator, ICurrentUser user, HttpContext context,
         [Description("MBID of the start artist.")] Guid from,
         [Description("MBID of the target artist.")] Guid to,
         [Description("Comma-separated relation types, as for GET /paths.")]
@@ -120,7 +145,9 @@ internal static class DiscoveryEndpoints
         }
 
         var path = await finder.FindAsync(new PathQuery(new Mbid(from), new Mbid(to), typeSet, maxHops, writerCredits), cancellationToken);
-        var caller = callers.For(user, context);
+        // D-57: the caller is the validated token's subject or nobody. An anonymous caller still gets a stored story; a new one needs
+        // the asker's own key, and the narrator refuses by itself (sign_in_required) — this endpoint does not rely on a sign-in wall.
+        var caller = AiCallers.For(user);
         var events = path.Outcome == PathOutcome.Found
             ? narrator.NarrateAsync(path, caller, cancellationToken)
             : NotFound(path.Outcome);
@@ -176,7 +203,7 @@ internal static class DiscoveryEndpoints
 
     /// <summary>FR-060. Same centre + seed + relation types + data version → same target (rule surprise-v1).</summary>
     private static async Task<Results<Ok<SurpriseResponse>, ValidationProblem, ProblemHttpResult, StatusCodeHttpResult>> Surprise(
-        SurpriseFinder finder, IGraphReadModel graph, HttpContext context,
+        SurpriseFinder finder, IGraphReadModel graph, ResultCache cache, HttpContext context,
         [Description("MBID of the current centre.")] Guid from,
         [Description("Seed from the URL, 0 to 2^53 − 1, e.g. 1979.")][Range(0, SurpriseRule.MaxSeed)] long seed,
         [Description("people (default), sound or credits: the relation types walked.")][RegularExpression(CatalogEndpoints.LensPattern)] string? lens = null,
@@ -194,26 +221,28 @@ internal static class DiscoveryEndpoints
 
         var version = await graph.GetDataVersionAsync(cancellationToken);
         if (Etag.NotModified(context, Etag.For(version.Value, context.Request))) return TypedResults.StatusCode(StatusCodes.Status304NotModified);
-        if (await graph.FindArtistAsync(new Mbid(from), cancellationToken) is null)
+        var dto = await cache.GetOrComputeAsync("surprise", version, $"{from:D}|{seed.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{TypesKey(typeSet)}", async ct =>
         {
-            return TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {from} in the current data version.", statusCode: StatusCodes.Status404NotFound);
-        }
-
-        var result = await finder.FindAsync(new Mbid(from), typeSet, seed, cancellationToken);
-        return TypedResults.Ok(new SurpriseResponse(
-            from,
-            seed,
-            result.Outcome switch { SurpriseOutcome.Found => "found", SurpriseOutcome.Isolated => "isolated", _ => "budget_exceeded" },
-            result.Target is { } t ? CatalogMappers.Summary(t) : null,
-            result.Distance,
-            result.Candidates,
-            SurpriseRule.RuleVersion,
-            result.DataVersion.Value));
+            if (await graph.FindArtistAsync(new Mbid(from), ct) is null) return null;
+            var result = await finder.FindAsync(new Mbid(from), typeSet, seed, ct);
+            return new SurpriseResponse(
+                from,
+                seed,
+                result.Outcome switch { SurpriseOutcome.Found => "found", SurpriseOutcome.Isolated => "isolated", _ => BudgetExceeded },
+                result.Target is { } t ? CatalogMappers.Summary(t) : null,
+                result.Distance,
+                result.Candidates,
+                SurpriseRule.RuleVersion,
+                result.DataVersion.Value);
+        }, r => Cacheable(r, version), cancellationToken);
+        return dto is null
+            ? TypedResults.Problem(title: "Artist not found", detail: $"No artist with MBID {from} in the current data version.", statusCode: StatusCodes.Status404NotFound)
+            : TypedResults.Ok(dto);
     }
 
     /// <summary>FR-080 / AI-04. The interpreted query conforms to contracts/query-schema.json and is validated before it runs.</summary>
     private static async Task<Results<Ok<QueryResponse>, ValidationProblem, ProblemHttpResult>> Query(
-        QueryRequest request, QueryService queries, NarrationCallers callers, ICurrentUser user, HttpContext context, CancellationToken cancellationToken)
+        QueryRequest request, QueryService queries, ICurrentUser user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var hasQuestion = !string.IsNullOrWhiteSpace(request.Question);
@@ -223,14 +252,23 @@ internal static class DiscoveryEndpoints
 
         var answer = hasQuery
             ? await queries.RunAsync(request.InterpretedQuery!.Value.GetRawText(), cancellationToken)
-            : await queries.AskAsync(request.Question!, callers.For(user, context), cancellationToken);
+            : await queries.AskAsync(request.Question!, AiCallers.For(user), cancellationToken);
         return answer.Outcome switch
         {
-            QueryAnswerOutcome.QuotaReached => QueryProblem(StatusCodes.Status429TooManyRequests, "quota_exceeded",
+            // D-57: a question is read by a model on the asker's own key, or not at all. An edited query calls no model and runs for anyone.
+            QueryAnswerOutcome.SignInRequired => QueryProblem(StatusCodes.Status401Unauthorized, NarrationErrorCodes.SignInRequired,
+                "Sign in and add your own AI key to ask a question in words. Edited queries still run."),
+            QueryAnswerOutcome.NoKey => QueryProblem(StatusCodes.Status409Conflict, NarrationErrorCodes.NoKey,
+                "Add your own AI key to ask a question in words. Edited queries still run."),
+            QueryAnswerOutcome.KeyOtherEndpoint => QueryProblem(StatusCodes.Status409Conflict, NarrationErrorCodes.KeyOtherEndpoint,
+                "Your AI key was entered for another provider or address than this installation now uses. Enter a key for the current one."),
+            QueryAnswerOutcome.KeyRefused => QueryProblem(StatusCodes.Status409Conflict, NarrationErrorCodes.KeyRefused,
+                "The AI provider refused your key. Check it at the provider and enter it again."),
+            QueryAnswerOutcome.QuotaReached => QueryProblem(StatusCodes.Status429TooManyRequests, NarrationErrorCodes.QuotaExceeded,
                 "The daily number of questions is used up. Edited queries still run."),
-            QueryAnswerOutcome.CapReached => QueryProblem(StatusCodes.Status429TooManyRequests, "global_cap_reached",
-                "This month's AI budget is used up. Edited queries still run."),
-            QueryAnswerOutcome.PriceUnknown => QueryProblem(StatusCodes.Status503ServiceUnavailable, "provider_unavailable",
+            QueryAnswerOutcome.CapReached => QueryProblem(StatusCodes.Status429TooManyRequests, NarrationErrorCodes.CapReached,
+                "Your own AI budget for this month is used up. Edited queries still run."),
+            QueryAnswerOutcome.PriceUnknown => QueryProblem(StatusCodes.Status503ServiceUnavailable, NarrationErrorCodes.PriceUnknown,
                 "No price is set for the query model, so it is not called."),
             QueryAnswerOutcome.ProviderUnavailable => QueryProblem(StatusCodes.Status503ServiceUnavailable, "provider_unavailable",
                 "The AI provider could not be reached. Try again later."),
@@ -255,7 +293,13 @@ internal static class DiscoveryEndpoints
     }
 
     private static ProblemHttpResult QueryProblem(int status, string code, string detail) => TypedResults.Problem(
-        title: status == StatusCodes.Status429TooManyRequests ? "Limit reached" : "AI unavailable",
+        title: status switch
+        {
+            StatusCodes.Status429TooManyRequests => "Limit reached",
+            StatusCodes.Status401Unauthorized => "Sign in",
+            StatusCodes.Status409Conflict => "Your own AI key is needed",
+            _ => "AI unavailable",
+        },
         detail: detail,
         statusCode: status,
         type: "https://sonstellation.app/problems/" + code.Replace('_', '-'),
