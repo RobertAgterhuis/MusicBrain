@@ -11,6 +11,8 @@ namespace Sonstellation.Application.Access;
 /// <list type="bullet">
 /// <item>No account with that address: it is created with the temporary password of the job's encrypted payload and marked with the entry.</item>
 /// <item>The account made for this very invitation (a repeated run, a new temporary password): it gets the new temporary password.</item>
+/// <item>An account that has an entry on the list already (one adopted without an address, so the screen could not refuse): the invitation
+/// is removed and that entry gets the address — one entry per person; the job ends as <c>already_listed</c> and the account is not touched.</item>
 /// <item>Any other account whose address the provider has verified — also one made for an earlier, removed entry: the entry is linked to it; its password is left alone.</item>
 /// <item>Any other account with an unverified address: never linked (<c>account_not_verified</c>) — it could be anybody's.</item>
 /// </list>
@@ -57,8 +59,10 @@ public sealed class InviteAccountJobRunner(IInvitationAccounts accounts, IJobPay
                 case AccountRecorded.InvitationGone:
                     throw Gone();
                 case AccountRecorded.AlreadyListed:
-                    throw new JobFailedException(AlreadyListed,
-                        "This sign-in account already has an entry on the user list (one without an address); remove this invitation.");
+                    // The account's own entry arrived between the look below and this record: fold now.
+                    await store.FoldDuplicateInvitationAsync(entry.Id, accountId, address, EntryAddressResolver.RecordedBy, time.GetUtcNow(), cancellationToken)
+                        .ConfigureAwait(false);
+                    throw Listed();
                 default:
                     break;
             }
@@ -110,6 +114,15 @@ public sealed class InviteAccountJobRunner(IInvitationAccounts accounts, IJobPay
             return (existing.Id, AccountState.Created);
         }
 
+        // Before anything is said about the address: is this account on the list already? Then the person was invited while their entry
+        // showed no address (adopted from before the list), and the screen could not refuse. One entry per person: this invitation goes,
+        // the entry that is theirs gets the address, and the account — theirs, with their password — is not touched.
+        if (await store.FoldDuplicateInvitationAsync(entryId, existing.Id, address, EntryAddressResolver.RecordedBy, time.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false))
+        {
+            throw Listed();
+        }
+
         if (!existing.AddressVerified)
         {
             throw new JobFailedException(JobErrorCodes.AccountNotVerified,
@@ -120,6 +133,9 @@ public sealed class InviteAccountJobRunner(IInvitationAccounts accounts, IJobPay
             cancellationToken).ConfigureAwait(false);
         return (existing.Id, AccountState.Linked);
     }
+
+    private static JobFailedException Listed() =>
+        new(AlreadyListed, "This person is on the user list already: the invitation was removed, their entry now shows the address, and no account was created or changed.");
 
     private static JobFailedException Gone() =>
         new(JobErrorCodes.InvitationGone, "The invitation was removed or used in the meantime; no account was created or changed.");

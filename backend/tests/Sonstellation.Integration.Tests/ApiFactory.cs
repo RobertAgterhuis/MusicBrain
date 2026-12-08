@@ -147,6 +147,12 @@ internal sealed class AutoListingAccessStore(
 
     public Task RecordAccountFailureAsync(Guid id, string errorCode, CancellationToken cancellationToken) => inner.RecordAccountFailureAsync(id, errorCode, cancellationToken);
 
+    public Task<AddressRecorded> RecordAddressAsync(Guid id, string address, string recordedBy, DateTimeOffset at, CancellationToken cancellationToken) =>
+        inner.RecordAddressAsync(id, address, recordedBy, at, cancellationToken);
+
+    public Task<bool> FoldDuplicateInvitationAsync(Guid invitationId, string subject, string address, string foldedBy, DateTimeOffset at, CancellationToken cancellationToken) =>
+        inner.FoldDuplicateInvitationAsync(invitationId, subject, address, foldedBy, at, cancellationToken);
+
     public Task<UserEntry> EnsureListedAsync(string? email, string subject, AccessRole role, string listedBy, Guid newId, DateTimeOffset at, CancellationToken cancellationToken) =>
         inner.EnsureListedAsync(email, subject, role, listedBy, newId, at, cancellationToken);
 }

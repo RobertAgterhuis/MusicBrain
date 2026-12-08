@@ -431,7 +431,8 @@
         "user_removed": "Persoon van de gebruikerslijst verwijderd",
         "user_first_sign_in": "Eerste keer ingelogd na een uitnodiging",
         "user_password_reissued": "Nieuw tijdelijk wachtwoord uitgegeven",
-        "user_adopted": "Bestaand account op de gebruikerslijst gezet"
+        "user_adopted": "Bestaand account op de gebruikerslijst gezet",
+        "user_address_recorded": "Adres van een vermelding zonder adres overgenomen van het inlogaccount"
       },
       "hidden": "waarde niet getoond"
     },

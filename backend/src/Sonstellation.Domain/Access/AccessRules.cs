@@ -261,6 +261,52 @@ public static class ListAddress
     }
 }
 
+/// <summary>What recording an address on an entry that may lack one comes to.</summary>
+public enum AddressVerdict
+{
+    /// <summary>The entry has an address: it is never replaced.</summary>
+    Unchanged,
+
+    /// <summary>Nobody on the list holds the address: it is recorded.</summary>
+    Record,
+
+    /// <summary>An unused invitation for the same person holds it: that invitation goes, the entry gets the address.</summary>
+    ReplaceInvitation,
+
+    /// <summary>Another entry holds it that is not provably the same person: nothing changes.</summary>
+    Conflict,
+}
+
+/// <summary>The entry that holds an address already: its status, whether it is bound to an identity, and the account it waits for.</summary>
+public sealed record AddressHolder(UserStatus Status, bool Bound, string? Subject);
+
+/// <summary>
+/// Rule <c>list-address-v1</c> (D-60, ADR 0021): the address of an entry that has none — an account adopted from before the user list —
+/// when the provider or a developer names it. An address on the list is unique, so it may already be held:
+/// <list type="bullet">
+/// <item>by nobody: recorded;</item>
+/// <item>by an invitation nobody has used, for no account yet or for this entry's own account: the same person was invited while their
+/// address was unknown. The invitation is removed and the entry gets the address — one entry per person;</item>
+/// <item>by anything else — a bound entry, an invitation that waits for another account: left alone. An address never moves an identity,
+/// and a person with access is never removed for one.</item>
+/// </list>
+/// An address recorded this way is for reading and for refusing a second invitation; it never binds a sign-in (rule invitation-binding-v1
+/// binds only invitations that hold no identity).
+/// </summary>
+public static class ListAddressRecord
+{
+    public const string Version = "list-address-v1";
+
+    public static AddressVerdict Decide(bool hasAddress, string? subject, AddressHolder? holder)
+    {
+        if (hasAddress) return AddressVerdict.Unchanged;
+        if (holder is null) return AddressVerdict.Record;
+        var unused = holder.Status == UserStatus.Invited && !holder.Bound;
+        var samePerson = holder.Subject is null || string.Equals(holder.Subject, subject, StringComparison.Ordinal);
+        return unused && samePerson ? AddressVerdict.ReplaceInvitation : AddressVerdict.Conflict;
+    }
+}
+
 /// <summary>
 /// Rule <c>temporary-password-v1</c>: the one-time password an invited person gets where the installation creates the account (Keycloak, no
 /// mail server needed). 20 characters from 32 that cannot be mistaken for each other (no 0/O, no 1/I), in groups of five: 100 bits from the

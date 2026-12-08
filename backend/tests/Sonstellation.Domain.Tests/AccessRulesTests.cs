@@ -232,6 +232,44 @@ public sealed class AccessRulesTests
         Assert.Null(ListAddress.Normalise(null));
     }
 
+    // --- list-address-v1 ----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void An_entry_that_has_an_address_keeps_it_whoever_holds_the_other_one()
+    {
+        Assert.Equal(AddressVerdict.Unchanged, ListAddressRecord.Decide(hasAddress: true, "kc-ann", null));
+        Assert.Equal(AddressVerdict.Unchanged, ListAddressRecord.Decide(hasAddress: true, "kc-ann", new AddressHolder(UserStatus.Invited, false, null)));
+    }
+
+    [Fact]
+    public void An_address_nobody_holds_is_recorded() =>
+        Assert.Equal(AddressVerdict.Record, ListAddressRecord.Decide(hasAddress: false, "kc-ann", null));
+
+    [Theory]
+    // An invitation nobody used, with no account yet or with this very account: the same person, asked twice.
+    [InlineData(UserStatus.Invited, false, null, AddressVerdict.ReplaceInvitation)]
+    [InlineData(UserStatus.Invited, false, "kc-ann", AddressVerdict.ReplaceInvitation)]
+    // An invitation that waits for another account is somebody else as far as the list can tell.
+    [InlineData(UserStatus.Invited, false, "kc-bob", AddressVerdict.Conflict)]
+    // A bound entry is a person with access and data: never removed for an address, whatever its status or subject.
+    [InlineData(UserStatus.Invited, true, null, AddressVerdict.Conflict)]
+    [InlineData(UserStatus.Active, true, "kc-bob", AddressVerdict.Conflict)]
+    [InlineData(UserStatus.Active, false, null, AddressVerdict.Conflict)]
+    [InlineData(UserStatus.Disabled, false, "kc-ann", AddressVerdict.Conflict)]
+    [InlineData(UserStatus.Active, true, "kc-ann", AddressVerdict.Conflict)]
+    public void An_address_somebody_holds_is_taken_over_only_from_an_unused_invitation_for_the_same_person(
+        UserStatus status, bool bound, string? holderSubject, AddressVerdict expected) =>
+        Assert.Equal(expected, ListAddressRecord.Decide(hasAddress: false, "kc-ann", new AddressHolder(status, bound, holderSubject)));
+
+    [Fact]
+    public void Subjects_are_compared_exactly_and_an_entry_without_a_subject_matches_only_an_invitation_without_one()
+    {
+        Assert.Equal(AddressVerdict.Conflict, ListAddressRecord.Decide(false, "kc-ann", new AddressHolder(UserStatus.Invited, false, "KC-ANN")));
+        Assert.Equal(AddressVerdict.Conflict, ListAddressRecord.Decide(false, null, new AddressHolder(UserStatus.Invited, false, "kc-ann")));
+        Assert.Equal(AddressVerdict.ReplaceInvitation, ListAddressRecord.Decide(false, null, new AddressHolder(UserStatus.Invited, false, null)));
+        Assert.Equal("list-address-v1", ListAddressRecord.Version);
+    }
+
     // --- temporary-password-v1 --------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -305,6 +343,7 @@ public sealed class AccessRulesTests
     [InlineData(Admin.AuditAction.UserFirstSignIn)]
     [InlineData(Admin.AuditAction.UserPasswordReissued)]
     [InlineData(Admin.AuditAction.UserAdopted)]
+    [InlineData(Admin.AuditAction.UserAddressRecorded)]
     public void A_change_of_the_user_list_is_audited_by_entry_id_never_by_address(Admin.AuditAction action)
     {
         var (id, entry, at) = (Guid.NewGuid(), Guid.Parse("0193c4b2-0000-7000-8000-0000000000aa"), new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));

@@ -140,17 +140,56 @@ public sealed class InviteAccountJobRunnerTests
         Assert.Equal(JobErrorCodes.InvitationGone, failed.ErrorCode);
     }
 
-    [Fact]
-    public async Task An_account_that_already_has_an_entry_is_not_listed_twice()
+    [Theory]
+    [InlineData(true)]
+    // Also when the provider does not vouch for the address: the account is on the list by its subject, nothing is linked by address here.
+    [InlineData(false)]
+    public async Task An_account_that_already_has_an_entry_ends_as_one_entry_that_now_shows_its_address(bool verified)
     {
-        _store.Add(null, UserStatus.Active, AccessRole.User, "https://kc.test", "kc-theirs"); // adopted from before the list, no address
+        // Adopted from before the list, no address — so the screen could not refuse the invitation as "already listed".
+        var adopted = _store.Add(null, UserStatus.Disabled, AccessRole.DataManager, "https://kc.test", "kc-theirs");
+        var entry = _store.Add("a@example.org", UserStatus.Invited, AccessRole.Administrator, account: AccountState.Pending);
+        _accounts.Existing = new InvitationAccount("kc-theirs", null, verified);
+        var lease = Lease(entry);
+
+        var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(lease, default));
+
+        Assert.Equal("already_listed", failed.ErrorCode);
+        // One entry: the person's own, with the role and status it had — an invitation never re-enables or promotes somebody on the side.
+        var only = Assert.Single(_store.Entries);
+        Assert.Equal((adopted.Id, "a@example.org", UserStatus.Disabled, AccessRole.DataManager, "kc-theirs"),
+            (only.Id, only.Email, only.Status, only.Role, only.Subject));
+        // The existing account is not touched: no account made, no password set.
+        Assert.Empty(_accounts.Created);
+        Assert.Empty(_accounts.PasswordsSet);
+        Assert.All(lease.Log, line => Assert.DoesNotContain("example.org", line, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_entry_for_the_account_that_appears_while_the_job_runs_is_folded_when_the_account_is_recorded()
+    {
         var entry = Invited();
         _accounts.Existing = new InvitationAccount("kc-theirs", null, AddressVerified: true);
+        // Between the job's look at the list and its record: the account's own entry arrives (a developer command, a restored backup).
+        _store.BeforeRecordAccount = () => _store.Add(null, UserStatus.Active, AccessRole.User, "https://kc.test", "kc-theirs");
 
         var failed = await Assert.ThrowsAsync<JobFailedException>(() => Runner().RunAsync(Lease(entry), default));
 
         Assert.Equal("already_listed", failed.ErrorCode);
-        Assert.Equal((AccountState.Failed, "already_listed"), (_store.Get(entry.Id).Account, _store.Get(entry.Id).AccountError));
+        var only = Assert.Single(_store.Entries);
+        Assert.Equal(("a@example.org", UserStatus.Active, "kc-theirs"), (only.Email, only.Status, only.Subject));
+    }
+
+    [Fact]
+    public async Task An_account_made_for_this_very_invitation_is_never_taken_for_somebody_elses_entry()
+    {
+        var entry = Invited();
+        _accounts.Existing = new InvitationAccount("kc-own", entry.Id, AddressVerified: true);
+
+        await Runner().RunAsync(Lease(entry), default);
+
+        Assert.DoesNotContain(_store.Calls, call => call.StartsWith("fold:", StringComparison.Ordinal));
+        Assert.Equal(("kc-own", AccountState.Created), (_store.Get(entry.Id).Subject, _store.Get(entry.Id).Account));
     }
 
     [Fact]
@@ -258,6 +297,10 @@ public sealed class InviteAccountJobRunnerTests
             Finds++;
             return FindFails is null ? Task.FromResult(Existing) : throw FindFails;
         }
+
+        public bool Issues(string issuer) => true;
+
+        public Task<string?> FindAddressAsync(string subject, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
         public Task<string> CreateAsync(string address, string temporaryPassword, Guid entryId, CancellationToken cancellationToken)
         {

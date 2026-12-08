@@ -38,6 +38,8 @@ public static class WorkerServiceCollectionExtensions
         services.AddSingleton<IInvitationAccounts>(sp => new KeycloakAdminClient(
             new HttpClient(KeycloakAdminClient.CreateHandler()) { Timeout = TimeSpan.FromSeconds(30) }, invitations, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IJobRunner, Sonstellation.Application.Access.InviteAccountJobRunner>();
+        // ADR 0021 "Addresses of adopted entries": between control jobs the worker asks the realm for the address of entries that lack one.
+        services.AddSingleton<Sonstellation.Application.Access.EntryAddressResolver>();
         services.AddSingleton<WikimediaUserAgentSource>();
         services.AddSingleton<IJobRunner, UpdateCheckJobRunner>();
         // Slices 4.3, 4.4: the worker's disk probe and its daily update check (rule update-check-schedule-v1), run from the worker loop.

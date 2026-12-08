@@ -110,6 +110,40 @@ public sealed class KeycloakAdminClientTests : IAsyncLifetime
         Assert.Equal(((Guid?)null, false), (console!.CreatedFor, console.AddressVerified));
     }
 
+    /// <summary>Rule list-address-v1's source: the address of an account by its id, for entries adopted without one.</summary>
+    [Fact]
+    public async Task The_address_of_an_account_is_read_by_its_id_whether_or_not_it_is_verified_and_a_missing_account_has_none()
+    {
+        var invited = await Invitations().CreateAsync("Adopted@Example.org", "Temporary-password-1234", Guid.NewGuid(), default);
+        using var http = new HttpClient();
+        var token = await AdminTokenAsync(http);
+        async Task<string> ConsoleUserAsync(object body)
+        {
+            using var create = new HttpRequestMessage(HttpMethod.Post, new Uri(Origin, "admin/realms/sonstellation/users")) { Content = JsonContent.Create(body) };
+            create.Headers.Authorization = new("Bearer", token);
+            using var created = await http.SendAsync(create);
+            Assert.Equal(System.Net.HttpStatusCode.Created, created.StatusCode);
+            return created.Headers.Location!.Segments[^1];
+        }
+
+        // Made in the console, its address never verified: read all the same — it is shown, it binds nothing.
+        var console = await ConsoleUserAsync(new { username = "console@example.org", email = "console@example.org", enabled = true, emailVerified = false });
+
+        Assert.Equal("adopted@example.org", await Invitations().FindAddressAsync(invited, default));
+        Assert.Equal("console@example.org", await Invitations().FindAddressAsync(console, default));
+        Assert.Null(await Invitations().FindAddressAsync(Guid.NewGuid().ToString("D"), default));
+        // An id is one path segment, whatever it holds.
+        Assert.Null(await Invitations().FindAddressAsync("../clients", default));
+
+        Assert.True(Invitations().Issues("http://localhost:8081/realms/sonstellation"));
+        Assert.True(Invitations().Issues("https://id.example.org/auth/realms/sonstellation/"));
+        Assert.False(Invitations().Issues("https://id.example.org/realms/sonstellation-test"));
+        Assert.False(Invitations().Issues("https://id.example.org/realms/other"));
+        Assert.False(Invitations().Issues("https://login.example.org/00000000-0000-0000-0000-000000000000/v2.0"));
+        Assert.False(Invitations().Issues(" "));
+        Assert.False(new KeycloakAdminClient(new HttpClient(), null, TimeProvider.System).Issues("http://localhost:8081/realms/sonstellation"));
+    }
+
     [Fact]
     public async Task The_invitations_client_keeps_its_access_when_setup_gives_its_own_up()
     {
@@ -476,6 +510,49 @@ public sealed class KeycloakAdminTransportTests : IAsyncLifetime
 
         Assert.Equal(JobErrorCodes.IdentityUnavailable, failed.ErrorCode);
         Assert.Single(_stub.Requests);
+    }
+
+    /// <summary>
+    /// A 404 on the token endpoint is no refusal of a secret: nothing at that address is the realm (a wrong port, another service). Found
+    /// when an empty port in a developer's environment made the address <c>http://localhost:</c> and the message blamed the client's secret.
+    /// </summary>
+    [Fact]
+    public async Task An_address_that_has_no_such_realm_is_named_as_that_and_not_as_a_refused_secret()
+    {
+        var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "invitations", "the-secret"), TimeProvider.System);
+
+        var failed = await Assert.ThrowsAsync<IdentityAdminException>(() => client.FindAsync("somebody@example.org", default));
+
+        Assert.Equal(JobErrorCodes.IdentityRefused, failed.ErrorCode);
+        Assert.Contains($"No Keycloak realm \"sonstellation\" at {_stub.BaseUri.GetLeftPart(UriPartial.Authority)}", failed.Message, StringComparison.Ordinal);
+        Assert.Contains("Keycloak__AdminUrl", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret in .env", failed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("the-secret", failed.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a realm with other settings than ours may answer (ours makes the address the user name, so these cannot be made there).</summary>
+    [Fact]
+    public async Task The_address_of_an_account_is_its_email_else_a_user_name_that_is_one_and_only_of_the_account_asked_for()
+    {
+        _stub.Json("/realms/sonstellation/protocol/openid-connect/token", """{"access_token":"stub-token","expires_in":60}""");
+        const string users = "/admin/realms/sonstellation/users/";
+        _stub.Json(users + "by-name", """{"id":"by-name","username":"Named@Example.org"}""");
+        _stub.Json(users + "both", """{"id":"both","username":"login-name","email":"Both@Example.org"}""");
+        _stub.Json(users + "nameless", """{"id":"nameless","username":"just-a-name"}""");
+        _stub.Json(users + "bad-address", """{"id":"bad-address","username":"x","email":"not an address"}""");
+        _stub.Json(users + "asked", """{"id":"somebody-else","username":"other@example.org","email":"other@example.org"}""");
+        _stub.Json(users + "empty", "null");
+        var client = new KeycloakAdminClient(new HttpClient(KeycloakAdminClient.CreateHandler()),
+            new KeycloakAdminOptions(_stub.BaseUri, "sonstellation", "sonstellation-admin", "invitations", "pw"), TimeProvider.System);
+
+        Assert.Equal("named@example.org", await client.FindAddressAsync("by-name", default));
+        Assert.Equal("both@example.org", await client.FindAddressAsync("both", default));
+        Assert.Null(await client.FindAddressAsync("nameless", default));
+        Assert.Null(await client.FindAddressAsync("bad-address", default));
+        Assert.Null(await client.FindAddressAsync("asked", default));
+        Assert.Null(await client.FindAddressAsync("empty", default));
+        Assert.Null(await client.FindAddressAsync("gone", default));
     }
 
     [Fact]

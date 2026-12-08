@@ -40,6 +40,7 @@ describe("audit actions", () => {
     }
     expect(isAuditAction("user_password_reissued")).toBe(true);
     expect(isAuditAction("user_adopted")).toBe(true);
+    expect(isAuditAction("user_address_recorded")).toBe(true);
   });
 
   it("does not pretend to know an action it has no words for", () => {

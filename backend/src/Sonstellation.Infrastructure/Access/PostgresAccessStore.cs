@@ -238,6 +238,88 @@ public sealed class PostgresAccessStore(NpgsqlDataSource dataSource) : IAccessSt
         await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<AddressRecorded> RecordAddressAsync(Guid id, string address, string recordedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        ArgumentException.ThrowIfNullOrWhiteSpace(recordedBy);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await LockAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        var entry = await ReadForUpdateAsync(connection, tx, "id = @id", c => c.Parameters.AddWithValue("id", id), cancellationToken).ConfigureAwait(false);
+        if (entry is null) return AddressRecorded.Gone;
+        var recorded = await RecordAddressAsync(connection, tx, entry, address, new Actor(recordedBy, recordedBy), at, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return recorded;
+    }
+
+    public async Task<bool> FoldDuplicateInvitationAsync(
+        Guid invitationId, string subject, string address, string foldedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        ArgumentException.ThrowIfNullOrWhiteSpace(foldedBy);
+        var by = new Actor(foldedBy, foldedBy);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var tx = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await LockAsync(connection, tx, cancellationToken).ConfigureAwait(false);
+        // The account's own entry: the bound one before an invitation that waits for it.
+        var listed = await ReadForUpdateAsync(connection, tx, "subject = @subject AND id <> @id ORDER BY issuer IS NULL LIMIT 1", c =>
+        {
+            c.Parameters.AddWithValue("subject", subject);
+            c.Parameters.AddWithValue("id", invitationId);
+        }, cancellationToken).ConfigureAwait(false);
+        if (listed is null) return false;
+
+        // Only an invitation nobody used goes: whoever holds an identity is a person with access and data.
+        var invitation = await ReadForUpdateAsync(connection, tx, "id = @id AND status = 'invited' AND issuer IS NULL",
+            c => c.Parameters.AddWithValue("id", invitationId), cancellationToken).ConfigureAwait(false);
+        if (invitation is not null) await RemoveInvitationAsync(connection, tx, invitation, by, at, cancellationToken).ConfigureAwait(false);
+        await RecordAddressAsync(connection, tx, listed, address, by, at, cancellationToken).ConfigureAwait(false);
+        await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>Rule list-address-v1 on the rows as they are under the list's lock; the caller commits.</summary>
+    private static async Task<AddressRecorded> RecordAddressAsync(
+        NpgsqlConnection connection, NpgsqlTransaction tx, UserEntry entry, string address, Actor by, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var holder = await ReadForUpdateAsync(connection, tx, "email = @email AND id <> @id", c =>
+        {
+            c.Parameters.AddWithValue("email", address);
+            c.Parameters.AddWithValue("id", entry.Id);
+        }, cancellationToken).ConfigureAwait(false);
+        var verdict = ListAddressRecord.Decide(entry.Email is not null, entry.Subject,
+            holder is null ? null : new AddressHolder(holder.Status, holder.Issuer is not null, holder.Subject));
+        if (verdict == AddressVerdict.Unchanged) return AddressRecorded.Unchanged;
+        if (verdict == AddressVerdict.Conflict) return AddressRecorded.Conflict;
+        if (verdict == AddressVerdict.ReplaceInvitation) await RemoveInvitationAsync(connection, tx, holder!, by, at, cancellationToken).ConfigureAwait(false);
+
+        await using (var update = new NpgsqlCommand("UPDATE access.user_entry SET email = @email WHERE id = @id AND email IS NULL", connection, tx))
+        {
+            update.Parameters.AddWithValue("id", entry.Id);
+            update.Parameters.AddWithValue("email", address);
+            await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        // On record that the entry got an address and from whom; which address is not for the change log (it must go when the entry goes).
+        await PostgresJobQueue.InsertAuditAsync(connection, tx,
+            AuditEntry.UserList(Guid.CreateVersion7(at), at, by, AuditAction.UserAddressRecorded, entry.Id, null, null), cancellationToken).ConfigureAwait(false);
+        return verdict == AddressVerdict.ReplaceInvitation ? AddressRecorded.InvitationReplaced : AddressRecorded.Recorded;
+    }
+
+    private static async Task RemoveInvitationAsync(
+        NpgsqlConnection connection, NpgsqlTransaction tx, UserEntry invitation, Actor by, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using (var delete = new NpgsqlCommand("DELETE FROM access.user_entry WHERE id = @id AND status = 'invited' AND issuer IS NULL", connection, tx))
+        {
+            delete.Parameters.AddWithValue("id", invitation.Id);
+            await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await PostgresJobQueue.InsertAuditAsync(connection, tx, AuditEntry.UserList(Guid.CreateVersion7(at), at, by, AuditAction.UserRemoved, invitation.Id,
+            $"{AccessNames.Of(invitation.Role)}, {AccessNames.Of(invitation.Status)}", null), cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<UserEntry> EnsureListedAsync(
         string? email, string subject, AccessRole role, string listedBy, Guid newId, DateTimeOffset at, CancellationToken cancellationToken)
     {
@@ -292,6 +374,14 @@ public sealed class PostgresAccessStore(NpgsqlDataSource dataSource) : IAccessSt
             {
                 await PostgresJobQueue.InsertAuditAsync(connection, tx, AuditEntry.UserList(Guid.CreateVersion7(at), at, by, AuditAction.UserRoleChanged, result.Id,
                     AccessNames.Of(existing.Role), AccessNames.Of(raised)), cancellationToken).ConfigureAwait(false);
+            }
+
+            // The entry of this very account that has no address (adopted from before the list) gets the one it is listed with.
+            if (email is not null && result.Email is null && string.Equals(result.Subject, subject, StringComparison.Ordinal)
+                && await RecordAddressAsync(connection, tx, result, email, by, at, cancellationToken).ConfigureAwait(false)
+                    is AddressRecorded.Recorded or AddressRecorded.InvitationReplaced)
+            {
+                result = result with { Email = email };
             }
         }
 

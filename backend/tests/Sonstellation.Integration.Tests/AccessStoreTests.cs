@@ -262,6 +262,119 @@ public sealed class AccessStoreTests(CatalogDatabase database) : IClassFixture<C
         Assert.Equal("setup", await database.ScalarAsync<string>("SELECT actor_name FROM admin.audit"));
     }
 
+    // --- list-address-v1 ----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_address_is_recorded_once_on_an_entry_that_has_none_with_an_audit_row_that_names_no_address()
+    {
+        var adopted = await ActiveAsync(null, "kc-ann", AccessRole.DataManager);
+
+        Assert.Equal(AddressRecorded.Recorded, await Store.RecordAddressAsync(adopted.Id, "ann@example.org", "worker", At.AddMinutes(1), default));
+        Assert.Equal(AddressRecorded.Unchanged, await Store.RecordAddressAsync(adopted.Id, "other@example.org", "worker", At.AddMinutes(2), default));
+        Assert.Equal(AddressRecorded.Gone, await Store.RecordAddressAsync(Guid.NewGuid(), "nobody@example.org", "worker", At, default));
+
+        // Everything else about the entry is as it was: an address moves no identity, role or status.
+        Assert.Equal(adopted with { Email = "ann@example.org" }, await Store.GetAsync(adopted.Id, default));
+        Assert.Equal([$"worker|UserAddressRecorded|user:{adopted.Id}||"], (await AuditWithActorAsync()).Where(row => row.StartsWith("worker|", StringComparison.Ordinal)));
+        Assert.Equal(0L, await database.ScalarAsync<long>("SELECT count(*) FROM admin.audit WHERE (coalesce(old_value, '') || coalesce(new_value, '') || target) ~ 'example'"));
+    }
+
+    [Fact]
+    public async Task An_unused_invitation_for_the_same_person_gives_way_to_their_own_entry()
+    {
+        var adopted = await ActiveAsync(null, "kc-ann", AccessRole.User);
+        var noAccountYet = Invitation("ann@example.org", AccessRole.Administrator);
+        await Store.AddAsync(noAccountYet, Audit(AuditAction.UserInvited, noAccountYet.Id, null, "administrator"), default);
+
+        Assert.Equal(AddressRecorded.InvitationReplaced, await Store.RecordAddressAsync(adopted.Id, "ann@example.org", "worker", At, default));
+
+        // One entry, the person's own, with the role it had: an invitation promotes nobody on the side.
+        Assert.Equal([adopted with { Email = "ann@example.org" }], await Store.ListAsync(default));
+        Assert.Equal(
+            new[] { $"worker|UserRemoved|user:{noAccountYet.Id}|administrator, invited|", $"worker|UserAddressRecorded|user:{adopted.Id}||" }.Order(StringComparer.Ordinal),
+            (await AuditWithActorAsync()).Where(row => row.StartsWith("worker|", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_address_held_by_somebody_else_is_not_recorded_and_nobody_is_removed()
+    {
+        var adopted = await ActiveAsync(null, "kc-ann", AccessRole.User);
+        var bound = await ActiveAsync("ann@example.org", "kc-other", AccessRole.User);
+        var waiting = Invitation("waiting@example.org", AccessRole.User);
+        await Store.AddAsync(waiting, Audit(AuditAction.UserInvited, waiting.Id, null, "user"), default);
+        Assert.Equal(AccountRecorded.Recorded, await Store.RecordAccountAsync(waiting.Id, "kc-waiting", AccountState.Linked, default));
+
+        Assert.Equal(AddressRecorded.Conflict, await Store.RecordAddressAsync(adopted.Id, "ann@example.org", "worker", At, default));
+        Assert.Equal(AddressRecorded.Conflict, await Store.RecordAddressAsync(adopted.Id, "waiting@example.org", "worker", At, default));
+
+        Assert.Null((await Store.GetAsync(adopted.Id, default))!.Email);
+        Assert.Equal(bound, await Store.GetAsync(bound.Id, default));
+        Assert.NotNull(await Store.GetAsync(waiting.Id, default));
+        Assert.Equal(3, (await Store.ListAsync(default)).Count);
+        Assert.DoesNotContain(await AuditWithActorAsync(), row => row.StartsWith("worker|", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("kc-ann")]
+    public async Task An_invitation_for_an_account_that_has_an_entry_is_folded_into_that_entry(string? invitationSubject)
+    {
+        var adopted = await ActiveAsync(null, "kc-ann", AccessRole.User);
+        await ExecuteAsync($"UPDATE access.user_entry SET status = 'disabled' WHERE id = '{adopted.Id}'");
+        var invitation = Invitation("ann@example.org", AccessRole.Administrator);
+        await Store.AddAsync(invitation, Audit(AuditAction.UserInvited, invitation.Id, null, "administrator"), default);
+        if (invitationSubject is not null) await ExecuteAsync($"UPDATE access.user_entry SET subject = '{invitationSubject}' WHERE id = '{invitation.Id}'");
+
+        Assert.True(await Store.FoldDuplicateInvitationAsync(invitation.Id, "kc-ann", "ann@example.org", "worker", At, default));
+        // Safe to repeat: the invitation is gone, the address is there.
+        Assert.True(await Store.FoldDuplicateInvitationAsync(invitation.Id, "kc-ann", "ann@example.org", "worker", At, default));
+
+        var only = Assert.Single(await Store.ListAsync(default));
+        Assert.Equal((adopted.Id, "ann@example.org", UserStatus.Disabled, AccessRole.User, Issuer, "kc-ann"),
+            (only.Id, only.Email, only.Status, only.Role, only.Issuer, only.Subject));
+        Assert.Equal(
+            new[] { $"worker|UserRemoved|user:{invitation.Id}|administrator, invited|", $"worker|UserAddressRecorded|user:{adopted.Id}||" }.Order(StringComparer.Ordinal),
+            (await AuditWithActorAsync()).Where(row => row.StartsWith("worker|", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Folding_changes_nothing_when_no_other_entry_holds_the_account_and_never_removes_a_bound_entry()
+    {
+        var invitation = Invitation("ann@example.org", AccessRole.User);
+        await Store.AddAsync(invitation, Audit(AuditAction.UserInvited, invitation.Id, null, "user"), default);
+        Assert.False(await Store.FoldDuplicateInvitationAsync(invitation.Id, "kc-ann", "ann@example.org", "worker", At, default));
+        Assert.NotNull(await Store.GetAsync(invitation.Id, default));
+
+        // The id of a bound entry in place of an invitation's: the entry stays; the account's own entry keeps the address it has.
+        var bob = await ActiveAsync("bob@example.org", "kc-bob", AccessRole.User);
+        var ann = await ActiveAsync("ann.own@example.org", "kc-ann", AccessRole.User);
+        Assert.True(await Store.FoldDuplicateInvitationAsync(bob.Id, "kc-ann", "ann@example.org", "worker", At, default));
+        Assert.Equal(bob, await Store.GetAsync(bob.Id, default));
+        Assert.Equal(ann, await Store.GetAsync(ann.Id, default));
+        Assert.NotNull(await Store.GetAsync(invitation.Id, default));
+    }
+
+    [Fact]
+    public async Task Listing_an_account_by_its_subject_fills_the_address_its_entry_lacks_and_removes_the_invitation_sent_meanwhile()
+    {
+        var adopted = await ActiveAsync(null, "kc-ann", AccessRole.User);
+        var invitation = Invitation("ann@example.org", AccessRole.User);
+        await Store.AddAsync(invitation, Audit(AuditAction.UserInvited, invitation.Id, null, "user"), default);
+
+        var listed = await Store.EnsureListedAsync("ann@example.org", "kc-ann", AccessRole.User, "developer command", Guid.NewGuid(), At, default);
+
+        Assert.Equal(adopted with { Email = "ann@example.org" }, listed);
+        Assert.Equal([listed], await Store.ListAsync(default));
+        Assert.Equal(
+            new[] { $"developer command|UserRemoved|user:{invitation.Id}|user, invited|", $"developer command|UserAddressRecorded|user:{adopted.Id}||" }.Order(StringComparer.Ordinal),
+            (await AuditWithActorAsync()).Where(row => row.StartsWith("developer", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+
+        // An address somebody else's entry holds is left where it is; the entry stays without one.
+        var other = await ActiveAsync(null, "kc-bob", AccessRole.User);
+        Assert.Null((await Store.EnsureListedAsync("ann@example.org", "kc-bob", AccessRole.User, "developer command", Guid.NewGuid(), At, default)).Email);
+        Assert.Equal(other, await Store.GetAsync(other.Id, default));
+    }
+
     [Fact]
     public async Task The_list_shows_administrators_first_then_by_address_and_entries_without_an_address_last()
     {

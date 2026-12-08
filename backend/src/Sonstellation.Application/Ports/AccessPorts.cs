@@ -77,6 +77,23 @@ public enum AccountRecorded
     AlreadyListed,
 }
 
+public enum AddressRecorded
+{
+    Recorded,
+
+    /// <summary>Recorded, and the unused invitation that held the address was removed: the same person, invited while their address was unknown.</summary>
+    InvitationReplaced,
+
+    /// <summary>The entry has an address already.</summary>
+    Unchanged,
+
+    /// <summary>Another entry that is not provably the same person holds the address: nothing changed.</summary>
+    Conflict,
+
+    /// <summary>The entry is not on the list any more.</summary>
+    Gone,
+}
+
 /// <summary>The user list (schema <c>access</c>).</summary>
 public interface IAccessStore
 {
@@ -134,8 +151,23 @@ public interface IAccessStore
     Task RecordAccountFailureAsync(Guid id, string errorCode, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Rule list-address-v1: records <paramref name="address"/> on an entry that has none, under the list's lock and with its audit rows
+    /// (actor <paramref name="recordedBy"/>; never the address). An unused invitation for the same person that holds the address is removed
+    /// in the same transaction.
+    /// </summary>
+    Task<AddressRecorded> RecordAddressAsync(Guid id, string address, string recordedBy, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Worker: the sign-in account an invitation's address belongs to (<paramref name="subject"/>) turns out to have an entry already. Then
+    /// the invitation — if it is still an unused one — is removed and that entry gets the address if it has none (rule list-address-v1), in
+    /// one transaction with the audit rows. False, and nothing changed, when no other entry holds this subject.
+    /// </summary>
+    Task<bool> FoldDuplicateInvitationAsync(Guid invitationId, string subject, string address, string foldedBy, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Setup and the developer command: puts an account the installation already knows the subject of on the list as an invitation with a
-    /// role, or raises the role of the entry that is there. Never lowers a role, never touches a bound entry's identity.
+    /// role, or raises the role of the entry that is there. Never lowers a role, never touches a bound entry's identity. An entry of this
+    /// account that has no address gets <paramref name="email"/> (rule list-address-v1).
     /// </summary>
     Task<UserEntry> EnsureListedAsync(string? email, string subject, AccessRole role, string listedBy, Guid newId, DateTimeOffset at, CancellationToken cancellationToken);
 }
@@ -154,6 +186,15 @@ public interface IInvitationAccounts
 {
     /// <summary>The account whose e-mail address or user name is exactly this address, or null.</summary>
     Task<InvitationAccount?> FindAsync(string address, CancellationToken cancellationToken);
+
+    /// <summary>Whether tokens of <paramref name="issuer"/> come from the realm this client manages: only those subjects are its accounts' ids.</summary>
+    bool Issues(string issuer);
+
+    /// <summary>
+    /// The normalised address the provider holds for the account with this id (its e-mail address, else a user name that is one), or null:
+    /// no such account any more, or it carries no address.
+    /// </summary>
+    Task<string?> FindAddressAsync(string subject, CancellationToken cancellationToken);
 
     /// <summary>Creates an enabled account with a temporary password (the provider asks for a new one at the first sign-in), marked with the entry it is for.</summary>
     Task<string> CreateAsync(string address, string temporaryPassword, Guid entryId, CancellationToken cancellationToken);

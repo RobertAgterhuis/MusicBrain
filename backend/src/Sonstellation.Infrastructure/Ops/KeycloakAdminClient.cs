@@ -98,6 +98,31 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
     }
 
     /// <summary>
+    /// Keycloak names a realm's tokens <c>{public origin}/realms/{realm}</c>. The public origin is not the worker's to know (it talks to the
+    /// internal one), so the realm's part decides; an issuer of another provider or realm never matches, and without configuration nothing does.
+    /// </summary>
+    public bool Issues(string issuer) =>
+        options is not null && !string.IsNullOrWhiteSpace(issuer)
+        && issuer.TrimEnd('/').EndsWith("/realms/" + Uri.EscapeDataString(options.Realm), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Slice 4.9 (rule list-address-v1): what the realm holds as the address of the account with this id — its e-mail address, else a user
+    /// name that is an address. Null when the account is gone (404) or carries none. Read for showing on the user list and for refusing a
+    /// second invitation, never to bind a sign-in, so Keycloak's word on whether the address is verified is not asked for here.
+    /// </summary>
+    public async Task<string?> FindAddressAsync(string subject, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        using var response = await SendAsync(HttpMethod.Get, UserPath(subject), null, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        Expect(response, HttpStatusCode.OK);
+        var user = await response.Content.ReadFromJsonAsync<UserRepresentation>(Json, cancellationToken).ConfigureAwait(false);
+        // The id asked for, or nothing: an answer about another account is no answer.
+        if (user is null || !string.Equals(user.Id, subject, StringComparison.Ordinal)) return null;
+        return Domain.Access.ListAddress.Normalise(user.Email) ?? Domain.Access.ListAddress.Normalise(user.Username);
+    }
+
+    /// <summary>
     /// Slice 4.9: an invited person's account. The password is temporary: Keycloak asks for a new one at the first sign-in and gives no token
     /// before that. The address counts as verified because an administrator of this installation typed it and hands the password over.
     /// </summary>
@@ -343,9 +368,17 @@ public sealed class KeycloakAdminClient(HttpClient http, KeycloakAdminOptions? o
         });
         using var response = await http.PostAsync(new Uri(o.Origin, $"realms/{Uri.EscapeDataString(o.Realm)}/protocol/openid-connect/token"), form,
             cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound)
         {
-            // 404: the realm has no such client — an installation whose realm was imported before the setup client existed.
+            // Not a refusal of the client: nothing at this address is the realm — a wrong port or host, or another service answering there.
+            // Same error code (the worker cannot use the provider as configured); the words send the reader to the address, not the secret.
+            throw new IdentityAdminException(JobErrorCodes.IdentityRefused,
+                $"No Keycloak realm \"{o.Realm}\" at {o.Origin.GetLeftPart(UriPartial.Authority)} (404 on its token endpoint): "
+                + "check Keycloak__AdminUrl — the address the worker reaches Keycloak at.");
+        }
+
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
+        {
             throw new IdentityAdminException(JobErrorCodes.IdentityRefused,
                 $"Keycloak refused the worker's client {o.ClientId} (its secret in .env must be the one the realm was imported with; "
                 + "an older realm may lack the client: see docs/install.md).");

@@ -57,7 +57,10 @@ internal sealed class FakeAccessStore : IAccessStore
         return Task.FromResult<UserEntry?>(Entries[index]);
     }
 
-    public Task<IReadOnlyList<UserEntry>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<UserEntry>>([.. Entries]);
+    public Exception? ListFails { get; set; }
+
+    public Task<IReadOnlyList<UserEntry>> ListAsync(CancellationToken cancellationToken) =>
+        ListFails is null ? Task.FromResult<IReadOnlyList<UserEntry>>([.. Entries]) : Task.FromException<IReadOnlyList<UserEntry>>(ListFails);
 
     public Task<UserEntry?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Entries.FirstOrDefault(e => e.Id == id));
 
@@ -101,8 +104,14 @@ internal sealed class FakeAccessStore : IAccessStore
         return Task.FromResult(true);
     }
 
+    /// <summary>Runs once inside the next <see cref="RecordAccountAsync"/>, before it looks.</summary>
+    public Action? BeforeRecordAccount { get; set; }
+
     public Task<AccountRecorded> RecordAccountAsync(Guid id, string subject, AccountState state, CancellationToken cancellationToken)
     {
+        var before = BeforeRecordAccount;
+        BeforeRecordAccount = null;
+        before?.Invoke();
         var index = Entries.FindIndex(e => e.Id == id && e.Status == UserStatus.Invited);
         if (index < 0) return Task.FromResult(AccountRecorded.InvitationGone);
         if (Entries.Any(e => e.Id != id && e.Subject == subject)) return Task.FromResult(AccountRecorded.AlreadyListed);
@@ -115,6 +124,32 @@ internal sealed class FakeAccessStore : IAccessStore
         var index = Entries.FindIndex(e => e.Id == id && e.Status == UserStatus.Invited);
         if (index >= 0) Entries[index] = Entries[index] with { Account = AccountState.Failed, AccountError = errorCode };
         return Task.CompletedTask;
+    }
+
+    public Task<AddressRecorded> RecordAddressAsync(Guid id, string address, string recordedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        Calls.Add($"address:{id:D}");
+        var index = Entries.FindIndex(e => e.Id == id);
+        if (index < 0) return Task.FromResult(AddressRecorded.Gone);
+        var entry = Entries[index];
+        var holder = Entries.FirstOrDefault(e => e.Id != id && e.Email == address);
+        var verdict = ListAddressRecord.Decide(entry.Email is not null, entry.Subject,
+            holder is null ? null : new AddressHolder(holder.Status, holder.Issuer is not null, holder.Subject));
+        if (verdict == AddressVerdict.Unchanged) return Task.FromResult(AddressRecorded.Unchanged);
+        if (verdict == AddressVerdict.Conflict) return Task.FromResult(AddressRecorded.Conflict);
+        if (holder is not null) Entries.Remove(holder);
+        Entries[Entries.FindIndex(e => e.Id == id)] = entry with { Email = address };
+        return Task.FromResult(holder is null ? AddressRecorded.Recorded : AddressRecorded.InvitationReplaced);
+    }
+
+    public async Task<bool> FoldDuplicateInvitationAsync(
+        Guid invitationId, string subject, string address, string foldedBy, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        Calls.Add($"fold:{invitationId:D}");
+        if (Entries.FirstOrDefault(e => e.Id != invitationId && e.Subject == subject) is not { } listed) return false;
+        Entries.RemoveAll(e => e.Id == invitationId && e is { Status: UserStatus.Invited, Issuer: null });
+        await RecordAddressAsync(listed.Id, address, foldedBy, at, cancellationToken);
+        return true;
     }
 
     public Task<UserEntry> EnsureListedAsync(

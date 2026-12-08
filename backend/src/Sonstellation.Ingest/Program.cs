@@ -138,9 +138,35 @@ switch (command)
                 }
             }
 
-            var listed = await host.Services.GetRequiredService<IAccessStore>().EnsureListedAsync(address, subject, role.Value, "developer command",
+            var list = host.Services.GetRequiredService<IAccessStore>();
+            // What the list held before, to say what this run changed (a developer command: nobody else writes the list meanwhile).
+            var before = (await list.ListAsync(CancellationToken.None)).Where(e => e.Subject == subject || e.Email == address).ToList();
+            var listed = await list.EnsureListedAsync(address, subject, role.Value, "developer command",
                 host.Services.GetRequiredService<IIdGenerator>().NewId(), TimeProvider.System.GetUtcNow(), CancellationToken.None);
-            Console.WriteLine($"{address}: on the user list as {Sonstellation.Domain.Access.AccessNames.Of(listed.Role)} ({Sonstellation.Domain.Access.AccessNames.Of(listed.Status)}).");
+            var was = before.FirstOrDefault(e => e.Id == listed.Id);
+            var changes = new List<string>();
+            if (was is null) changes.Add("added");
+            if (was is not null && was.Role != listed.Role) changes.Add($"role raised from {Sonstellation.Domain.Access.AccessNames.Of(was.Role)}");
+            if (was is { Email: null } && listed.Email is not null) changes.Add("address recorded on an entry that had none");
+            if (was is { Subject: null } && listed.Subject is not null) changes.Add("account recorded on the invitation");
+            if (before.Any(e => e.Id != listed.Id) && listed.Email == address && was is { Email: null }) changes.Add("the invitation that held the address removed");
+            Console.WriteLine($"{address}: on the user list as {Sonstellation.Domain.Access.AccessNames.Of(listed.Role)} ({Sonstellation.Domain.Access.AccessNames.Of(listed.Status)}); "
+                + (changes.Count == 0 ? "nothing changed." : string.Join(", ", changes) + "."));
+            if (listed.Subject != subject)
+            {
+                // Found by its address, bound to another account (an account that was made anew at the provider, typically): this account has
+                // no access, whatever the line above says. An identity is never moved, so only removing that entry helps.
+                Console.Error.WriteLine($"{address}: that entry belongs to another sign-in account than the one asked for, which is therefore NOT on the list. "
+                    + "Remove the entry on the screen \"Users and rights\" (or with the break-glass account) and run this again.");
+                return 1;
+            }
+
+            if (listed.Email != address)
+            {
+                // Not an error for the role, but the caller asked for this address: say why the entry does not show it.
+                Console.WriteLine($"{address}: the entry of this account does not carry this address (it has another one, or another entry holds it).");
+            }
+
             return 0;
         }
 
