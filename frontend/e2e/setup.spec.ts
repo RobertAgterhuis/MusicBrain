@@ -230,14 +230,15 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   await page.goto("/en/setup");
   await atStep(page, "import");
 
-  // Keys: explained, skippable.
+  // Keys (D-57): explained, nothing to fill in — the installation has no AI key; every user enters their own.
   await page.getByTestId("setup-import-next").click();
   await atStep(page, "keys");
-  await expect(page.getByTestId("setup-key-state")).toHaveText("No key stored.");
-  await expect(page.getByText("Without it: no narration on routes and no plain-language questions.")).toBeVisible();
+  await expect(page.getByTestId("setup-keys-explained")).toContainText("Every user enters their own AI key");
+  await expect(page.getByTestId("setup-keys-explained")).toContainText("Without an own key a user gets no new story");
+  await expect(page.locator('#main input[type="password"]')).toHaveCount(0);
   await expectNoSeriousA11yViolations(page);
   await photograph(page, "05-keys");
-  await expect(page.getByTestId("setup-keys-next")).toHaveText("Skip for now");
+  await expect(page.getByTestId("setup-keys-next")).toHaveText("Next");
   await page.getByTestId("setup-keys-next").click();
 
   // The first administrator: the rules are checked before anything is stored, then the worker creates the account in Keycloak.

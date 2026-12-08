@@ -287,11 +287,23 @@
       "model": "model {model}",
       "errors": {
         "quota_exceeded": "Het aantal verhalen voor vandaag is op. Eerder vertelde routes blijven beschikbaar.",
-        "global_cap_reached": "Verhalen vertellen staat stil: het AI-budget van deze maand is op. Eerder vertelde routes blijven beschikbaar.",
+        "cap_reached": "Je eigen maandlimiet voor AI is bereikt, dus er wordt geen nieuw verhaal verteld. Eerder vertelde routes blijven beschikbaar.",
+        "price_unknown": "De beheerder heeft voor dit AI-model geen prijs ingesteld, dus het wordt niet aangeroepen.",
+        "sign_in_required": "Een nieuw verhaal wordt met je eigen AI-sleutel verteld. Log eerst in; eerder vertelde routes ziet iedereen.",
+        "no_key": "Een nieuw verhaal wordt met je eigen AI-sleutel verteld, en je hebt er nog geen toegevoegd. De sleutel van iemand anders wordt nooit gebruikt.",
+        "key_other_endpoint": "Je AI-sleutel is ingevoerd voor een andere AI-dienst dan de dienst die nu in gebruik is. Voer een sleutel voor deze dienst in.",
+        "key_refused": "De AI-dienst weigerde je sleutel. Controleer hem, of voer een nieuwe in.",
         "provider_unavailable": "Het AI-model was niet bereikbaar. Probeer het zo opnieuw.",
         "validation_failed": "Het AI-antwoord was niet aan de bronnen van de route te koppelen en wordt daarom niet getoond.",
         "path_not_found": "Er is geen route om te vertellen.",
         "network": "Het verhaal stopte voordat het af was."
+      },
+      "ownKey": {
+        "sign_in_required": "Inloggen",
+        "no_key": "Voeg je eigen AI-sleutel toe",
+        "key_other_endpoint": "Voer je AI-sleutel opnieuw in",
+        "key_refused": "Controleer je AI-sleutel",
+        "cap_reached": "Bekijk je gebruik en limiet"
       },
       "personal": "Met je eigen notities — alleen voor jou bewaard",
       "routeOneOnly": "Het verhaal wordt verteld voor route 1, de gekozen route.",
@@ -332,15 +344,15 @@
       "narrationModel": "Model voor vertellingen",
       "queryModel": "Model voor vragen",
       "baseUrl": "Adres van de OpenAI-compatibele dienst",
-      "baseUrlHint": "Alleen https, of http op deze computer. Wijzigen verwijdert de opgeslagen sleutel van die dienst.",
-      "monthlyCap": "AI-budget per maand (€)",
+      "baseUrlHint": "Alleen https, of http op deze computer. De eigen sleutel van elke gebruiker gaat naar dit adres; na een wijziging moet elke gebruiker zijn sleutel opnieuw invoeren.",
+      "ownKeys": "Deze installatie heeft geen eigen AI-sleutel en geen eigen AI-budget. Elke gebruiker voert zijn eigen sleutel in onder ‘AI en je sleutel’ en stelt zijn eigen maandlimiet in; een sleutel wordt nooit voor iemand anders gebruikt. Jij kiest de aanbieder, de modellen, de daglimieten en de prijzen waarmee de schattingen worden gemaakt.",
       "narrationsPerDay": "Vertellingen per gebruiker per dag",
       "queriesPerDay": "Vragen per gebruiker per dag",
       "save": "Instellingen opslaan",
       "saved": "Instellingen opgeslagen.",
       "unchanged": "Er is niets gewijzigd.",
       "conflict": "Iemand anders heeft de instellingen intussen opgeslagen. Het formulier toont nu die waarden; voer je wijziging opnieuw door.",
-      "keyCleared": "De opgeslagen sleutel van de OpenAI-compatibele dienst is verwijderd, omdat het adres is gewijzigd.",
+      "endpointChanged": "De AI-dienst is gewijzigd, dus de sleutels die gebruikers voor de oude dienst invoerden worden niet meer gebruikt: elke gebruiker moet opnieuw een sleutel invoeren.",
       "lastChange": "Laatst gewijzigd {when} door {who}.",
       "never": "Nog niet gewijzigd: de standaardwaarden gelden.",
       "invalid": "Controleer de gemarkeerde velden.",
@@ -351,13 +363,12 @@
         "narrationModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
         "queryModel": "1 tot 100 tekens: letters, cijfers en . _ : / -",
         "openAiCompatibleBaseUrl": "Een https-adres (http alleen op deze computer), zonder gebruikersnaam, query of fragment. Verplicht bij de OpenAI-compatibele aanbieder.",
-        "monthlyCapEur": "Een bedrag van 0 tot 10.000 met hoogstens twee decimalen.",
         "narrationsPerUserPerDay": "Een geheel getal van 0 tot 10.000.",
         "queriesPerUserPerDay": "Een geheel getal van 0 tot 10.000."
       },
       "prices": {
         "title": "Prijzen (euro per miljoen tokens)",
-        "hint": "Het maandbudget wordt met deze prijzen berekend. Een model zonder prijs wordt nooit aangeroepen. Maak een rij leeg om hem te verwijderen.",
+        "hint": "De geschatte kosten en de maandlimiet van elke gebruiker worden met deze prijzen berekend. Een model zonder prijs wordt nooit aangeroepen. Maak een rij leeg om hem te verwijderen.",
         "model": "Model",
         "input": "Invoer",
         "output": "Uitvoer",
@@ -365,16 +376,12 @@
         "inputRow": "Invoerprijs, rij {row}",
         "outputRow": "Uitvoerprijs, rij {row}",
         "error": "Elke rij heeft een modelnaam nodig (letters, cijfers en . _ : / -) en twee prijzen van 0 tot 1.000 met hoogstens vier decimalen; hoogstens 20 modellen, elk één keer."
-      },
-      "dpaLabel": "Er is een verwerkersovereenkomst met deze aanbieder bevestigd",
-      "dpaHint": "Nodig voordat notities of namen van eigen links van luisteraars verstuurd mogen worden (FR-111). Een andere aanbieder of basis-URL zet dit weer uit."
+      }
     },
     "credentials": {
       "title": "Sleutels van externe diensten",
-      "intro": "Sleutels worden versleuteld opgeslagen en zijn nooit meer terug te lezen. Laat het veld leeg om de opgeslagen sleutel te houden.",
+      "intro": "Sleutels worden versleuteld opgeslagen en zijn nooit meer terug te lezen. Laat het veld leeg om de opgeslagen sleutel te houden. Een AI-sleutel staat hier niet: elke gebruiker voert zijn eigen sleutel in.",
       "kind": {
-        "anthropic": "Anthropic",
-        "openai-compatible": "OpenAI-compatibele dienst",
         "spotify": "Spotify",
         "youtube": "YouTube",
         "discogs": "Discogs",
@@ -637,10 +644,10 @@
     "since": "Je account bestaat sinds {date}.",
     "keepsNoName": "Sonstellation bewaart geen naam of e-mailadres: alleen het kenmerk van de inlogdienst.",
     "exportTitle": "Download je gegevens",
-    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik.",
+    "exportHint": "Een ZIP met elke rij die Sonstellation voor je bewaart (kaarten, routes, notities en hun geschiedenis, links, tags, favorieten), je notities als Markdown en je AI-gebruik. Je AI-sleutel zelf zit er nooit in: alleen of er een is ingesteld, en sinds wanneer.",
     "exportButton": "Mijn gegevens downloaden (.zip)",
     "deleteTitle": "Verwijder je account",
-    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags en favorieten en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
+    "deleteHint": "Verwijdert in één keer je kaarten, routes, notities, links, tags, favorieten en je AI-sleutel en logt je uit; gedeelde links werken niet meer. Je AI-gebruik blijft alleen als anonieme kosten bestaan. Daarna verwijdert een beheerder je inlog.",
     "deleteOpen": "Mijn account verwijderen…",
     "deleteConfirm": "Ik begrijp dat mijn kaarten, notities en al het andere dat ik hier bewaar definitief worden verwijderd.",
     "deleteButton": "Ja, verwijder mijn account",
@@ -652,7 +659,7 @@
     "goodbyeTitle": "Je account is verwijderd",
     "goodbyeText": "Alles wat je in Sonstellation bewaarde is weg en je bent uitgelogd. Een beheerder verwijdert binnenkort je inlog; log je daarvoor opnieuw in, dan begin je een leeg account dat daarbij ook wordt verwijderd.",
     "goodbyeHome": "Terug naar het begin",
-    "aiLink": "AI en je notities"
+    "aiLink": "AI en je sleutel"
   },
   "maps": {
     "metaTitle": "Mijn kaarten — Sonstellation",
@@ -887,7 +894,14 @@
     "exampleBands": "Krautrockbands uit Duitsland",
     "exampleDrummers": "Drummers die in metalbands speelden",
     "exampleJazz": "Jazzmusici geboren voor 1930",
-    "costNote": "Elke vraag telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "costNote": "Elke vraag wordt met je eigen AI-sleutel uitgewerkt en telt mee voor je AI-vragen van vandaag. Een aangepaste zoekopdracht draaien is gratis.",
+    "ownKey": {
+      "sign_in_required": "Inloggen",
+      "no_key": "Voeg je eigen AI-sleutel toe",
+      "key_other_endpoint": "Voer je AI-sleutel opnieuw in",
+      "key_refused": "Controleer je AI-sleutel",
+      "cap_reached": "Bekijk je gebruik en limiet"
+    },
     "busy": "Je vraag wordt uitgezocht…",
     "outcome": {
       "found": "Je vraag als zoekopdracht",
@@ -897,7 +911,12 @@
     },
     "error": {
       "quota_exceeded": "Je AI-vragen van vandaag zijn op. Een aangepaste zoekopdracht werkt nog wel.",
-      "global_cap_reached": "Het AI-budget van deze maand is op. Een aangepaste zoekopdracht werkt nog wel.",
+      "cap_reached": "Je eigen maandlimiet voor AI is bereikt. Een aangepaste zoekopdracht werkt nog wel.",
+      "price_unknown": "De beheerder heeft voor dit AI-model geen prijs ingesteld, dus het wordt niet aangeroepen. Een aangepaste zoekopdracht werkt nog wel.",
+      "sign_in_required": "Een vraag in gewone taal wordt met je eigen AI-sleutel uitgewerkt. Log eerst in.",
+      "no_key": "Een vraag in gewone taal wordt met je eigen AI-sleutel uitgewerkt, en je hebt er nog geen toegevoegd. De sleutel van iemand anders wordt nooit gebruikt.",
+      "key_other_endpoint": "Je AI-sleutel is ingevoerd voor een andere AI-dienst dan de dienst die nu in gebruik is. Voer een sleutel voor deze dienst in.",
+      "key_refused": "De AI-dienst weigerde je sleutel. Controleer hem, of voer een nieuwe in.",
       "provider_unavailable": "De AI is nu niet bereikbaar. Probeer het later opnieuw.",
       "rate_limited": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
       "failed": "Er ging iets mis. Probeer het opnieuw.",
@@ -989,18 +1008,15 @@
     }
   },
   "consent": {
-    "metaTitle": "AI en je notities · Sonstellation",
     "title": "AI en je notities",
     "intro": "Als je om het verhaal van een route vraagt, kan Sonstellation de AI laten gebruiken wat je zelf schreef. Dit staat uit tenzij je het aanzet, per soort inhoud, en je zet het op elk moment weer uit.",
-    "signInFirst": "Log in om te kiezen of de AI je notities en eigen links mag gebruiken.",
     "signIn": "Inloggen",
-    "unavailable": "Je keuzes zijn nu niet beschikbaar. Probeer het zo opnieuw.",
     "provider": "Je inhoud zou gaan naar: {provider}.",
     "providerName": {
-      "anthropic": "Anthropic (Claude), onder de commerciële API-voorwaarden: er wordt niet op je inhoud getraind",
-      "openai-compatible": "het zelf gehoste of Azure-model dat de beheerder instelde"
+      "anthropic": "Anthropic (Claude), met je eigen sleutel en onder de voorwaarden van je eigen Anthropic-account",
+      "openai-compatible": "de AI-dienst die de beheerder koos, met je eigen sleutel en onder de voorwaarden van je eigen account daar"
     },
-    "inactive": "Nog niet actief: de beheerder heeft nog geen verwerkersovereenkomst met deze aanbieder bevestigd. Tot dan wordt er niets van jou verstuurd, wat je hier ook kiest.",
+    "inactive": "Nog niet actief: je hebt geen bruikbare eigen AI-sleutel. Een verhaal wordt alleen met je eigen sleutel verteld, dus tot je er een toevoegt wordt er niets van jou verstuurd, wat je hier ook kiest.",
     "scope": {
       "notes": {
         "title": "Je notities",
@@ -1011,7 +1027,7 @@
         "what": "De namen die je je eigen links tussen twee artiesten van die route gaf."
       }
     },
-    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
+    "how": "Alleen voor routes waarvan je ingelogd het verhaal vraagt, en alleen via je eigen AI-sleutel. Zo'n verhaal wordt alleen voor jou bewaard, nooit met andere luisteraars gedeeld, en verwijderd als je dit uitzet of je account verwijdert. Je naam, e-mail en account worden nooit verstuurd.",
     "thirdParties": "Je bent zelf verantwoordelijk voor wat je schrijft: houd persoonsgegevens van anderen buiten je notities.",
     "on": "Aan sinds {date}",
     "off": "Uit",
@@ -1025,6 +1041,72 @@
       "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
     },
     "back": "Je gegevens en account"
+  },
+  "ownAi": {
+    "metaTitle": "AI en je sleutel · Sonstellation",
+    "title": "AI en je sleutel",
+    "intro": "De verhalen bij routes en de vragen in gewone taal worden door een AI-model gemaakt. Sonstellation heeft geen eigen AI-sleutel: wat jij vraagt draait op je eigen sleutel, en je sleutel wordt nooit voor iemand anders gebruikt. Een verhaal dat al eens is verteld over openbare muziekgegevens ziet iedereen, ook zonder sleutel.",
+    "signInFirst": "Log in om je eigen AI-sleutel in te voeren, je gebruik te zien en te kiezen of de AI je notities en eigen links mag gebruiken.",
+    "unavailable": "Je AI-instellingen zijn nu niet beschikbaar. Probeer het zo opnieuw.",
+    "outcome": {
+      "keySaved": "Je sleutel is opgeslagen. Hij wordt gebruikt vanaf je volgende verhaal of vraag.",
+      "keyRemoved": "Je sleutel is verwijderd. Er wordt geen nieuw verhaal of antwoord voor je gemaakt tot je er een toevoegt.",
+      "capSaved": "Je maandlimiet is opgeslagen.",
+      "keyInvalid": "Die sleutel is niet opgeslagen. Controleer het veld hieronder.",
+      "capInvalid": "Die limiet is niet opgeslagen. Controleer het veld hieronder.",
+      "failed": "Dat lukte niet. Probeer het opnieuw.",
+      "signedOut": "Je sessie is verlopen. Log opnieuw in en probeer het nog eens."
+    },
+    "key": {
+      "title": "Je AI-sleutel",
+      "provider": {
+        "anthropic": "Deze installatie gebruikt Anthropic (Claude): model {narrationModel} voor verhalen en {queryModel} voor vragen. Je sleutel gaat alleen naar Anthropic.",
+        "openai-compatible": "Deze installatie gebruikt een OpenAI-compatibele AI-dienst op {address}: model {narrationModel} voor verhalen en {queryModel} voor vragen. Je sleutel gaat alleen naar dat adres."
+      },
+      "usable": "Er is een sleutel ingesteld, sinds {date} (UTC).",
+      "otherEndpoint": "Je sleutel is ingevoerd voor een andere AI-dienst dan de dienst die deze installatie nu gebruikt. Hij wordt niet gebruikt en nergens heen gestuurd: voer een sleutel voor de huidige dienst in, of verwijder hem.",
+      "notSet": "Geen sleutel ingesteld.",
+      "hint": "Hij eindigt op {hint}.",
+      "label": "Je sleutel",
+      "labelReplace": "Een nieuwe sleutel, die de opgeslagen sleutel vervangt",
+      "writeOnly": "Versleuteld opgeslagen voor alleen jouw account en nooit meer getoond — niet aan jou, niet aan een beheerder. 1 tot 500 tekens, zonder spaties.",
+      "invalid": "Een sleutel is 1 tot 500 letters, cijfers en leestekens, zonder spaties.",
+      "save": "Sleutel opslaan",
+      "replace": "Sleutel vervangen",
+      "remove": "Sleutel verwijderen",
+      "onlyYours": "Alleen je eigen verhalen en vragen gebruiken deze sleutel. Geen andere gebruiker, geen beheerder en geen achtergrondtaak doet dat ooit.",
+      "youPay": "De AI-dienst rekent rechtstreeks met jou af voor wat je gebruikt. De bedragen hieronder zijn schattingen.",
+      "whereAnthropic": "Een sleutel maak je aan in je eigen Anthropic-account:",
+      "whereOther": "Vraag de beheerder van deze installatie waar je een sleutel voor deze dienst krijgt.",
+      "without": "Zonder sleutel werkt al het andere: verkennen, routes, kaarten, notities en de verhalen die al zijn verteld."
+    },
+    "usage": {
+      "title": "Je gebruik in {month}",
+      "spent": "Geschatte kosten tot nu toe: {spent} van je limiet van {cap}.",
+      "meter": "Deel van je maandlimiet dat is gebruikt",
+      "caption": "Je AI-aanroepen per soort: vandaag tegenover de daglimiet, en deze maand met tokens en geschatte kosten",
+      "kind": "Soort",
+      "today": "Vandaag",
+      "thisMonth": "Deze maand",
+      "tokens": "Tokens (in / uit)",
+      "cost": "Geschatte kosten",
+      "kinds": {
+        "path": "Verhalen bij routes",
+        "query": "Vragen in gewone taal"
+      },
+      "ofLimit": "{used} van {limit}",
+      "inOut": "{input} / {output}",
+      "estimate": "Geteld in UTC met de prijzen die de beheerder voor deze modellen invoerde. Het is een schatting: de factuur van je AI-dienst is leidend. Een verhaal uit de gedeelde verzameling kost niets en wordt niet geteld."
+    },
+    "cap": {
+      "title": "Je maandlimiet",
+      "what": "Als de geschatte kosten van deze maand boven je limiet zouden komen, wordt er geen nieuw verhaal of antwoord voor je gemaakt tot de volgende maand of tot je de limiet verhoogt. Een limiet van 0 stopt elke aanroep.",
+      "label": "Limiet in euro per maand",
+      "isDefault": "Je hebt nog geen limiet gekozen: de standaard van 5 euro geldt.",
+      "isChosen": "Deze limiet heb je zelf gekozen.",
+      "invalid": "Een bedrag van 0 tot {max} euro met hoogstens twee decimalen.",
+      "save": "Limiet opslaan"
+    }
   },
   "panel": {
     "label": "Artiestgegevens",
@@ -1226,7 +1308,6 @@
     },
     "back": "Terug",
     "next": "Volgende",
-    "skip": "Nu overslaan",
     "save": "Opslaan",
     "saved": "Opgeslagen.",
     "failed": "Dat lukte niet. Probeer het opnieuw.",
@@ -1387,15 +1468,11 @@
       }
     },
     "keys": {
-      "title": "Sleutels voor externe diensten",
-      "intro": "Alles werkt zonder sleutels, behalve de AI-functies. Sleutels toevoegen of wijzigen kan later op het beheerscherm.",
-      "anthropic": "Anthropic-API-sleutel",
-      "anthropicHint": "Zet de vertelde routes tussen artiesten aan en vragen in gewone taal (Vraag). De sleutel wordt versleuteld bewaard en nooit meer getoond.",
-      "anthropicMissing": "Zonder: geen vertelling bij routes en geen vragen in gewone taal.",
-      "alternative": "Liever een andere aanbieder? Een OpenAI-compatibele dienst (bijvoorbeeld Ollama op deze computer of Azure OpenAI) stel je na de installatie in op het beheerscherm.",
-      "set": "Er is een sleutel opgeslagen.",
-      "notSet": "Geen sleutel opgeslagen.",
-      "tooLong": "De sleutel is te lang."
+      "title": "AI-sleutels",
+      "intro": "Hier valt niets in te vullen. Deze installatie bewaart geen eigen AI-sleutel.",
+      "own": "Elke gebruiker voert na het inloggen zijn eigen AI-sleutel in, onder ‘AI en je sleutel’. Een sleutel wordt alleen gebruikt voor de verhalen en vragen van wie hem invoerde.",
+      "missing": "Zonder eigen sleutel krijgt een gebruiker geen nieuw verhaal bij een route en kan hij geen vraag in gewone taal stellen. Al het andere werkt, en een verhaal dat al is verteld ziet iedereen.",
+      "provider": "De AI-aanbieder is Anthropic, tenzij je na de installatie op het beheerscherm een OpenAI-compatibele dienst kiest (bijvoorbeeld Ollama op deze computer of Azure OpenAI)."
     },
     "admin": {
       "title": "Beheerdersaccount",

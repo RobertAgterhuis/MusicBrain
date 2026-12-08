@@ -53,7 +53,6 @@ const GENERATED = [
   "SONSTELLATION_SETUP_CLIENT_SECRET",
   "AUTH_SECRET",
   "AUTH_KEYCLOAK_SECRET",
-  "Narration__ClientBucketKey",
   "DataProtection__CertificatePassword",
   "E2E_ADMIN_PASSWORD",
 ];

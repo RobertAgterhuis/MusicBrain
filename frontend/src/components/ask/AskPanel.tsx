@@ -3,18 +3,21 @@
 // FR-080: ask a question in plain language. The AI turns it into a query (shown as chips, editable), the catalogue answers it. Running an
 // edited query never calls the model and costs nothing; its canonical form goes into the URL (?query=) so the result can be shared.
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { isOwnKeyCode, ownKeyHref } from "@/lib/own-ai";
 import {
   chipsOf,
   MAX_QUESTION_LENGTH,
   parseValue,
+  QUERY_REFUSALS,
   queryFromParam,
   removeAt,
   setValueAt,
   valueText,
   type Chip,
   type InterpretedQuery,
+  type QueryRefusal,
 } from "@/lib/query";
 import { artistHref } from "@/state/url-state";
 
@@ -29,14 +32,10 @@ type Answer = {
   dataVersion: string | null;
   rules: string[];
 };
-type State =
-  | { kind: "idle" }
-  | { kind: "busy" }
-  | { kind: "answer"; answer: Answer }
-  | { kind: "error"; code: "quota_exceeded" | "global_cap_reached" | "provider_unavailable" | "rate_limited" | "busy" | "failed" };
+type State = { kind: "idle" } | { kind: "busy" } | { kind: "answer"; answer: Answer } | { kind: "error"; code: QueryRefusal | "failed" };
 
 const EXAMPLES = ["exampleBands", "exampleDrummers", "exampleJazz"] as const;
-const ERROR_CODES = ["quota_exceeded", "global_cap_reached", "provider_unavailable", "rate_limited", "busy"];
+const ERROR_CODES: readonly string[] = QUERY_REFUSALS;
 
 /** One call to the BFF; never throws. */
 async function postQuery(body: object): Promise<Exclude<State, { kind: "idle" | "busy" }>> {
@@ -57,6 +56,7 @@ async function postQuery(body: object): Promise<Exclude<State, { kind: "idle" | 
 
 export function AskPanel({ initialQuery }: { initialQuery: string | null }) {
   const t = useTranslations("ask");
+  const locale = useLocale();
   const [question, setQuestion] = useState("");
   // A shared link starts busy: the effect below runs its query.
   const [state, setState] = useState<State>(() => (queryFromParam(initialQuery) ? { kind: "busy" } : { kind: "idle" }));
@@ -159,9 +159,21 @@ export function AskPanel({ initialQuery }: { initialQuery: string | null }) {
           </p>
         )}
         {state.kind === "error" && (
-          <p role="status" className="text-small text-text-secondary" data-testid="ask-error" data-code={state.code}>
-            {t(`error.${state.code}`)}
-          </p>
+          <div role="status" className="flex flex-wrap items-center gap-3">
+            <p className="text-small text-text-secondary" data-testid="ask-error" data-code={state.code}>
+              {t(`error.${state.code}`)}
+            </p>
+            {/* D-57: nobody else's key is ever used, so the way on is the asker's own key (or signing in). */}
+            {isOwnKeyCode(state.code) ? (
+              <a
+                className="rounded-pill bg-accent-starlight px-4 py-1.5 text-small font-medium text-sky-950"
+                href={ownKeyHref(state.code, locale, `/${locale}/ask`)}
+                data-testid="ask-own-key"
+              >
+                {t(`ownKey.${state.code}`)}
+              </a>
+            ) : null}
+          </div>
         )}
         {answer && (
           <section

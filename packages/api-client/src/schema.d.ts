@@ -162,7 +162,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call. */
+        /** Natural-language question → interpreted query (shown and editable) → deterministic results. A question is read on your own AI key (D-57); an edited query runs without a model call. */
         post: operations["query"];
         delete?: never;
         options?: never;
@@ -510,9 +510,61 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active. */
+        /** Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether you have a usable key of your own. */
         get: operations["getAiConsents"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your own AI key's state (never the key), your monthly cap and this month's usage and estimated cost (D-57, own-ai-key-v1). */
+        get: operations["getOwnAi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Store or replace your own AI key for the provider this installation uses (D-57); write-only, encrypted, never returned. */
+        put: operations["setOwnAiKey"];
+        post?: never;
+        /** Remove your own AI key (D-57); from then on no model is called for you. Repeating it is harmless. */
+        delete: operations["removeOwnAiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/ai/cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set your own monthly AI cap in euro (D-57): 0 to 1000 in whole cents; 0 stops every model call. */
+        put: operations["setOwnAiCap"];
         post?: never;
         delete?: never;
         options?: never;
@@ -863,23 +915,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/setup/keys/anthropic": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** The Anthropic API key, write-only and encrypted (ADR 0009, audited as setup). An empty value skips. */
-        put: operations["setSetupAnthropicKey"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/setup/admin": {
         parameters: {
             query?: never;
@@ -933,8 +968,6 @@ export interface components {
             narrationModel: string;
             queryModel: string;
             openAiCompatibleBaseUrl: null | string;
-            /** Format: double */
-            monthlyCapEur: number | string;
             /** Format: int32 */
             narrationsPerUserPerDay: number | string;
             /** Format: int32 */
@@ -942,22 +975,15 @@ export interface components {
             /** Format: int32 */
             version: number | string;
             prices?: null | components["schemas"]["ModelPriceDto"][];
-            /**
-             * @description Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.
-             * @default false
-             */
-            providerDpaConfirmed: boolean;
             /** @description Left out = keep the stored contact; empty = clear it (rule wikimedia-contact-v1). */
             wikimediaContact?: null | string;
         };
-        /** @description FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet. */
+        /** @description FR-110 / D-57: the AI settings an admin changes at run time: provider, models, address, daily limits and prices. There is no installation key and no installation cap: every user brings their own. version 0 = defaults, nothing saved yet. */
         AdminSettingsResponse: {
             provider: string;
             narrationModel: string;
             queryModel: string;
             openAiCompatibleBaseUrl: null | string;
-            /** Format: double */
-            monthlyCapEur: number | string;
             /** Format: int32 */
             narrationsPerUserPerDay: number | string;
             /** Format: int32 */
@@ -968,8 +994,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: null | string;
             prices: components["schemas"]["ModelPriceDto"][];
-            /** @description FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt. */
-            providerDpaConfirmed: boolean;
             /** @description ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run. */
             wikimediaContact: null | string;
         };
@@ -1051,15 +1075,15 @@ export interface components {
             /** Format: int32 */
             hiddenCount: number | string;
         };
-        /** @description FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement). */
+        /** @description FR-111 / D-57: your AI consent per scope, the provider your content would go to, and whether you have a usable key of your own (without one nothing personal is sent). */
         ConsentOverviewResponse: {
             /** @description One entry per scope: notes, personalLinks. */
             scopes: components["schemas"]["ConsentStateDto"][];
             /** @description The configured AI provider: anthropic or openai-compatible. */
             provider: string;
-            /** @description False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent. */
-            providerDpaConfirmed: boolean;
-            /** @description The rule that decides: personal-data-consent-v1. */
+            /** @description True when you have your own AI key for the provider and address in use; personal content only ever travels on your own key. */
+            ownKeyUsable: boolean;
+            /** @description The rule that decides: personal-data-consent-v2. */
             rule: string;
         };
         /** @description FR-111: one scope's consent: active now, when last given and when withdrawn (absent when never). */
@@ -1346,7 +1370,7 @@ export interface components {
             createdAt: string;
             isAdministrator: boolean;
         };
-        /** @description NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called. */
+        /** @description NFR-08: the price of one model in euro per million tokens; each user's own monthly cap is computed with these. A model without a price is not called. */
         ModelPriceDto: {
             model: string;
             /** Format: double */
@@ -1409,6 +1433,68 @@ export interface components {
             body: string;
             /** Format: date-time */
             changedAt: string;
+        };
+        /** @description D-57: your own monthly cap in euro, 0 to 1000 in whole cents. */
+        OwnAiCapRequest: {
+            /** Format: double */
+            monthlyCapEur: number | string;
+        };
+        /** @description D-57: write-only. state = not_set, usable, or other_endpoint (entered for another provider or address than the one in use now: enter a key again). hint = the last 4 characters of a key of 20 or more. */
+        OwnAiKeyDto: {
+            state: string;
+            hint: null | string;
+            /** Format: date-time */
+            setAt: null | string;
+        };
+        /** @description D-57: your own AI key. It is stored encrypted for your account only and never returned. */
+        OwnAiKeyRequest: {
+            key: null | string;
+        };
+        /** @description D-57: your own AI use: where your key goes, its state (never the key), your cap, this month's usage, and the installation's limits and prices. */
+        OwnAiResponse: {
+            /** @description The AI provider this installation uses: anthropic or openai-compatible. Set by an administrator. */
+            provider: string;
+            /** @description For openai-compatible: the address your key is sent to; null for anthropic. */
+            baseUrl: null | string;
+            narrationModel: string;
+            queryModel: string;
+            key: components["schemas"]["OwnAiKeyDto"];
+            /**
+             * Format: double
+             * @description Your own monthly cap in euro; model calls stop when this month's estimated cost would pass it.
+             */
+            monthlyCapEur: number | string;
+            /** @description True while you have not chosen a cap yourself (the default of 5 euro applies). */
+            capIsDefault: boolean;
+            /** @description The month the usage is for, yyyy-MM (UTC). */
+            month: string;
+            /**
+             * Format: double
+             * @description This month's estimated cost in euro, from the installation's price table; your provider's invoice decides.
+             */
+            spentEur: number | string;
+            usage: components["schemas"]["OwnAiUsageDto"][];
+            /** Format: int32 */
+            narrationsPerDay: number | string;
+            /** Format: int32 */
+            queriesPerDay: number | string;
+            prices: components["schemas"]["ModelPriceDto"][];
+            /** @description The rule that binds a key to a provider and address: own-ai-key-v1. */
+            rule: string;
+        };
+        /** @description D-57: your model calls of one kind (narration, query): today (UTC) against the daily limit, and this month with tokens and estimated cost. */
+        OwnAiUsageDto: {
+            kind: string;
+            /** Format: int32 */
+            callsToday: number | string;
+            /** Format: int32 */
+            callsThisMonth: number | string;
+            /** Format: int64 */
+            inputTokens: number | string;
+            /** Format: int64 */
+            outputTokens: number | string;
+            /** Format: double */
+            costEur: number | string;
         };
         PathHopDto: {
             /** Format: int32 */
@@ -1599,10 +1685,6 @@ export interface components {
             /** Format: uuid */
             jobId: string;
         };
-        /** @description A key, write-only: stored encrypted, never returned. */
-        SetupKeyRequest: {
-            value: null | string;
-        };
         /** @description What still keeps setup from finishing (rule setup-finish-v2): catalogue | admin. */
         SetupMissingDto: {
             missing: string[];
@@ -1637,7 +1719,6 @@ export interface components {
             adminJob: null | components["schemas"]["JobDto"];
             adminCreated: boolean;
             wikimediaContactSet: boolean;
-            anthropicKeySet: boolean;
             missing: string[];
         };
         /** @description Sources to download and import: musicbrainz (required), wikimedia and discogs (optional). */
@@ -2398,6 +2479,24 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Too Many Requests */
@@ -4127,6 +4226,220 @@ export interface operations {
             };
         };
     };
+    getOwnAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnAiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnAiKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    removeOwnAiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    setOwnAiCap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnAiCapRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAiResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     grantAiConsent: {
         parameters: {
             query?: never;
@@ -5481,64 +5794,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetupWikimediaContactRequest"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    setSetupAnthropicKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetupKeyRequest"];
             };
         };
         responses: {

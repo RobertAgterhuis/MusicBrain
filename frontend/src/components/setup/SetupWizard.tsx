@@ -208,7 +208,7 @@ export function SetupWizard({ initial, locale }: { initial: SetupProgress; local
           onNext={() => go("keys")}
         />
       ) : step === "keys" ? (
-        <Keys progress={progress} headingRef={heading} refresh={refreshNow} onBack={() => go("import")} onNext={() => go("admin")} />
+        <Keys headingRef={heading} onBack={() => go("import")} onNext={() => go("admin")} />
       ) : step === "admin" ? (
         <Admin progress={progress} headingRef={heading} refresh={refreshNow} onBack={() => go("keys")} onNext={() => go("done")} />
       ) : (
@@ -701,94 +701,29 @@ export function JobRow({ job, label, locale, speed }: { job: SetupJob; label: st
   );
 }
 
-function Keys({
-  progress,
-  headingRef,
-  refresh,
-  onBack,
-  onNext,
-}: {
-  progress: SetupProgress;
-  headingRef: HeadingRef;
-  refresh: () => Promise<void>;
-  onBack: () => void;
-  onNext: () => void;
-}) {
+/**
+ * D-57: setup asks for no AI key. The installation has none: every user enters their own after signing in, and only their own calls use
+ * it. The step stays (D-49: explain the keys and what is missing without them) but has nothing to fill in.
+ */
+function Keys({ headingRef, onBack, onNext }: { headingRef: HeadingRef; onBack: () => void; onNext: () => void }) {
   const t = useTranslations("setup");
-  const id = useId();
-  const [value, setValue] = useState("");
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-  const [pending, setPending] = useState(false);
-
-  const save = async () => {
-    setPending(true);
-    try {
-      const result = await call("PUT", "keys/anthropic", { value });
-      if (result.status === 204) {
-        setValue("");
-        setMessage({ text: t("saved"), ok: true });
-        await refresh();
-      } else {
-        setMessage({ text: result.status === 400 ? t("keys.tooLong") : t("failed"), ok: false });
-      }
-    } catch {
-      setMessage({ text: t("unreachable"), ok: false });
-    } finally {
-      setPending(false);
-    }
-  };
-
   return (
     <section className={card} aria-labelledby="setup-keys">
       <StepHeading headingRef={headingRef}>
         <span id="setup-keys">{t("keys.title")}</span>
       </StepHeading>
       <p className="mt-3 text-body text-text-secondary">{t("keys.intro")}</p>
-      <form
-        className="mt-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <label className="block text-small text-text-secondary">
-          {t("keys.anthropic")}
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            className={input}
-            aria-describedby={`${id}-hint ${id}-missing ${id}-state`}
-            data-testid="setup-anthropic"
-          />
-        </label>
-        <p id={`${id}-hint`} className="mt-1 text-caption text-text-muted">
-          {t("keys.anthropicHint")}
-        </p>
-        <p id={`${id}-missing`} className="mt-1 text-caption text-text-muted">
-          {t("keys.anthropicMissing")}
-        </p>
-        <p id={`${id}-state`} className="mt-2 text-small text-text-secondary" data-testid="setup-key-state">
-          {progress.anthropicKeySet ? t("keys.set") : t("keys.notSet")}
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="submit" className={secondary} disabled={pending || value.trim() === ""}>
-            {t("save")}
-          </button>
-          <p role="status" className={`text-small ${message?.ok ? "text-state-success" : "text-state-danger"}`}>
-            {message?.text}
-          </p>
-        </div>
-      </form>
-      <p className="mt-5 text-small text-text-secondary">{t("keys.alternative")}</p>
+      <ul className="mt-4 list-disc space-y-2 pl-5 text-small text-text-secondary" data-testid="setup-keys-explained">
+        <li>{t("keys.own")}</li>
+        <li>{t("keys.missing")}</li>
+        <li>{t("keys.provider")}</li>
+      </ul>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" className={secondary} onClick={onBack}>
           {t("back")}
         </button>
         <button type="button" className={primary} onClick={onNext} data-testid="setup-keys-next">
-          {progress.anthropicKeySet ? t("next") : t("skip")}
+          {t("next")}
         </button>
       </div>
     </section>

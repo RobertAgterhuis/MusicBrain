@@ -115,17 +115,26 @@ test("the route is narrated only on request, every part tied to a step (FR-052, 
   await expectNoSeriousA11yViolations(page);
 
   await page.getByTestId("narrate").click();
-  // Without a key (CI) the story fails calmly with a retry; with a key (locally, after the admin screen) it ends with grounded parts.
+  // D-57: a new story runs on the asker's own key. Without one (the e2e users have none, and nobody's key is borrowed) it is refused
+  // calmly with the way on; a story told before, or a tester's own key, ends with grounded parts.
   await expect(panel).toHaveAttribute("data-phase", /^(done|failed)$/, { timeout: 60_000 });
   expect(calls).toHaveLength(1);
   expect(calls[0]).toContain(`from=${BO_DIDDLEY}`);
   if ((await panel.getAttribute("data-phase")) === "failed") {
     await expect(page.getByTestId("narration-error")).toHaveAttribute(
       "data-code",
-      /^(provider_unavailable|global_cap_reached|quota_exceeded)$/,
+      /^(sign_in_required|no_key|key_other_endpoint|key_refused|cap_reached|price_unknown|provider_unavailable|quota_exceeded)$/,
     );
-    if ((await page.getByTestId("narration-error").getAttribute("data-code")) === "provider_unavailable") {
+    const code = await page.getByTestId("narration-error").getAttribute("data-code");
+    if (code === "provider_unavailable") {
       await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
+    }
+    if (code === "no_key") {
+      await expect(page.getByTestId("narration-own-key")).toHaveText("Add your own AI key");
+      await expect(page.getByTestId("narration-own-key")).toHaveAttribute("href", "/en/me/ai#key");
+    }
+    if (code === "sign_in_required") {
+      await expect(page.getByTestId("narration-own-key")).toHaveAttribute("href", /^\/api\/auth\/login\?returnTo=%2Fen%2Fpath/);
     }
   } else {
     const parts = page.getByTestId("narration-segments").getByRole("listitem");

@@ -60,7 +60,13 @@ export type NarrationEvent =
 
 export const NARRATION_ERROR_CODES = [
   "quota_exceeded",
-  "global_cap_reached",
+  // D-57: a new story runs on the asker's own key and their own monthly cap; there is no key or budget of the installation.
+  "sign_in_required",
+  "no_key",
+  "key_other_endpoint",
+  "key_refused",
+  "cap_reached",
+  "price_unknown",
   "provider_unavailable",
   "validation_failed",
   "path_not_found",
