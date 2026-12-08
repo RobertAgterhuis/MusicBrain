@@ -542,8 +542,6 @@ public sealed class JobProcessorTests
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) => Task.FromResult<JobRecord?>(null);
 
-        public Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken) => Task.FromResult(false);
-
         public Task<int> ApplyCancelRequestsAsync(CancellationToken cancellationToken)
         {
             CancelSweeps++;

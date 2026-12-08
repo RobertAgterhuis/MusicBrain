@@ -79,6 +79,9 @@ public sealed record LineupMemberDto(ArtistSummaryDto Member, IReadOnlyList<Rela
 /// <summary>Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show.</summary>
 public sealed record CatalogStatsResponse(long Artists, long Connections, string DataVersion);
 
+/// <summary>D-56 (rule data-additions-v1): the sources still being added after setup was finished, in chain order: musicbrainz | wikimedia | discogs. Names only; empty when nothing is being added, before setup completed, and while an installed source is only updated.</summary>
+public sealed record CatalogAdditionsResponse(IReadOnlyList<string> Sources);
+
 /// <summary>FR-031: members of a group over the years, in order <c>OrderRule</c> (earliest known start first, then name, then id).</summary>
 public sealed record LineupResponse(Guid Group, IReadOnlyList<LineupMemberDto> Members, string DataVersion, string OrderRule);
 

@@ -100,6 +100,7 @@
     "genres": "Genres",
     "about": "About",
     "noBio": "No biography is available for this artist yet.",
+    "noBioPending": "No biography yet: the texts from Wikimedia are still being added.",
     "bioAttribution": "Text: {source} ({licence}), revision {revision}",
     "revisionLink": "source revision",
     "licenceLink": "licence",
@@ -1084,6 +1085,16 @@
   "common": {
     "newTab": "(opens in a new tab)"
   },
+  "additions": {
+    "adding": "Still adding data: {list}.",
+    "what": {
+      "wikimedia": "texts from Wikimedia",
+      "discogs": "credits from Discogs"
+    },
+    "usable": "You can explore already; artist pages and routes get richer when it is done.",
+    "progress": "See the progress",
+    "dismiss": "Close this notice"
+  },
   "help": {
     "metaTitle": "{guide} — Help — Sonstellation",
     "metaIndexTitle": "Help — Sonstellation",
@@ -1170,12 +1181,16 @@
       "extractFile": "Unpacking {name}",
       "wikimediaArtists": "Choosing the artists to fetch",
       "wikimediaFetch": "Fetching from Wikidata and Wikipedia",
+      "wikimediaInfluences": "Asking Wikidata who influenced whom",
+      "wikimediaSitelinks": "Looking up the Wikipedia pages of the artists",
+      "wikimediaTexts": "Fetching the texts from Wikipedia",
       "importStart": "Starting",
       "importStage": "Reading the downloaded files",
       "importPrepare": "Preparing what was read",
       "importProject": "Matching artists and connections",
       "importDerive": "Deriving connections",
       "importApply": "Writing the changes",
+      "importAnalyse": "Updating the database statistics",
       "importFinalise": "Finishing",
       "leftovers": "Clearing up unfinished index rebuilds",
       "vacuumTable": "Cleaning up {name}",
@@ -1188,6 +1203,10 @@
       "downloading": "Downloading",
       "checking": "Checking",
       "unpacking": "Unpacking"
+    },
+    "counted": {
+      "artists": "{done} of {total} artists",
+      "pages": "{done} of {total} pages"
     }
   },
   "setup": {
@@ -1413,14 +1432,21 @@
       "title": "Finish",
       "intro": "Finishing locks setup for good. After that, everything is managed from the admin screen.",
       "missingTitle": "Still to do",
+      "neededTitle": "Needed before you can finish",
+      "adminRow": "Administrator account",
+      "adminTodo": "Still to do",
+      "backgroundTitle": "Continues in the background",
+      "backgroundText": "These go on after you finish. You can use Sonstellation meanwhile; some texts and credits appear later. Their progress is on the admin screen, under Source data.",
       "missing": {
         "catalogue": "The MusicBrainz import has to complete.",
-        "data_jobs_running": "The imports have to finish.",
         "admin": "Create the administrator account."
       },
       "ready": "Everything is ready.",
+      "readyBackground": "You can finish now. What still runs goes on in the background.",
       "finish": "Finish setup",
       "finished": "Setup is complete.",
+      "finishedBackground": "Still being added in the background: {list}.",
+      "finishedProgress": "The progress is on the admin screen, under Source data.",
       "signIn": "Sign in as administrator",
       "explore": "Open the map"
     },

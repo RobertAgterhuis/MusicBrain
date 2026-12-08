@@ -101,6 +101,19 @@ internal static class IngestSql
         return counts;
     }
 
+    /// <summary>
+    /// Stage "analyse" (D-56, ADR 0018): <c>VACUUM (ANALYZE)</c> of the catalogue tables a pipeline just wrote, one statement each, outside a
+    /// transaction. Setup may finish — and people explore — as soon as the MusicBrainz import completed, while the chain's closing maintenance
+    /// is still a Wikimedia fetch and a Discogs import away: without ANALYZE the planner has no statistics of millions of new rows, and
+    /// without VACUUM no page is marked all-visible, so every index-only read also fetches the row. It never blocks readers or writers
+    /// (no FULL). The closing maintenance repeats it cheaply: VACUUM skips the pages already all-visible, ANALYZE reads a sample.
+    /// </summary>
+    public static async Task AnalyseAsync(NpgsqlConnection connection, IReadOnlyList<string> tables, CancellationToken cancellationToken)
+    {
+        // Table names are the calling pipeline's constants.
+        foreach (var table in tables) await ExecuteAsync(connection, $"VACUUM (ANALYZE) {table}", cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The scope text the generated apply scripts write for one source's rows (<c>source = 'MusicBrainz'</c>).</summary>
     internal static string SourceScope(string source) => $"source = '{source}'";
 }

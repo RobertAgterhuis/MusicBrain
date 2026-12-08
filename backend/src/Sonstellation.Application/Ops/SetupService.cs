@@ -280,8 +280,9 @@ public sealed class SetupService(
     }
 
     /// <summary>
-    /// Rule setup-finish-v1: completes setup for good, or names what is missing. What is missing is judged while no change runs and none can
-    /// start (the store's exclusive side of <see cref="IInstallationStore.WhileOpenAsync"/>), and the completion is audited with it.
+    /// Rule setup-finish-v2 (D-56): completes setup for good, or names what is missing. What is missing is judged while no change runs and none
+    /// can start (the store's exclusive side of <see cref="IInstallationStore.WhileOpenAsync"/>), and the completion is audited with it.
+    /// Finishing touches no job: what is left of the chain (Wikimedia, Discogs, maintenance) goes on in its order, and the admin screen shows it.
     /// </summary>
     public async Task<IReadOnlyList<string>> FinishAsync(CancellationToken cancellationToken)
     {
@@ -296,10 +297,14 @@ public sealed class SetupService(
         return missing;
     }
 
-    private async Task<IReadOnlyList<string>> MissingAsync(bool adminCreated, CancellationToken cancellationToken) => SetupFinish.Missing(
-        await installation.CatalogueImportedAsync(cancellationToken).ConfigureAwait(false),
-        await queue.DataJobsActiveAsync(cancellationToken).ConfigureAwait(false),
-        adminCreated);
+    private async Task<IReadOnlyList<string>> MissingAsync(bool adminCreated, CancellationToken cancellationToken)
+    {
+        var unfinished = await queue.ListUnfinishedAsync(JobLane.Data, cancellationToken).ConfigureAwait(false);
+        return SetupFinish.Missing(
+            await installation.CatalogueImportedAsync(cancellationToken).ConfigureAwait(false),
+            unfinished.Any(j => SetupFinish.Holds(j.Kind, j.Source, j.State)),
+            adminCreated);
+    }
 
     private async Task<InstallationPhase> RequireOpenAsync(CancellationToken cancellationToken)
     {

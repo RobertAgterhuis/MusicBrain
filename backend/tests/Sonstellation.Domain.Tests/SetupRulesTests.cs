@@ -389,15 +389,78 @@ public sealed class SetupRulesTests
     public void A_user_agent_is_only_built_from_a_valid_contact() =>
         Assert.Throws<ArgumentException>(() => WikimediaContact.UserAgent("not a contact"));
 
+    [Fact]
+    public void Setup_finish_is_at_version_2() => Assert.Equal("setup-finish-v2", SetupFinish.Version);
+
     [Theory]
-    // catalogue imported, data jobs active, admin created → missing
+    // catalogue imported, a MusicBrainz job still queued or running, admin created → missing (MC/DC: each condition alone flips its code)
     [InlineData(true, false, true, new string[0])]
     [InlineData(false, false, true, new[] { "catalogue" })]
-    [InlineData(true, true, true, new[] { "data_jobs_running" })]
+    [InlineData(true, true, true, new[] { "catalogue" })]
     [InlineData(true, false, false, new[] { "admin" })]
-    [InlineData(false, true, false, new[] { "catalogue", "data_jobs_running", "admin" })]
-    public void Setup_finish_v1_needs_the_catalogue_an_idle_worker_and_the_admin(bool imported, bool active, bool admin, string[] missing) =>
-        Assert.Equal(missing, SetupFinish.Missing(imported, active, admin));
+    [InlineData(false, true, false, new[] { "catalogue", "admin" })]
+    public void Setup_finish_v2_needs_a_settled_catalogue_and_the_admin(bool imported, bool catalogueBusy, bool admin, string[] missing) =>
+        Assert.Equal(missing, SetupFinish.Missing(imported, catalogueBusy, admin));
+
+    [Theory]
+    // Only the MusicBrainz jobs hold setup; Wikimedia, Discogs and the closing maintenance go on after Finish (D-56).
+    [InlineData(JobKind.Download, DataSource.MusicBrainz, JobState.Queued, true)]
+    [InlineData(JobKind.Download, DataSource.MusicBrainz, JobState.Running, true)]
+    [InlineData(JobKind.Import, DataSource.MusicBrainz, JobState.Queued, true)]
+    [InlineData(JobKind.Import, DataSource.MusicBrainz, JobState.Running, true)]
+    [InlineData(JobKind.Import, DataSource.MusicBrainz, JobState.Succeeded, false)]
+    [InlineData(JobKind.Import, DataSource.MusicBrainz, JobState.Failed, false)]
+    [InlineData(JobKind.Import, DataSource.MusicBrainz, JobState.Cancelled, false)]
+    [InlineData(JobKind.Download, DataSource.Wikimedia, JobState.Running, false)]
+    [InlineData(JobKind.Import, DataSource.Wikimedia, JobState.Queued, false)]
+    [InlineData(JobKind.Download, DataSource.Discogs, JobState.Running, false)]
+    [InlineData(JobKind.Import, DataSource.Discogs, JobState.Queued, false)]
+    [InlineData(JobKind.Maintenance, null, JobState.Queued, false)]
+    [InlineData(JobKind.Maintenance, null, JobState.Running, false)]
+    [InlineData(JobKind.UpdateCheck, null, JobState.Running, false)]
+    [InlineData(JobKind.Maintenance, DataSource.MusicBrainz, JobState.Running, false)]
+    public void Only_an_unfinished_MusicBrainz_job_holds_the_finish(JobKind kind, DataSource? source, JobState state, bool holds) =>
+        Assert.Equal(holds, SetupFinish.Holds(kind, source, state));
+
+    [Fact]
+    public void Sources_still_being_added_are_those_with_an_unfinished_job_and_no_import_yet_in_chain_order()
+    {
+        (JobKind, DataSource?, JobState)[] chain =
+        [
+            (JobKind.Download, DataSource.MusicBrainz, JobState.Succeeded), (JobKind.Import, DataSource.MusicBrainz, JobState.Succeeded),
+            (JobKind.Download, DataSource.Discogs, JobState.Queued), (JobKind.Import, DataSource.Discogs, JobState.Queued),
+            (JobKind.Download, DataSource.Wikimedia, JobState.Succeeded), (JobKind.Import, DataSource.Wikimedia, JobState.Running),
+            (JobKind.Maintenance, null, JobState.Queued),
+        ];
+
+        Assert.Equal("data-additions-v1", DataAdditions.Version);
+        Assert.Equal([DataSource.Wikimedia, DataSource.Discogs], DataAdditions.Pending(chain, [DataSource.MusicBrainz]));
+        // An update of a source that is installed replaces data; nothing is missing meanwhile.
+        Assert.Equal([DataSource.Discogs], DataAdditions.Pending(chain, [DataSource.MusicBrainz, DataSource.Wikimedia]));
+        Assert.Empty(DataAdditions.Pending(chain, [DataSource.MusicBrainz, DataSource.Wikimedia, DataSource.Discogs]));
+        Assert.Empty(DataAdditions.Pending([], []));
+    }
+
+    [Theory]
+    // A job that ended, however it ended, adds nothing any more: a failed or cancelled source is not "still being added".
+    [InlineData(JobState.Succeeded)]
+    [InlineData(JobState.Failed)]
+    [InlineData(JobState.Cancelled)]
+    public void A_source_whose_jobs_all_ended_is_not_pending(JobState ended) =>
+        Assert.Empty(DataAdditions.Pending([(JobKind.Download, DataSource.Discogs, ended), (JobKind.Import, DataSource.Discogs, ended)], []));
+
+    [Theory]
+    [InlineData(JobState.Queued)]
+    [InlineData(JobState.Running)]
+    public void One_unfinished_job_of_a_source_makes_it_pending_and_a_job_without_a_source_never_does(JobState unfinished)
+    {
+        Assert.Equal([DataSource.Discogs],
+            DataAdditions.Pending([(JobKind.Download, DataSource.Discogs, JobState.Succeeded), (JobKind.Import, DataSource.Discogs, unfinished)], []));
+        Assert.Equal([DataSource.MusicBrainz], DataAdditions.Pending([(JobKind.Download, DataSource.MusicBrainz, unfinished)], []));
+        Assert.Empty(DataAdditions.Pending([(JobKind.Maintenance, null, unfinished), (JobKind.UpdateCheck, null, unfinished)], []));
+        // Only downloads and imports add a source's data, and only when they name one.
+        Assert.Empty(DataAdditions.Pending([(JobKind.Maintenance, DataSource.Discogs, unfinished), (JobKind.Download, null, unfinished)], []));
+    }
 
     [Theory]
     [InlineData(JobKind.Download, JobLane.Data)]

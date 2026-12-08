@@ -618,3 +618,100 @@ screen, "7.3 GiB" in the log and binary values labelled GB on the admin cards.
   unit). Limits that rules define in binary keep their values and read as what they are: the 64 MiB reindex threshold shows as 67.1 MB,
   the 2 GiB reserve as 2.1 GB. Progress borrows the unit of the total ("0.0 GB of 8.3 GB"). Maintenance counts tables and indexes in the
   job's two progress numbers; the screens show those as counts, never as bytes.
+
+## Finishing setup while Discogs and Wikimedia are still importing (D-56)
+
+Owner decision D-56 (2026-12-08), after the owner's own installation: *"Wikimedia and Discogs can be imported while setup is finished,
+so the user can already use the solution, but they must be aware that some information is still being downloaded and added"* and *"on
+the Finish screen I must also have a visual progress; now there is only a text with what still runs in the background."* Found in the
+same installation: the Wikimedia download sat 32 minutes on one step with nothing moving.
+
+### Requirements
+
+- Finish is allowed once the MusicBrainz catalogue is imported **and usable** and the first administrator exists. Wikimedia, Discogs
+  and the closing maintenance may still wait or run, and go on after Finish.
+- Every visitor is told, in words, that data is still being added; no visitor sees progress, job names, log lines or errors.
+- The Finish step shows the import visually, and tells what has to be done first from what goes on in the background.
+- The Wikimedia download shows where it is.
+
+### Decisions
+
+1. **Rule `setup-finish-v2`** (replaces v1; Domain, Critical tier). `Missing(catalogueImported, catalogueJobsActive, adminCreated)`
+   answers `catalogue` and/or `admin`; the code `data_jobs_running` is gone. `Holds(kind, source, state)` says which job holds the
+   finish: a **download or import of MusicBrainz that waits or runs**. So a MusicBrainz job in the queue always blocks (also the re-import
+   of a catalogue that was imported before: it is being rewritten), and a chain that failed before the catalogue exists blocks through
+   `catalogueImported = false`. A Wikimedia or Discogs job that failed blocks nothing. *Alternative not taken:* let the operator finish
+   with any chain state and no catalogue — the app would open on an empty database.
+2. **"Usable" = the import itself leaves planner statistics.** Until now only the maintenance job at the end of the chain ran
+   `VACUUM (ANALYZE)`; with v2 the app would open on three million artists the planner knows nothing about, for as long as Wikimedia and
+   Discogs take. Every pipeline (MusicBrainz, Wikimedia, Discogs) now ends with a stage **`analyse`**: `VACUUM (ANALYZE)` of the
+   catalogue tables it wrote, after the apply transaction and before `finalise`, so "MusicBrainz import succeeded" means "usable". The
+   closing maintenance stays: it repeats this cheaply, and it alone rebuilds bloated indexes. The stage has no total (moving band,
+   *Updating the database statistics*). *Alternatives not taken:* (a) `setup-finish-v2` waits for the maintenance job — that is v1 again
+   for a chain with Discogs; (b) plain `ANALYZE` only — the first visitors would pay for the hint bits and the visibility map of every
+   page; (c) only in the MusicBrainz pipeline — the same gap opens after each later import, minutes before the maintenance.
+3. **Finish cancels nothing and reorders nothing.** `FinishAsync` only reads the queue. The chain keeps `job-chain-v2`'s order, the data
+   lane stays one chain at a time, so **Update now** still answers 409 while the setup chain runs, and the admin "Source data" card
+   shows that chain like any other (it reads the newest data-lane chain, whoever started it).
+4. **The daily update check waits.** `EnqueueIfDueAsync` already answers `Busy` and moves the schedule by its retry interval (15 min)
+   while another chain is unfinished; the first check therefore runs within 15 minutes after the setup chain ends. Nothing new was
+   needed; an integration test pins it for a setup that was finished early.
+5. **Keycloak.** Only `FirstAdminJobRunner` and `SetupAccessRevoker` talk to Keycloak; no download, import or maintenance job does. The
+   setup client is revoked by the first-admin job and re-checked by the worker at every start once the phase is `completed`, exactly
+   as before; finishing earlier only moves that moment forward. The setup endpoints answer 404 from Finish on, as before.
+6. **Rule `data-additions-v1` and `GET /api/v1/catalog/additions`** (anonymous, additive contract). The answer is
+   `{ "sources": [...] }`: the sources that have a download or import job waiting or running **and were never imported**, in chain
+   order; empty before setup is completed. Names only — no job id, step, bytes, log line or error. So the notice belongs to a first
+   import: a later **Update now** of an installed source shows nothing (the old data is there and complete), while a source added for
+   the first time later through **Update now** does show it — the same situation for a visitor. A source whose job failed is not
+   pending: the notice goes away, and the administrator sees the failure on the card. `Cache-Control: public, max-age=15`; the reader
+   keeps one answer for 5 s (single flight) and is **not** in the version-keyed `ResultCache`: the answer changes without the data
+   version changing. *Alternative not taken:* a field on the setup status or on every catalogue response — the first is closed after
+   Finish for a reason, the second would put a changing fact into cached, ETagged bodies.
+7. **The notice.** A client component in the locale layout asks through the BFF route `/api/additions` (the API's answer is shared by
+   all visitors for 10 s in the web tier; nothing is asked or kept before setup is completed, and a successful Finish clears what the
+   web tier kept, so the first page after Finish is told). Static pages stay static. It is a `role="status"` region that is always in
+   the page and fixed over it (phones: under the header; from `md`: bottom left), so its appearing moves nothing; it can be closed
+   for the browser session (`sessionStorage`), asks again every minute while something is pending and a tab is visible, and goes away
+   by itself. A failed first read shows nothing; a failed later read keeps what was known. A signed-in administrator also gets a link
+   to the card. *Alternative not taken:* a bar in the page flow above the header — it would shift every full-height sky page when it
+   appears and again when it goes.
+8. **Where data is visibly missing.** The About tab of an artist without a text says *the texts from Wikimedia are still being added*
+   while Wikimedia is pending, instead of *no biography is available*.
+9. **Finish step and finished screen.** The Finish step renders the Import step's own `JobRow` in two groups: *Needed before you can
+   finish* (the MusicBrainz jobs and a row for the administrator) and *Continues in the background* (everything after), with one
+   sentence that the app can be used meanwhile and where the progress is afterwards. The finished screen says once what is still being
+   added (read from the last progress before the endpoints closed) with the links to the app and to the admin sign-in.
+10. **Wikimedia fetch progress.** `WikimediaFetcher.FetchAsync` takes an optional report callback and tells it each phase: the one
+    influence query (no total), the site links (artists asked, per batch of 50) and the texts (pages asked). `WikimediaJobProgress`
+    writes them to the download job as steps `wikimedia:influences | wikimedia:sitelinks | wikimedia:texts` with the counter in the
+    job's existing done/total pair (as maintenance does with tables) and the number of artists in `rows` — no contract change, no
+    migration — at most once per 2 s, first and last position always; when a phase ends its count goes to the job log. The web tier
+    knows these steps count things and names them (*7,508 of 15,016 pages*). The requests, their order, the pauses, the retry rules and
+    the User-Agent are untouched: reporting asks Wikimedia nothing. *Alternative not taken:* new columns `items_done` / `items_total` —
+    a migration and a contract change for something the existing pair already carries.
+
+### Verified
+
+Domain: MC/DC-style tests of `Missing`, `Holds` and `DataAdditions.Pending`. Application: `SetupService` finishes with a Wikimedia
+download running and leaves every job as it was; `DataAdditionsReader`. Integration (Testcontainers): Finish over the API with a
+Wikimedia job running, the chain unchanged, `/catalog/additions` before and after, the update check `Busy`; each pipeline leaves
+vacuumed and analysed tables; the fetcher's reports against the HTTP stubs with the request count unchanged. Journey
+(`frontend/e2e/setup.spec.ts`, fixture stack): the fixture server holds the Discogs download back, setup is finished, the app opens,
+the notice shows in en and nl (axe clean), the admin card shows the running job, and after the release the notice goes on the open page.
+
+### Known limitations
+
+- How long the `analyse` stage takes on the full MusicBrainz dump is **not measured** (fixtures only); it scans the tables once, so
+  expect minutes, and the closing maintenance is correspondingly shorter.
+- While Discogs is pending, routes are computed without credits and are cached under the current data version; they change when the
+  import ends (new data version). Nothing tells a visitor on a route page that a shorter route may come, beyond the notice.
+- Other empty states do not mention the pending import: the Credits and Sound lenses ("No connections are known for this lens yet"),
+  the Facts tab, a route that does not connect, and *Surprise me* from an artist without connections.
+- The notice overlays the page: on a phone it lies over the top of the sky (the breadcrumbs), on a desktop over the bottom-left corner
+  (the time panel's left edge on an artist page) until it is closed.
+- An open page follows the import with a delay of up to about 75 seconds (page poll 60 s, web tier 10 s, API 5 s).
+- The web tier's shared answer and its "completed" memory are per process: with more than one web container, the first page after
+  Finish served by another container can miss the notice until its next load.
+- The journey cannot run Wikimedia (the fixture stack has no Wikimedia stand-in), so the notice with both sources and the About text
+  are covered by unit tests only.

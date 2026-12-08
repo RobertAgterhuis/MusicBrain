@@ -12,7 +12,7 @@ public sealed record SetupProbeDto(IReadOnlyList<SetupProbeSourceDto> Sources, l
 /// <summary>Rule setup-disk-estimate-v1 for one selection of sources: bytes written to the data disk and the database's growth; allowed when the free space holds it (rule disk-check-v2), with the bytes required and free on the deciding disk (data | database | shared).</summary>
 public sealed record SetupEstimateDto(IReadOnlyList<string> Sources, long DataBytes, long DatabaseBytes, bool Allowed, long RequiredBytes, long FreeBytes, string Disk);
 
-/// <summary>Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin).</summary>
+/// <summary>Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | admin; rule setup-finish-v2: the jobs of Wikimedia, Discogs and maintenance do not).</summary>
 public sealed record SetupProgressDto(
     string Phase,
     JobDto? ProbeJob,
@@ -44,5 +44,5 @@ public sealed record SetupKeyRequest(string? Value);
 /// <summary>The first administrator (rule first-admin-v1): e-mail address (the sign-in name), password and its confirmation. Never stored in the clear and never returned.</summary>
 public sealed record SetupAdminAccountRequest(string? Email, string? Password, string? PasswordConfirmation);
 
-/// <summary>What still keeps setup from finishing (rule setup-finish-v1): catalogue | data_jobs_running | admin.</summary>
+/// <summary>What still keeps setup from finishing (rule setup-finish-v2): catalogue | admin.</summary>
 public sealed record SetupMissingDto(IReadOnlyList<string> Missing);

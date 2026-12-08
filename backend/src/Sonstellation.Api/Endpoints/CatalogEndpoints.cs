@@ -50,8 +50,24 @@ internal static class CatalogEndpoints
         api.MapGet("/catalog/stats", GetStats).WithName("getCatalogStats").WithTags("Catalog")
             .WithSummary("How many artists and connections the catalogue holds (landing footer); counted once per data version.")
             .Produces(StatusCodes.Status304NotModified);
+        api.MapGet("/catalog/additions", GetAdditions).WithName("getCatalogAdditions").WithTags("Catalog")
+            .WithSummary("Which sources are still being added to the catalogue after setup (names only), for the notice every visitor sees.");
         return api;
     }
+
+    /// <summary>
+    /// D-56 (rule data-additions-v1): names only — no job, no progress, no error — so it answers anyone. A state of the job queue, not of the
+    /// catalogue: never in the result cache (keyed by the data version); the reader keeps it five seconds, clients fifteen.
+    /// </summary>
+    private static async Task<Ok<CatalogAdditionsResponse>> GetAdditions(
+        Sonstellation.Application.Ops.DataAdditionsReader additions, HttpContext context, CancellationToken cancellationToken = default)
+    {
+        var pending = await additions.GetAsync(cancellationToken);
+        context.Response.Headers.CacheControl = AdditionsCacheControl;
+        return TypedResults.Ok(new CatalogAdditionsResponse([.. pending.Select(Sonstellation.Infrastructure.Ops.OpsWireNames.Name)]));
+    }
+
+    internal const string AdditionsCacheControl = "public, max-age=15";
 
     /// <summary>Design 01 / D-48: the landing footer counts. The counts change only with the data version, so clients may keep them an hour.</summary>
     private static async Task<Results<Ok<CatalogStatsResponse>, StatusCodeHttpResult>> GetStats(

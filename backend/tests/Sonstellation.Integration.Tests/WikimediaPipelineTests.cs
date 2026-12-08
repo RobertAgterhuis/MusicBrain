@@ -64,6 +64,20 @@ public sealed class WikimediaPipelineTests(CatalogDatabase db) : IClassFixture<C
     }
 
     [Fact]
+    public async Task The_import_ends_by_vacuuming_and_analysing_the_catalogue_tables_it_writes()
+    {
+        // D-56: this import runs while the app is in use, and the closing maintenance is a Discogs download and import away.
+        var before = await MusicBrainzPipelineTests.MaintenanceCountsAsync(db);
+
+        await db.Services.GetRequiredService<WikimediaPipeline>().RunAsync(FixturePath.Wikimedia, CancellationToken.None);
+
+        var after = await MusicBrainzPipelineTests.MaintenanceCountsAsync(db);
+        Assert.Equal(["catalog.artist_text", "catalog.relation"], WikimediaPipeline.CatalogTables.Order());
+        Assert.All(WikimediaPipeline.CatalogTables, table => Assert.Equal((table, 1L, 1L),
+            (table, after[table].Vacuums - before[table].Vacuums, after[table].Analyses - before[table].Analyses)));
+    }
+
+    [Fact]
     public async Task Musicbrainz_reimport_leaves_wikidata_relations_alone()
     {
         await db.Services.GetRequiredService<MusicBrainzPipeline>().RunAsync(FixturePath.MusicBrainz, CancellationToken.None);

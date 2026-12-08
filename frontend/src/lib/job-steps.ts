@@ -10,12 +10,16 @@ export type StepKey =
   | "extractFile"
   | "wikimediaArtists"
   | "wikimediaFetch"
+  | "wikimediaInfluences"
+  | "wikimediaSitelinks"
+  | "wikimediaTexts"
   | "importStart"
   | "importStage"
   | "importPrepare"
   | "importProject"
   | "importDerive"
   | "importApply"
+  | "importAnalyse"
   | "importFinalise"
   | "leftovers"
   | "vacuumTable"
@@ -33,7 +37,17 @@ export interface StepLabel {
 type JobLike = { kind: string; source?: string | null; state: string; step?: string | null };
 
 const PLAIN: Record<string, Record<string, StepKey>> = {
-  download: { resolve: "resolve", "disk-check": "diskCheck", artists: "wikimediaArtists", fetch: "wikimediaFetch", done: "done" },
+  download: {
+    resolve: "resolve",
+    "disk-check": "diskCheck",
+    artists: "wikimediaArtists",
+    // A worker from before D-56 reported the whole Wikimedia fetch as one step; since then each phase is its own, with a counter.
+    fetch: "wikimediaFetch",
+    "wikimedia:influences": "wikimediaInfluences",
+    "wikimedia:sitelinks": "wikimediaSitelinks",
+    "wikimedia:texts": "wikimediaTexts",
+    done: "done",
+  },
   import: {
     import: "importStart",
     "import:stage": "importStage",
@@ -41,6 +55,7 @@ const PLAIN: Record<string, Record<string, StepKey>> = {
     "import:project": "importProject",
     "import:derive": "importDerive",
     "import:apply": "importApply",
+    "import:analyse": "importAnalyse",
     "import:finalise": "importFinalise",
     done: "done",
   },
@@ -87,7 +102,7 @@ export type JobPhase = "downloading" | "checking" | "unpacking";
 export function jobPhase(job: JobLike): JobPhase | null {
   if (job.kind !== "download" || job.state !== "running") return null;
   const key = stepLabel(job.kind, job.step)?.key;
-  if (key === "fetchFile" || key === "wikimediaFetch") return "downloading";
+  if (key === "fetchFile" || key === "wikimediaFetch" || (key && Object.hasOwn(WIKIMEDIA_UNITS, key))) return "downloading";
   if (key === "verifyFile") return "checking";
   return key === "extractFile" ? "unpacking" : null;
 }
@@ -97,10 +112,27 @@ export function unpacks(job: Pick<JobLike, "kind" | "source">): boolean {
   return job.kind === "download" && job.source === "musicbrainz";
 }
 
+/** The phases of a Wikimedia fetch and what each counts; the influence query is one request and counts nothing. */
+const WIKIMEDIA_UNITS: Partial<Record<StepKey, CountedUnit | null>> = {
+  wikimediaInfluences: null,
+  wikimediaSitelinks: "artists",
+  wikimediaTexts: "pages",
+};
+
+export type CountedUnit = "artists" | "pages";
+
 /**
- * What a job's done/total counts: bytes for downloads and imports, things (tables, indexes) for every other kind — the job row has one
- * pair of numbers, and maintenance reports "table 3 of 12" in it, which must never read as "3 B of 12 B".
+ * What a job's done/total counts: bytes for downloads and imports, things for every other kind (maintenance reports "table 3 of 12" in
+ * the same pair of numbers, which must never read as "3 B of 12 B") and for the Wikimedia fetch, which counts artists and pages.
  */
-export function progressMeasure(job: Pick<JobLike, "kind">): "bytes" | "items" {
-  return job.kind === "download" || job.kind === "import" ? "bytes" : "items";
+export function progressMeasure(job: Pick<JobLike, "kind" | "step">): "bytes" | "items" {
+  if (job.kind !== "download" && job.kind !== "import") return "items";
+  const key = stepLabel(job.kind, job.step)?.key;
+  return key && Object.hasOwn(WIKIMEDIA_UNITS, key) ? "items" : "bytes";
+}
+
+/** The things a counting step counts, when the screen can name them ("2,500 of 10,000 artists"); null for bytes and for plain counts. */
+export function countedUnit(job: Pick<JobLike, "kind" | "step">): CountedUnit | null {
+  const key = stepLabel(job.kind, job.step)?.key;
+  return (key && WIKIMEDIA_UNITS[key]) || null;
 }

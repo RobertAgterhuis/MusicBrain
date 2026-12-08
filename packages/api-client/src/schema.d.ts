@@ -85,6 +85,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/additions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which sources are still being added to the catalogue after setup (names only), for the notice every visitor sees. */
+        get: operations["getCatalogAdditions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/paths": {
         parameters: {
             query?: never;
@@ -889,7 +906,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Complete setup for good (rule setup-finish-v1); 409 names what is missing. Afterwards every setup endpoint answers 404. */
+        /** Complete setup for good (rule setup-finish-v2: MusicBrainz imported and the administrator created; Wikimedia, Discogs and maintenance go on afterwards); 409 names what is missing. Afterwards every setup endpoint answers 404. */
         post: operations["finishSetup"];
         delete?: never;
         options?: never;
@@ -1016,6 +1033,10 @@ export interface components {
             target: string;
             oldValue: null | string;
             newValue: null | string;
+        };
+        /** @description D-56 (rule data-additions-v1): the sources still being added after setup was finished, in chain order: musicbrainz | wikimedia | discogs. Names only; empty when nothing is being added, before setup completed, and while an installed source is only updated. */
+        CatalogAdditionsResponse: {
+            sources: string[];
         };
         /** @description Landing footer (design 01): exact counts of the catalogue in a data version; connections are every relation the sky can show. */
         CatalogStatsResponse: {
@@ -1582,7 +1603,7 @@ export interface components {
         SetupKeyRequest: {
             value: null | string;
         };
-        /** @description What still keeps setup from finishing (rule setup-finish-v1): catalogue | data_jobs_running | admin. */
+        /** @description What still keeps setup from finishing (rule setup-finish-v2): catalogue | admin. */
         SetupMissingDto: {
             missing: string[];
         };
@@ -1605,7 +1626,7 @@ export interface components {
             bytes: null | number | string;
             errorCode: null | string;
         };
-        /** @description Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | data_jobs_running | admin). */
+        /** @description Everything the setup screen shows: phase, the latest probe job and its result, estimates per selection, the data chain with the current job's last log lines, the latest first-admin job (never its e-mail address) and whether the administrator's account is on record (adminCreated decides, not the job's state), what is set, and what still keeps setup from finishing (catalogue | admin; rule setup-finish-v2: the jobs of Wikimedia, Discogs and maintenance do not). */
         SetupProgressDto: {
             phase: string;
             probeJob: null | components["schemas"]["JobDto"];
@@ -2076,6 +2097,44 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    getCatalogAdditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogAdditionsResponse"];
+                };
             };
             /** @description Too Many Requests */
             429: {

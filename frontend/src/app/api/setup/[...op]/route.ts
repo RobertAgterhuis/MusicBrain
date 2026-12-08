@@ -5,7 +5,8 @@
 import type { NextRequest } from "next/server";
 import { problem, readBodyCapped } from "@/lib/bff";
 import { clientIpHeader } from "@/lib/client-ip";
-import { isLocalSetupRequest, isTrustedSetupChange } from "@/lib/setup-server";
+import { forgetAdditions } from "@/lib/additions-server";
+import { forgetOpenPhase, isLocalSetupRequest, isTrustedSetupChange } from "@/lib/setup-server";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,14 @@ async function handle(request: NextRequest, context: Context): Promise<Response>
   }
 
   if (!PASS.has(upstream.status)) return problem(502, "Setup is unavailable.");
-  if (upstream.status === 204) return new Response(null, { status: 204, headers: NO_STORE });
+  if (upstream.status === 204) {
+    // D-56: setup was finished through this process. The next page must know it at once, and be told what is still being added.
+    if (op === "finish") {
+      forgetOpenPhase();
+      forgetAdditions();
+    }
+    return new Response(null, { status: 204, headers: NO_STORE });
+  }
   const text = await upstream.text();
   return new Response(text || null, {
     status: upstream.status,

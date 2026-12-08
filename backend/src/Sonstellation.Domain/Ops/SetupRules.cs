@@ -249,21 +249,50 @@ public static class WikimediaContact
 }
 
 /// <summary>
-/// Rule <c>setup-finish-v1</c> (D-49, D-51): setup can be finished — and is then locked for good — once the MusicBrainz catalogue is imported,
-/// no data job is still queued or running (later imports are the admin screen's business), and the first administrator exists. The codes
-/// name what is missing, in this order.
+/// Rule <c>setup-finish-v2</c> (D-49, D-51, D-56): setup can be finished — and is then locked for good — once the MusicBrainz catalogue is
+/// imported and settled (a completed MusicBrainz import, which ends by analysing what it wrote, and no MusicBrainz job still queued or
+/// running) and the first administrator exists. The jobs of the other sources (Wikimedia, Discogs) and the closing maintenance may still be
+/// queued or running: they go on after Finish, in the chain's order, and the app says so to every visitor (rule data-additions-v1). The
+/// codes name what is missing, in this order. v1 also waited for every data job (<c>data_jobs_running</c>), which kept a usable catalogue
+/// behind the setup screen for the half hour or more that Wikimedia and Discogs take.
 /// </summary>
 public static class SetupFinish
 {
-    public const string Version = "setup-finish-v1";
+    public const string Version = "setup-finish-v2";
 
-    public static IReadOnlyList<string> Missing(bool catalogueImported, bool dataJobsActive, bool adminCreated)
+    /// <param name="catalogueImported">A MusicBrainz import has completed.</param>
+    /// <param name="catalogueJobsActive">A job that <see cref="Holds"/> the finish exists: the catalogue is being (re)written right now.</param>
+    /// <param name="adminCreated">The first administrator's account is on record (rule first-admin-run-v1).</param>
+    public static IReadOnlyList<string> Missing(bool catalogueImported, bool catalogueJobsActive, bool adminCreated)
     {
         var missing = new List<string>();
-        if (!catalogueImported) missing.Add("catalogue");
-        if (dataJobsActive) missing.Add("data_jobs_running");
+        if (!catalogueImported || catalogueJobsActive) missing.Add("catalogue");
         if (!adminCreated) missing.Add("admin");
         return missing;
+    }
+
+    /// <summary>Whether a job keeps setup from finishing: a MusicBrainz download or import that is queued or running. Nothing else does.</summary>
+    public static bool Holds(JobKind kind, DataSource? source, JobState state) =>
+        source == DataSource.MusicBrainz && kind is JobKind.Download or JobKind.Import && !JobStates.IsFinal(state);
+}
+
+/// <summary>
+/// Rule <c>data-additions-v1</c> (D-56): the sources that are still being added — a source with a download or import job that is queued or
+/// running, of which no import has ever completed. In chain order (MusicBrainz, Wikimedia, Discogs). This is what every visitor may know
+/// ("still adding texts from Wikimedia"): names only. A source that is installed is not listed while an update of it runs — an update
+/// replaces data, nothing is missing meanwhile — and a source whose jobs ended, failed and cancelled included, is not listed either: it is
+/// no longer being added, and why is the administrator's business (the Source data card).
+/// </summary>
+public static class DataAdditions
+{
+    public const string Version = "data-additions-v1";
+
+    public static IReadOnlyList<DataSource> Pending(
+        IEnumerable<(JobKind Kind, DataSource? Source, JobState State)> jobs, IReadOnlyCollection<DataSource> installed)
+    {
+        var busy = jobs.Where(j => j.Source is not null && j.Kind is JobKind.Download or JobKind.Import && !JobStates.IsFinal(j.State))
+            .Select(j => j.Source!.Value).ToHashSet();
+        return [.. Enum.GetValues<DataSource>().Where(s => busy.Contains(s) && !installed.Contains(s))];
     }
 }
 

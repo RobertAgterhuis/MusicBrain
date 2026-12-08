@@ -242,7 +242,7 @@ public sealed class SetupStoreTests : IAsyncLifetime
     {
         await MigrateOpsAsync();
         await Queue.EnqueueChainAsync([.. JobChain.Plan([DataSource.Discogs]).Select(p => new NewJob(p, "{}"))], "setup", default);
-        Assert.True(await Queue.DataJobsActiveAsync(default));
+        Assert.Equal(3, (await Queue.ListUnfinishedAsync(JobLane.Data, default)).Count);
 
         var admin = await Queue.EnqueueControlAsync(new NewJob(new JobPlan(0, JobKind.FirstAdmin, null), "{}", [7, 7, 7]), "setup", null, default);
         Assert.NotNull(admin);

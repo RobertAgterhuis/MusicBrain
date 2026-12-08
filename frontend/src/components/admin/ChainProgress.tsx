@@ -5,17 +5,24 @@
 import { useLocale, useTranslations } from "next-intl";
 import { usePhaseText, useStepText } from "@/components/ops/useStepText";
 import { currentJob, isUnfinished, jobFraction, type JobChain } from "@/lib/admin-ops";
-import { formatBytes } from "@/lib/format";
-import { progressMeasure, unpacks } from "@/lib/job-steps";
+import { formatBytes, formatInteger } from "@/lib/format";
+import { countedUnit, progressMeasure, unpacks } from "@/lib/job-steps";
 
 const SOURCE_LABEL: Record<string, string> = { musicbrainz: "MusicBrainz", wikimedia: "Wikimedia", discogs: "Discogs" };
 
 export function ChainProgress({ chain, testId }: { chain: JobChain; testId: string }) {
   const t = useTranslations("admin.dataStatus.chain");
+  const tCounted = useTranslations("jobs.counted");
   const locale = useLocale();
   const stepText = useStepText();
   const phaseText = usePhaseText();
   const now = currentJob(chain);
+  // Things, not bytes: tables for maintenance ("3 of 12"), artists and pages for the Wikimedia fetch ("2,500 of 10,000 artists").
+  const counted = (job: JobChain["jobs"][number]) => {
+    const values = { done: formatInteger(locale, Number(job.bytesDone)), total: formatInteger(locale, Number(job.bytesTotal)) };
+    const unit = countedUnit(job);
+    return unit ? tCounted(unit, values) : t("bytes", values);
+  };
   return (
     <div className="mt-3" data-testid={testId} data-state={chain.state}>
       <p className="text-small text-text-secondary" role="status">
@@ -57,14 +64,14 @@ export function ChainProgress({ chain, testId }: { chain: JobChain; testId: stri
                     max={1}
                     value={fraction}
                   />
-                  {progressMeasure(job) === "bytes" ? (
-                    <span className="tabular">
-                      {t("bytes", {
-                        done: formatBytes(locale, job.bytesDone, { unitOf: job.bytesTotal }),
-                        total: formatBytes(locale, job.bytesTotal),
-                      })}
-                    </span>
-                  ) : null}
+                  <span className="tabular">
+                    {progressMeasure(job) === "bytes"
+                      ? t("bytes", {
+                          done: formatBytes(locale, job.bytesDone, { unitOf: job.bytesTotal }),
+                          total: formatBytes(locale, job.bytesTotal),
+                        })
+                      : counted(job)}
+                  </span>
                 </>
               ) : null}
               {running && fraction === null ? (

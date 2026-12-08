@@ -1,5 +1,6 @@
 // Pure view logic of the setup screen (D-49): which step to show, the estimate for a selection, sizes, speeds and times in the visitor's
 // language (D-06), and the progress announcements for assistive technology (WCAG 2.2: status messages, polite).
+import { ADDITION_SOURCES, type AdditionSource } from "@/lib/additions";
 import { refreshWhileVisible } from "@/lib/admin-ops";
 import { localeTag } from "@/lib/format";
 import type { SetupEstimate, SetupJob, SetupProgress } from "@/lib/setup-server";
@@ -77,6 +78,23 @@ export function chainFailed(chain: readonly SetupJob[]): SetupJob | null {
 
 export function chainDone(chain: readonly SetupJob[]): boolean {
   return chain.length > 0 && chain.every((j) => j.state === "succeeded");
+}
+
+/**
+ * D-56 (rule setup-finish-v2), the two groups of the Finish step: the MusicBrainz jobs have to be done before setup can be finished;
+ * everything after them (Wikimedia, Discogs, the closing maintenance) may still wait or run and goes on afterwards.
+ */
+export function finishGroups(chain: readonly SetupJob[]): { needed: SetupJob[]; background: SetupJob[] } {
+  const needed = chain.filter((j) => j.source === "musicbrainz");
+  return { needed, background: chain.filter((j) => !needed.includes(j)) };
+}
+
+/**
+ * The sources still being added when setup is finished now: a download or import that waits or runs, in chain order. Not MusicBrainz
+ * (Finish waits for it), not the maintenance (it adds nothing a visitor sees), and not a source whose job failed or was cancelled.
+ */
+export function pendingSources(chain: readonly SetupJob[]): AdditionSource[] {
+  return ADDITION_SOURCES.filter((s) => chain.some((j) => j.source === s && (j.kind === "download" || j.kind === "import") && isActive(j)));
 }
 
 /** The API's int64 fields may arrive as JSON numbers or strings. */

@@ -109,9 +109,6 @@ public interface IJobQueue
     /// <summary>The most recently created job of a kind, or null.</summary>
     Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken);
 
-    /// <summary>Whether a data-lane job is queued or running.</summary>
-    Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken);
-
     /// <summary>
     /// Worker housekeeping: queued jobs with a cancel request, and queued jobs behind a failed or cancelled one, become cancelled. Returns how
     /// many moved.
@@ -246,7 +243,7 @@ public interface IInstallationStore
     Task MarkInProgressAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// → completed with <paramref name="audit"/> in the same transaction, when <paramref name="ready"/> says so (rule setup-finish-v1), asked
+    /// → completed with <paramref name="audit"/> in the same transaction, when <paramref name="ready"/> says so (rule setup-finish-v2), asked
     /// while no change runs and none can start. True when setup is completed afterwards; an installation already completed is not asked and
     /// not audited again.
     /// </summary>

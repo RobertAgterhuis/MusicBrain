@@ -10,7 +10,7 @@ namespace Sonstellation.Application.Tests;
 
 /// <summary>
 /// Slice 4.2 setup use cases (D-49, D-51): closed after completion, the data chain and its rules, the probe reuse, the Wikimedia contact and the
-/// Anthropic key audited as actor setup, the first admin's payload encrypted and never in the clear, and rule setup-finish-v1.
+/// Anthropic key audited as actor setup, the first admin's payload encrypted and never in the clear, and rule setup-finish-v2 (D-56).
 /// </summary>
 public sealed class SetupServiceTests
 {
@@ -317,7 +317,7 @@ public sealed class SetupServiceTests
         Assert.Null(progress.Admin);
         Assert.False(progress.WikimediaContactSet);
         Assert.True(progress.AnthropicKeySet);
-        Assert.Equal(["catalogue", "data_jobs_running", "admin"], progress.Missing);
+        Assert.Equal(["catalogue", "admin"], progress.Missing);
     }
 
     [Fact]
@@ -381,12 +381,54 @@ public sealed class SetupServiceTests
         await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
         _queue.Finish(_queue.Jobs[^1].Id, JobState.Succeeded);
         _installation.AdminRecorded = true;
-        await s.StartAsync([DataSource.Discogs, DataSource.MusicBrainz], default);
-        Assert.Equal(["data_jobs_running"], await s.FinishAsync(default));
+        Assert.True(await s.SetWikimediaContactAsync("robert@example.org", default));
+        Assert.IsType<SetupStart.Started>(await s.StartAsync([DataSource.Discogs, DataSource.MusicBrainz, DataSource.Wikimedia], default));
+        // A MusicBrainz job that waits or runs is the catalogue being written: it holds the finish, also when an earlier import completed.
+        Assert.Equal(["catalogue"], await s.FinishAsync(default));
+        Assert.Equal(["catalogue"], (await s.GetProgressAsync(default)).Missing);
+        var chain = _queue.Jobs.Where(j => j.Kind != JobKind.FirstAdmin).ToList();
+        _queue.Finish(chain[0].Id, JobState.Succeeded);
+        _queue.Update(chain[1].Id, j => j with { State = JobState.Running });
+        Assert.Equal(["catalogue"], await s.FinishAsync(default));
 
-        foreach (var job in _queue.Jobs.Where(j => j.State == JobState.Queued).ToList()) _queue.Finish(job.Id, JobState.Succeeded);
+        // D-56 (setup-finish-v2): with MusicBrainz in, the Wikimedia download running and Discogs and maintenance waiting, setup finishes —
+        // and nothing of the rest of the chain is touched.
+        _queue.Finish(chain[1].Id, JobState.Succeeded);
+        _queue.Update(chain[2].Id, j => j with { State = JobState.Running });
+        var before = _queue.Jobs.ToList();
+        Assert.Empty((await s.GetProgressAsync(default)).Missing);
         Assert.Empty(await s.FinishAsync(default));
         Assert.Equal(InstallationPhase.Completed, _installation.Phase);
+        Assert.Equal(before, _queue.Jobs);
+        Assert.Equal([JobState.Running, JobState.Queued, JobState.Queued, JobState.Queued, JobState.Queued], _queue.Jobs.Skip(3).Select(j => j.State));
+    }
+
+    [Fact]
+    public async Task A_chain_that_failed_before_the_catalogue_exists_keeps_setup_open()
+    {
+        var s = Service();
+        _installation.AdminRecorded = true;
+        await s.StartAsync([DataSource.MusicBrainz, DataSource.Discogs], default);
+        _queue.Finish(_queue.Jobs[0].Id, JobState.Failed, JobErrorCodes.SourceUnavailable);
+        foreach (var job in _queue.Jobs.Skip(1).ToList()) _queue.Finish(job.Id, JobState.Cancelled, JobErrorCodes.EarlierJobFailed);
+
+        Assert.Equal(["catalogue"], await s.FinishAsync(default));
+        Assert.Equal(InstallationPhase.InProgress, _installation.Phase);
+    }
+
+    [Fact]
+    public async Task A_later_source_that_failed_does_not_keep_setup_open()
+    {
+        var s = Service();
+        _installation.AdminRecorded = true;
+        _installation.Imported = true;
+        await s.StartAsync([DataSource.MusicBrainz, DataSource.Discogs], default);
+        _queue.Finish(_queue.Jobs[0].Id, JobState.Succeeded);
+        _queue.Finish(_queue.Jobs[1].Id, JobState.Succeeded);
+        _queue.Finish(_queue.Jobs[2].Id, JobState.Failed, JobErrorCodes.ChecksumMismatch);
+        foreach (var job in _queue.Jobs.Skip(3).ToList()) _queue.Finish(job.Id, JobState.Cancelled, JobErrorCodes.EarlierJobFailed);
+
+        Assert.Empty(await s.FinishAsync(default));
     }
 
     [Fact]
@@ -516,16 +558,17 @@ public sealed class SetupServiceTests
             return Task.FromResult(0);
         }
 
-        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<JobRecord>> ListUnfinishedAsync(JobLane lane, CancellationToken cancellationToken)
+        {
+            var chains = Jobs.Where(j => JobLanes.Of(j.Kind) == lane && j.State is JobState.Queued or JobState.Running).Select(j => j.ChainId).ToHashSet();
+            return Task.FromResult<IReadOnlyList<JobRecord>>([.. Jobs.Where(j => chains.Contains(j.ChainId)).OrderBy(j => j.CreatedAt)]);
+        }
 
         public Task<IReadOnlyList<JobRecord>> ListRecentInLaneAsync(int chains, JobLane lane, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<JobRecord?> GetLatestAsync(JobKind kind, CancellationToken cancellationToken) =>
             Task.FromResult(Jobs.Where(j => j.Kind == kind).OrderBy(j => j.CreatedAt).LastOrDefault());
-
-        public Task<bool> DataJobsActiveAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(Jobs.Any(j => JobLanes.Of(j.Kind) == JobLane.Data && j.State is JobState.Queued or JobState.Running));
 
         public Task<IReadOnlyList<JobRecord>> GetChainAsync(Guid chainId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<JobRecord>>([.. Jobs.Where(j => j.ChainId == chainId).OrderBy(j => j.ChainOrder)]);
