@@ -108,9 +108,24 @@ The steps:
 | **Import** | The worker downloads and imports the sources one after the other, then tidies the database. You see each job with its progress, speed and the time left, and the latest log lines. On the full databases this takes hours; you can close the page, and go on with the next steps meanwhile. |
 | **Keys** | The Anthropic key for route stories and plain-language questions. Without it those two do not work; everything else does. You can skip it and enter it later on the settings page. |
 | **Administrator** | Your e-mail address and a password of at least 12 characters. The worker creates the account in the sign-in service (Keycloak) and then gives up its own right to create accounts. The password waits for the worker encrypted, for at most an hour. |
-| **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. Afterwards: **Sign in as administrator**. |
+| **Finish** | **Finish setup** works once MusicBrainz is imported and the administrator exists. The step shows what is needed first and, under *Continues in the background*, what still runs, each with its progress. Afterwards: **Sign in as administrator**. |
 
 ![The import step: one line per job with its progress, and the latest log lines](shot:setup-import)
+
+**You can finish while Wikimedia and Discogs are still importing.** They, and the database maintenance that closes the import, go on
+after **Finish setup**; nothing is cancelled. Until they are done:
+
+- Sonstellation can be used, and every visitor sees a slim notice: *Still adding data: texts from Wikimedia and credits from Discogs.
+  You can explore already; artist pages and routes get richer when it is done.* It names what is being added and nothing else, goes away
+  by itself when the imports end, and can be closed for the browser session. As an administrator you also get the link **See the progress**.
+- The progress is on the [Source data](#data-updates) card, with the same steps and bars as the setup screen. The setup screen itself is gone.
+- **Update now** and the daily check for new data wait until the import has ended.
+- Artists have no biography or influences yet (Wikimedia) and no credits (Discogs), so some routes are longer or missing. The **About**
+  tab says *the texts from Wikimedia are still being added* instead of *no biography is available*.
+
+If one of them fails afterwards, the notice disappears and the **Source data** card shows the failed job and why; **Update now** starts
+it again. A MusicBrainz download or import that waits, runs or failed always keeps setup open: without the catalogue there is nothing to
+explore.
 
 When a step fails the screen says why and what to do. The usual ones:
 
@@ -217,8 +232,13 @@ usable. The card shows the database size, the free disk and the last run with wh
 
 Each job says in words what it is doing. A download job shows *downloading*, *checking* or *unpacking* with a bar that starts again
 for each; an import shows a bar while it reads the downloaded files. The later import steps (*Matching artists and connections*,
-*Writing the changes*, *Finishing*) and some maintenance steps are single database operations: they cannot show a percentage, so you
-see a moving band and *no percentage for this step*. That is normal; on the full data such a step takes minutes.
+*Writing the changes*, *Updating the database statistics*, *Finishing*) and some maintenance steps are single database operations: they
+cannot show a percentage, so you see a moving band and *no percentage for this step*. That is normal; on the full data such a step takes
+minutes.
+
+The Wikimedia download is slow by design — one request at a time, with a pause, as Wikimedia asks. It shows three steps: *Asking
+Wikidata who influenced whom* (one query, a moving band), *Looking up the Wikipedia pages of the artists* and *Fetching the texts from
+Wikipedia*; the last two have a bar that counts artists and pages (*7,508 of 15,016 pages*). The texts take about half an hour.
 
 A job that stops making progress for a long time — the bar or the amount read does not move, or a step without a percentage stays far
 longer than the durations in the installation guide — usually means the worker hangs. Restart it: `docker compose restart worker`. Its jobs are released and the worker continues each one from its last finished step;

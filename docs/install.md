@@ -113,6 +113,21 @@ Every page leads to the setup screen until you press **Finish setup**:
    client `sonstellation-setup`, which may only manage users of the Sonstellation realm, and then removes that client's rights.
 6. **Finish** — locks setup for good. Sign in as the administrator.
 
+**You do not have to wait for everything.** *Finish setup* works as soon as **MusicBrainz is imported** and the **administrator exists**.
+Wikimedia, Discogs and the closing database maintenance may still be waiting or running: the Finish step shows them with their progress
+under *Continues in the background*, and they go on after you finish — nothing is cancelled. Meanwhile:
+
+- the app can be used. Every visitor sees a slim notice — *Still adding data: texts from Wikimedia and credits from Discogs. You can
+  explore already; artist pages and routes get richer when it is done.* It goes away by itself when the imports end, and a visitor can
+  close it for their browser session. It names sources only: no progress, no errors;
+- the progress is on **Admin → Source data**, with the same steps and bars as the setup screen;
+- **Update now** and the daily check for new source data wait until the import has ended (the first check follows within fifteen minutes);
+- artists have no biography and no influences until Wikimedia is in, and no credits (so some routes are longer or missing) until Discogs
+  is in.
+
+If Wikimedia or Discogs fails after you finished, the notice simply disappears and **Admin → Source data** shows the failed job with its
+reason; start it again there with **Update now**. A MusicBrainz job that waits, runs or failed always keeps setup open.
+
 The step-by-step guide with screenshots is in the app: **Help → Administration → Setup** (`/en/help/administration#setup`).
 
 ### Setup works only on this computer
@@ -166,9 +181,15 @@ about 15 MB/s; releases MusicBrainz 2026-12-05 and Discogs 2026-12-01; MusicBrai
 Your download time depends on your connection; the rest on processor and disk. Expect one to two hours in total. Every job says
 in words what it is doing. A download job shows *Downloading*, *Checking* and (MusicBrainz) *Unpacking*, with a bar that starts again
 for each. An import shows a bar while it reads the downloaded files — the longest part — and then goes through *Matching artists and
-connections*, *Writing the changes* and *Finishing*: single database operations that cannot show a percentage, so the screen shows a
-moving band and says so. Sizes are decimal everywhere (1 GB = 1,000,000,000 bytes), on the screens and in the log lines. Not measured here: Wikimedia (it fetches texts for the best-known artists through Wikimedia's
-interfaces, which is slow by design).
+connections*, *Writing the changes*, *Updating the database statistics* and *Finishing*: single database operations that cannot show a
+percentage, so the screen shows a moving band and says so. Sizes are decimal everywhere (1 GB = 1,000,000,000 bytes), on the screens and
+in the log lines.
+
+Wikimedia is not in the table: it fetches texts for the best-known artists through Wikimedia's interfaces, one request at a time with a
+pause in between, which is slow by design (about half an hour for ten thousand artists on the owner's installation). Its job shows
+three steps: *Asking Wikidata who influenced whom* (one query, a moving band), *Looking up the Wikipedia pages of the artists* and
+*Fetching the texts from Wikipedia*, the last two with a bar that counts artists and pages. Not measured yet on the full databases: how
+long *Updating the database statistics* takes at the end of each import.
 
 ## Stop, start, update
 

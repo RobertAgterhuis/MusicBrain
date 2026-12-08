@@ -39,6 +39,9 @@ time, and keep your journeys as maps with your own notes and links — with ever
 - **Help**: these guides, step-by-step how-tos with screenshots, a glossary, search and print, in English and Dutch.
 - **Run it yourself**: install Sonstellation on your own computer with Docker; the **setup screen** downloads and imports the music
   data with visible progress, explains the optional keys and creates your administrator account.
+- **Start exploring sooner**: **Finish setup** works as soon as MusicBrainz is imported and the administrator exists. Wikimedia and
+  Discogs go on in the background, the **Finish** step shows their progress, and every visitor sees the notice *Still adding data*
+  until they are in.
 - **Source data**: the worker checks every day whether MusicBrainz, Discogs or Wikimedia published newer data; an administrator sees
   **New data available** and chooses **Update now**, after a check of the free disk space.
 - **Database**: maintenance runs after every import, and the **Database** card shows the size, the free disk space and the last run,
@@ -49,6 +52,8 @@ time, and keep your journeys as maps with your own notes and links — with ever
   screen, the time panel, the phone layout with a bottom sheet and the map page between two panels.
 - **Speed**: artist pages, neighbourhoods and repeated routes answer faster.
 - **Links to other websites** open in their own tab and say so.
+- **The Wikimedia download shows where it is**: three steps in words, with a bar that counts artists and pages instead of half an hour
+  without movement.
 
 ### Fixed
 - **Pages that scrolled sideways on phones** — they now fit the screen.

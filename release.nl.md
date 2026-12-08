@@ -42,6 +42,9 @@ en de AI legt alleen uit, verzint nooit iets.
   en het Nederlands.
 - **Zelf draaien**: installeer Sonstellation op je eigen computer met Docker; het **installatiescherm** downloadt en importeert de
   muziekdata met zichtbare voortgang, legt de optionele sleutels uit en maakt je beheerdersaccount aan.
+- **Eerder beginnen met verkennen**: **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat.
+  Wikimedia en Discogs gaan op de achtergrond verder, de stap **Afronden** toont hun voortgang, en elke bezoeker ziet de melding *Er
+  worden nog gegevens toegevoegd* tot ze binnen zijn.
 - **Brondata**: de worker kijkt elke dag of MusicBrainz, Discogs of Wikimedia nieuwere data heeft gepubliceerd; een beheerder ziet
   **Nieuwe data beschikbaar** en kiest **Nu bijwerken**, na een controle van de vrije schijfruimte.
 - **Database**: na elke import draait het onderhoud, en de kaart **Database** toont de grootte, de vrije schijfruimte en de laatste run,
@@ -52,6 +55,8 @@ en de AI legt alleen uit, verzint nooit iets.
   de route over het scherm, het tijdpaneel, de telefoonweergave met een uitschuifpaneel en de kaartpagina tussen twee panelen.
 - **Snelheid**: artiestpagina's, omgevingen en herhaalde routes antwoorden sneller.
 - **Links naar andere websites** openen in een eigen tabblad en zeggen dat ook.
+- **De download van Wikimedia laat zien waar hij is**: drie stappen in woorden, met een balk die artiesten en pagina's telt, in plaats
+  van een half uur zonder beweging.
 
 ### Opgelost
 - **Pagina's die op telefoons zijwaarts scrolden** — ze passen nu op het scherm.

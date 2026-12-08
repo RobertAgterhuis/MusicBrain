@@ -111,9 +111,26 @@ De stappen:
 | **Import** | De worker downloadt en importeert de bronnen een voor een en ruimt daarna de database op. Je ziet elke taak met voortgang, snelheid en resterende tijd, en de laatste logregels. Met de volledige databases duurt dit uren; je kunt de pagina sluiten, en intussen verdergaan met de volgende stappen. |
 | **Sleutels** | De Anthropic-sleutel voor routeverhalen en vragen in gewone taal. Zonder sleutel werken die twee niet; al het andere wel. Je kunt dit overslaan en de sleutel later op de instellingenpagina invoeren. |
 | **Beheerder** | Je e-mailadres en een wachtwoord van minstens 12 tekens. De worker maakt het account aan in de inlogdienst (Keycloak) en geeft daarna zijn eigen recht om accounts aan te maken op. Het wachtwoord wacht versleuteld op de worker, hooguit een uur. |
-| **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. Daarna: **Inloggen als beheerder**. |
+| **Afronden** | **Installatie afronden** werkt zodra MusicBrainz is geïmporteerd en de beheerder bestaat. De stap toont wat eerst nodig is en, onder *Gaat op de achtergrond verder*, wat nog loopt, elk met de voortgang. Daarna: **Inloggen als beheerder**. |
 
 ![De importstap: een regel per taak met de voortgang, en de laatste logregels](shot:setup-import)
+
+**Je kunt afronden terwijl Wikimedia en Discogs nog worden geïmporteerd.** Die twee, en het databaseonderhoud waarmee de import
+eindigt, gaan na **Installatie afronden** gewoon door; er wordt niets geannuleerd. Tot ze klaar zijn:
+
+- Sonstellation is te gebruiken, en elke bezoeker ziet een smalle melding: *Er worden nog gegevens toegevoegd: teksten van Wikimedia en
+  credits van Discogs. Je kunt al verkennen; artiestpagina’s en routes worden rijker zodra het klaar is.* De melding noemt wat er wordt
+  toegevoegd en verder niets, verdwijnt vanzelf als de imports klaar zijn, en is voor de browsersessie te sluiten. Als beheerder krijg je
+  ook de link **Bekijk de voortgang**.
+- De voortgang staat op de kaart [Brondata](#data-updates), met dezelfde stappen en balken als het installatiescherm. Het installatiescherm
+  zelf is weg.
+- **Nu bijwerken** en de dagelijkse controle op nieuwe data wachten tot de import is afgelopen.
+- Artiesten hebben nog geen biografie of invloeden (Wikimedia) en geen credits (Discogs), dus sommige routes zijn langer of ontbreken.
+  De tab **Over** zegt *de teksten van Wikimedia worden nog toegevoegd* in plaats van *nog geen biografie beschikbaar*.
+
+Mislukt een van de twee daarna, dan verdwijnt de melding en toont de kaart **Brondata** de mislukte taak met de reden; **Nu bijwerken**
+start hem opnieuw. Een download of import van MusicBrainz die wacht, loopt of mislukt is, houdt de installatie altijd open: zonder de
+catalogus valt er niets te verkennen.
 
 Als een stap mislukt, zegt het scherm waarom en wat je kunt doen. De gebruikelijke gevallen:
 
@@ -227,9 +244,14 @@ Sonstellation blijft bruikbaar. De kaart toont de grootte van de database, de vr
 
 Elke taak zegt in woorden wat hij doet. Een downloadtaak toont *downloaden*, *controleren* of *uitpakken*, met een balk die voor elk
 opnieuw begint; een import toont een balk zolang hij de gedownloade bestanden leest. De latere importstappen (*Artiesten en
-verbindingen koppelen*, *De wijzigingen wegschrijven*, *Afronden*) en sommige onderhoudsstappen zijn één databasebewerking: ze kunnen
-geen percentage tonen, dus je ziet een bewegende band en *geen percentage voor deze stap*. Dat is normaal; op de volledige data duurt
-zo'n stap minuten.
+verbindingen koppelen*, *De wijzigingen wegschrijven*, *De databasestatistieken bijwerken*, *Afronden*) en sommige onderhoudsstappen
+zijn één databasebewerking: ze kunnen geen percentage tonen, dus je ziet een bewegende band en *geen percentage voor deze stap*. Dat is
+normaal; op de volledige data duurt zo'n stap minuten.
+
+De download van Wikimedia is met opzet traag: één verzoek tegelijk, met een pauze, zoals Wikimedia vraagt. Hij toont drie stappen:
+*Wikidata vragen wie wie heeft beïnvloed* (één vraag, een bewegende band), *De Wikipedia-pagina’s van de artiesten opzoeken* en *De
+teksten bij Wikipedia ophalen*; de laatste twee hebben een balk die artiesten en pagina’s telt (*7.508 van 15.016 pagina’s*). De
+teksten duren ongeveer een half uur.
 
 Een taak die lange tijd geen voortgang maakt — de balk of de gelezen hoeveelheid beweegt niet, of een stap zonder percentage blijft
 veel langer staan dan de tijden in de installatiehandleiding — betekent meestal dat de worker hangt. Herstart hem: `docker compose restart worker`. Zijn taken komen vrij en de worker gaat met elke taak verder vanaf de laatste
