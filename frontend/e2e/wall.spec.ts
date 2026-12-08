@@ -40,6 +40,10 @@ test.describe("without a session", () => {
       expect(response?.headers()["cache-control"]).toBe("private, no-store");
       await expect(page).toHaveURL(new RegExp(`/${locale}$`));
       await expect(page.getByTestId("sign-in-screen")).toBeVisible();
+      // AGPL-3.0 section 13: the source is offered to everyone who reaches the app, also without an account.
+      const sourceLink = page.getByTestId("source-link");
+      await expect(sourceLink).toHaveAttribute("href", /^https:\/\//);
+      await expect(sourceLink).toContainText(locale === "nl" ? "Broncode" : "Source code");
       await expect(page.getByRole("heading", { level: 1, name: "Sonstellation" })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", locale === "nl" ? "nl-NL" : "en-GB");
       await expect(page.getByTestId("landing-sky")).toHaveAttribute("data-ready", "true", { timeout: 10_000 });

@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink } from "@/components/ExternalLink";
 import { LandingSky } from "@/components/landing/LandingSky";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SourceLink } from "@/components/SourceLink";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { entryReturnTo, inLocale, type WallLocale } from "@/lib/wall";
@@ -76,6 +77,8 @@ export default async function SignInPage({ params, searchParams }: { params: Par
             >
               {t("help")}
             </Link>
+            {/* AGPL-3.0 section 13 asks for a prominent offer: here, in view without scrolling, not only in the footer. */}
+            <SourceLink className="mt-3 text-caption text-text-muted underline underline-offset-4 hover:text-text-secondary" />
           </div>
         </section>
       </main>

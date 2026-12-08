@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/routing";
 import { Link } from "@/i18n/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SourceLink } from "@/components/SourceLink";
 import { HelpSearch } from "@/components/help/HelpSearch";
 import { PrintButton } from "@/components/help/PrintButton";
 import { GROUPS, GUIDES } from "@/lib/help/guides";
@@ -129,6 +130,9 @@ export async function HelpShell({
             </nav>
           ) : null}
           {children}
+          <footer className="mt-12 border-t border-glass-border pt-4 text-caption text-text-muted">
+            <SourceLink className="underline hover:text-text-secondary" />
+          </footer>
         </main>
       </div>
     </div>

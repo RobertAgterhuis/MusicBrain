@@ -1165,7 +1165,8 @@
     "help": "Help"
   },
   "common": {
-    "newTab": "(opens in a new tab)"
+    "newTab": "(opens in a new tab)",
+    "source": "Source code (AGPL-3.0)"
   },
   "signIn": {
     "metaTitle": "Sign in · Sonstellation",

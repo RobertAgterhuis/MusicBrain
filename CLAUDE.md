@@ -852,3 +852,12 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
       clean. In the lane: coverage gate, Stryker 100 %, oasdiff no errors (the breaking removals ignored per D-57), eval checks,
       `own-key.spec.ts` 7/7 twice on a throwaway stack (opt-in `OWN_KEY_E2E=1`: it replaces the price table).
     - Not run: `setup.spec.ts` (adapted in 4.7 and 4.8); help screenshots `ai-consent` and `admin-settings` are outdated.
+64. 2026-12-08 — **`phase-4` merged to `main` early (PR #12, merge commit `9fa653c`) so the site could go live** (user's choice; D-46
+    says one PR per phase): slices 4.0–4.8 and the repository work are on `main`, the GitHub Pages site is published (the user
+    confirmed it is live). Slice 4.9 continues on `phase-4` with a new draft PR at its first push. The trademark check (open topic 2)
+    is still open while the name is now public.
+    - **AGPL section 13 link built:** `SourceLink` + `lib/source-code.ts`; "Source code (AGPL-3.0)" on the sign-in screen (in view,
+      under the help link), at the foot of every help page and in the landing footer. `SONSTELLATION_SOURCE_URL` points it at a
+      modified version's own source; anything but a plain https address without credentials falls back to the project's repository.
+      The static landing reads the setting when it is regenerated (at most hourly), not per request.
+    - Verified: Vitest 838; Playwright + axe 118 passed (the wall journey checks the link en/nl); site build clean.

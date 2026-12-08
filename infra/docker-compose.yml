@@ -190,6 +190,8 @@ services:
       # (scripts/peer-server.cjs) is the client address it forwards to the API.
       SONSTELLATION_TRUSTED_PROXY_HOPS: ${SONSTELLATION_TRUSTED_PROXY_HOPS:-0}
       SONSTELLATION_BIND_ADDRESS: ${SONSTELLATION_BIND_ADDRESS:-127.0.0.1}
+      # AGPL-3.0 section 13: where the "Source code" link points. Empty = the project's repository; a modified version sets its own.
+      SONSTELLATION_SOURCE_URL: ${SONSTELLATION_SOURCE_URL:-}
       AUTH_URL: ${Site__PublicUrl:-http://localhost:3000}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
       AUTH_KEYCLOAK_ID: sonstellation-web

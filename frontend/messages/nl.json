@@ -1165,7 +1165,8 @@
     "help": "Help"
   },
   "common": {
-    "newTab": "(opent in een nieuw tabblad)"
+    "newTab": "(opent in een nieuw tabblad)",
+    "source": "Broncode (AGPL-3.0)"
   },
   "signIn": {
     "metaTitle": "Inloggen · Sonstellation",
