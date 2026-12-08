@@ -38,9 +38,10 @@ public static class OwnAiKey
     public const int MaxLength = 500;
 
     /// <summary>The monthly cap of a user who never chose one (euro, estimated with the administrator's price table).</summary>
-    public const decimal DefaultMonthlyCapEur = 5m;
+    public static decimal DefaultMonthlyCapEur => 5m;
 
-    public const decimal MaxMonthlyCapEur = 1_000m;
+    /// <summary>The highest cap a user may choose. A property, as the default: a decimal constant is inlined at every use, so its initialiser never runs and never counts as covered.</summary>
+    public static decimal MaxMonthlyCapEur => 1_000m;
 
     public static OwnAiKeyState StateOf(AiKeyBinding? stored, AiKeyBinding current)
     {
