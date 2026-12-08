@@ -36,7 +36,7 @@
     {
       "clientId": "sonstellation-web",
       "name": "Sonstellation web (Next.js BFF)",
-      "description": "Confidential client of the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). URLs: SONSTELLATION_PUBLIC_URL only; provision-dev-users.sh adds the Playwright port 3100 for developers.",
+      "description": "Confidential client of the Next.js session module (openid-client, D-29); tokens never reach browser JavaScript (ADR 0004). Redirect URLs and web origins: only the address in SONSTELLATION_PUBLIC_URL.",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
