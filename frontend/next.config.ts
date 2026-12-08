@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // D-58 (sign-in wall): nothing uses the image optimiser (the help's screenshots are served as files, `unoptimized`), so /_next/image is
+  // behind the wall and, for a signed-in visitor too, may read nothing: no path of this site, no other site.
+  images: { localPatterns: [], remotePatterns: [] },
   turbopack: {
     rules: {
       "*.css": {

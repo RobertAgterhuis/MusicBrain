@@ -180,15 +180,32 @@ export function needsRefresh(session: Session, now = Date.now()): boolean {
   return session.accessExpiresAt - REFRESH_MARGIN_SECONDS <= Math.floor(now / 1000);
 }
 
-/** Refresh grant; null when the refresh token is gone or refused (the session then ends). */
-export async function refreshed(session: Session): Promise<Session | null> {
-  if (!session.refreshToken) return null;
+/**
+ * What a refresh grant came to. `refused`: the provider says the refresh token is no longer good (used before, revoked, session ended) —
+ * final. `unavailable`: the provider could not be asked or answered something else; the refresh token may still be good.
+ */
+export type RefreshResult = { kind: "ok"; session: Session } | { kind: "refused" } | { kind: "unavailable" };
+
+type RefreshGrant = (refreshToken: string) => Promise<oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers>;
+
+const providerGrant: RefreshGrant = async (refreshToken) => oidc.refreshTokenGrant(await oidcConfiguration(), refreshToken);
+
+/** The refresh grant with its reason for failing kept apart (D-58: the proxy clears the cookie only on a refusal). */
+export async function refreshResult(session: Session, grant: RefreshGrant = providerGrant): Promise<RefreshResult> {
+  if (!session.refreshToken) return { kind: "refused" };
   try {
-    return sessionFrom(await oidc.refreshTokenGrant(await oidcConfiguration(), session.refreshToken), session);
+    return { kind: "ok", session: sessionFrom(await grant(session.refreshToken), session) };
   } catch (error) {
     console.warn(authFailure("refresh", error));
-    return null;
+    const e = error as { error?: unknown; cause?: { error?: unknown } } | null;
+    return (e?.error ?? e?.cause?.error) === "invalid_grant" ? { kind: "refused" } : { kind: "unavailable" };
   }
+}
+
+/** Refresh grant; null when the refresh token is gone or refused (the session then ends). */
+export async function refreshed(session: Session): Promise<Session | null> {
+  const result = await refreshResult(session);
+  return result.kind === "ok" ? result.session : null;
 }
 
 /**

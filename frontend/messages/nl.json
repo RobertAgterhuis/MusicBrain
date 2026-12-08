@@ -1085,6 +1085,14 @@
   "common": {
     "newTab": "(opent in een nieuw tabblad)"
   },
+  "signIn": {
+    "metaTitle": "Inloggen · Sonstellation",
+    "lead": "Leden, zijprojecten, credits en verwante klanken, getekend als een nachthemel waar je doorheen reist. Log in om te verkennen.",
+    "continue": "Log in om de gevraagde pagina te openen.",
+    "action": "Inloggen",
+    "invite": "Accounts zijn op uitnodiging. Vraag de beheerder van deze Sonstellation om een account.",
+    "help": "Hoe Sonstellation werkt"
+  },
   "additions": {
     "adding": "Er worden nog gegevens toegevoegd: {list}.",
     "what": {
