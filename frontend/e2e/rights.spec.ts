@@ -2,10 +2,20 @@
 // manages both on "Users and rights". Needs the local Keycloak and the accounts of fixtures.ts on the stack's user list:
 // e2e-admin (break-glass administrator), e2e-user (User), e2e-data (Data manager), and e2e-stranger in Keycloak but NOT on the list.
 //
-// The read-only journeys always run where the signed-in suite runs. The journeys that change the list only run with RIGHTS_E2E=1,
-// against a throwaway stack with a worker (it makes the invited person's sign-in account): they invite, change and remove one
-// example.invalid address of their own and leave the list as they found it.
+//
+// What each journey does to the stack it runs on (a developer's long-lived one, by default):
+// - "a data manager", "a plain user", "somebody who … is not on the user list": read only.
+// - "an administrator": reads only, after one idempotent step — the developer command list-user for e2e-user and e2e-data
+//   (e2e/user-list.ts), which records their address on their own entry where it is missing. A stack upgraded from before the user list
+//   adopted those accounts without an address, and the journeys find people by address. Nothing is added, no job is queued, no worker
+//   is needed. The "already on the list" journey submits the invitation form only after it has seen that address on the list, so the
+//   list's unique address refuses it whatever else is wrong; it cannot add an entry or queue a job.
+// - "managing the list": opt-in, RIGHTS_E2E=1, for a throwaway stack. The invitation journey needs a running worker (it makes the
+//   invited person's sign-in account) and removes its own example.invalid entry in `finally`, also when a step fails; the Keycloak
+//   account it made stays in that stack's realm. The "entry without an address" journeys change the role of one such entry (en) and
+//   remove one (nl) — entries whose account the realm no longer has; they skip where there is none.
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { listUser, userListUnavailable } from "./user-list";
 import {
   ANONYMOUS,
   accountOf,
@@ -176,6 +186,13 @@ test.describe("somebody who can sign in but is not on the user list", () => {
 
 test.describe("an administrator", () => {
   test.use({ role: "admin" });
+  // The people these journeys look for by address must show one: an entry adopted from before the user list has none until the worker
+  // or this command records it. Idempotent; where the command cannot run (no built host, no secrets) the journeys run on what is there.
+  test.beforeAll(() => {
+    if (userListUnavailable() !== null) return;
+    listUser(accountOf("user").username, "user");
+    listUser(accountOf("dataManager").username, "data-manager");
+  });
 
   for (const locale of ["en", "nl"] as const) {
     test(`sees Users and rights with the list, the invitation form and the rights matrix (${locale})`, async ({ page }) => {
@@ -224,6 +241,12 @@ test.describe("an administrator", () => {
 
   test("is told at the field when an address is already on the list or is no address, and nothing is added", async ({ page }) => {
     await openSignedIn(page, "/en/admin/users");
+    // Seen on the list first — and only then submitted. An address the list shows cannot be added again (it is unique there), so this
+    // journey can never leave an invitation or a queued job behind on the stack it runs on, whatever the application does wrong.
+    await expect(
+      row(page, accountOf("user").username),
+      "the user's entry must show its address before this journey submits anything (infra/keycloak/provision-dev-users.sh records it)",
+    ).toHaveCount(1, SERVER_RENDER);
     const before = await page.getByTestId("user-row").count();
     await page.getByTestId("invite-email").fill(accountOf("user").username);
     await page.getByTestId("invite-submit").click();
@@ -372,13 +395,25 @@ test.describe("managing the list", () => {
     }
   });
 
-  // An account from before the user list is on it without an address (migration UserList). Such an entry cannot be made through the
-  // app, so this journey runs where one was put there: on a stack upgraded from before the list, or seeded by hand with an active
-  // entry that has an issuer and a subject and no e-mail address. It ends by removing the entry.
+  // An account from before the user list is on it without an address (migration UserList) until the worker reads it from Keycloak;
+  // it stays without one when Keycloak no longer has the account. Such an entry cannot be made through the app, so this journey runs
+  // where one is: on a stack upgraded from before the list, or seeded by hand with an active entry that has an issuer and a subject
+  // and no e-mail address. The e2e accounts themselves are given their address first, so the entry changed (en) or removed (nl) here
+  // is never one another journey signs in with, and never the caller's own.
+  test.beforeAll(() => {
+    if (userListUnavailable() !== null) return;
+    listUser(accountOf("user").username, "user");
+    listUser(accountOf("dataManager").username, "data-manager");
+    listUser(accountOf("leaver").username, "user");
+  });
+
   for (const locale of ["en", "nl"] as const) {
     test(`an entry without an address says what it is and is managed like any other (${locale})`, async ({ page }) => {
       await openSignedIn(page, `/${locale}/admin/users`);
-      const adopted = page.getByTestId("user-row").filter({ has: page.getByTestId("user-address-unknown") });
+      const adopted = page
+        .getByTestId("user-row")
+        .filter({ has: page.getByTestId("user-address-unknown") })
+        .filter({ hasNot: page.getByTestId("user-you") });
       test.skip((await adopted.count()) === 0, "no entry without an address on this list");
       const entry = adopted.first();
       const id = await entry.getAttribute("data-user");

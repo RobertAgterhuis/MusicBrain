@@ -17,12 +17,12 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { expectNoSeriousA11yViolations } from "./fixtures";
 import { startProviderStub, type ProviderStub } from "./provider-stub";
 
-const ADMIN = { username: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
-const stubPort = Number(process.env.OWN_KEY_STUB_PORT ?? 38190);
+const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
+const USER = { username: process.env.E2E_USER_USERNAME || "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
+const stubPort = Number(process.env.OWN_KEY_STUB_PORT || 38190);
 const shots = process.env.OWN_KEY_SHOTS;
-const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${port}`;
+const baseURL = process.env.E2E_BASE_URL || `http://localhost:${port}`;
 
 // Both in the repository's MusicBrainz fixture: a route of two steps through a shared member.
 const KINGS_X = "c8f5272e-8a94-4807-9099-70181e92fc46";

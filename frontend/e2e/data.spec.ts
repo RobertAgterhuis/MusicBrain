@@ -29,9 +29,13 @@ async function signIn(page: Page, url: string, role: "leaver" | "admin") {
 test.describe("the leaver", () => {
   test.use({ role: "anonymous" });
   test.skip(signInUnavailable() !== null, signInUnavailable() ?? "");
-  // Leaving removes the leaver's entry of the user list; the journey puts it back, before (an aborted run) and after.
+  // What this journey writes on the stack it runs on, by design, to its own account only (e2e-leaver): a note, then "delete my account"
+  // — which removes that account's data and its entry of the user list and leaves one row for the administrator ("Deleted accounts to
+  // remove in Keycloak", D-42; nothing in the job queue, no worker needed). The entry is put back with the developer command before the
+  // journey (an aborted run), in the middle, and in afterAll — so also when an assertion fails the leaver is on the list again.
   test.skip(userListUnavailable() !== null, userListUnavailable() ?? "");
   test.beforeAll(() => listUser(accountOf(LEAVER).username, "user"));
+  test.afterAll(() => listUser(accountOf(LEAVER).username, "user"));
 
   test("my data downloads, my account deletes after confirmation and nothing comes back (NFR-06, D-42)", async ({ page, browser }) => {
     // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.

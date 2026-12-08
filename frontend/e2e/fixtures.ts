@@ -41,11 +41,12 @@ export function signInUnavailable(): string | null {
 export function accountOf(role: Exclude<Role, "anonymous">): Account {
   const password = (role === "admin" ? process.env.E2E_ADMIN_PASSWORD : process.env.E2E_USER_PASSWORD) ?? "";
   const username = {
-    admin: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid",
-    user: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid",
-    leaver: process.env.E2E_LEAVER_USERNAME ?? "e2e-leaver@example.invalid",
-    dataManager: process.env.E2E_DATA_USERNAME ?? "e2e-data@example.invalid",
-    stranger: process.env.E2E_STRANGER_USERNAME ?? "e2e-stranger@example.invalid",
+    // `||`: an empty name in .env is the default, as in infra/keycloak/provision-dev-users.sh (`${NAME:-default}`).
+    admin: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid",
+    user: process.env.E2E_USER_USERNAME || "e2e-user@example.invalid",
+    leaver: process.env.E2E_LEAVER_USERNAME || "e2e-leaver@example.invalid",
+    dataManager: process.env.E2E_DATA_USERNAME || "e2e-data@example.invalid",
+    stranger: process.env.E2E_STRANGER_USERNAME || "e2e-stranger@example.invalid",
   }[role];
   return { username, password };
 }
@@ -152,5 +153,5 @@ export async function openSignedIn(page: Page, url: string): Promise<void> {
 }
 
 /** The app's own address: sign-in cookies and Keycloak's redirects are bound to `localhost`, never 127.0.0.1. */
-export const E2E_PORT = Number(process.env.E2E_PORT ?? 3100);
-export const E2E_ORIGIN = process.env.E2E_BASE_URL ?? `http://localhost:${E2E_PORT}`;
+export const E2E_PORT = Number(process.env.E2E_PORT || 3100);
+export const E2E_ORIGIN = process.env.E2E_BASE_URL || `http://localhost:${E2E_PORT}`;

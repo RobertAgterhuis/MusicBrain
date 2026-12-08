@@ -44,7 +44,7 @@ function fromStack(
   const script = `fetch(process.argv[1], { method: process.argv[2], headers: JSON.parse(process.argv[3]), redirect: "manual" })
     .then(async (r) => console.log(JSON.stringify({ status: r.status, location: r.headers.get("location"), body: await r.text() })))
     .catch((e) => { console.error(String(e)); process.exit(1); });`;
-  const container = process.env.SETUP_E2E_FIXTURES_CONTAINER ?? "sonst-setup-e2e-fixtures-1";
+  const container = process.env.SETUP_E2E_FIXTURES_CONTAINER || "sonst-setup-e2e-fixtures-1";
   const out = execFileSync("docker", ["exec", container, "node", "-e", script, url, method, JSON.stringify(headers)], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
@@ -404,7 +404,7 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   await expect(notice).not.toHaveAttribute("data-sources", /./);
 
   // S-M2 / C-M1: the setup client still signs in to Keycloak, but may no longer touch the realm's users (403).
-  const keycloak = process.env.SETUP_E2E_KEYCLOAK_URL ?? "http://localhost:18081";
+  const keycloak = process.env.SETUP_E2E_KEYCLOAK_URL || "http://localhost:18081";
   const token = await fetch(`${keycloak}/realms/sonstellation/protocol/openid-connect/token`, {
     method: "POST",
     body: new URLSearchParams({

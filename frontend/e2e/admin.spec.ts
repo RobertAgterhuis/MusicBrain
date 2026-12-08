@@ -4,9 +4,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
 
-const ADMIN = { username: process.env.E2E_ADMIN_USERNAME ?? "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
+const ADMIN = { username: process.env.E2E_ADMIN_USERNAME || "e2e-admin@example.invalid", password: process.env.E2E_ADMIN_PASSWORD };
+const USER = { username: process.env.E2E_USER_USERNAME || "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
 
 test.skip(
   !ADMIN.password || !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
@@ -168,7 +168,7 @@ test("a returnTo outside the site is ignored (open redirect)", async ({ page }) 
   const response = await page.request.get("/api/auth/login?returnTo=//evil.example/", { maxRedirects: 0 });
   expect(response.status()).toBe(302);
   // The sign-in provider of this stack (another port on a second installation), never the address asked for.
-  const issuer = process.env.AUTH_KEYCLOAK_ISSUER ?? "http://localhost:8081/realms/sonstellation";
+  const issuer = process.env.AUTH_KEYCLOAK_ISSUER || "http://localhost:8081/realms/sonstellation";
   expect(response.headers()["location"]?.startsWith(`${issuer}/`), response.headers()["location"]).toBe(true);
   expect(decodeURIComponent(response.headers()["location"] ?? "")).not.toContain("evil.example");
 });

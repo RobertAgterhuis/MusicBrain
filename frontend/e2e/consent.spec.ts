@@ -5,8 +5,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoSeriousA11yViolations } from "./fixtures";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
+const USER = { username: process.env.E2E_USER_USERNAME || "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
+const port = Number(process.env.E2E_PORT || 3100);
 
 test.skip(
   !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
