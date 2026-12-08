@@ -1,7 +1,6 @@
 // Slice 1.7: mobile focus mode (FR-101) — one hop at a time, swipe or arrows, travel. Slice 4.0e (design 07, D-47): the sky shows above
 // the card in the reduced tier and rings the artist on the card; the panel is a bottom sheet.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, test } from "./fixtures";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

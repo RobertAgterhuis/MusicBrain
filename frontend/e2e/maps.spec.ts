@@ -1,30 +1,11 @@
 // Slice 3.2 journeys: FR-091 trails and maps, D-41 read-only share link (revocable, no account needed), D-38 retention hint, axe en/nl.
-// Needs the local Keycloak with the users from infra/keycloak/provision-dev-users.sh and the AUTH_* / E2E_* values from .env; skipped
-// without them (CI has no Keycloak, D-34).
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+// Runs signed in as e2e-user (fixtures.ts, D-58); the visitor a map is shared with has no session. Skipped without the local Keycloak
+// (CI has none, D-34).
+import type { Page } from "@playwright/test";
+import { ANONYMOUS, artistUrl, E2E_ORIGIN, expect, expectNoSeriousA11yViolations, openSignedIn, test } from "./fixtures";
 
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
-const port = Number(process.env.E2E_PORT ?? 3100);
 const MELVINS = "9ccfbc94-a4f4-42f7-b6f5-d903ab77cccb";
 const NIRVANA = "5b11f4ce-a62d-471e-81fc-a69a8278c7da";
-
-test.skip(
-  !USER.password || !process.env.AUTH_SECRET || !process.env.AUTH_KEYCLOAK_ISSUER || !process.env.AUTH_KEYCLOAK_ID,
-  "needs the local Keycloak and the AUTH_* / E2E_* values from .env",
-);
-test.use({ baseURL: `http://localhost:${port}` });
-
-async function signIn(page: Page, url: string) {
-  await page.goto(url);
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL((u) => u.pathname === new URL(url, "http://x").pathname);
-  await expect(page.getByTestId("account")).toHaveAttribute("data-state", "signedIn", { timeout: 15_000 });
-}
 
 /** The trail step is sent after the page has loaded; wait for its answer so the next page counts as the next step. */
 async function visit(page: Page, url: string) {
@@ -33,17 +14,22 @@ async function visit(page: Page, url: string) {
   expect((await step).status()).toBe(204);
 }
 
-test("signed out, my maps asks to sign in and an unknown share link is not found", async ({ page }) => {
-  await page.goto("/en/me/maps");
-  await expect(page.getByTestId("maps-signed-out")).toBeVisible();
-  const missing = await page.goto("/en/shared/AAAAAAAAAAAAAAAAAAAAAA");
-  expect(missing?.status()).toBe(404);
+test.describe("without a session", () => {
+  test.use({ role: "anonymous" });
+
+  test("my maps leads to the sign-in screen and an unknown share link is not found (D-58, D-41)", async ({ page }) => {
+    await page.goto("/en/me/maps");
+    await expect(page).toHaveURL(/\/en\?returnTo=%2Fen%2Fme%2Fmaps$/);
+    await expect(page.getByTestId("sign-in-screen")).toBeVisible();
+    const missing = await page.goto("/en/shared/AAAAAAAAAAAAAAAAAAAAAA");
+    expect(missing?.status()).toBe(404);
+  });
 });
 
 test("a trail is kept as a map, shared read-only without an account, revoked and deleted (FR-091, D-41)", async ({ page, browser }) => {
   // A long journey; under the full parallel suite it can pass 30 s (slice 3.11), alone it takes about 10 s.
   test.setTimeout(60_000);
-  await signIn(page, artistUrl(MELVINS));
+  await openSignedIn(page, artistUrl(MELVINS));
   const firstStep = page.waitForResponse((r) => r.url().endsWith("/api/me/trail"));
   await page.reload();
   expect((await firstStep).status()).toBe(204);
@@ -75,8 +61,8 @@ test("a trail is kept as a map, shared read-only without an account, revoked and
   const shareUrl = await page.getByTestId("share-url").inputValue();
   expect(shareUrl).toMatch(/\/en\/shared\/[A-Za-z0-9_-]{22}$/);
 
-  const stranger = await (await browser.newContext()).newPage();
-  const shared = await stranger.goto(new URL(new URL(shareUrl).pathname, `http://localhost:${port}`).toString());
+  const stranger = await (await browser.newContext({ storageState: ANONYMOUS })).newPage();
+  const shared = await stranger.goto(new URL(new URL(shareUrl).pathname, E2E_ORIGIN).toString());
   expect(shared?.status()).toBe(200);
   await expect(stranger.getByTestId("map-name")).toHaveText(name);
   await expect(stranger.getByTestId("shared-eyebrow")).toBeVisible();
@@ -98,7 +84,7 @@ test("a trail is kept as a map, shared read-only without an account, revoked and
 test("add to map from an artist page, rename and remove an artist, in Dutch too (FR-091)", async ({ page }) => {
   // Seven page loads incl. a delete; under the full parallel suite it passed 30 s (4.0 integration), as the journeys in note 38.
   test.setTimeout(60_000);
-  await signIn(page, artistUrl(MELVINS, "", "nl"));
+  await openSignedIn(page, artistUrl(MELVINS, "", "nl"));
   const add = page.getByTestId("add-to-map");
   await add.locator("summary").click();
   await add.getByRole("combobox", { name: "Kaart" }).selectOption({ label: "Een nieuwe kaart…" });

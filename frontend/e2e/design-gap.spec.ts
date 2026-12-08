@@ -1,15 +1,15 @@
 // Phase 4.0 (D-47): the implementation of every design screen (docs/design/README.md, screens 01–08) photographed at the design's sizes,
 // so it can be laid next to docs/design/screenshots/0n-*.png. Output in artifacts/design-gap/ (git-ignored). Run with DESIGN_GAP=1;
-// the map screen (08) needs the local Keycloak and the E2E_* values from .env.
+// runs signed in as e2e-user (fixtures.ts, D-58), so it needs the local Keycloak and the E2E_* values from .env. The sign-in screen
+// (the anonymous face of design 01) is photographed last.
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, KINGS_X } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { artistUrl, expect, KINGS_X, openSignedIn, test } from "./fixtures";
 
 const dir = path.resolve(__dirname, "../../artifacts/design-gap");
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
 const QOTSA = "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8";
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
-const USER = { username: process.env.E2E_USER_USERNAME ?? "e2e-user@example.invalid", password: process.env.E2E_USER_PASSWORD };
 
 test.skip(!process.env.DESIGN_GAP, "set DESIGN_GAP=1 to photograph the implementation of every design screen");
 test.describe.configure({ mode: "serial" });
@@ -61,16 +61,9 @@ test("mobile screen 07 at 390×844", async ({ page }) => {
 });
 
 test("map screen 08 at 1440×900", async ({ page }) => {
-  test.skip(!USER.password, "needs E2E_USER_PASSWORD");
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/en/me/maps");
-  await page.getByTestId("account-sign-in").click();
-  await page.waitForURL(/\/realms\/sonstellation\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(USER.username);
-  await page.locator("#password").fill(USER.password!);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/en\/me\/maps/);
+  await openSignedIn(page, "/en/me/maps");
   await shot(page, "08-my-maps");
   const first = page.locator('a[href*="/en/map/"]').first();
   if (await first.count()) {
@@ -80,4 +73,21 @@ test("map screen 08 at 1440×900", async ({ page }) => {
     await shot(page, "08-map");
     await shot(page, "08-map-full", true);
   }
+});
+
+test.describe("without a session", () => {
+  test.use({ role: "anonymous" });
+
+  test("the sign-in screen (design 01 for a visitor without a session, D-58) at 1440×900 and 390×844", async ({ page }) => {
+    for (const [name, width, height] of [
+      ["01-sign-in", 1440, 900],
+      ["01-sign-in-mobile", 390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/en");
+      await expect(page.getByTestId("landing-sky")).toHaveAttribute("data-ready", "true", { timeout: 10_000 });
+      await page.waitForTimeout(2000);
+      await shot(page, name);
+    }
+  });
 });

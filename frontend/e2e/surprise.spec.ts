@@ -1,6 +1,5 @@
 // Slice 2.7 journeys: FR-060 (Surprise me: a seeded jump two to four steps away), FR-070 (the seed in the URL), WCAG 2.1 AA.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, test } from "./fixtures";
 
 const DEEP_PURPLE = "79491354-3d83-40e3-9d8e-7592d58d790a";
 const ISOLATED = "b997d01a-dd9c-4b28-a99c-01732b08257d"; // no relations at all in the full dump

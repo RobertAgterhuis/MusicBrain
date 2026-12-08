@@ -1,8 +1,7 @@
 // Slice 3.7 journeys: FR-080 (ask a question, the interpreted query shown and editable, deterministic results), FR-070 (?query= in the URL),
 // WCAG 2.1 AA. The model is never called here (D-28): a question's answer is recorded and served through page.route; edited and shared
 // queries run through the real BFF and API on the full dump, which costs no AI.
-import { expect, test } from "@playwright/test";
-import { expectNoSeriousA11yViolations } from "./fixtures";
+import { expect, expectNoSeriousA11yViolations, test } from "./fixtures";
 
 const KINGS_X = "c8f5272e-8a94-4807-9099-70181e92fc46";
 const byName = (name: string) => ({

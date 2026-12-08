@@ -5,8 +5,10 @@
 // for a real session (My maps, a map, Your data, AI and your notes, the settings) need a Keycloak sign-in: help-screenshots-signed-in.spec.ts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-import { artistUrl, KINGS_X } from "./fixtures";
+// Since D-58 the app is behind sign-in: the shots run as e2e-user (fixtures.ts; its account menu is masked, its personal reads are
+// answered in the browser where a shot shows them), and the sign-in screen is photographed without a session.
+import type { Page } from "@playwright/test";
+import { artistUrl, expect, KINGS_X, test } from "./fixtures";
 import { hydrated, SHOT_USE, shot, skyReady } from "./help-shots";
 
 const BO_DIDDLEY = "bf659d74-0b61-488c-8a7d-594f43bed9e0";
@@ -54,6 +56,20 @@ async function mockSignedIn(page: Page, note: string) {
   await page.route("**/api/me/maps**", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/me/trail/**", (r) => r.fulfill({ status: 204 }));
 }
+
+test.describe("without a session", () => {
+  test.use({ role: "anonymous" });
+
+  for (const locale of ["en", "nl"] as const) {
+    test(`How-to screenshot of the sign-in screen (${locale})`, async ({ page }) => {
+      await page.goto(`/${locale}`);
+      await hydrated(page);
+      await expect(page.getByTestId("landing-sky")).toHaveAttribute("data-ready", "true", { timeout: 10_000 });
+      await page.waitForTimeout(1000);
+      await shot(page, locale, "sign-in");
+    });
+  }
+});
 
 for (const locale of ["en", "nl"] as const) {
   test(`How-to screenshots (${locale})`, async ({ page }) => {

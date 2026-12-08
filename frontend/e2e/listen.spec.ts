@@ -1,6 +1,5 @@
 // Slice 1.7: inline listening (FR-041, D-05) behind a click-to-load facade (NFR-06).
-import { expect, test } from "@playwright/test";
-import { artistUrl, KINGS_X, openPanelTab } from "./fixtures";
+import { artistUrl, expect, KINGS_X, openPanelTab, test } from "./fixtures";
 
 const THIRD_PARTY = /youtube|ytimg|googlevideo|spotify|scdn\.co|deezer|dzcdn/;
 

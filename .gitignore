@@ -37,6 +37,8 @@ playwright-report/
 test-results/
 blob-report/
 playwright/.cache/
+# Saved sign-in sessions of the e2e accounts (session cookies; D-58)
+frontend/e2e/.auth/
 k6-results/
 
 # --- Editors / OS ---

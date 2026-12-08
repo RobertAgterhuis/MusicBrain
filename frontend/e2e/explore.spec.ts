@@ -1,6 +1,5 @@
 // Phase 1 slice 1.6 journeys: FR-001, FR-003, FR-010, FR-015, FR-070, FR-100, FR-102, NFR-02.
-import { expect, test } from "@playwright/test";
-import { artistUrl, expectNoSeriousA11yViolations, KINGS_X, layoutHash, openPanelTab } from "./fixtures";
+import { artistUrl, expect, expectNoSeriousA11yViolations, KINGS_X, layoutHash, openPanelTab, test } from "./fixtures";
 
 test("landing search finds King's X and the artist page shows its members (FR-001, FR-003)", async ({ page }) => {
   await page.goto("/en");

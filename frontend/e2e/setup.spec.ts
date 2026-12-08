@@ -332,9 +332,26 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   await expect(notice).toHaveAttribute("data-sources", "discogs");
   await expect(notice.getByTestId("additions-admin-link")).toHaveAttribute("href", "/en/admin#source-data");
 
-  // A visitor who is not signed in: the same notice in words, in both languages, without the link — and the read behind it gives
-  // source names and nothing else.
-  const visitor = await page.context().browser()!.newContext({ colorScheme: "dark", reducedMotion: "reduce", viewport: DESKTOP });
+  // A visitor who is not signed in meets the sign-in wall (D-58): the sign-in screen without the notice, and the read behind the
+  // notice is closed like every other.
+  const stranger = await page.context().browser()!.newContext({ colorScheme: "dark", reducedMotion: "reduce", viewport: DESKTOP });
+  const outside = await stranger.newPage();
+  expect((await outside.request.get("/api/additions")).status()).toBe(401);
+  expect((await outside.request.get("/api/search?q=Xenuphobe")).status()).toBe(401);
+  await outside.goto("/en/ask");
+  await expect(outside).toHaveURL(/\/en\?returnTo=%2Fen%2Fask$/);
+  await expect(outside.getByTestId("sign-in-screen")).toBeVisible();
+  await expect(outside.getByTestId("additions-notice")).toHaveCount(0);
+  await expectNoSeriousA11yViolations(outside);
+  await stranger.close();
+
+  // Signed in, on the pages of the app: the same notice in words, in both languages — and the read behind it gives source names and
+  // nothing else. (This stack has one account, the administrator, so the link to the card stays; a visitor without the role gets the
+  // notice without it — AdditionsNotice's unit test.) A second window of the same session, so the administrator's page stays open.
+  const visitor = await page
+    .context()
+    .browser()!
+    .newContext({ colorScheme: "dark", reducedMotion: "reduce", viewport: DESKTOP, storageState: await page.context().storageState() });
   const anon = await visitor.newPage();
   expect(await (await anon.request.get("/api/additions")).json()).toEqual({ sources: ["discogs"] });
   const artist = ((await (await anon.request.get("/api/search?q=Xenuphobe")).json()) as { hits: { mbid: string }[] }).hits[0]!.mbid;
@@ -349,7 +366,6 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
     await anon.goto(`/${locale}`);
     await expect(anonNotice).toContainText(text);
     await expect(anonNotice).toBeInViewport();
-    await expect(anon.getByTestId("additions-admin-link")).toHaveCount(0);
     await expect(anon.getByRole("combobox").first()).toBeVisible();
     await expectNoSeriousA11yViolations(anon);
     await shot(anon, `notice-landing-${locale}`);
@@ -401,7 +417,7 @@ test("first run: every page leads to setup, the setup runs to the end, the new a
   const users = await fetch(`${keycloak}/admin/realms/sonstellation/users?max=1`, { headers: { Authorization: `Bearer ${accessToken}` } });
   expect(users.status).toBe(403);
 
-  // Setup is gone: the page and every setup call are 404s, and the app's pages open as usual.
+  // Setup is gone: the page and every setup call are 404s, and the app's pages open as usual for the signed-in administrator.
   expect((await api.get("/en/setup")).status()).toBe(404);
   expect((await api.get("/nl/setup")).status()).toBe(404);
   expect((await api.get("/api/setup/progress")).status()).toBe(404);
