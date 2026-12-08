@@ -191,3 +191,110 @@ web origin and post-logout redirect of `sonstellation-web`, so every installatio
   a second run changes nothing.
 - **Known limitation:** a realm that was imported earlier keeps its 3100 entries (the import skips an existing realm). On an installation
   made before this change, remove them by hand in the Keycloak admin console (client `sonstellation-web`) or re-create the realm.
+
+## Amendment (2026-12-08, slice 4.8): Sign-in wall (D-58)
+
+Owner decision D-58: *a sign-in wall for the whole app, with shared-map links and the help pages open*. Accounts stay by invitation
+(D-36). This revises decision 5 for the web tier ("UI hides … personal features" assumed an anonymous visitor could explore) and the
+slice 3.1 note that the landing pages are static for everyone.
+
+### Requirements
+
+- Every page and every BFF route of the web tier needs a valid session, decided in one place, deny by default.
+- Open without a session: shared maps (D-41), the help, first-run setup (its own loopback rules, `setup-access-v3`, unchanged and in
+  front), the sign-in routes, `goodbye`, health, static assets.
+- A page without a session leads to a sign-in screen and comes back to the page asked for, query string intact (FR-070), with no open
+  redirect. A BFF route answers `401` problem+json, never a redirect.
+- An expired session whose refresh fails is no session. Nothing of the catalogue is fetched or rendered for a visitor the wall refuses.
+- The API is unchanged.
+
+### Decisions
+
+1. **Rule `sign-in-wall-v1`, one pure classifier** (`frontend/src/lib/wall.ts`, used only by `frontend/src/proxy.ts`):
+   `classify(method, path) → open | entry | session` × `page | api | asset`. A path must be **plain** — ASCII, no `%`, `\`, `;`, empty or
+   dot segments, no trailing slash — and match an exact pattern of the open list, or it needs a session. The open list is closed by a
+   unit test that walks `src/app`: a new page or route handler fails the test until someone classifies it.
+   *Alternatives not taken:* a check in every page and route handler (the 4.7 state: easy to forget one, and the page's data is
+   fetched before the check); a matcher that lists the protected paths (allow by default).
+2. **Open, exactly** (`[l]` = `/en` or `/nl`, optional where next-intl redirects):
+   | What | Paths | Methods |
+   |---|---|---|
+   | Help | `[l]/help`, `[l]/help/<page>`; pictures `/help/(en\|nl)/<name>.png` | GET, HEAD |
+   | Shared map | `[l]/shared/<22-character token>` | GET, HEAD |
+   | Setup | `[l]/setup`; `/api/setup/<segments>` | GET, HEAD; all (the setup gate decides, and answers 404 once completed) |
+   | Sign-in | `/api/auth/login`, `/api/auth/callback/keycloak` (GET); `/api/auth/logout` (POST); `[l]/sign-in` | as listed |
+   | After deletion | `[l]/goodbye` | GET, HEAD |
+   | Who am I | `/api/account` | GET |
+   | Health | `/api/health` | GET, HEAD |
+   | Files | `/_next/static/…`, `/favicon.ico`, `/icon.svg`, `/robots.txt` | GET, HEAD |
+   | Entry | `/` (language redirect), `/en`, `/nl` — two faces, decision 3 | GET, HEAD |
+
+   Closed although they look harmless: `/_next/image` (the optimiser fetches a local URL server-side, outside the proxy; help pictures
+   are served unoptimised and `images.localPatterns` is empty), `/api/additions` (the sign-in screen does not show the notice; the hook
+   asks only when signed in), and **any other method on an open page** (a server action can be posted to any page).
+3. **The entry has two faces.** Without a session `/en` and `/nl` are rewritten to `[l]/sign-in`: the same sky and title as design 01,
+   one *Sign in* action, "accounts are by invitation", a link to the help, the language switch and the attribution footer. No search
+   box, no Try chips, no named-artist links, **no catalogue counts** (they describe what is behind the wall, and need an API read).
+   With a session the entry is the landing as before. Both answer `Cache-Control: private, no-store`.
+   *Alternative not taken:* redirecting to a separate `/sign-in` address — the entry address would then never show the product's name
+   to a search index, and every bookmark of the start page would bounce.
+4. **The way back.** A refused page is redirected (307) to `[l]?returnTo=<path and query>`; the router's `_rsc` parameter is dropped.
+   The screen's action and the header's sign-in link carry it to `/api/auth/login`, which already seals a checked `returnTo` in the
+   login cookie. The check is `safeReturnTo` (moved to `lib/auth/return-to.ts`, unchanged: a path on this site, checked again after URL
+   normalisation; no `//`, `\` or control characters, at most 512 characters); the sign-in screen additionally (`entryReturnTo`) takes
+   only a plain path and refuses its own addresses and `/api`, `/_next`. A signed-in visitor who opens `[l]?returnTo=…` or `[l]/sign-in`
+   is sent on. The language switch on the sign-in screen keeps the page and swaps its language prefix.
+5. **`/api/account` stays open and answers `200 {"signedIn": false}`** without a session. It reads nothing but the caller's own cookie,
+   every header asks it, and a 401 on every open page (help, shared map, sign-in screen) would be noise in the console and in
+   monitoring. *Alternative not taken:* 401 like the other routes.
+6. **Session upkeep for every request** (replaces "`proxy.ts` refreshes tokens on admin / `/me` / `/map` page loads" and its
+   303-to-the-same-URL): for each request behind the wall the proxy reads the sealed cookie and, inside the 60-second margin, refreshes
+   — **once per refresh token in this process** (`lib/auth/upkeep.ts`: single flight, the result remembered for at most 90 seconds).
+   The realm rotates refresh tokens (`revokeRefreshToken`), and one page load is several parallel requests with the same cookie:
+   without this all but one would be refused. The refreshed cookie is put on the request going on (so the page or route handler reads
+   the new session) and on the response. Refresh refused by the provider (`invalid_grant`): the session is kept while its access token
+   is valid, then it is no session and the cookie is cleared. Provider unreachable: the same, but the cookie stays.
+7. **Headers.** Behind the wall and on every answer of the wall: `X-Robots-Tag: noindex, nofollow`; pages and redirects
+   `Cache-Control: private, no-store` (BFF routes keep their own `no-store` / `private`). `robots.txt` allows the two entry addresses
+   and the help, and disallows the rest. The 401 is the same body for every path (`Sign in first.`), so it tells nothing about what
+   exists. CSP and `form-action 'self'` are unchanged.
+8. **No switch to turn the wall off.** A development or test flag would be the one line that opens an installation.
+   The e2e suite signs in instead (below).
+9. **e2e runs signed in** (`frontend/e2e/fixtures.ts`): a role option (`user` default, `admin`, `leaver`, `anonymous`), one real Keycloak
+   sign-in per role **per Playwright worker**, saved in `e2e/.auth/` (git-ignored) and checked before each test.
+   *Deviation from the brief's "sign in once per role in a global setup":* with rotating refresh tokens six workers cannot share one
+   saved session — the first refresh by one worker spends the token the others hold. Global setup only empties the folder.
+
+### Security review (self-review, 2026-12-08)
+
+Probed on a throwaway stack, each also a test (`frontend/test/wall.test.ts`, `frontend/e2e/wall.spec.ts`):
+
+- Case (`/EN/admin`, `/API/search`), trailing slash, `//`, encoded slash and dot (`..%2F`, `%2e%2e`), `;x`, `\`, raw `/../` sent with
+  `--path-as-is` (Next.js normalises before the proxy; the classifier refuses what is left): closed or 404/308 to a closed path.
+- `/_next/data/…`, `?_rsc=`, `RSC` and prefetch headers, `OPTIONS`, `HEAD`, a `Next-Action` POST to an open page: 307 or 401.
+- Internal headers (`x-middleware-subrequest` in the forms of CVE-2025-29927, `x-middleware-rewrite`, `x-middleware-next`,
+  `x-middleware-override-headers`, `x-invoke-path`, `x-matched-path`, `x-nextjs-data`): no effect on Next.js 16.5.0; `npm audit` clean.
+- Forged or damaged session cookie: no session; `Host` / `X-Forwarded-Host` do not change the redirect target.
+- Finding fixed while building: `/_next/image` was first classified as an open asset (the optimiser fetches a local URL server-side,
+  outside the proxy) → closed, and `images.localPatterns` emptied so it optimises nothing.
+- Session fixation: unchanged — the session cookie is only ever written by the callback after the state/PKCE check, or by a refresh of
+  a cookie that already unsealed.
+- Share token: the wall logs nothing; the trace redaction of slice 3.2 is unchanged.
+
+### Known limitations
+
+- **The API itself is not behind the wall.** In the self-hosted Compose file it publishes no port (only the web tier does; PostgreSQL,
+  Keycloak, the collector and Grafana are bound to 127.0.0.1), so it is reachable only from the Compose network. Its catalogue
+  endpoints still answer without a token to anything on that network, and to any local process when a developer runs it from source on
+  `127.0.0.1:8080`. Closing those endpoints in the API (policy `SignedIn` everywhere but the shared map and health) is the
+  defence-in-depth step before public hosting → BACKLOG.
+- A session counts as valid on the cookie's own expiry until the next refresh: an account disabled in Keycloak keeps access for at
+  most the access token's five minutes (the API validates the same token, so this is the existing bound).
+- The single flight is per process. With several web instances a refresh race can lose; the loser keeps its still-valid access token
+  and is signed out when that expires (≤ 60 seconds of margin). One process serves the self-hosted variant.
+- The static landing is no longer served from the full-route cache to anyone: the proxy runs and marks it `private, no-store`.
+- Signed-out states inside pages (`maps-signed-out`, `consent-signed-out`, the admin page's sign-in prompt) are now unreachable through
+  the web tier; they stay as the second check (decision 5 of this ADR) and are no longer covered by e2e.
+- With everyone signed in, every visit to an artist page is a trail step of that person (90 days, D-38); the help's privacy page says
+  so. There is no anonymous browsing any more.
+- The first-run setup journey (`e2e/setup.spec.ts`) was adapted to the wall but not run in this slice (its own container stack).

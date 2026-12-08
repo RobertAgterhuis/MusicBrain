@@ -5,7 +5,7 @@ summary: Wat Sonstellation over je bewaart, hoe je alles downloadt, hoe je je ac
 
 ## Wat er bewaard wordt {#what-is-kept}
 
-Verkennen kan zonder account en bewaart niets over jou. Met een account bewaart Sonstellation:
+Deze help of een met jou gedeelde kaart lezen bewaart niets over jou. Al het andere vraagt een account, en daarmee bewaart Sonstellation:
 
 - Je **account**: alleen de identificatie van de inlogdienst — geen naam en geen e-mailadres.
 - Wat je maakt: **kaarten**, **sporen**, **notities** en hun geschiedenis, **eigen links**, **tags** en **favorieten**.

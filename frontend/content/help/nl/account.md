@@ -5,17 +5,21 @@ summary: Wie Sonstellation kan gebruiken, in- en uitloggen, het accountmenu, de 
 
 ## Wie Sonstellation kan gebruiken {#who}
 
-Iedereen kan zonder account verkennen: zoeken, de hemel, lenzen, tijd, routes, verhalen, vragen en *Verras me*. Een account voegt je eigen
-laag toe: sporen en kaarten, notities, links, tags en favorieten, de Obsidian-export en AI-gebruik van je notities.
+Sonstellation is voor mensen met een account. Ingelogd kun je zoeken en verkennen — de hemel, lenzen, tijd, routes, verhalen, vragen en
+*Verras me* — en heb je je eigen laag: sporen en kaarten, notities, links, tags en favorieten, de Obsidian-export en AI-gebruik van je
+notities.
 
-Zolang Sonstellation niet openbaar is, gaan accounts **op uitnodiging**: een beheerder maakt je account aan in de inlogdienst. Zelf
-registreren kan niet.
+Accounts gaan **op uitnodiging**: een beheerder maakt je account aan in de inlogdienst. Zelf registreren kan niet.
+
+Twee dingen openen zonder inloggen: deze help, en een kaart die iemand per link met je deelde (je ziet die kaart, de notities en links
+erop, en verder niets).
 
 ## Inloggen {#sign-in}
 
-1. Kies **Inloggen** in de kop (op een telefoon: in het menu).
-2. De inlogpagina van de inlogdienst (Keycloak) opent. Vul je gebruikersnaam en wachtwoord in.
-3. Je komt terug op de pagina waar je vandaan kwam.
+1. Open Sonstellation. Zonder sessie zie je het inlogscherm; ook een link naar een pagina binnen Sonstellation brengt je daar.
+2. Druk op **Inloggen** (ook in de kop; op een telefoon: in het menu). De inlogpagina van de inlogdienst (Keycloak) opent. Vul je
+   gebruikersnaam en wachtwoord in.
+3. Je komt op de pagina die je vroeg, met alles wat in het adres stond — de lens, het jaar, de filters.
 
 De eerste keer dat je inlogt, maakt Sonstellation je account aan. Het bewaart alleen de identificatie van de inlogdienst — geen naam en geen
 e-mailadres. Zie [Je gegevens en privacy](/help/privacy#what-is-kept).
@@ -37,8 +41,9 @@ verteld.
 
 ## Uitloggen {#sign-out}
 
-**Uitloggen** in het accountmenu beëindigt je sessie in Sonstellation en bij de inlogdienst. Je sessie verloopt ook na een tijd zonder
-gebruik; pagina's die een account nodig hebben, vragen je dan opnieuw in te loggen.
+**Uitloggen** in het accountmenu beëindigt je sessie in Sonstellation en bij de inlogdienst, en brengt je naar het inlogscherm. Je sessie
+verloopt ook na een tijd zonder gebruik; de volgende pagina die je opent is dan het inlogscherm, en na het inloggen ben je terug op die
+pagina.
 
 ## Problemen oplossen {#troubleshooting}
 

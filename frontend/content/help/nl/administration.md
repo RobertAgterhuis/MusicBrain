@@ -12,7 +12,7 @@ Elke wijziging wordt vastgelegd in het [wijzigingslog](#change-log), met wie hem
 
 ## Inloggen {#signing-in}
 
-Ben je uitgelogd, dan toont de instellingenpagina **Log in om Sonstellation te beheren**. Na het inloggen toont de pagina **Ingelogd als …**
+Zonder sessie brengt de instellingenpagina je naar het inlogscherm, zoals elke pagina. Na het inloggen toont de pagina **Ingelogd als …**
 en een knop **Uitloggen**. Verloopt je sessie terwijl je bezig bent, dan meldt opslaan *Je sessie is verlopen. Log opnieuw in.*
 
 ## AI-instellingen {#ai-settings}
