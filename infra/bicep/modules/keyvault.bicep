@@ -48,3 +48,4 @@ resource diagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' 
 }
 
 output vaultUri string = vault.properties.vaultUri
+output vaultName string = vault.name
