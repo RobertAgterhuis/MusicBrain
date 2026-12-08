@@ -28,3 +28,33 @@ internal static class NarrationTestData
     public static PathResult Path() => new(new PathId("path-1"), PathOutcome.Found, [Hop0, Hop1],
         [Artist(A, "Alpha"), Artist(B, "Beta"), Artist(C, "Gamma")], 1, new DataVersion("mb-1"));
 }
+
+/// <summary>
+/// D-57: the signed-in caller's own key, as the narrator and the query service see it. Like the real port it has no parameter for a user:
+/// it answers for "the caller" only. <see cref="State"/> null = no signed-in caller.
+/// </summary>
+internal sealed class CallerKeys : Sonstellation.Application.Ports.ICallerAiKey
+{
+    public const string OwnKey = "sk-own-key-of-the-caller-0001";
+
+    public Sonstellation.Domain.Personal.OwnAiKeyState? State { get; set; } = Sonstellation.Domain.Personal.OwnAiKeyState.Usable;
+    public decimal Cap { get; set; } = 25m;
+
+    /// <summary>What <c>RevealAsync</c> answers; null = the key went away between the check and the call.</summary>
+    public string? Key { get; set; } = OwnKey;
+
+    public List<Sonstellation.Domain.Personal.AiKeyBinding> Asked { get; } = [];
+    public int Reveals { get; private set; }
+
+    public Task<Sonstellation.Application.Ports.CallerAi?> GetAsync(Sonstellation.Domain.Personal.AiKeyBinding binding, CancellationToken cancellationToken)
+    {
+        Asked.Add(binding);
+        return Task.FromResult(State is { } state ? new Sonstellation.Application.Ports.CallerAi(state, Cap) : null);
+    }
+
+    public Task<Secret?> RevealAsync(Sonstellation.Domain.Personal.AiKeyBinding binding, CancellationToken cancellationToken)
+    {
+        Reveals++;
+        return Task.FromResult(State == Sonstellation.Domain.Personal.OwnAiKeyState.Usable && Key is not null ? Secret.Create(Key) : null);
+    }
+}

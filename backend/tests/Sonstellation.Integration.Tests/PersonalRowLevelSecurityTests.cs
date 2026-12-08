@@ -23,6 +23,8 @@ public sealed class PersonalDatabase : IAsyncLifetime
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddNpgsqlDataSource(_postgres.GetConnectionString());
+        // D-57: own AI keys are encrypted with Data Protection; a key ring in memory, one for the whole fixture.
+        services.AddSingleton<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
         services.AddSonstellationPersonal();
         Services = services.BuildServiceProvider();
         // The API's context is guarded (PersonalSessionGuard); migrations run as the migrator does, without the guard.

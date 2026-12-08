@@ -57,7 +57,7 @@ random_secret() {
 }
 
 # Generated when empty or missing. Names only, never values.
-generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD SONSTELLATION_SETUP_CLIENT_SECRET AUTH_SECRET AUTH_KEYCLOAK_SECRET Narration__ClientBucketKey DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
+generated=" POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_DB_PASSWORD SONSTELLATION_SETUP_CLIENT_SECRET AUTH_SECRET AUTH_KEYCLOAK_SECRET DataProtection__CertificatePassword E2E_ADMIN_PASSWORD "
 # All the developer switch adds: Compose refuses to start Keycloak without it.
 developer=" SONSTELLATION_SETUP_CLIENT_SECRET "
 # What makes a stack self-hosted: only ever written to a new .env.

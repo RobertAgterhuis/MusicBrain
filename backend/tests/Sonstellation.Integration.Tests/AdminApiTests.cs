@@ -26,8 +26,8 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         { "GET", "/api/v1/admin/settings" },
         { "PUT", "/api/v1/admin/settings" },
         { "GET", "/api/v1/admin/credentials" },
-        { "PUT", "/api/v1/admin/credentials/anthropic" },
-        { "DELETE", "/api/v1/admin/credentials/anthropic" },
+        { "PUT", "/api/v1/admin/credentials/spotify" },
+        { "DELETE", "/api/v1/admin/credentials/spotify" },
         { "GET", "/api/v1/admin/audit" },
     };
 
@@ -87,8 +87,7 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
             narrationModel = "llama3.1:8b",
             queryModel = current.GetProperty("queryModel").GetString(),
             openAiCompatibleBaseUrl = "http://localhost:11434/v1",
-            monthlyCapEur = 12.5m,
-            narrationsPerUserPerDay = current.GetProperty("narrationsPerUserPerDay").GetInt32(),
+            narrationsPerUserPerDay = 37,
             queriesPerUserPerDay = current.GetProperty("queriesPerUserPerDay").GetInt32(),
             version,
         };
@@ -100,12 +99,15 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal(version + 1, body.GetProperty("version").GetInt32());
         Assert.Equal("settings-robert", body.GetProperty("updatedBy").GetString());
         Assert.Equal("llama3.1:8b", (await Get<JsonElement>(admin, "/api/v1/admin/settings")).GetProperty("narrationModel").GetString());
+        // D-57: the installation has no AI key, no cap of its own and no agreement flag; the settings do not carry them.
+        Assert.False(body.TryGetProperty("monthlyCapEur", out _));
+        Assert.False(body.TryGetProperty("providerDpaConfirmed", out _));
 
         var audit = await Get<JsonElement[]>(admin, "/api/v1/admin/audit?limit=200");
         var mine = audit.Where(a => a.GetProperty("actor").GetString() == "settings-robert").ToList();
         Assert.Contains(mine, a => a.GetProperty("target").GetString() == "provider"
             && a.GetProperty("oldValue").GetString() == "anthropic" && a.GetProperty("newValue").GetString() == "openai-compatible");
-        Assert.Contains(mine, a => a.GetProperty("target").GetString() == "monthlyCapEur" && a.GetProperty("newValue").GetString() == "12.50");
+        Assert.Contains(mine, a => a.GetProperty("target").GetString() == "narrationsPerUserPerDay" && a.GetProperty("newValue").GetString() == "37");
         Assert.All(mine, a => Assert.Equal("setting_changed", a.GetProperty("action").GetString()));
 
         // The same save again changes nothing and adds no audit row; the old version is now stale.
@@ -126,7 +128,6 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
             narrationModel = "x",
             queryModel = "y",
             openAiCompatibleBaseUrl = (string?)null,
-            monthlyCapEur = 1m,
             narrationsPerUserPerDay = 1,
             queriesPerUserPerDay = 1,
             version = 0,
@@ -140,15 +141,14 @@ public sealed class AdminApiTests(ApiFactory factory) : IClassFixture<ApiFactory
             narrationModel = "",
             queryModel = "y",
             openAiCompatibleBaseUrl = (string?)null,
-            monthlyCapEur = -1m,
-            narrationsPerUserPerDay = 1,
+            narrationsPerUserPerDay = -1,
             queriesPerUserPerDay = 1,
             version = 0,
         });
         var errors = (await rules.Content.ReadFromJsonAsync<JsonElement>(Web)).GetProperty("errors");
         Assert.Equal(HttpStatusCode.BadRequest, rules.StatusCode);
         Assert.True(errors.TryGetProperty("narrationModel", out _));
-        Assert.True(errors.TryGetProperty("monthlyCapEur", out _));
+        Assert.True(errors.TryGetProperty("narrationsPerUserPerDay", out _));
     }
 
     [Fact]

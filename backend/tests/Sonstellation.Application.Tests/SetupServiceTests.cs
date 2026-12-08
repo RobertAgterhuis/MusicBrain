@@ -18,13 +18,12 @@ public sealed class SetupServiceTests
     private readonly Installation _installation = new();
     private readonly Queue _queue;
     private readonly Settings _settings = new();
-    private readonly Credentials _credentials = new();
     private readonly Protector _protector = new();
     private int _ids;
 
     public SetupServiceTests() => _queue = new Queue(_time, () => _installation.Phase);
 
-    private SetupService Service() => new(_installation, _queue, _settings, _credentials, _protector,
+    private SetupService Service() => new(_installation, _queue, _settings, _protector,
         new Ids(() => new Guid(++_ids, 0, 0, new byte[8])), _time);
 
     [Fact]
@@ -37,7 +36,6 @@ public sealed class SetupServiceTests
         await Assert.ThrowsAsync<SetupClosedException>(() => s.RequestProbeAsync(default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.StartAsync([DataSource.MusicBrainz], default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.SetWikimediaContactAsync("robert@example.org", default));
-        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.FinishAsync(default));
         Assert.Empty(_queue.Jobs);
@@ -112,19 +110,15 @@ public sealed class SetupServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service().SetWikimediaContactAsync("https://example.org/contact", default));
     }
 
+    // D-57: setup takes no AI key — there is no installation key, and the service cannot even reach a credential store.
     [Fact]
-    public async Task Only_the_anthropic_key_is_taken_write_only_and_audited_without_its_value()
+    public void Setup_has_no_way_to_store_a_key()
     {
-        var s = Service();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => s.SetKeyAsync(CredentialKind.OpenAiCompatible, "x-0123456789abcdefghij", default));
-        Assert.False(await s.SetKeyAsync(CredentialKind.Anthropic, "  ", default));
-        Assert.Empty(_credentials.Values);
-
-        Assert.True(await s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default));
-        Assert.False(await s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default));
-
-        var audit = Assert.Single(_credentials.Audit);
-        Assert.Equal(("setup", AuditAction.CredentialSet, null, null), (audit.Actor.Subject, audit.Action, audit.OldValue, audit.NewValue));
+        var parameters = typeof(SetupService).GetConstructors().Single().GetParameters().Select(p => p.ParameterType).ToList();
+        Assert.DoesNotContain(typeof(ICredentialStore), parameters);
+        Assert.DoesNotContain(typeof(IOwnAiStore), parameters);
+        Assert.DoesNotContain(typeof(SetupService).GetMethods(), m => m.Name.Contains("Key", StringComparison.Ordinal));
+        Assert.DoesNotContain(typeof(SetupProgress).GetProperties(), p => p.Name.Contains("Key", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -231,22 +225,19 @@ public sealed class SetupServiceTests
         var s = Service();
         await s.RequestProbeAsync(default);
         await s.SetWikimediaContactAsync("robert@example.org", default);
-        await s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default);
         await s.StartAsync([DataSource.MusicBrainz], default);
         await s.CreateAdminAsync("robert@example.org", "correct horse battery", "correct horse battery", default);
-        Assert.Equal(5, _installation.Guarded);
+        Assert.Equal(4, _installation.Guarded);
 
         var jobs = _queue.Jobs.Count;
         _installation.ClosesAtGuard = true; // another tab finishes setup between this request's first check and its write
         await Assert.ThrowsAsync<SetupClosedException>(() => s.RequestProbeAsync(default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.SetWikimediaContactAsync("other@example.org", default));
-        await Assert.ThrowsAsync<SetupClosedException>(() => s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-another-0123456789abcdef", default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.StartAsync([DataSource.MusicBrainz, DataSource.Discogs], default));
         await Assert.ThrowsAsync<SetupClosedException>(() => s.CreateAdminAsync("other@example.org", "correct horse battery", "correct horse battery", default));
 
         Assert.Equal(jobs, _queue.Jobs.Count);
         Assert.Equal("robert@example.org", _settings.Current!.Settings.WikimediaContact);
-        Assert.Single(_credentials.Audit);
     }
 
     [Fact]
@@ -301,7 +292,6 @@ public sealed class SetupServiceTests
         var download = _queue.Jobs.First(j => j.Kind == JobKind.Download);
         _queue.Update(download.Id, j => j with { State = JobState.Running });
         _queue.Logs[download.Id] = [new JobLogLine(1, _time.GetUtcNow(), JobLogLevel.Info, "Downloading mbdump.tar.bz2.")];
-        await s.SetKeyAsync(CredentialKind.Anthropic, "sk-ant-0123456789abcdefghij", default);
 
         var progress = await s.GetProgressAsync(default);
 
@@ -316,7 +306,6 @@ public sealed class SetupServiceTests
         Assert.Equal("Downloading mbdump.tar.bz2.", Assert.Single(progress.Log).Message);
         Assert.Null(progress.Admin);
         Assert.False(progress.WikimediaContactSet);
-        Assert.True(progress.AnthropicKeySet);
         Assert.Equal(["catalogue", "admin"], progress.Missing);
     }
 
@@ -616,25 +605,6 @@ public sealed class SetupServiceTests
         }
 
         public Task<IReadOnlyList<AuditEntry>> GetAuditAsync(int limit, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AuditEntry>>(Audit);
-    }
-
-    private sealed class Credentials : ICredentialStore
-    {
-        public Dictionary<CredentialKind, Secret> Values { get; } = [];
-        public List<AuditEntry> Audit { get; } = [];
-
-        public Task<Secret?> GetAsync(CredentialKind kind, CancellationToken cancellationToken) => Task.FromResult(Values.GetValueOrDefault(kind));
-
-        public Task<IReadOnlyList<CredentialStatus>> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CredentialStatus>>([]);
-
-        public Task SetAsync(CredentialKind kind, Secret secret, AuditEntry audit, CancellationToken cancellationToken)
-        {
-            Values[kind] = secret;
-            Audit.Add(audit);
-            return Task.CompletedTask;
-        }
-
-        public Task ClearAsync(CredentialKind kind, AuditEntry audit, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>A reversible stand-in for Data Protection: the purpose is part of the ciphertext, so the wrong purpose fails.</summary>

@@ -14,10 +14,13 @@ public sealed class LanguageModelAdapterTests
 {
     private const string Key = "sk-ant-api03-TESTKEY-0123456789-abcd";
 
-    private static LanguageModelRequest Request(AiProvider provider = AiProvider.Anthropic, string? baseUrl = null) =>
-        new(provider, "claude-sonnet-5-5", baseUrl, "system text", "user text", NarrationPrompt.OutputSchema, 4096);
+    private const string OtherKey = "sk-ant-api03-OTHERUSER-9876543210-wxyz";
 
-    private static string AnthropicStream(string stopReason, params string[] texts)
+    private static LanguageModelRequest Request(AiProvider provider = AiProvider.Anthropic, string? baseUrl = null, string? key = null) =>
+        new(provider, "claude-sonnet-5-5", baseUrl, "system text", "user text", NarrationPrompt.OutputSchema, 4096,
+            Secret.Create(key ?? (provider == AiProvider.Anthropic ? Key : "ollama-key")));
+
+    internal static string AnthropicStream(string stopReason, params string[] texts)
     {
         var sb = new StringBuilder();
         void Event(string name, string data) => sb.Append("event: ").Append(name).Append("\ndata: ").Append(data).Append("\n\n");
@@ -41,8 +44,7 @@ public sealed class LanguageModelAdapterTests
         return chunks;
     }
 
-    private static AnthropicLanguageModel Anthropic(Stub stub, string? key = Key) =>
-        new(new Credentials(key), new AnthropicClientCache(new HttpClient(stub), "http://anthropic.stub"));
+    private static AnthropicLanguageModel Anthropic(Stub stub) => new(new AnthropicClients(new HttpClient(stub), "http://anthropic.stub"));
 
     [Fact]
     public async Task Anthropic_streams_text_then_usage_with_a_structured_output_request()
@@ -55,7 +57,7 @@ public sealed class LanguageModelAdapterTests
         Assert.Equal(new ModelUsage(1200, 300), Assert.IsType<ModelUsage>(chunks[^1]));
         var sent = Assert.Single(stub.Requests);
         Assert.Equal("/v1/messages", sent.Path);
-        // SDK 13.17 sends the API key as a bearer token; only the stored key travels, nothing from the environment or a CLI profile.
+        // SDK 13.17 sends the API key as a bearer token; only the request's key travels, nothing from the environment or a CLI profile.
         Assert.Equal("Bearer " + Key, sent.Headers["Authorization"]);
         Assert.False(sent.Headers.ContainsKey("x-api-key"));
         using var body = JsonDocument.Parse(sent.Body);
@@ -94,41 +96,85 @@ public sealed class LanguageModelAdapterTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    public async Task Anthropic_errors_are_unavailable_and_never_carry_the_key(HttpStatusCode status)
+    [InlineData(HttpStatusCode.Unauthorized, LanguageModelFailure.KeyRefused)]
+    [InlineData(HttpStatusCode.Forbidden, LanguageModelFailure.KeyRefused)]
+    [InlineData(HttpStatusCode.InternalServerError, LanguageModelFailure.Unavailable)]
+    public async Task Anthropic_errors_are_mapped_and_never_carry_the_key(HttpStatusCode status, LanguageModelFailure failure)
     {
+        // The provider's answer echoes the key, as a misbehaving endpoint might: it must not travel on in the exception.
         var stub = new Stub(_ => new HttpResponseMessage(status)
         {
-            Content = new StringContent("""{"type":"error","error":{"type":"api_error","message":"boom"}}""", Encoding.UTF8, "application/json"),
+            Content = new StringContent("""{"type":"error","error":{"type":"api_error","message":"boom """ + Key + "\"}}", Encoding.UTF8, "application/json"),
         });
         var ex = await Assert.ThrowsAsync<LanguageModelException>(() => Collect(Anthropic(stub), Request()));
-        Assert.Equal(LanguageModelFailure.Unavailable, ex.Failure);
-        Assert.DoesNotContain(Key, ex.ToString(), StringComparison.Ordinal);
+        Assert.Equal(failure, ex.Failure);
+        if (failure == LanguageModelFailure.KeyRefused)
+        {
+            Assert.Null(ex.InnerException);
+            Assert.DoesNotContain(Key, ex.ToString(), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain(Key, ex.Message, StringComparison.Ordinal);
+    }
+
+    // D-57, the core rule at the adapters: every call goes out with the key of its own request. One adapter instance and one shared
+    // HTTP client serve two users after and next to each other; neither call ever carries the other's key, and nothing is kept.
+    [Fact]
+    public async Task Anthropic_sends_each_call_with_its_own_requests_key_also_concurrently_over_one_http_client()
+    {
+        var stub = new Stub(_ => Sse(AnthropicStream("end_turn", "{}")));
+        var adapter = Anthropic(stub);
+
+        await Collect(adapter, Request(key: Key));
+        await Collect(adapter, Request(key: OtherKey));
+        Assert.Equal(["Bearer " + Key, "Bearer " + OtherKey], stub.Requests.Select(r => r.Headers["Authorization"]));
+
+        stub.Requests.Clear();
+        await Task.WhenAll(Enumerable.Range(0, 40).Select(i => Collect(adapter, Request(key: i % 2 == 0 ? Key : OtherKey) with { UserPrompt = "user " + (i % 2) })));
+        Assert.Equal(40, stub.Requests.Count);
+        Assert.All(stub.Requests, r =>
+        {
+            using var body = JsonDocument.Parse(r.Body);
+            var mine = body.RootElement.GetProperty("messages")[0].GetProperty("content").ToString().Contains("user 0", StringComparison.Ordinal) ? Key : OtherKey;
+            Assert.Equal("Bearer " + mine, r.Headers["Authorization"]);
+        });
     }
 
     [Fact]
-    public async Task Anthropic_without_a_stored_key_is_not_configured_and_sends_nothing()
+    public async Task OpenAi_compatible_sends_each_call_with_its_own_requests_key_also_concurrently()
     {
-        var stub = new Stub(_ => throw new InvalidOperationException("must not be called"));
-        var ex = await Assert.ThrowsAsync<LanguageModelException>(() => Collect(Anthropic(stub, key: null), Request()));
-        Assert.Equal(LanguageModelFailure.NotConfigured, ex.Failure);
-        Assert.Empty(stub.Requests);
+        var stub = new Stub(_ => Sse(OpenAiStream("stop", "{}")));
+        var adapter = OpenAi(stub);
+        const string url = "http://localhost:11434/v1";
+
+        await Task.WhenAll(Enumerable.Range(0, 40).Select(i =>
+            Collect(adapter, Request(AiProvider.OpenAiCompatible, url, i % 2 == 0 ? "key-of-user-a" : "key-of-user-b") with { UserPrompt = "user " + (i % 2) })));
+
+        Assert.Equal(40, stub.Requests.Count);
+        Assert.All(stub.Requests, r =>
+            Assert.Equal(r.Body.Contains("user 0", StringComparison.Ordinal) ? "Bearer key-of-user-a" : "Bearer key-of-user-b", r.Headers["Authorization"]));
     }
 
     [Fact]
-    public void Anthropic_clients_are_reused_per_key()
+    public void The_adapters_can_reach_no_stored_key()
     {
-        using var cache = new AnthropicClientCache();
-        var first = cache.For("key-one");
-        Assert.Same(first, cache.For("key-one"));
-        Assert.NotSame(first, cache.For("key-two"));
+        foreach (var adapter in new[] { typeof(AnthropicLanguageModel), typeof(OpenAiCompatibleLanguageModel), typeof(ProviderRoutingLanguageModel), typeof(AnthropicClients) })
+        {
+            var held = adapter.GetConstructors().SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)
+                .Concat(adapter.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).Select(f => f.FieldType))
+                .ToList();
+            Assert.DoesNotContain(typeof(ICredentialStore), held);
+            Assert.DoesNotContain(typeof(ICallerAiKey), held);
+            Assert.DoesNotContain(typeof(IOwnAiStore), held);
+            Assert.DoesNotContain(typeof(Secret), held);
+            Assert.DoesNotContain(typeof(Anthropic.AnthropicClient), held);
+        }
     }
 
-    private static OpenAiCompatibleLanguageModel OpenAi(Stub stub, string? key = "ollama-key", params string[] hosts) =>
-        new(new Credentials(key, CredentialKind.OpenAiCompatible), new Factory(stub), new OpenAiCompatibleEndpointPolicy(hosts));
+    private static OpenAiCompatibleLanguageModel OpenAi(Stub stub, params string[] hosts) =>
+        new(new Factory(stub), new OpenAiCompatibleEndpointPolicy(hosts));
 
-    private static string OpenAiStream(string? finish, params string[] texts) =>
+    internal static string OpenAiStream(string? finish, params string[] texts) =>
         OpenAiStreamWithUsage(finish, """{"prompt_tokens":900,"completion_tokens":250}""", texts);
 
     private static string OpenAiStreamWithUsage(string? finish, string? usage, params string[] texts)
@@ -168,12 +214,22 @@ public sealed class LanguageModelAdapterTests
     }
 
     [Fact]
-    public async Task OpenAi_compatible_without_a_key_sends_no_authorization()
+    public async Task OpenAi_compatible_accepts_a_base_url_with_a_trailing_slash()
     {
         var stub = new Stub(_ => Sse(OpenAiStream("stop", "{}")));
-        await Collect(OpenAi(stub, key: null), Request(AiProvider.OpenAiCompatible, "http://127.0.0.1:11434/v1/"));
-        Assert.False(stub.Requests[0].Headers.ContainsKey("Authorization"));
+        await Collect(OpenAi(stub), Request(AiProvider.OpenAiCompatible, "http://127.0.0.1:11434/v1/"));
         Assert.Equal("http://127.0.0.1:11434/v1/chat/completions", stub.Requests[0].Uri);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task OpenAi_compatible_refusing_the_key_says_so_without_the_endpoints_answer(HttpStatusCode status)
+    {
+        var stub = new Stub(_ => new HttpResponseMessage(status) { Content = new StringContent("bad key: ollama-key") });
+        var ex = await Assert.ThrowsAsync<LanguageModelException>(() => Collect(OpenAi(stub), Request(AiProvider.OpenAiCompatible, "http://localhost:11434/v1")));
+        Assert.Equal(LanguageModelFailure.KeyRefused, ex.Failure);
+        Assert.DoesNotContain("ollama-key", ex.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -236,7 +292,7 @@ public sealed class LanguageModelAdapterTests
     {
         var stub = new Stub(_ => throw new InvalidOperationException("must not be called"));
         var ex = await Assert.ThrowsAsync<LanguageModelException>(() =>
-            Collect(OpenAi(stub, "key", "azure.example"), Request(AiProvider.OpenAiCompatible, baseUrl)));
+            Collect(OpenAi(stub, "azure.example"), Request(AiProvider.OpenAiCompatible, baseUrl)));
         Assert.Equal(LanguageModelFailure.NotConfigured, ex.Failure);
         Assert.Empty(stub.Requests);
     }
@@ -266,7 +322,7 @@ public sealed class LanguageModelAdapterTests
         Assert.Throws<LanguageModelException>(() => router.StreamAsync(Request((AiProvider)99), CancellationToken.None));
     }
 
-    private static HttpResponseMessage Sse(string body) =>
+    internal static HttpResponseMessage Sse(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/event-stream") };
 
     internal sealed record SentRequest(string Uri, string Path, Dictionary<string, string> Headers, string Body);
@@ -279,7 +335,7 @@ public sealed class LanguageModelAdapterTests
         {
             var headers = request.Headers.ToDictionary(h => h.Key, h => string.Join(",", h.Value), StringComparer.OrdinalIgnoreCase);
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(new SentRequest(request.RequestUri!.AbsoluteUri, request.RequestUri.AbsolutePath, headers, body));
+            lock (Requests) Requests.Add(new SentRequest(request.RequestUri!.AbsoluteUri, request.RequestUri.AbsolutePath, headers, body));
             return respond(request);
         }
     }
@@ -287,17 +343,5 @@ public sealed class LanguageModelAdapterTests
     private sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
-
-    private sealed class Credentials(string? value, CredentialKind kind = CredentialKind.Anthropic) : ICredentialStore
-    {
-        public Task<Secret?> GetAsync(CredentialKind k, CancellationToken cancellationToken) =>
-            Task.FromResult(k == kind && value is not null ? Secret.Create(value) : null);
-
-        public Task<IReadOnlyList<CredentialStatus>> GetStatusAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task SetAsync(CredentialKind k, Secret secret, AuditEntry audit, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task ClearAsync(CredentialKind k, AuditEntry audit, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

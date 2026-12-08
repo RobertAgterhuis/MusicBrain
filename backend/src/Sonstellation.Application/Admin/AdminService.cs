@@ -19,11 +19,13 @@ public abstract record SettingsUpdate
     /// <summary>Same values as stored: nothing written, no audit row (idempotent save).</summary>
     public sealed record Unchanged(StoredSettings Current) : SettingsUpdate;
 
-    /// <summary><paramref name="CredentialCleared"/>: the endpoint moved, so its stored key was removed (it must not follow to a new host).</summary>
-    public sealed record Saved(StoredSettings Current, IReadOnlyList<SettingChange> Changes, bool CredentialCleared = false) : SettingsUpdate;
+    public sealed record Saved(StoredSettings Current, IReadOnlyList<SettingChange> Changes) : SettingsUpdate;
 }
 
-/// <summary>FR-110: admin settings and external-service credentials, every change audited (who, when, old → new; secrets never).</summary>
+/// <summary>
+/// FR-110: admin settings and external-service credentials, every change audited (who, when, old → new; secrets never). No AI key is among
+/// the credentials (D-57): those belong to each user.
+/// </summary>
 public sealed class AdminService(IAdminStore store, ICredentialStore credentials, ICurrentUser user, TimeProvider time, IIdGenerator ids)
 {
     public const int MaxAuditPage = 200;
@@ -53,14 +55,6 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
                 : string.IsNullOrWhiteSpace(proposed.WikimediaContact) ? null : proposed.WikimediaContact.Trim(),
         };
 
-        // ADR 0011 §6 (FR-111): a data processing agreement is confirmed for one provider endpoint. Changing the provider or its base URL clears
-        // the confirmation in the same save, so personal content stops at once; the admin confirms the new provider in a separate save.
-        if (proposed.Provider != current.Settings.Provider
-            || !string.Equals(proposed.OpenAiCompatibleBaseUrl, current.Settings.OpenAiCompatibleBaseUrl, StringComparison.Ordinal))
-        {
-            proposed = proposed with { ProviderDpaConfirmed = false };
-        }
-
         var changes = AdminSettings.Diff(current.Settings, proposed);
         if (changes.Count == 0) return new SettingsUpdate.Unchanged(current);
 
@@ -69,17 +63,9 @@ public sealed class AdminService(IAdminStore store, ICredentialStore credentials
         var version = await store.SaveSettingsAsync(proposed, expectedVersion, actor, at, audit, cancellationToken).ConfigureAwait(false);
         if (version is not { } v) return new SettingsUpdate.Conflict(await CurrentAsync(cancellationToken).ConfigureAwait(false));
 
-        // ADR 0009 §3: the openai-compatible key is bound to its endpoint. A new base URL would otherwise receive the stored key without the
-        // admin ever seeing it, so the key is cleared (audited) and must be entered again for the new endpoint.
-        var cleared = changes.Any(c => c.Field == AdminSettings.Fields.OpenAiCompatibleBaseUrl)
-            && await credentials.GetAsync(CredentialKind.OpenAiCompatible, cancellationToken).ConfigureAwait(false) is not null;
-        if (cleared)
-        {
-            await credentials.ClearAsync(CredentialKind.OpenAiCompatible,
-                AuditEntry.Credential(ids.NewId(), at, actor, CredentialKind.OpenAiCompatible, cleared: true), cancellationToken).ConfigureAwait(false);
-        }
-
-        return new SettingsUpdate.Saved(new StoredSettings(proposed, v, actor, at), changes, cleared);
+        // D-57 / rule own-ai-key-v1: there is no key here to clear. Every user's own key is bound to the provider and base URL it was entered
+        // for, so a change of either makes all of them unusable from this save on — none follows to the new host; each user enters a new one.
+        return new SettingsUpdate.Saved(new StoredSettings(proposed, v, actor, at), changes);
     }
 
     public Task<IReadOnlyList<CredentialStatus>> GetCredentialsAsync(CancellationToken cancellationToken)

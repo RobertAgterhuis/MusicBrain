@@ -22,6 +22,18 @@ public sealed class WriteOnlyContractTests
 
         Assert.Contains("CredentialStatusDto", reachable);
         Assert.DoesNotContain("CredentialRequest", reachable);
+
+        // D-57: a user's own AI key is write-only too. The answer says whether one is set, when, and a masked hint; the request never comes back.
+        Assert.Contains("OwnAiResponse", reachable);
+        Assert.Contains("OwnAiKeyDto", reachable);
+        Assert.DoesNotContain("OwnAiKeyRequest", reachable);
+        Assert.Equal(["hint", "setAt", "state"], schemas.GetProperty("OwnAiKeyDto").GetProperty("properties").EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.All(reachable, name => Assert.False(
+            schemas.GetProperty(name).TryGetProperty("properties", out var properties)
+                && properties.EnumerateObject().Any(p => p.Name is "apiKey" or "secret" or "ciphertext"
+                    // "key" may only be the status object (state, hint, setAt), never text.
+                    || (p.Name == "key" && !(p.Value.TryGetProperty("$ref", out var to) && to.GetString() == "#/components/schemas/OwnAiKeyDto"))),
+            $"Response schema {name} has a key-like property."));
         Assert.All(reachable, name => Assert.False(
             schemas.GetProperty(name).TryGetProperty("properties", out var properties) && properties.TryGetProperty("value", out _),
             $"Response schema {name} has a 'value' property."));

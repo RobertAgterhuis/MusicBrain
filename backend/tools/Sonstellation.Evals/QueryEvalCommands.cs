@@ -16,7 +16,7 @@ namespace Sonstellation.Evals;
 
 /// <summary>
 /// AI-06 evals of NL questions (FR-080): <c>query-check</c> grades every recording offline (CI); <c>query-record</c> asks the model live
-/// with the key from the admin screen (costs money). Only the default query model gates.
+/// with the developer's own key from the environment (<see cref="EvalModel"/>; costs money). Only the default query model gates.
 /// </summary>
 internal static class QueryEvalCommands
 {
@@ -82,25 +82,16 @@ internal static class QueryEvalCommands
         return failed == 0 ? 0 : 1;
     }
 
-    public static async Task<int> Record(EvalFiles files, IHost host, string providerName, string model, string? only)
+    public static async Task<int> Record(EvalFiles files, EvalModel eval, string model, string? only)
     {
-        ArgumentNullException.ThrowIfNull(host);
-        var provider = providerName switch
-        {
-            "anthropic" => AiProvider.Anthropic,
-            "openai-compatible" => AiProvider.OpenAiCompatible,
-            _ => throw new ArgumentException("provider must be anthropic or openai-compatible"),
-        };
-        await using var scope = host.Services.CreateAsyncScope();
-        var languageModel = scope.ServiceProvider.GetRequiredService<ILanguageModel>();
-        var baseUrl = provider == AiProvider.OpenAiCompatible
-            ? (await scope.ServiceProvider.GetRequiredService<IAdminStore>().GetSettingsAsync(CancellationToken.None))?.Settings.OpenAiCompatibleBaseUrl
-            : null;
+        ArgumentNullException.ThrowIfNull(eval);
+        var provider = eval.Provider;
+        var languageModel = eval.Model;
         var failures = 0;
         foreach (var scenario in Scenarios(files).Where(s => only is null || s.Id == only))
         {
-            var request = new LanguageModelRequest(provider, model, baseUrl, QueryPrompt.SystemPrompt, QueryPrompt.UserPrompt(scenario.Question),
-                QueryPrompt.OutputSchema, QueryPrompt.MaxOutputTokens);
+            var request = new LanguageModelRequest(provider, model, eval.BaseUrl, QueryPrompt.SystemPrompt, QueryPrompt.UserPrompt(scenario.Question),
+                QueryPrompt.OutputSchema, QueryPrompt.MaxOutputTokens, eval.Key);
             var output = new StringBuilder();
             ModelUsage? usage = null;
             var clock = Stopwatch.StartNew();
@@ -114,7 +105,8 @@ internal static class QueryEvalCommands
             }
             catch (LanguageModelException ex)
             {
-                Console.Error.WriteLine($"{scenario.Id}: {ex.Failure} — {ex.Message} {ex.InnerException?.GetType().Name}: {ex.InnerException?.Message}");
+                // Only the failure kind and our own message: a provider's error text is not echoed (it may quote request headers).
+                Console.Error.WriteLine($"{scenario.Id}: {ex.Failure} — {ex.Message} {ex.InnerException?.GetType().Name}");
                 failures++;
                 continue;
             }

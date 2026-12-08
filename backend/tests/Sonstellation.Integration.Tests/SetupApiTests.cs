@@ -83,7 +83,6 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         { "POST", "/api/v1/setup/probe" },
         { "POST", "/api/v1/setup/start" },
         { "PUT", "/api/v1/setup/wikimedia-contact" },
-        { "PUT", "/api/v1/setup/keys/anthropic" },
         { "POST", "/api/v1/setup/admin" },
         { "POST", "/api/v1/setup/finish" },
     };
@@ -199,7 +198,6 @@ public sealed class SetupAccessApiTests(SetupApiFactory factory) : IClassFixture
         foreach (var (method, path, body) in new[]
                  {
                      ("POST", "/api/v1/setup/admin", HostileAdmin),
-                     ("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-evil-0123456789"}"""),
                      ("PUT", "/api/v1/setup/wikimedia-contact", """{"contact":"evil@example.org"}"""),
                      ("POST", "/api/v1/setup/finish", "{}"),
                      ("POST", "/api/v1/setup/start", """{"sources":["musicbrainz"]}"""),
@@ -338,10 +336,9 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync("POST", "/api/v1/setup/start", """{"sources":["musicbrainz"]}""")).StatusCode);
         Assert.Equal("in_progress", await factory.Database.ScalarAsync<string>("SELECT phase FROM ops.installation"));
 
-        // The key, write-only, audited as setup without its value.
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-setup-test-0123456789"}""")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await SendAsync("PUT", "/api/v1/setup/keys/anthropic", JsonSerializer.Serialize(new { value = new string('x', 5000) }))).StatusCode);
+        // D-57: setup takes no AI key — every user enters their own. The old route is gone and nothing is stored.
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync("PUT", "/api/v1/setup/keys/anthropic", """{"value":"sk-ant-setup-test-0123456789"}""")).StatusCode);
+        Assert.Equal(0L, await factory.Database.ScalarAsync<long>("SELECT count(*) FROM admin.credential"));
 
         // The first administrator: field errors by code; then queued, encrypted, and refused while it runs.
         var invalid = await SendAsync("POST", "/api/v1/setup/admin", """{"email":"nope","password":"short","passwordConfirmation":"other"}""");
@@ -367,7 +364,7 @@ public sealed class SetupFlowApiTests(SetupApiFactory factory) : IClassFixture<S
         Assert.Equal("first-admin", progress.GetProperty("adminJob").GetProperty("kind").GetString());
         Assert.Equal("probe", progress.GetProperty("probeJob").GetProperty("kind").GetString());
         Assert.True(progress.GetProperty("wikimediaContactSet").GetBoolean());
-        Assert.True(progress.GetProperty("anthropicKeySet").GetBoolean());
+        Assert.False(progress.TryGetProperty("anthropicKeySet", out _));
         Assert.Equal(["catalogue", "admin"], progress.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
         Assert.DoesNotContain("robert", progressText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("sk-ant", progressText, StringComparison.Ordinal);

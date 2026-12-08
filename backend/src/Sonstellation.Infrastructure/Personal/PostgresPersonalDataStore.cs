@@ -12,6 +12,14 @@ namespace Sonstellation.Infrastructure.Personal;
 /// </summary>
 public sealed partial class PostgresPersonalDataStore(PersonalSession session) : IPersonalDataStore
 {
+    /// <summary>
+    /// D-57: columns left out of the export, per table. A user's own AI key is a credential, not a record about them: neither its ciphertext
+    /// (useless outside this installation, and a way to the key for whoever also gets the key ring) nor its hint (four characters of the
+    /// key) belongs in a file that is downloaded, kept and passed on. What the export does say: that a key is stored, for which provider
+    /// and address, and since when. The owner has the key itself at their provider.
+    /// </summary>
+    private static readonly Dictionary<string, string> Withheld = new(StringComparer.Ordinal) { ["ai_key"] = " - 'ciphertext' - 'hint'" };
+
     public Task<IReadOnlyList<OwnedTable>> ExportAsync(UserId owner, CancellationToken cancellationToken) =>
         session.AsOwnerAsync<IReadOnlyList<OwnedTable>>(owner, async (db, ct) =>
         {
@@ -25,9 +33,10 @@ public sealed partial class PostgresPersonalDataStore(PersonalSession session) :
             {
                 // Names come from the catalog, and only plain identifiers are ever interpolated.
                 if (!Identifier().IsMatch(name)) throw new InvalidOperationException($"Unexpected personal table name '{name}'.");
-#pragma warning disable EF1002 // the identifier is checked above; there is no user input in this statement
+                var withheld = Withheld.GetValueOrDefault(name, "");
+#pragma warning disable EF1002 // the identifier is checked above and the withheld columns are constants; there is no user input in this statement
                 var json = await db.Database.SqlQueryRaw<string>(
-                    $"""SELECT coalesce(json_agg(r ORDER BY r::text), '[]'::json)::text AS "Value" FROM (SELECT to_jsonb(t) AS r FROM personal."{name}" t) x""")
+                    $"""SELECT coalesce(json_agg(r ORDER BY r::text), '[]'::json)::text AS "Value" FROM (SELECT to_jsonb(t){withheld} AS r FROM personal."{name}" t) x""")
                     .SingleAsync(ct).ConfigureAwait(false);
 #pragma warning restore EF1002
                 tables.Add(new OwnedTable(name, json));

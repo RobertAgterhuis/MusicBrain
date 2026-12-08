@@ -25,10 +25,12 @@ using Sonstellation.Infrastructure.Narration;
 //   dotnet run --project tools/Sonstellation.Evals -- capture <id> <from-mbid> <to-mbid> [--kind grounding|injection] [--types member_of,…]
 //                                                                                                  full dump: store a route's bundle as a scenario
 //   dotnet run --project tools/Sonstellation.Evals -- record --model <id> [--provider anthropic|openai-compatible] [--scenario <id>]
-//                                                                                                  live, costs money: the key from the admin screen
+//                                                                                                  live, costs money: your own key (D-57)
 //   dotnet run --project tools/Sonstellation.Evals -- query-check [--report <file.md>]                NL questions (FR-080), offline (CI)
 //   dotnet run --project tools/Sonstellation.Evals -- query-record --model <id> [--scenario <id>]      NL questions, live, costs money
-// capture and record need ConnectionStrings__Sonstellation (and the Data Protection key ring of the admin schema for record).
+// capture needs ConnectionStrings__Sonstellation. record and query-record need no database: they read your own provider key from the
+// environment variable SONSTELLATION_EVAL_AI_KEY at run time (never an argument, never a file; see evals/README.md), and for
+// openai-compatible the API root from SONSTELLATION_EVAL_AI_BASE_URL.
 var command = args.FirstOrDefault() ?? "help";
 var files = EvalFiles.Locate(Option(args, "--evals"));
 return command switch
@@ -44,8 +46,8 @@ return command switch
 
 static async Task<int> QueryRecord(EvalFiles files, string provider, string model, string? only)
 {
-    using var host = BuildHost(admin: true);
-    return await QueryEvalCommands.Record(files, host, provider, model, only);
+    using var eval = EvalModel.FromEnvironment(provider);
+    return eval is null ? 2 : await QueryEvalCommands.Record(files, eval, model, only);
 }
 
 static int Help()
@@ -61,7 +63,7 @@ static string? Option(string[] args, string name)
     return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 }
 
-static IHost BuildHost(bool admin)
+static IHost BuildHost()
 {
     var builder = Host.CreateApplicationBuilder();
     var connectionString = builder.Configuration.GetConnectionString("Sonstellation")
@@ -69,12 +71,6 @@ static IHost BuildHost(bool admin)
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSonstellationCatalogReads(connectionString);
     builder.Services.AddSingleton<PathFinder>();
-    if (admin)
-    {
-        builder.Services.AddSonstellationAdmin(builder.Configuration, requireProtectedKeyRing: false);
-        builder.Services.AddSonstellationNarration(builder.Configuration);
-    }
-
     return builder.Build();
 }
 
@@ -162,7 +158,7 @@ static async Task<int> Capture(EvalFiles files, string id, string from, string t
         ? PathQuery.AllTypes
         : types.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(t => byWire[t]).ToHashSet();
     if (!NarrationScenario.Kinds.Contains(kind)) throw new ArgumentException($"kind must be one of: {string.Join(", ", NarrationScenario.Kinds)}");
-    using var host = BuildHost(admin: false);
+    using var host = BuildHost();
     var path = await host.Services.GetRequiredService<PathFinder>()
         .FindAsync(new PathQuery(new Mbid(Guid.Parse(from)), new Mbid(Guid.Parse(to)), typeSet), CancellationToken.None);
     if (path.Outcome != PathOutcome.Found)
@@ -184,24 +180,16 @@ static async Task<int> Capture(EvalFiles files, string id, string from, string t
 // Live: one model call per scenario with the production prompt and schema; the raw output, usage and timings are stored for the offline gate.
 static async Task<int> Record(EvalFiles files, string providerName, string model, string? only)
 {
-    var provider = providerName switch
-    {
-        "anthropic" => AiProvider.Anthropic,
-        "openai-compatible" => AiProvider.OpenAiCompatible,
-        _ => throw new ArgumentException("provider must be anthropic or openai-compatible"),
-    };
-    using var host = BuildHost(admin: true);
-    await using var scope = host.Services.CreateAsyncScope();
-    var languageModel = scope.ServiceProvider.GetRequiredService<ILanguageModel>();
-    var baseUrl = provider == AiProvider.OpenAiCompatible
-        ? (await scope.ServiceProvider.GetRequiredService<IAdminStore>().GetSettingsAsync(CancellationToken.None))?.Settings.OpenAiCompatibleBaseUrl
-        : null;
+    using var eval = EvalModel.FromEnvironment(providerName);
+    if (eval is null) return 2;
+    var provider = eval.Provider;
+    var languageModel = eval.Model;
     var failures = 0;
     foreach (var scenario in files.Scenarios().Where(s => only is null || s.Id == only))
     {
         var bundle = scenario.ToBundle();
-        var request = new LanguageModelRequest(provider, model, baseUrl, NarrationPrompt.PathSystemPrompt, NarrationPrompt.PathUserPrompt(bundle.Json),
-            NarrationPrompt.OutputSchema, NarrationPrompt.MaxOutputTokens);
+        var request = new LanguageModelRequest(provider, model, eval.BaseUrl, NarrationPrompt.PathSystemPrompt, NarrationPrompt.PathUserPrompt(bundle.Json),
+            NarrationPrompt.OutputSchema, NarrationPrompt.MaxOutputTokens, eval.Key);
         var output = new StringBuilder();
         var parser = new SegmentStreamParser();
         ModelUsage? usage = null;

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
-using Sonstellation.Domain.Common;
 using Sonstellation.Domain.Ops;
 
 namespace Sonstellation.Application.Ops;
@@ -42,7 +41,6 @@ public sealed record SetupProgress(
     JobRecord? Admin,
     bool AdminCreated,
     bool WikimediaContactSet,
-    bool AnthropicKeySet,
     IReadOnlyList<string> Missing);
 
 public abstract record SetupStart
@@ -82,7 +80,6 @@ public sealed class SetupService(
     IInstallationStore installation,
     IJobQueue queue,
     IAdminStore settings,
-    ICredentialStore credentials,
     IJobPayloadProtector protector,
     IIdGenerator ids,
     TimeProvider time)
@@ -121,9 +118,8 @@ public sealed class SetupService(
         var log = current is null ? [] : await queue.GetLogAsync(current.Id, LogLines, cancellationToken).ConfigureAwait(false);
         var admin = await queue.GetLatestAsync(JobKind.FirstAdmin, cancellationToken).ConfigureAwait(false);
         var stored = await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
-        var anthropic = await credentials.GetAsync(CredentialKind.Anthropic, cancellationToken).ConfigureAwait(false);
         return new SetupProgress(phase, probe, probeResult, probeResult is null ? [] : Estimates(probeResult), chain, log, admin, adminCreated,
-            !string.IsNullOrEmpty(stored?.Settings.WikimediaContact), anthropic is not null,
+            !string.IsNullOrEmpty(stored?.Settings.WikimediaContact),
             await MissingAsync(adminCreated, cancellationToken).ConfigureAwait(false));
     }
 
@@ -226,27 +222,8 @@ public sealed class SetupService(
         return true;
     }
 
-    /// <summary>
-    /// Stores an external-service key, write-only and encrypted (ADR 0009), audited as actor setup. Only the Anthropic key is asked for during
-    /// setup: the OpenAI-compatible provider also needs its base URL, models and allowed hosts, which belong on the admin screen. An empty value
-    /// is a skip. Returns whether anything changed.
-    /// </summary>
-    public async Task<bool> SetKeyAsync(CredentialKind kind, string? value, CancellationToken cancellationToken)
-    {
-        await RequireOpenAsync(cancellationToken).ConfigureAwait(false);
-        if (kind != CredentialKind.Anthropic) throw new ArgumentOutOfRangeException(nameof(kind), kind, "Setup asks only for the Anthropic key.");
-        if (string.IsNullOrWhiteSpace(value)) return false;
-        var secret = Secret.Create(value);
-        var changed = false;
-        await WhileOpenAsync(async ct =>
-        {
-            if (secret.Equals(await credentials.GetAsync(kind, ct).ConfigureAwait(false))) return;
-            await credentials.SetAsync(kind, secret, AuditEntry.Credential(ids.NewId(), time.GetUtcNow(), Actor, kind, cleared: false), ct)
-                .ConfigureAwait(false);
-            changed = true;
-        }, cancellationToken).ConfigureAwait(false);
-        return changed;
-    }
+    // D-57: setup stores no AI key. There is no installation key; every user, the first administrator included, enters their own under
+    // their account once they are signed in ("AI and your notes").
 
     /// <summary>
     /// D-51: queues the first-admin job with e-mail and password encrypted (purpose <see cref="FirstAdminPurpose"/>); the worker creates the account

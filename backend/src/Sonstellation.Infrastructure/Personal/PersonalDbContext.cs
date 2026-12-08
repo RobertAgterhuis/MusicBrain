@@ -27,6 +27,8 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
     public DbSet<FavouriteRow> Favourites => Set<FavouriteRow>();
     public DbSet<AiConsentRow> AiConsents => Set<AiConsentRow>();
     public DbSet<PersonalNarrationRow> Narrations => Set<PersonalNarrationRow>();
+    public DbSet<AiKeyRow> AiKeys => Set<AiKeyRow>();
+    public DbSet<AiBudgetRow> AiBudgets => Set<AiBudgetRow>();
 
     /// <summary>True while <see cref="PersonalSession"/> runs a unit of work; <see cref="PersonalSessionGuard"/> refuses commands otherwise.</summary>
     internal bool InSession { get; set; }
@@ -184,6 +186,27 @@ public sealed class PersonalDbContext(DbContextOptions<PersonalDbContext> option
             e.Property(x => x.Language).HasMaxLength(10);
             e.Property(x => x.InputHash).HasMaxLength(64);
             e.Property(x => x.Segments).HasColumnType("jsonb");
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // D-57: at most one key per owner (the owner is the primary key); it goes with the account.
+        modelBuilder.Entity<AiKeyRow>(e =>
+        {
+            e.ToTable("ai_key", t => t.HasCheckConstraint("ck_ai_key_filled", "provider <> '' AND ciphertext <> ''"));
+            e.HasKey(x => x.OwnerId);
+            e.Property(x => x.OwnerId).ValueGeneratedNever();
+            e.Property(x => x.Provider).HasMaxLength(40);
+            e.Property(x => x.Endpoint).HasMaxLength(500);
+            e.Property(x => x.Hint).HasMaxLength(4);
+            e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AiBudgetRow>(e =>
+        {
+            e.ToTable("ai_budget", t => t.HasCheckConstraint("ck_ai_budget_cap", "monthly_cap_eur >= 0 AND monthly_cap_eur <= 1000"));
+            e.HasKey(x => x.OwnerId);
+            e.Property(x => x.OwnerId).ValueGeneratedNever();
+            e.Property(x => x.MonthlyCapEur).HasPrecision(6, 2);
             e.HasOne<UserAccountRow>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
     }
@@ -352,4 +375,26 @@ public sealed class PersonalNarrationRow
     public long LatencyMs { get; set; }
     public Guid[] ConsentIds { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// D-57: a user's own AI key, encrypted with Data Protection for this owner and this provider endpoint (<see cref="OwnAiKeyCipher"/>).
+/// <see cref="Provider"/> and <see cref="Endpoint"/> say where it was entered for (rule own-ai-key-v1). Never exported, never returned.
+/// </summary>
+public sealed class AiKeyRow
+{
+    public Guid OwnerId { get; set; }
+    public string Provider { get; set; } = "";
+    public string Endpoint { get; set; } = "";
+    public string Ciphertext { get; set; } = "";
+    public string? Hint { get; set; }
+    public DateTimeOffset SetAt { get; set; }
+}
+
+/// <summary>D-57: the monthly cap a user chose for their own AI use; no row means the default.</summary>
+public sealed class AiBudgetRow
+{
+    public Guid OwnerId { get; set; }
+    public decimal MonthlyCapEur { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }

@@ -5,6 +5,7 @@ using Sonstellation.Application.Ports;
 using Sonstellation.Domain.Admin;
 using Sonstellation.Domain.Narration;
 using Sonstellation.Domain.Paths;
+using Sonstellation.Domain.Personal;
 
 namespace Sonstellation.Application.Narration;
 
@@ -24,26 +25,46 @@ public sealed record NarrationFailed(string Code, string? Detail) : NarrationEve
 public static class NarrationErrorCodes
 {
     public const string QuotaExceeded = "quota_exceeded";
-    public const string GlobalCapReached = "global_cap_reached";
+
+    /// <summary>D-57: the asker's own monthly cap is used up (there is no installation-wide cap).</summary>
+    public const string CapReached = "cap_reached";
+
+    /// <summary>The administrator set no price for the model, so it is never called (fail closed).</summary>
+    public const string PriceUnknown = "price_unknown";
+
+    /// <summary>D-57: a new narration needs a model call, and no model is ever called for an anonymous caller.</summary>
+    public const string SignInRequired = "sign_in_required";
+
+    /// <summary>D-57: the asker has stored no AI key of their own; nobody else's is ever used.</summary>
+    public const string NoKey = "no_key";
+
+    /// <summary>D-57: the asker's key was entered for another provider or base URL than the installation uses now; it is not sent.</summary>
+    public const string KeyOtherEndpoint = "key_other_endpoint";
+
+    /// <summary>D-57: the provider refused the asker's key.</summary>
+    public const string KeyRefused = "key_refused";
+
     public const string ProviderUnavailable = "provider_unavailable";
     public const string ValidationFailed = "validation_failed";
 }
 
-/// <summary>Who pays for a model call: a signed-in subject, or an anonymous bucket (a keyed hash of the client address, never the address).</summary>
-public sealed record NarrationCaller(string Bucket);
-
 /// <summary>
-/// FR-052 / ADR 0007: narrates a found path. Deterministic shell around one model call:
-/// 1. cache (AI-05): the same key replays the stored segments as the same events, without a model call and without using quota;
-/// 2. limits (NFR-08): <see cref="ModelCallPolicy.MayCallModel"/> under the ledger's lock, reservation at the maximum cost;
-/// 3. the model's JSON is cut into segments as they close; each is checked by <see cref="EvidenceCheck.IsGrounded"/> before it is emitted;
-/// 4. a narration with at least one grounded segment is stored; the reservation is settled with the actual tokens (AI-08).
+/// FR-052 / ADR 0007 / D-57: narrates a found path. Deterministic shell around one model call:
+/// 1. cache (AI-05): the same key replays the stored segments as the same events, without a model call, without a key and without using
+///    quota — for anyone, also a caller without a key of their own (the cache of narrations over public data is shared);
+/// 2. the asker's own key (D-57): a new narration is made only for a signed-in caller whose own key fits the installation's provider
+///    endpoint — never with anyone else's key, and there is no installation key;
+/// 3. limits (NFR-08): <see cref="ModelCallPolicy.MayCallModel"/> under the ledger's lock with the asker's own usage and monthly cap,
+///    reservation at the maximum cost;
+/// 4. the model's JSON is cut into segments as they close; each is checked by <see cref="EvidenceCheck.IsGrounded"/> before it is emitted;
+/// 5. a narration with at least one grounded segment is stored; the reservation is settled with the actual tokens (AI-08).
 /// </summary>
 public sealed partial class PathNarrator(
     ILanguageModel model,
     INarrationStore store,
     IAiUsageLedger ledger,
     IAdminStore settings,
+    ICallerAiKey keys,
     IIdGenerator ids,
     TimeProvider time,
     Microsoft.Extensions.Logging.ILogger<PathNarrator> logger,
@@ -57,19 +78,26 @@ public sealed partial class PathNarrator(
     /// <summary>Upper bound on one model call, headers to last token: a stalled stream must not hold the connection and the reservation.</summary>
     public static readonly TimeSpan CallDeadline = TimeSpan.FromSeconds(90);
 
-    public async IAsyncEnumerable<NarrationEvent> NarrateAsync(PathResult path, NarrationCaller caller,
+    /// <param name="path">A found path.</param>
+    /// <param name="caller">The signed-in caller's ledger bucket; null for an anonymous caller, who gets stored narrations only.</param>
+    /// <param name="cancellationToken">Ends the stream; a call already made is still settled.</param>
+    public async IAsyncEnumerable<NarrationEvent> NarrateAsync(PathResult path, NarrationCaller? caller,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(caller);
         if (path.Outcome != PathOutcome.Found) throw new ArgumentException("Only a found path can be narrated.", nameof(path));
 
         var current = (await settings.GetSettingsAsync(cancellationToken).ConfigureAwait(false))?.Settings ?? AdminSettings.Defaults;
         var provider = current.Provider.WireName();
         var modelId = current.NarrationModel;
-        // FR-111 / ADR 0011: personal content only through rule personal-data-consent-v1. A narration with it has its own prompt, its own key
-        // (the input hash is part of it, so an edited note gives a new narration) and lives only in the owner's store, never the shared cache.
-        var mine = personal is null ? null : await personal.ForPathAsync(path, current, cancellationToken).ConfigureAwait(false);
+        // D-57: the asker's own key for the endpoint in use now — its state only; the key itself is read at the moment of the call.
+        var binding = current.KeyBinding;
+        var own = caller is null ? null : await keys.GetAsync(binding, cancellationToken).ConfigureAwait(false);
+        var ownKeyUsable = own?.KeyState == OwnAiKeyState.Usable;
+        // FR-111 / ADR 0011: personal content only through rule personal-data-consent-v2, so only when the call would run on the asker's own
+        // key. A narration with it has its own prompt, its own cache key (the input hash is part of it, so an edited note gives a new
+        // narration) and lives only in the owner's store, never the shared cache.
+        var mine = personal is null ? null : await personal.ForPathAsync(path, ownKeyUsable, cancellationToken).ConfigureAwait(false);
         var bundle = GroundingBundleBuilder.ForPath(path, mine);
         var promptVersion = mine is null ? NarrationPrompt.PathVersion : NarrationPrompt.PersonalPathVersion;
         var key = mine is null
@@ -89,6 +117,24 @@ public sealed partial class PathNarrator(
             yield break;
         }
 
+        // D-57: from here on a model would be called, and only the asker's own key may pay for it. No key, no call — never another key.
+        if (caller is null || own is null)
+        {
+            Log.NoOwnKey(logger, NarrationErrorCodes.SignInRequired, modelId);
+            yield return new NarrationFailed(NarrationErrorCodes.SignInRequired, "Sign in and add your own AI key to have a new story told.");
+            yield break;
+        }
+
+        if (!ownKeyUsable)
+        {
+            var code = own.KeyState == OwnAiKeyState.OtherEndpoint ? NarrationErrorCodes.KeyOtherEndpoint : NarrationErrorCodes.NoKey;
+            Log.NoOwnKey(logger, code, modelId);
+            yield return new NarrationFailed(code, own.KeyState == OwnAiKeyState.OtherEndpoint
+                ? "Your AI key was entered for another provider or address than this installation uses now. Enter a key for the current one."
+                : "No story is stored for this route yet, and a new one is told only with your own AI key. Add your key first.");
+            yield break;
+        }
+
         var systemPrompt = mine is null ? NarrationPrompt.PathSystemPrompt : NarrationPrompt.PersonalPathSystemPrompt;
         var userPrompt = NarrationPrompt.PathUserPrompt(bundle.Json);
         var price = current.PriceFor(modelId);
@@ -98,26 +144,37 @@ public sealed partial class PathNarrator(
         var requestId = ids.NewId();
         var decision = await ledger.TryReserveAsync(
             new UsageReservation(requestId, caller.Bucket, DateOnly.FromDateTime(now.UtcDateTime), Kind, modelId, reservation ?? 0m, now),
-            usage => ModelCallPolicy.MayCallModel(usage, current.NarrationsPerUserPerDay, current.MonthlyCapEur, reservation),
+            usage => ModelCallPolicy.MayCallModel(usage, current.NarrationsPerUserPerDay, own.MonthlyCapEur, reservation),
             cancellationToken).ConfigureAwait(false);
         if (decision != CallDecision.Allowed)
         {
             Log.Refused(logger, decision, modelId);
-            yield return new NarrationFailed(
-                decision == CallDecision.QuotaReached ? NarrationErrorCodes.QuotaExceeded : NarrationErrorCodes.GlobalCapReached,
-                decision switch
-                {
-                    CallDecision.QuotaReached => "The daily number of narrations is used up. Stored narrations stay available.",
-                    CallDecision.PriceUnknown => "No price is set for the narration model, so it is not called.",
-                    _ => "This month's AI budget is used up. Stored narrations stay available.",
-                });
+            yield return decision switch
+            {
+                CallDecision.QuotaReached => new NarrationFailed(NarrationErrorCodes.QuotaExceeded,
+                    "The daily number of narrations is used up. Stored narrations stay available."),
+                CallDecision.PriceUnknown => new NarrationFailed(NarrationErrorCodes.PriceUnknown,
+                    "No price is set for the narration model, so it is not called."),
+                _ => new NarrationFailed(NarrationErrorCodes.CapReached,
+                    "Your own monthly AI cap is used up. Stored narrations stay available."),
+            };
+            yield break;
+        }
+
+        // The key itself, only now: after every check that could still refuse the call. Gone meanwhile (removed in another tab) = no call.
+        var ownKey = await keys.RevealAsync(binding, cancellationToken).ConfigureAwait(false);
+        if (ownKey is null)
+        {
+            await ledger.ReleaseAsync(requestId, CancellationToken.None).ConfigureAwait(false);
+            Log.NoOwnKey(logger, NarrationErrorCodes.NoKey, modelId);
+            yield return new NarrationFailed(NarrationErrorCodes.NoKey, "Your AI key is no longer stored. Add your key first.");
             yield break;
         }
 
         var narrationId = ids.NewId();
 
         var request = new LanguageModelRequest(current.Provider, modelId, current.OpenAiCompatibleBaseUrl, systemPrompt, userPrompt,
-            NarrationPrompt.OutputSchema, NarrationPrompt.MaxOutputTokens);
+            NarrationPrompt.OutputSchema, NarrationPrompt.MaxOutputTokens, ownKey);
         var parser = new SegmentStreamParser();
         var kept = new List<NarrationSegment>();
         var dropped = 0;
@@ -125,6 +182,7 @@ public sealed partial class PathNarrator(
         string? failure = null;
         var receivedText = false;
         var nothingSent = false;
+        var keyRefused = false;
         var usageIsFinal = false;
         using var deadline = new CancellationTokenSource(CallDeadline, time);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
@@ -159,7 +217,13 @@ public sealed partial class PathNarrator(
                     usageIsFinal = ex.UsageSoFar is not null;
                     usage = ex.UsageSoFar ?? usage;
                     nothingSent = ex.Failure == LanguageModelFailure.NotConfigured;
-                    failure = ex.Failure == LanguageModelFailure.Incomplete ? NarrationErrorCodes.ValidationFailed : NarrationErrorCodes.ProviderUnavailable;
+                    keyRefused = ex.Failure == LanguageModelFailure.KeyRefused;
+                    failure = ex.Failure switch
+                    {
+                        LanguageModelFailure.Incomplete => NarrationErrorCodes.ValidationFailed,
+                        LanguageModelFailure.KeyRefused => NarrationErrorCodes.KeyRefused,
+                        _ => NarrationErrorCodes.ProviderUnavailable,
+                    };
                     Log.ModelFailed(logger, ex.Failure, modelId);
                     break;
                 }
@@ -189,7 +253,8 @@ public sealed partial class PathNarrator(
         finally
         {
             // Also when the client goes away mid-stream (the enumerator is disposed): the provider bills the call either way.
-            await SettleAsync(requestId, price, usage, usageIsFinal, reservation, receivedText, nothingSent, estimatedInput).ConfigureAwait(false);
+            await ModelCallSettlement.SettleAsync(ledger, requestId, price, usage, usageIsFinal, reservation, receivedText, nothingSent, estimatedInput,
+                keyRefused).ConfigureAwait(false);
         }
 
         var latencyMs = (long)time.GetElapsedTime(started).TotalMilliseconds;
@@ -210,9 +275,12 @@ public sealed partial class PathNarrator(
 
         if (failure is not null)
         {
-            yield return new NarrationFailed(failure, failure == NarrationErrorCodes.ProviderUnavailable
-                ? "The AI provider could not be reached. Try again later."
-                : "The AI answer was incomplete.");
+            yield return new NarrationFailed(failure, failure switch
+            {
+                NarrationErrorCodes.ProviderUnavailable => "The AI provider could not be reached. Try again later.",
+                NarrationErrorCodes.KeyRefused => "The AI provider refused your key. Check it and enter it again.",
+                _ => "The AI answer was incomplete.",
+            });
             yield break;
         }
 
@@ -245,12 +313,12 @@ public sealed partial class PathNarrator(
         return ((Encoding.UTF8.GetByteCount(systemPrompt) + Encoding.UTF8.GetByteCount(userPrompt)) / 2) + 64;
     }
 
-    private Task SettleAsync(Guid requestId, ModelPrice? price, ModelUsage? usage, bool usageIsFinal, decimal? reservation, bool receivedText,
-        bool nothingSent, long estimatedInput) =>
-        ModelCallSettlement.SettleAsync(ledger, requestId, price, usage, usageIsFinal, reservation, receivedText, nothingSent, estimatedInput);
-
     private static partial class Log
     {
+        [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Information,
+            Message = "Narration not made, no model called: {Code} (model {Model})")]
+        public static partial void NoOwnKey(Microsoft.Extensions.Logging.ILogger logger, string code, string model);
+
         [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Information,
             Message = "Narration {NarrationId} replayed from cache {CacheKey}")]
         public static partial void CacheHit(Microsoft.Extensions.Logging.ILogger logger, Guid narrationId, string cacheKey);

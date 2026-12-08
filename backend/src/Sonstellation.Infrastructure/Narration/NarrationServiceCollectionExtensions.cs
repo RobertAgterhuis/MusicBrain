@@ -11,7 +11,7 @@ public static class NarrationServiceCollectionExtensions
     public static IServiceCollection AddSonstellationNarration(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        services.AddSingleton(_ => new AnthropicClientCache());
+        services.AddSingleton(_ => new AnthropicClients());
         services.AddSingleton(new OpenAiCompatibleEndpointPolicy(
             (configuration["Ai:OpenAiCompatibleAllowedHosts"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)));
         services.AddHttpClient(OpenAiCompatibleLanguageModel.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(120))

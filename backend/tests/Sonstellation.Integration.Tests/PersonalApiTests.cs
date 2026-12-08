@@ -357,7 +357,9 @@ public sealed class PersonalApiTests(ApiFactory factory) : IClassFixture<ApiFact
         using var first = await Send(token, "GET", "/api/v1/me/consents");
         Assert.Equal("no-store", first.Headers.CacheControl?.ToString());
         var overview = await first.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(("anthropic", "personal-data-consent-v1"), (overview.GetProperty("provider").GetString(), overview.GetProperty("rule").GetString()));
+        Assert.Equal(("anthropic", "personal-data-consent-v2"), (overview.GetProperty("provider").GetString(), overview.GetProperty("rule").GetString()));
+        Assert.False(overview.GetProperty("ownKeyUsable").GetBoolean()); // D-57: no own key yet, so nothing personal is sent whatever the consent
+        Assert.False(overview.TryGetProperty("providerDpaConfirmed", out _));
         Assert.Equal(["notes", "personalLinks"], overview.GetProperty("scopes").EnumerateArray().Select(c => c.GetProperty("scope").GetString()));
         Assert.All(overview.GetProperty("scopes").EnumerateArray(), c => Assert.False(c.GetProperty("active").GetBoolean()));
 

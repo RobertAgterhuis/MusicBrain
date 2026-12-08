@@ -815,7 +815,7 @@
         "tags": [
           "Query"
         ],
-        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results. An edited query runs without a model call.",
+        "summary": "Natural-language question → interpreted query (shown and editable) → deterministic results. A question is read on your own AI key (D-57); an edited query runs without a model call.",
         "operationId": "query",
         "requestBody": {
           "content": {
@@ -844,6 +844,26 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2805,7 +2825,7 @@
         "tags": [
           "Personal"
         ],
-        "summary": "Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether it is active.",
+        "summary": "Your AI consent per scope (FR-111, ADR 0011): off by default; the provider and whether you have a usable key of your own.",
         "operationId": "getAiConsents",
         "responses": {
           "200": {
@@ -2814,6 +2834,248 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConsentOverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai": {
+      "get": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Your own AI key's state (never the key), your monthly cap and this month's usage and estimated cost (D-57, own-ai-key-v1).",
+        "operationId": "getOwnAi",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai/key": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Store or replace your own AI key for the provider this installation uses (D-57); write-only, encrypted, never returned.",
+        "operationId": "setOwnAiKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnAiKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Remove your own AI key (D-57); from then on no model is called for you. Repeating it is harmless.",
+        "operationId": "removeOwnAiKey",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/ai/cap": {
+      "put": {
+        "tags": [
+          "Personal"
+        ],
+        "summary": "Set your own monthly AI cap in euro (D-57): 0 to 1000 in whole cents; 0 stops every model call.",
+        "operationId": "setOwnAiCap",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnAiCapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -4462,70 +4724,6 @@
         }
       }
     },
-    "/api/v1/setup/keys/anthropic": {
-      "put": {
-        "tags": [
-          "Setup"
-        ],
-        "summary": "The Anthropic API key, write-only and encrypted (ADR 0009, audited as setup). An empty value skips.",
-        "operationId": "setSetupAnthropicKey",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetupKeyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/setup/admin": {
       "post": {
         "tags": [
@@ -4686,7 +4884,6 @@
           "narrationModel",
           "queryModel",
           "openAiCompatibleBaseUrl",
-          "monthlyCapEur",
           "narrationsPerUserPerDay",
           "queriesPerUserPerDay",
           "version"
@@ -4707,14 +4904,6 @@
               "null",
               "string"
             ]
-          },
-          "monthlyCapEur": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           },
           "narrationsPerUserPerDay": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4749,11 +4938,6 @@
               "$ref": "#/components/schemas/ModelPriceDto"
             }
           },
-          "providerDpaConfirmed": {
-            "type": "boolean",
-            "description": "Left out = not confirmed (fail-safe). A change of provider or base URL clears it in the same save.",
-            "default": false
-          },
           "wikimediaContact": {
             "type": [
               "null",
@@ -4770,14 +4954,12 @@
           "narrationModel",
           "queryModel",
           "openAiCompatibleBaseUrl",
-          "monthlyCapEur",
           "narrationsPerUserPerDay",
           "queriesPerUserPerDay",
           "version",
           "updatedBy",
           "updatedAt",
           "prices",
-          "providerDpaConfirmed",
           "wikimediaContact"
         ],
         "type": "object",
@@ -4796,14 +4978,6 @@
               "null",
               "string"
             ]
-          },
-          "monthlyCapEur": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
           },
           "narrationsPerUserPerDay": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4848,10 +5022,6 @@
               "$ref": "#/components/schemas/ModelPriceDto"
             }
           },
-          "providerDpaConfirmed": {
-            "type": "boolean",
-            "description": "FR-111 / ADR 0011: a data processing agreement with this provider is confirmed; without it nothing personal reaches a prompt."
-          },
           "wikimediaContact": {
             "type": [
               "null",
@@ -4860,7 +5030,7 @@
             "description": "ADR 0008 / slice 4.2: the contact (https URL or e-mail) in the User-Agent of Wikimedia requests; null = none, so the Wikimedia download cannot run."
           }
         },
-        "description": "FR-110: the AI settings an admin changes at run time. version 0 = defaults, nothing saved yet."
+        "description": "FR-110 / D-57: the AI settings an admin changes at run time: provider, models, address, daily limits and prices. There is no installation key and no installation cap: every user brings their own. version 0 = defaults, nothing saved yet."
       },
       "ArtistDetailDto": {
         "required": [
@@ -5179,7 +5349,7 @@
         "required": [
           "scopes",
           "provider",
-          "providerDpaConfirmed",
+          "ownKeyUsable",
           "rule"
         ],
         "type": "object",
@@ -5195,16 +5365,16 @@
             "type": "string",
             "description": "The configured AI provider: anthropic or openai-compatible."
           },
-          "providerDpaConfirmed": {
+          "ownKeyUsable": {
             "type": "boolean",
-            "description": "False until an admin confirms a data processing agreement with the provider; until then nothing personal is sent."
+            "description": "True when you have your own AI key for the provider and address in use; personal content only ever travels on your own key."
           },
           "rule": {
             "type": "string",
-            "description": "The rule that decides: personal-data-consent-v1."
+            "description": "The rule that decides: personal-data-consent-v2."
           }
         },
-        "description": "FR-111: your AI consent per scope, the provider your content would go to, and whether that is active (a confirmed agreement)."
+        "description": "FR-111 / D-57: your AI consent per scope, the provider your content would go to, and whether you have a usable key of your own (without one nothing personal is sent)."
       },
       "ConsentStateDto": {
         "required": [
@@ -6372,7 +6542,7 @@
             "format": "double"
           }
         },
-        "description": "NFR-08: the price of one model in euro per million tokens; the monthly cap is computed with these. A model without a price is not called."
+        "description": "NFR-08: the price of one model in euro per million tokens; each user's own monthly cap is computed with these. A model without a price is not called."
       },
       "NeighborhoodResponse": {
         "required": [
@@ -6592,6 +6762,222 @@
           }
         },
         "description": "FR-092: one saved version of a note, newest first."
+      },
+      "OwnAiCapRequest": {
+        "required": [
+          "monthlyCapEur"
+        ],
+        "type": "object",
+        "properties": {
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "D-57: your own monthly cap in euro, 0 to 1000 in whole cents."
+      },
+      "OwnAiKeyDto": {
+        "required": [
+          "state",
+          "hint",
+          "setAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "D-57: write-only. state = not_set, usable, or other_endpoint (entered for another provider or address than the one in use now: enter a key again). hint = the last 4 characters of a key of 20 or more."
+      },
+      "OwnAiKeyRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "D-57: your own AI key. It is stored encrypted for your account only and never returned."
+      },
+      "OwnAiResponse": {
+        "required": [
+          "provider",
+          "baseUrl",
+          "narrationModel",
+          "queryModel",
+          "key",
+          "monthlyCapEur",
+          "capIsDefault",
+          "month",
+          "spentEur",
+          "usage",
+          "narrationsPerDay",
+          "queriesPerDay",
+          "prices",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "The AI provider this installation uses: anthropic or openai-compatible. Set by an administrator."
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For openai-compatible: the address your key is sent to; null for anthropic."
+          },
+          "narrationModel": {
+            "type": "string"
+          },
+          "queryModel": {
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/OwnAiKeyDto"
+          },
+          "monthlyCapEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Your own monthly cap in euro; model calls stop when this month's estimated cost would pass it.",
+            "format": "double"
+          },
+          "capIsDefault": {
+            "type": "boolean",
+            "description": "True while you have not chosen a cap yourself (the default of 5 euro applies)."
+          },
+          "month": {
+            "type": "string",
+            "description": "The month the usage is for, yyyy-MM (UTC)."
+          },
+          "spentEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "This month's estimated cost in euro, from the installation's price table; your provider's invoice decides.",
+            "format": "double"
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnAiUsageDto"
+            }
+          },
+          "narrationsPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "queriesPerDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelPriceDto"
+            }
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that binds a key to a provider and address: own-ai-key-v1."
+          }
+        },
+        "description": "D-57: your own AI use: where your key goes, its state (never the key), your cap, this month's usage, and the installation's limits and prices."
+      },
+      "OwnAiUsageDto": {
+        "required": [
+          "kind",
+          "callsToday",
+          "callsThisMonth",
+          "inputTokens",
+          "outputTokens",
+          "costEur"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "callsToday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "callsThisMonth": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "inputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "costEur": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "D-57: your model calls of one kind (narration, query): today (UTC) against the daily limit, and this month with tokens and estimated cost."
       },
       "PathHopDto": {
         "required": [
@@ -7336,21 +7722,6 @@
         },
         "description": "A job setup queued."
       },
-      "SetupKeyRequest": {
-        "required": [
-          "value"
-        ],
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        },
-        "description": "A key, write-only: stored encrypted, never returned."
-      },
       "SetupMissingDto": {
         "required": [
           "missing"
@@ -7456,7 +7827,6 @@
           "adminJob",
           "adminCreated",
           "wikimediaContactSet",
-          "anthropicKeySet",
           "missing"
         ],
         "type": "object",
@@ -7516,9 +7886,6 @@
             "type": "boolean"
           },
           "wikimediaContactSet": {
-            "type": "boolean"
-          },
-          "anthropicKeySet": {
             "type": "boolean"
           },
           "missing": {

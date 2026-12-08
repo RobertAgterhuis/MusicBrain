@@ -69,7 +69,8 @@ public sealed class AdminDbContext(DbContextOptions<AdminDbContext> options) : D
             e.Property(x => x.ReservedEur).HasPrecision(12, 4);
             e.Property(x => x.CostEur).HasPrecision(12, 4);
             e.HasIndex(x => new { x.Bucket, x.Day, x.Kind }).HasDatabaseName("ix_ai_usage_bucket_day_kind");
-            e.HasIndex(x => x.Month).HasDatabaseName("ix_ai_usage_month");
+            // D-57: the cap is each caller's own, so a month is always read for one bucket.
+            e.HasIndex(x => new { x.Bucket, x.Month }).HasDatabaseName("ix_ai_usage_bucket_month");
         });
 
         modelBuilder.Entity<AccountDeletionRow>(e =>
@@ -139,8 +140,9 @@ public sealed class AuditRow
 }
 
 /// <summary>
-/// NFR-08 ledger row (ADR 0007 §7): one model call, reserved before and settled after. <see cref="Bucket"/> is a user subject or a keyed hash of
-/// the client address, never the address itself (NFR-06). <see cref="Month"/> is "yyyy-MM" (UTC) for the global cap.
+/// NFR-08 ledger row (ADR 0007 §7): one model call, reserved before and settled after. <see cref="Bucket"/> is the signed-in caller
+/// (<c>user:</c> + token subject; D-57: no model is called for anyone else) or <c>deleted</c> after their account went (NFR-06); rows from
+/// before D-57 may carry <c>anon:</c> + a keyed hash whose key no longer exists. <see cref="Month"/> is "yyyy-MM" (UTC) for the caller's own cap.
 /// </summary>
 public sealed class AiUsageRow
 {
