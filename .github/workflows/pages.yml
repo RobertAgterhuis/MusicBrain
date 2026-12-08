@@ -1,0 +1,139 @@
+# The website (GitHub Pages), generated from the repository's own guides, docs and API contract (D-62, ADR 0020).
+#
+# - Every pull request that touches a source of the site: unit tests, a full build with the link check, and Playwright + axe on the
+#   built pages. A pull request never deploys.
+# - `main`: the same checks, then build and deploy — on a push that touches a source, by hand, or when another workflow calls this one.
+#
+# After a deployment of the application, the deployment workflow calls this workflow as one of its jobs:
+#
+#     site:
+#       needs: deploy
+#       permissions: { contents: read, pages: write, id-token: write }
+#       uses: ./.github/workflows/pages.yml
+#
+# Every third-party action is pinned by commit SHA (the tag is a comment). Only the deploy job may write to Pages.
+#
+# Optional repository variables (Settings → Secrets and variables → Actions → Variables), for a custom domain:
+#   SITE_BASE    path the site is served under (default: /<repository name>/; a custom domain uses /)
+#   SITE_ORIGIN  scheme and host (default: https://<owner>.github.io)
+name: pages
+
+on:
+  pull_request:
+    paths: &site-sources
+      - "site/**"
+      - "frontend/content/help/**"
+      - "frontend/public/help/**"
+      - "frontend/src/lib/help/**"
+      - "frontend/src/app/icon.svg"
+      - "packages/design-tokens/tokens/**"
+      - "docs/**"
+      - "contracts/openapi.json"
+      - "quality/tiers.json"
+      - "release.md"
+      - "release.nl.md"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+      - "SUPPORT.md"
+      - "CODE_OF_CONDUCT.md"
+      - "NOTICE.md"
+      - "THIRD-PARTY-NOTICES.md"
+      - "LICENSE"
+      - ".nvmrc"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/pages.yml"
+  push:
+    branches: [main]
+    paths: *site-sources
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  # A newer push to a pull request replaces the running check; a deployment is never cut off half-way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: site · test, link check, axe
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install (locked, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Unit tests and a full in-memory build (links, determinism, policy)
+        run: npm test
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Browser
+        run: npx playwright install --with-deps chromium
+      - name: Build both variants and check them in a browser (axe, 1440 and 390 wide)
+        run: npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: site-test-results
+          path: site/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build:
+    name: site · build
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install (locked, no install scripts)
+        working-directory: site
+        run: npm ci --ignore-scripts
+      - name: Build
+        working-directory: site
+        env:
+          SITE_BASE: ${{ vars.SITE_BASE || format('/{0}/', github.event.repository.name) }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || format('https://{0}.github.io', github.repository_owner) }}
+          SITE_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          SITE_COMMIT: ${{ github.sha }}
+        run: npm run build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+
+  deploy:
+    name: site · deploy
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write # publish the artifact
+      id-token: write # prove to Pages that the artifact comes from this workflow
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
