@@ -91,6 +91,7 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
 | D-53 | Data updates (D-49) | **Notify, the admin clicks**: the worker checks daily for new MusicBrainz / Discogs / Wikimedia data; the admin screen shows "new data available" and an "Update now" button; free-disk check before every download | Claude recommended automatic updates in a night window |
 | D-54 | Database maintenance (D-49) | **Automatic after every import/update + admin card**: ANALYZE, REINDEX of indexes above a bloat threshold; the admin card shows database size, free disk, last run and "Run maintenance now" | Claude recommended this |
 | D-55 | Documentation (D-49) | **In-app help per kit rule 09 (adapted) + `release.md` en/nl; PDF manuals (kit rule 12) at the first version bump**: `/help` with How-to (Playwright screenshots, dark theme only), a guide per function, Your account, Administration (setup, keys, updates, maintenance, break-glass), Architecture, Glossary (from `docs/Terminology.md`), Release notes, search, print; en/nl | Claude recommended this; revises the kit summary rows 09 and 12 |
+| D-56 | Finishing setup during imports (revises the finish rule of D-49) | **Setup can be finished once MusicBrainz is imported and usable and the first admin exists** (user, 2026-12-08, during their own 4.6 run): Wikimedia and Discogs go on in the background; every visitor sees a notice naming what is still being added; the Finish step shows visual progress rows, not a sentence | Rule `setup-finish-v2`; ADR 0018 section D-56 |
 
 ## Requirements added after the brief
 
@@ -735,3 +736,25 @@ Each becomes (or is covered by) an ADR in `docs/adr/`; until then this table is 
     - The Docker disk file on D: grew 35 GB and does not shrink by itself (compacting needs Docker and WSL stopped — left to the user).
     - Verified after the merges: .NET Domain 1049, Application 487, Architecture 10, Integration 660; Vitest 566; Playwright + axe 105
       passed twice in a row; format, lint, typecheck, help sources clean; CI green on the rehearsal merge.
+58. 2026-12-08 — **The user's own 4.6 run (stopped by the user after MusicBrainz) and D-56, lane `finish-early` merged into `phase-4`.**
+    - The user clicked through setup on the isolated stack `sonst-clean` (all three sources, their own Wikimedia contact): MusicBrainz
+      download + unpack 21 min, import 4 min, first admin 1 s, no errors, no 403/429. The Wikimedia fetch then ran 34 min with unchanged
+      progress fields and one log line. The user's remarks: the Finish step needs visual progress, and Discogs/Wikimedia need not block
+      Finish (**D-56**). Discogs, maintenance and everything after Finish were not reached in that run.
+    - Rules `setup-finish-v2` (catalogue usable + admin; `missing` codes are now `catalogue` and `admin`) and `data-additions-v1`. "Usable"
+      (Claude): every import ends with a stage `analyse` (`VACUUM (ANALYZE)` of the tables it wrote) instead of waiting for the closing
+      maintenance job. Nothing is cancelled at Finish; the chain keeps its order and shows on the Source data card.
+    - `GET /api/v1/catalog/additions` (source names only, empty before `completed`, never in `ResultCache`) → BFF `/api/additions` →
+      `AdditionsNotice` on every page (fixed overlay so nothing shifts, `role="status"`, dismissible per session, admin link);
+      only sources never installed count, so updates show no notice. The About tab says texts are still being added.
+    - Finish step: job rows in two groups (needed before Finish / goes on in the background). Wikimedia fetch: a step and an "x of n"
+      counter per phase in the existing progress fields, a log line per phase. The realm description names no developer port.
+    - Found by the journey: the web tier kept "nothing pending" from before Finish for 10 s → it keeps nothing before `completed`.
+    - Not verified: the duration of `analyse` and the import meter on the full dumps, Wikimedia in the fixture journey (unit and
+      integration tests only). Open (BACKLOG): the other empty states, the notice over the landing tagline on phones.
+    - Lanes twice edited files with `sed`/heredoc against the rule and damaged two regexes (repaired with Edit) — keep it in briefs.
+    - Never run `npm ci` in the main checkout while `npm run dev` runs: it fails on a locked file and leaves `node_modules` half removed
+      (port 3000 then answers 500). Stop the dev server's process tree first.
+    - Verified after the merge: .NET Domain 1071, Application 493, Architecture 10, Integration 665; Vitest 597; Playwright + axe 105
+      passed twice in a row; format, lint, typecheck clean. In the lane: coverage gate, Stryker 100 % (`SetupRules.cs`), oasdiff no
+      breaking change (additive: `/catalog/additions`), the setup journey twice on a fresh isolated stack. No migration.
