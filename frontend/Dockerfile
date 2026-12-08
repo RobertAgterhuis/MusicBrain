@@ -14,7 +14,7 @@ RUN npm run build
 
 # Runtime: distroless Node (no npm, no shell, no package manager), non-root. The build image's npm and Debian packages carried HIGH/CRITICAL
 # findings that the runtime never needs (Trivy, first CI run 2026-12-05). The image's entrypoint is node.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:077050cf9333a4f9e51239fa2d51edb4cb1d31047eb23bfc428a2b33218ddb98 AS runtime
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=nonroot:nonroot /repo/frontend/.next/standalone ./
